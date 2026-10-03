@@ -6,6 +6,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "db:setup": "tsx store/setup.ts",
     "db:push": "drizzle-kit push",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
