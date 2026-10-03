@@ -11,12 +11,15 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "collect:news:probe": "tsx collect/traditional-news/probe.ts",
+    "collect:news": "tsx collect/traditional-news/main.ts"
   },
   "dependencies": {
     "dotenv": "^18.0.5",
     "drizzle-orm": "^0.45.3",
-    "postgres": "^3.4.9"
+    "postgres": "^3.4.9",
+    "rss-parser": "^3.13.0"
   },
   "devDependencies": {
     "@types/node": "^24.19.1",
