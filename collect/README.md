@@ -7,7 +7,7 @@ The collection layer. Each folder fetches one kind of source and writes it to th
 | Folder | Source | Language | Origin | Writes to | Status |
 |---|---|---|---|---|---|
 | [reddit/](reddit/) | Reddit posts and comments | Go | `../reddit` | `reddit_posts`, `reddit_comments` | to move in |
-| [twitter/](twitter/) | Twitter/X timelines | Go | `../nuno-sampere-twitter-public-tools/twitter-tools-public` | `tweets` | to move in |
+| [twitter/](twitter/) | Twitter/X timelines | TS | rewrite of `../nuno-sampere-twitter-public-tools/twitter-tools-public` | `twitter_accounts`, `tweets` | running alongside the old worker |
 | [traditional-news/](traditional-news/) | Outlets, wires, government, AI labs, papers | TS (Bun) | `../usul/fetch`, plus CNN and xAI ported from eye-of-sauron | `news_articles` | to move in |
 | [sync/](sync/) | Copies tables from the existing tools into the source tables | TS | new | all of the above | to build |
 | `4chan/` | 4chan boards | Go | `../dredge4us` | `chan_posts` | deferred until after the migration |

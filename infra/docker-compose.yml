@@ -18,6 +18,13 @@ services:
     command: ['pnpm', '-s', 'collect:reddit', '--', '--workers', '12']
     stop_grace_period: 2m
 
+  # Twitter collector: always on (docs/twitter-collector.html). Stops cleanly: finishes polls in progress.
+  twitter:
+    <<: *app
+    command: ['pnpm', '-s', 'collect:twitter']
+    stop_grace_period: 2m
+    depends_on: [reddit] # only so the shared image is built first
+
   # News every 30 min, analysis every 15 min (back to back while catching up), digest daily 06:00 UTC.
   jobs:
     <<: *app
