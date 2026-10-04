@@ -8,8 +8,9 @@ Everything runs on one DigitalOcean droplet with Docker Compose (`infra/docker-c
 | `jobs` | News collector, analysis pipeline, daily digest (`infra/jobs.ts`) | news every 30 min · analysis every 15 min (back to back while catching up) · digest 06:00 UTC |
 | `report` | Digest page (`next start`) | always on, only reachable through caddy |
 | `caddy` | HTTPS (automatic certificates) and a shared login | always on |
+| `twitter` | Twitter collector, on its own RapidAPI key (100k requests / 31 days; paces itself to last until the reset) | always on |
 
-All four share one image (`infra/Dockerfile`). Secrets live only in `/opt/sentinel-monitor/.env` on the server.
+All of them share one image (`infra/Dockerfile`). Secrets live only in `/opt/sentinel-monitor/.env` on the server.
 
 ## One-time setup
 

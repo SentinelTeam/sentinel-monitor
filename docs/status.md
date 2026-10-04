@@ -10,7 +10,7 @@
 |---|---|---|
 | Laptop | Reddit collector, news collector, digest page (`next dev`) | **stopped** 2026-10-04 23:07 UTC (tmux session `sentinel` closed). They ran there from 2026-10-04 ~20:00 UTC |
 | Laptop | Analysis scheduler | **stopped** since the failed runs 16–18. The cause (deadlock, repeated work) is fixed in `95c2c11` |
-| Laptop | Twitter collector | never run continuously. Tested only (~1,780 tweets); needs its own RapidAPI key first (see below) |
+| Laptop | Twitter collector | never run continuously. Tested only (~1,780 tweets). Has its own RapidAPI key since 2026-10-04 (see below); starts with the server |
 | Laptop | Digest | one digest exists, for 2026-10-04 (`pnpm digest`, run by hand) |
 | Laptop, Docker | Test database (`infra/test-db.yml`) | only for integration tests: `pnpm test:db` to start, `docker compose -f infra/test-db.yml down` to stop |
 | DigitalOcean, cluster `db-pgsql-nyc3-66031` | Database `sentinel_monitor`: our schema and all collected data | live |
@@ -26,7 +26,7 @@ To run things locally again in the meantime: `pnpm collect:reddit -- --workers 1
 |---|---|---|
 | Collect: news | 43 RSS feeds (`collect/traditional-news`), run-once every 30 min | GDELT, Hacker News, arXiv, Wikipedia current events, GMW; Anthropic scraper (rsshub returns 403); check whether DSCA's feed moved |
 | Collect: Reddit | Queue-based collector, 2 keys in a pool, 1,146 active subreddits ([reddit-collector.md](reddit-collector.md)) | Score refresh, subreddit info, discovery; country codes for ~150 `country` subreddits; fewer database round trips per job (uses ~116 of 200 requests/min) |
-| Collect: Twitter | Queue-based collector, 2,803 accounts ([twitter-collector.html](twitter-collector.html)) | Own RapidAPI key; `not_found` accounts are never retried (add a monthly re-check); a week of side-by-side comparison with the old worker |
+| Collect: Twitter | Queue-based collector, 2,803 accounts ([twitter-collector.html](twitter-collector.html)) | A bigger RapidAPI plan (item 3); `not_found` accounts are never retried (add a monthly re-check); a week of side-by-side comparison with the old worker |
 | Collect: 4chan | — | deferred |
 | Store | 23 tables, `analyzable_items` and `desk_stories` views ([store-sketch.html](store-sketch.html)) | **Migration baseline** (below); outlets table; story merging and closing; analyst refs |
 | Analyze | Rules → triage (Luna) → attach per desk (Sol) → story update (Sol), daily budget, catch-up mode ([analysis-pipeline.md](analysis-pipeline.md)) | Extraction (entities, events, claims); `triage.v2`; claim-status and event-confidence views; a quality check against labeled samples |
@@ -36,7 +36,7 @@ To run things locally again in the meantime: `pnpm collect:reddit -- --workers 1
 
 ## Open items, by priority
 
-1. **Deploy** ([deploy.md](deploy.md)). Waiting on: droplet in NYC3 in the database's VPC, trusted source, connection pool (transaction mode), DNS record, the login password hash, the second RapidAPI key.
+1. **Deploy** ([deploy.md](deploy.md)). Waiting on: droplet in NYC3 in the database's VPC, trusted source, connection pool (transaction mode), DNS record, the login password hash.
    - **Before starting `jobs` on the server**, make analysis start at deployment time instead of the old backlog. Otherwise it continues from the last finished run's watermark (20:06 UTC on 2026-10-04):
      ```sql
      INSERT INTO runs (pipeline, window_start, window_end, status, finished_at)
@@ -44,7 +44,7 @@ To run things locally again in the meantime: `pnpm collect:reddit -- --workers 1
      ```
      The backlog collected before then stays stored but unanalyzed.
 2. **Rotate four database passwords:** the three pasted in chat on 2026-10-03/04 (`doadmin` on clusters `…66031` and `…46613`, `rsa_app` on `…94422`), and the `doadmin` password committed in the old reddit repo's `migrations/migrate.sh` (cluster `…94422`).
-3. **Separate RapidAPI key for our Twitter collector.** The old Go worker on Nuño's host uses the current key at about 134k requests/day. On 2026-10-04: 674,782 of 1,500,000 left, resetting in 17.7 days, so it runs dry in ~5 days at that pace. That blocks both collectors.
+3. **Bigger RapidAPI plan for our Twitter collector.** Since 2026-10-04 it has its own key (twitter-api45, separate subscription from the old worker's 1.5M one), on a plan of **100,000 requests / 31 days**: about 3,200/day, so each of the 2,803 accounts gets roughly one poll a day instead of the ~6,000 requests/day the design assumes. Waiting on the manager's OK for a plan of about 180k/month or more; then swap `RAPIDAPI_KEY` in the server's `.env` (if the key changes) and `docker compose -f infra/docker-compose.yml restart twitter`. The old Go worker on Nuño's host keeps the old key (`/home/sealtiel/twitter-tools/backend/.env`).
 4. **Clean up duplicate stories** from the failed runs 17 and 18 (about 140, created before the fix). It's a delete on the real database, so it needs an explicit OK.
 5. **Migration baseline.** Since `db:push` started asking interactive questions, schema changes were applied as hand-picked SQL from drizzle-kit's output, and nothing records how the database got here. Plan: generate `store/migrations/0000_baseline.sql` (plus `CREATE EXTENSION vector`), apply it to a scratch database and compare with `sentinel_monitor`, then record it as applied in `drizzle.__drizzle_migrations`. From then on: `pnpm db:generate` → review → commit → `pnpm db:migrate`. (`drizzle-kit pull --init` does this in newer versions; ours, 0.31.11, doesn't have it.)
 6. **Analysis cost.** Real runs on 2026-10-04 spent ~$11.30 in a few hours of catch-up. Attach cost grows with the number of open stories (up to 300 cards per call). Levers: attach on Luna, fewer cards, update only stories with new evidence, a stricter relevance cut. Measure the steady-state volume after deployment, then set `ANALYSIS_DAILY_CAP_USD` (default 20).
@@ -56,5 +56,5 @@ To run things locally again in the meantime: `pnpm collect:reddit -- --workers 1
 
 - OpenRouter: ~$11.30 in real analysis runs plus ~$1.30 in test runs on 2026-10-04.
 - Reddit API: free tier (2 keys × 1,000 requests / 10 min).
-- RapidAPI twitter-api45: plan of 1.5M requests per cycle, shared with the old worker until the second key exists.
+- RapidAPI twitter-api45: our own key on the 100k-requests/31-days plan (since 2026-10-04). The old worker has its own 1.5M plan.
 - Database: the existing DigitalOcean cluster.
