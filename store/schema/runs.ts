@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigint, numeric, pgEnum, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
+import { bigint, jsonb, numeric, pgEnum, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 
 // ── runs ────────────────────────────────────────────────────────────────
 
@@ -16,4 +16,8 @@ export const runs = pgTable('runs', {
   costUsd: numeric('cost_usd', { precision: 10, scale: 4 }).notNull().default('0'),
   startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
   finishedAt: timestamp('finished_at', { withTimezone: true }),
+  // Items and calls per stage, e.g. { read: 812, skipped: 90, triaged: 722, relevant: 64, ... }.
+  // Run metadata for the log and cost tracking, not data anything joins on.
+  counts: jsonb('counts').$type<Record<string, number>>().notNull().default({}),
+  error: text('error'),
 });

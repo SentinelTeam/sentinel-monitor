@@ -19,6 +19,7 @@ import { entities, entityMentions } from './entities';
 import { eventEntities, eventEvidence, events } from './events';
 import { claimEntities, claimEvidence, claims } from './claims';
 import { digests } from './digests';
+import { itemLabels } from './labels';
 
 // ── sources ─────────────────────────────────────────────────────────────
 
@@ -152,4 +153,15 @@ export const claimEvidenceRelations = relations(claimEvidence, ({ one }) => ({
 
 export const digestsRelations = relations(digests, ({ one }) => ({
   run: one(runs, { fields: [digests.runId], references: [runs.id] }),
+}));
+
+// ── item labels ─────────────────────────────────────────────────────────
+
+export const itemLabelsRelations = relations(itemLabels, ({ one }) => ({
+  run: one(runs, { fields: [itemLabels.runId], references: [runs.id] }),
+  redditPost: one(redditPosts, { fields: [itemLabels.redditPostId], references: [redditPosts.id] }),
+  redditComment: one(redditComments, { fields: [itemLabels.redditCommentId], references: [redditComments.id] }),
+  tweet: one(tweets, { fields: [itemLabels.tweetId], references: [tweets.id] }),
+  newsArticle: one(newsArticles, { fields: [itemLabels.newsArticleId], references: [newsArticles.id] }),
+  chanPost: one(chanPosts, { fields: [itemLabels.chanPostId], references: [chanPosts.id] }),
 }));

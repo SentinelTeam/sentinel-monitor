@@ -16,14 +16,16 @@
     "collect:news": "tsx collect/traditional-news/main.ts",
     "collect:reddit:seed": "tsx collect/reddit/seed.ts",
     "collect:reddit:check": "tsx collect/reddit/check.ts",
-    "collect:reddit": "tsx collect/reddit/main.ts"
+    "collect:reddit": "tsx collect/reddit/main.ts",
+    "analyze": "tsx analyze/run.ts"
   },
   "dependencies": {
     "csv-parse": "^7.0.3",
     "dotenv": "^18.0.5",
     "drizzle-orm": "^0.45.3",
     "postgres": "^3.4.9",
-    "rss-parser": "^3.13.0"
+    "rss-parser": "^3.13.0",
+    "zod": "^4.6.5"
   },
   "devDependencies": {
     "@types/node": "^24.19.1",

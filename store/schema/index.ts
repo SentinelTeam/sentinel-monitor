@@ -10,6 +10,7 @@ export * from './stories';
 export * from './entities';
 export * from './events';
 export * from './claims';
+export * from './labels';
 export * from './digests';
 export * from './views';
 export * from './relations';
