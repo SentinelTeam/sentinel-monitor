@@ -27,7 +27,10 @@ export async function pollTimeline(api: TwitterClient, account: Claimed, now: Da
     if (!page) throw new AccountNotFound(`no timeline for @${account.username}`);
     userId ??= page.user?.rest_id ?? null;
     // Some entries come back with no id (placeholders for unavailable tweets): nothing to store.
-    const entries = (page.timeline ?? []).filter((t) => t.tweet_id && t.created_at && t.author?.screen_name);
+    // A retweet is only usable if its original has an author too (toTweetRow reads it).
+    const entries = (page.timeline ?? []).filter(
+      (t) => t.tweet_id && t.created_at && t.author?.screen_name && (!t.retweeted_tweet || t.retweeted_tweet.author?.screen_name),
+    );
     seen.push(...entries);
     if (known !== null && entries.some((t) => idOf(t) <= known)) {
       reachedKnown = true;
