@@ -1,5 +1,6 @@
 // Stage 5: for every story touched in this run, the strong model rewrites title and summary
-// and marks each new item as evidence (adds information) or restatement (repeats it).
+// and marks each new item as evidence (adds information), restatement (repeats it) or
+// unrelated (attached by mistake: removed from the story). A story left with no items is deleted.
 import { z } from 'zod';
 import { client as sql } from '../../store/db';
 import { mapLimited } from '../../collect/lib/util';
@@ -11,13 +12,15 @@ import type { Touched } from './attach';
 const Answer = z.strictObject({
   title: z.string(),
   summary: z.string(),
-  items: z.array(z.strictObject({ item: z.string(), kind: z.enum(['evidence', 'restatement']), note: z.string() })),
+  items: z.array(z.strictObject({ item: z.string(), kind: z.enum(['evidence', 'restatement', 'unrelated']), note: z.string() })),
 });
 
 export interface UpdateResult {
   updated: number;
   calls: number;
   failed: number;
+  removed: number; // items detached as unrelated
+  deleted: number; // stories left empty and deleted
 }
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
@@ -41,6 +44,8 @@ export async function updateStories(touched: Map<number, Touched>, runId: number
   let updated = 0;
   let calls = 0;
   let failed = 0;
+  let removed = 0;
+  let deleted = 0;
 
   await mapLimited([...touched.entries()], LIMITS.concurrency, async ([storyId, t]) => {
     if (!t.items.length || spend.usd >= maxCostUsd) return;
@@ -68,12 +73,26 @@ export async function updateStories(touched: Map<number, Touched>, runId: number
       for (const a of answer.items) {
         const item = byKey.get(a.item);
         if (!item) continue; // not an item we sent
+        if (a.kind === 'unrelated') {
+          await tx`
+            DELETE FROM story_items
+            WHERE story_id = ${storyId} AND run_id = ${runId} AND ${tx(ARC_COLUMN[item.kind])} = ${item.id}`;
+          removed++;
+          continue;
+        }
         await tx`
           UPDATE story_items SET kind = ${a.kind}, note = ${clip(a.note, 300)}
           WHERE story_id = ${storyId} AND run_id = ${runId} AND ${tx(ARC_COLUMN[item.kind])} = ${item.id}`;
       }
+      // A story whose only items turned out unrelated doesn't exist.
+      const [left] = await tx<{ n: number }[]>`SELECT count(*)::int AS n FROM story_items WHERE story_id = ${storyId}`;
+      if (left!.n === 0) {
+        await tx`DELETE FROM story_scopes WHERE story_id = ${storyId}`;
+        await tx`DELETE FROM stories WHERE id = ${storyId}`;
+        deleted++;
+      }
     });
     updated++;
   });
-  return { updated, calls, failed };
+  return { updated, calls, failed, removed, deleted };
 }

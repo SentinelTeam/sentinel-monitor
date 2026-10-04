@@ -6,6 +6,9 @@
 //   --dry-run      read and apply the rules only: no LLM calls, nothing written
 //   --kinds a,b    only these item kinds (news_article, reddit_post, reddit_comment); implies --test
 //   --test         record as pipeline 'analysis-test', so real runs don't continue from it
+// Daily budget: ANALYSIS_DAILY_CAP_USD (default 20). Each run is capped at what is left of today's
+// budget (UTC); when it is spent, runs are skipped until midnight UTC.
+// Exit code 3 = the run hit --max-items, more items are waiting: start the next run right away.
 import { client as sql } from '../store/db';
 import { MODELS, PROMPTS } from './config';
 import { readItems, ruleOut } from './items';
@@ -20,7 +23,8 @@ const arg = (name: string) => {
 };
 const SINCE_MINUTES = arg('since') ?? 60;
 const MAX_ITEMS = arg('max-items') ?? 2000;
-const MAX_COST = arg('max-cost') ?? 5;
+const DAILY_CAP = Number(process.env.ANALYSIS_DAILY_CAP_USD ?? 20);
+const MAX_COST_ARG = arg('max-cost') ?? 5;
 const DRY_RUN = process.argv.includes('--dry-run');
 const kindsArg = process.argv.indexOf('--kinds');
 const KINDS = kindsArg > 0 ? new Set(process.argv[kindsArg + 1]!.split(',')) : null;
@@ -28,6 +32,17 @@ const PIPELINE = KINDS || process.argv.includes('--test') ? 'analysis-test' : 'a
 
 const started = Date.now();
 const log = (msg: string) => console.log(`[${((Date.now() - started) / 1000).toFixed(1).padStart(6)}s] ${msg}`);
+
+// What's left of today's budget (real runs only).
+const [today] = await sql<{ spent: string | null }[]>`
+  SELECT sum(cost_usd)::text AS spent FROM runs WHERE pipeline = 'analysis' AND started_at >= date_trunc('day', now() AT TIME ZONE 'utc') AT TIME ZONE 'utc'`;
+const spentToday = Number(today?.spent ?? 0);
+const MAX_COST = PIPELINE === 'analysis' ? Math.min(MAX_COST_ARG, DAILY_CAP - spentToday) : MAX_COST_ARG;
+if (MAX_COST <= 0.01) {
+  log(`daily budget spent ($${spentToday.toFixed(2)} of $${DAILY_CAP}); skipping until midnight UTC`);
+  await sql.end();
+  process.exit(0);
+}
 
 // The window starts where the last finished run ended.
 const [last] = await sql<{ window_end: string }[]>`
@@ -77,11 +92,12 @@ try {
   log(`attach: ${a.touched.size} stories touched (${created} new, ${a.touched.size - created} moved) in ${a.calls} calls · ${a.unassigned} unassigned · $${spend.usd.toFixed(3)}`);
 
   const u = await updateStories(a.touched, runId, MAX_COST);
-  Object.assign(counts, { stories_updated: u.updated, update_calls: u.calls, update_failed: u.failed });
-  log(`update: ${u.updated} stories rewritten in ${u.calls} calls · ${u.failed} failed · $${spend.usd.toFixed(3)}`);
+  Object.assign(counts, { stories_updated: u.updated, update_calls: u.calls, update_failed: u.failed, items_removed: u.removed, stories_deleted: u.deleted });
+  log(`update: ${u.updated} stories rewritten in ${u.calls} calls · ${u.removed} unrelated items removed · ${u.deleted} empty stories deleted · ${u.failed} failed · $${spend.usd.toFixed(3)}`);
 
   if (spend.usd >= MAX_COST) counts.stopped_by_cost_cap = 1;
   await finish('done');
+  if (items.length === MAX_ITEMS) process.exitCode = 3; // more items waiting
   log(`run ${runId} done · ${spend.calls} LLM calls · ${spend.inputTokens} in / ${spend.outputTokens} out tokens · $${spend.usd.toFixed(3)}`);
 } catch (e) {
   await finish('failed', (e as Error).message);
