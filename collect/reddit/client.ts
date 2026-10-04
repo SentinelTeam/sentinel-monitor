@@ -55,14 +55,16 @@ export class RedditClient {
   remaining = 100;
   used = 0;
   resetAt = Date.now() + 60_000;
-  private nextRequestAt = 0;
+  nextRequestAt = 0;
+  pending = 0; // requests queued or in flight on this key
   private queue: Promise<unknown> = Promise.resolve();
 
   constructor(readonly key: RedditKey) {}
 
   // GET an OAuth API path, e.g. get('/r/worldnews/new', { limit: 100 }). Requests on one key run one at a time.
   get<T = unknown>(path: string, params: Record<string, string | number | undefined> = {}): Promise<T> {
-    const run = this.queue.then(() => this.request<T>(path, params));
+    this.pending++;
+    const run = this.queue.then(() => this.request<T>(path, params)).finally(() => this.pending--);
     this.queue = run.catch(() => undefined);
     return run;
   }

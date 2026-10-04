@@ -26,12 +26,14 @@ export const redditSubreddits = pgTable(
     lang: text('lang'),
     discoveredVia: text('discovered_via').notNull(), // legacy-import | seed-file | search | sidebar | ...
     discoveredAt: timestamp('discovered_at', { withTimezone: true }).notNull().defaultNow(),
-    // Scheduling. Each subreddit is polled by one API key (sharding, not round-robin).
-    keySlot: smallint('key_slot').notNull().default(1),
+    // Scheduling. Any worker can take any subreddit: a worker claims a job by setting its
+    // *_claimed_until lease, and a crashed worker's lease simply expires.
     postsIntervalSeconds: integer('posts_interval_seconds'),
     nextPostsAt: timestamp('next_posts_at', { withTimezone: true }),
+    postsClaimedUntil: timestamp('posts_claimed_until', { withTimezone: true }),
     commentsIntervalSeconds: integer('comments_interval_seconds'),
     nextCommentsAt: timestamp('next_comments_at', { withTimezone: true }),
+    commentsClaimedUntil: timestamp('comments_claimed_until', { withTimezone: true }),
     consecutiveErrors: integer('consecutive_errors').notNull().default(0),
     lastError: text('last_error'),
   },

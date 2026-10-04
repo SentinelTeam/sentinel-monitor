@@ -1,6 +1,6 @@
 # Reddit collector: plan
 
-**Status:** decided 2026-10-03. Phase 1 in progress.
+**Status:** decided 2026-10-03; collector running since 2026-10-04 (phase 1). Diagram: https://claude.ai/artifact/NtWeFYuyBwzDJ2mZ7Z2EKL
 
 ## Goal
 
@@ -42,9 +42,14 @@ Classifying candidates (is this a country, AI or region subreddit, and is it rel
   | 2 | Wide coverage | 1–6 h |
   | 3 | Long tail | 6–24 h |
 
-- **One scheduler spends the budget by priority:** posts and comments for tier 0, then tier 1, and so on, then score refresh, then subreddit info. **Discovery uses whatever is left over.** That keeps the budget fully used without starving the core work.
+- **`reddit_subreddits` is the queue.** Each subreddit carries two jobs, posts and comments, each with its own due time and interval.
+- **Workers are interchangeable and own no key.** A worker claims the most urgent due job (lowest tier first, then the longest overdue) by setting a 5-minute lease (`posts_claimed_until` / `comments_claimed_until`). It runs the job, writes rows, then reschedules (next due time = now + interval, lease cleared). If a worker crashes, its lease expires and another worker takes the job. Two workers racing for the same job is resolved by a conditional `UPDATE`: only one claim succeeds.
+- **Keys are a shared pool.** Every request goes to the key with the shortest queue, then the soonest next slot. A key that fails to log in is set aside for 15 minutes and the others carry on, so collection slows down instead of stopping.
+- **Workers outnumber keys on purpose.** Most of a job is database work, not Reddit requests. With more workers, some are writing rows while others wait on Reddit, so the keys stay busy. The rate limit is enforced per key, so adding workers can never exceed it.
+- **Priority:** posts and comments by tier first. Score refresh, subreddit info and discovery come later and will take what the core jobs leave.
 - **This is a long-running process**, unlike the news collector, which runs once and exits. Spending a per-minute budget evenly needs a process that is always on. All scheduling state lives in the database, so a restart picks up where it stopped.
-- **Rate limiting reads Reddit's headers.** Each key has a token bucket kept in sync with `X-Ratelimit-Remaining` and `-Reset`. On a 429 response the key backs off until the reset.
+- **Rate limiting reads Reddit's headers.** Each key spaces its requests evenly over what is left of its window, from `X-Ratelimit-Remaining` and `-Reset` (Reddit reports 1,000 per 10 minutes). On a 429 the key waits until the reset.
+- **Adapting the interval:** target 37 new items per poll. The interval moves by at most ×2 per poll and stays inside its tier's range. A poll that hits the 5-page limit halves the interval. The first poll of a subreddit is a baseline and leaves the interval alone.
 
 ## Capacity with one key
 
@@ -64,7 +69,7 @@ So **one key covers roughly 4,000 to 5,000 subreddits** at these freshness level
 
 - **New table `reddit_subreddits`**, the registry, which also holds scheduling state:
   - who: `name` (unique, lowercase), `tier`, `scopes text[]` (`ai`, `country:IN`, `region`, `city`), `status` (`candidate` / `active` / `paused` / `private` / `banned`), `subscribers`, `active_users`, `over18`, `lang`, `discovered_via`, `discovered_at`, `about_refreshed_at`
-  - schedule: `key_slot` (which API key polls it), `posts_interval`, `next_posts_at`, `comments_interval`, `next_comments_at`, `consecutive_errors`, `last_error`
+  - schedule: `posts_interval_seconds`, `next_posts_at`, `posts_claimed_until` (lease), the same three for comments, `consecutive_errors`, `last_error`
 - **`reddit_posts.subreddit`** (text) becomes `subreddit_id`, a foreign key to the registry.
 - **`reddit_comments.parent_external_id`** is added back. It now has a writer, because the comments listing includes `parent_id`.
 - **`reddit_post_snapshots.upvote_ratio`** is added, since `/api/info` returns it for free.
@@ -78,22 +83,26 @@ The starting registry comes from the old reddit repo's files: 15 AI subreddits, 
 
 ```
 collect/reddit/
-  client.ts        OAuth token, requests, rate limiting from headers (one instance per key)
-  scheduler.ts     job queue, priorities, budget, adaptive intervals
+  client.ts        OAuth token, requests, rate limiting from headers (one per key)
+  pool.ts          key pool: picks the least busy key, sets aside keys that can't log in
+  scheduler.ts     claim (lease), reschedule, failures, adaptive intervals
+  listing.ts       Reddit JSON types and how they become rows
+  store.ts         idempotent writes: posts + snapshots, comments + snapshots
   jobs/
-    posts.ts       job 1
-    comments.ts    job 2 (+ job 3 for missing posts)
-    refresh.ts     job 4
-    about.ts       job 5
-    discover.ts    job 6
+    posts.ts       job 1                                    (built)
+    comments.ts    job 2, with job 3 for missing posts      (built)
+    refresh.ts     job 4                                    (next)
+    about.ts       job 5                                    (later)
+    discover.ts    job 6                                    (later)
   seed.ts          loads the starting subreddit list into the registry
-  main.ts          `pnpm collect:reddit`: runs the scheduler until stopped
+  check.ts         `pnpm collect:reddit:check`: tests every key with one read
+  main.ts          `pnpm collect:reddit`: N workers until stopped (--workers, --minutes)
 ```
 
 ## Phases
 
-1. **Registry, seed, posts and comments polling, score refresh.** One key, fixed intervals per tier. This is the first working collector.
-2. **Adaptive intervals and subreddit info refresh.**
+1. **Registry, seed, posts and comments polling** with adaptive intervals. **Done (2026-10-04).** Score refresh (job 4) is next.
+2. **Subreddit info refresh**, and fewer database round trips per job (the current limit on throughput, about 116 of 200 requests a minute).
 3. **Discovery**, with candidates classified by an LLM or approved by a person.
 4. **More capacity:** a second key within the rules, or a higher limit agreed with Reddit.
 
@@ -102,7 +111,7 @@ collect/reddit/
 ### Decision 1: keys. **Decided (2026-10-03): two keys now, N-key design.**
 - Both keys run from the start, which gives about **12,000 requests/hour**: roughly 8,000 to 10,000 subreddits at the tier intervals above, or the same subreddits at about twice the freshness.
 - **Known risk, accepted:** pooling keys goes against Reddit's Responsible Builder Policy ("no circumventing limits; no multiple accounts for the same use case"). A suspension could hit both keys.
-- **Mitigation: shard, don't round-robin.** Every subreddit belongs to one key (`reddit_subreddits.key_slot`). Each key has its own token, its own rate limiter and its own errors. If a key starts failing authentication or gets 403s across the board, the scheduler marks it down and moves its subreddits to the remaining keys, which then run at lower freshness. Collection degrades instead of stopping.
+- **Mitigation: a shared key pool** (changed 2026-10-04 from sharding by key). No key owns a subreddit, so if a key stops working the pool sets it aside and the remaining keys take every job. Collection slows down instead of stopping, and there's nothing to reassign.
 - Revisit if Reddit grants a higher limit or a commercial agreement.
 
 ### Decision 2: process model. **Decided (2026-10-03): long-running scheduler.**

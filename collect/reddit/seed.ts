@@ -5,7 +5,7 @@ import { createGunzip } from 'node:zlib';
 import { parse } from 'csv-parse';
 import { client, db } from '../../store/db';
 import { redditSubreddits } from '../../store/schema';
-import { chunk, sha256 } from '../lib/util';
+import { chunk } from '../lib/util';
 
 type NewSubreddit = typeof redditSubreddits.$inferInsert;
 
@@ -14,11 +14,6 @@ const SEED_FILE = new URL('./seed/legacy-subreddits.csv.gz', import.meta.url);
 // Starting poll intervals per tier, inside the ranges in docs/reddit-collector.md. Adaptive later.
 const INTERVAL_SECONDS: Record<number, number> = { 0: 5 * 60, 1: 30 * 60, 2: 3 * 3600, 3: 12 * 3600 };
 
-// How many API keys share the work. Each subreddit is pinned to one key by a hash of its name.
-const KEY_SLOTS = Math.max(
-  1,
-  Object.keys(process.env).filter((k) => /^REDDIT_\d+_CLIENT_ID$/.test(k) && process.env[k]).length || 2,
-);
 
 interface LegacyRow {
   name: string;
@@ -63,7 +58,6 @@ function toSubreddit(row: LegacyRow, now: Date): NewSubreddit {
     over18: row.is_nsfw === 't',
     lang: row.primary_language || null,
     discoveredVia: 'legacy-import',
-    keySlot: (parseInt(sha256(row.name).slice(0, 8), 16) % KEY_SLOTS) + 1,
     postsIntervalSeconds: active ? interval : null,
     nextPostsAt: active ? firstPoll() : null,
     commentsIntervalSeconds: active ? interval : null,
@@ -80,7 +74,7 @@ for await (const row of parser as AsyncIterable<LegacyRow>) {
 
 const all = [...rows.values()];
 const count = (pred: (r: NewSubreddit) => boolean) => all.filter(pred).length;
-console.log(`${all.length} subreddits in the seed file, ${KEY_SLOTS} key slots`);
+console.log(`${all.length} subreddits in the seed file`);
 console.log(
   `active: tier 0 = ${count((r) => r.status === 'active' && r.tier === 0)}, tier 1 = ${count((r) => r.status === 'active' && r.tier === 1)} · candidates = ${count((r) => r.status === 'candidate')}`,
 );

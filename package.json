@@ -15,7 +15,8 @@
     "collect:news:probe": "tsx collect/traditional-news/probe.ts",
     "collect:news": "tsx collect/traditional-news/main.ts",
     "collect:reddit:seed": "tsx collect/reddit/seed.ts",
-    "collect:reddit:check": "tsx collect/reddit/check.ts"
+    "collect:reddit:check": "tsx collect/reddit/check.ts",
+    "collect:reddit": "tsx collect/reddit/main.ts"
   },
   "dependencies": {
     "csv-parse": "^7.0.3",
