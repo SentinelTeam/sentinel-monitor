@@ -8,6 +8,7 @@ import { chunk, mapLimited } from '../../collect/lib/util';
 import { EFFORT, LIMITS, MODELS, PROMPTS } from '../config';
 import { ARC_COLUMN, clip, loadPrompt, type Item } from '../items';
 import { callJson, spend } from '../lib/openrouter';
+import { serialQueue } from '../lib/serial';
 import type { Label } from './triage';
 
 const Answer = z.strictObject({
@@ -90,6 +91,9 @@ export async function attach(
   }
 
   // Desks in parallel; within a desk, batches in order so later batches see the stories earlier ones created.
+  // The LLM calls overlap, but the database writes take turns: two desks writing to the same stories in
+  // different orders would otherwise deadlock (attach.int.test.ts).
+  const write = serialQueue();
   await mapLimited([...byDesk.entries()], DESKS_IN_PARALLEL, async ([desk, deskItems]) => {
     const system = loadPrompt(PROMPTS.attach, { SCOPE: desk });
     const sorted = [...deskItems].sort((a, b) => a.publishedAt.getTime() - b.publishedAt.getTime());
@@ -131,7 +135,7 @@ export async function attach(
       unassigned += batch.length - assigned.size;
       if (assigned.size === 0) continue;
 
-      await sql.begin(async (tx) => {
+      await write(() => sql.begin(async (tx) => {
         // New stories that actually received items.
         const storyIdOf = new Map<string, number>();
         for (const [newId, title] of newTitles) {
@@ -175,7 +179,7 @@ export async function attach(
             storyOfItem.set(key, new Set([...(storyOfItem.get(key) ?? []), storyId]));
           }
         }
-      });
+      }));
     }
   });
   return { touched, calls, unassigned };

@@ -4,8 +4,8 @@ import countries from 'i18n-iso-countries';
 import { z } from 'zod';
 
 export const DigestItem = z.strictObject({
-  kind: z.enum(['news_article', 'reddit_post', 'reddit_comment']),
-  source: z.string(), // feed origin or r/<subreddit>
+  kind: z.enum(['news_article', 'reddit_post', 'reddit_comment', 'tweet']),
+  source: z.string(), // feed origin, r/<subreddit> or @<author>
   text: z.string(), // title, or the start of the body for comments
   url: z.string().nullable(),
   publishedAt: z.string(),

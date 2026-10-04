@@ -3,13 +3,13 @@ import { readFileSync } from 'node:fs';
 import { client as sql } from '../store/db';
 import { LIMITS } from './config';
 
-export type ItemKind = 'news_article' | 'reddit_post' | 'reddit_comment';
+export type ItemKind = 'news_article' | 'reddit_post' | 'reddit_comment' | 'tweet';
 
 export interface Item {
   key: string; // short id shown to models: n<id>, p<id>, c<id>
   kind: ItemKind;
   id: number;
-  source: string; // feed origin or r/<subreddit>
+  source: string; // feed origin, r/<subreddit> or @<author>
   title: string | null;
   text: string;
   author: string | null;
@@ -18,15 +18,17 @@ export interface Item {
   collectedAt: Date;
   postKey?: string; // comments: the post they reply to
   postTitle?: string; // comments: that post's title, for context
+  original?: string; // tweets: the original tweet's id (itself, or the one it retweets)
 }
 
 // Which column of an exclusive arc (story_items, item_labels) points at this kind of item.
-export const ARC_COLUMN: Record<ItemKind, 'news_article_id' | 'reddit_post_id' | 'reddit_comment_id'> = {
+export const ARC_COLUMN: Record<ItemKind, 'news_article_id' | 'reddit_post_id' | 'reddit_comment_id' | 'tweet_id'> = {
   news_article: 'news_article_id',
   reddit_post: 'reddit_post_id',
   reddit_comment: 'reddit_comment_id',
+  tweet: 'tweet_id',
 };
-export const KEY_PREFIX: Record<ItemKind, string> = { news_article: 'n', reddit_post: 'p', reddit_comment: 'c' };
+export const KEY_PREFIX: Record<ItemKind, string> = { news_article: 'n', reddit_post: 'p', reddit_comment: 'c', tweet: 't' };
 
 export const clip = (s: string | null | undefined, n = LIMITS.itemChars) =>
   !s ? '' : s.length > n ? `${s.slice(0, n)}…` : s;
@@ -50,6 +52,7 @@ interface Row {
   collected_at: string;
   post_id: string | null;
   post_title: string | null;
+  original: string | null;
 }
 
 // Everything collected in (since, until], oldest first, at most `limit` items.
@@ -58,18 +61,23 @@ export async function readItems(since: Date, until: Date, limit: number, kinds: 
   const rows = await sql<Row[]>`
     SELECT * FROM (
       SELECT 'news_article' AS kind, id::text, origin AS source, title, body, author, lang,
-             published_at::text, collected_at::text, NULL AS post_id, NULL AS post_title
+             published_at::text, collected_at::text, NULL AS post_id, NULL AS post_title, NULL AS original
       FROM news_articles WHERE ${want('news_article')} AND collected_at > ${since.toISOString()}::timestamptz AND collected_at <= ${until.toISOString()}::timestamptz
       UNION ALL
       SELECT 'reddit_post', p.id::text, 'r/' || s.name, p.title, p.body, p.author, s.lang,
-             p.published_at::text, p.collected_at::text, NULL, NULL
+             p.published_at::text, p.collected_at::text, NULL, NULL, NULL
       FROM reddit_posts p JOIN reddit_subreddits s ON s.id = p.subreddit_id
       WHERE ${want('reddit_post')} AND p.collected_at > ${since.toISOString()}::timestamptz AND p.collected_at <= ${until.toISOString()}::timestamptz
       UNION ALL
       SELECT 'reddit_comment', c.id::text, 'r/' || s.name, NULL, c.body, c.author, s.lang,
-             c.published_at::text, c.collected_at::text, p.id::text, p.title
+             c.published_at::text, c.collected_at::text, p.id::text, p.title, NULL
       FROM reddit_comments c JOIN reddit_posts p ON p.id = c.post_id JOIN reddit_subreddits s ON s.id = p.subreddit_id
       WHERE ${want('reddit_comment')} AND c.collected_at > ${since.toISOString()}::timestamptz AND c.collected_at <= ${until.toISOString()}::timestamptz
+      UNION ALL
+      SELECT 'tweet', t.id::text, '@' || t.author, NULL, t.body, t.author, t.lang,
+             t.published_at::text, t.collected_at::text, NULL, NULL, coalesce(t.retweeted_external_id, t.external_id)
+      FROM tweets t
+      WHERE ${want('tweet')} AND t.collected_at > ${since.toISOString()}::timestamptz AND t.collected_at <= ${until.toISOString()}::timestamptz
     ) items
     ORDER BY collected_at, kind, id
     LIMIT ${limit}`;
@@ -86,6 +94,7 @@ export async function readItems(since: Date, until: Date, limit: number, kinds: 
     collectedAt: new Date(r.collected_at),
     postKey: r.post_id ? `p${r.post_id}` : undefined,
     postTitle: r.post_title ?? undefined,
+    original: r.original ?? undefined,
   }));
 }
 
@@ -96,11 +105,60 @@ const GONE = new Set(['[deleted]', '[removed]']);
 const MIN_CHARS = 25;
 
 // Why an item is skipped before any LLM sees it, or null to keep it.
-export function ruleOut(item: Item): string | null {
+// `seenOriginals` collects the original tweet of every tweet kept so far in this run: several accounts
+// retweeting one tweet would otherwise be triaged and attached once per retweet.
+export function ruleOut(item: Item, seenOriginals: Set<string> = new Set()): string | null {
   if (item.author && SKIP_AUTHORS.has(item.author)) return 'bot author';
   const body = item.text.trim();
   if (!item.title && GONE.has(body)) return 'deleted';
   const length = (item.title ?? '').length + (GONE.has(body) ? 0 : body.length);
   if (length < MIN_CHARS) return 'too short';
+  if (item.original) {
+    if (seenOriginals.has(item.original)) return 'duplicate retweet';
+    seenOriginals.add(item.original);
+  }
   return null;
+}
+
+// ── work earlier runs already did ───────────────────────────────────────
+// A failed run leaves labels and attachments behind and doesn't move the window, so the next run
+// reads the same items again. These let it reuse that work instead of paying for it twice.
+
+interface PriorLabel {
+  relevant: boolean;
+  score: number;
+  scopes: string[];
+  reason: string;
+}
+
+const byKind = (items: Item[]) => {
+  const m = new Map<ItemKind, Item[]>();
+  for (const i of items) m.set(i.kind, [...(m.get(i.kind) ?? []), i]);
+  return m;
+};
+
+// The most recent label of each item, from any earlier run.
+export async function priorLabels(items: Item[]): Promise<Map<string, PriorLabel>> {
+  const out = new Map<string, PriorLabel>();
+  for (const [kind, list] of byKind(items)) {
+    const col = ARC_COLUMN[kind];
+    const rows = await sql<(PriorLabel & { item_id: string })[]>`
+      SELECT DISTINCT ON (${sql(col)}) ${sql(col)}::text AS item_id, relevant, score, scopes, reason
+      FROM item_labels WHERE ${sql(col)} = ANY(${list.map((i) => i.id)}::bigint[])
+      ORDER BY ${sql(col)}, labeled_at DESC`;
+    for (const r of rows) out.set(`${KEY_PREFIX[kind]}${r.item_id}`, { relevant: r.relevant, score: r.score, scopes: r.scopes, reason: r.reason });
+  }
+  return out;
+}
+
+// Keys of the items that are already in a story.
+export async function attachedKeys(items: Item[]): Promise<Set<string>> {
+  const out = new Set<string>();
+  for (const [kind, list] of byKind(items)) {
+    const col = ARC_COLUMN[kind];
+    const rows = await sql<{ item_id: string }[]>`
+      SELECT DISTINCT ${sql(col)}::text AS item_id FROM story_items WHERE ${sql(col)} = ANY(${list.map((i) => i.id)}::bigint[])`;
+    for (const r of rows) out.add(`${KEY_PREFIX[kind]}${r.item_id}`);
+  }
+  return out;
 }

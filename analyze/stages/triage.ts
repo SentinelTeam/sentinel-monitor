@@ -26,7 +26,7 @@ const Answer = z.strictObject({
   ),
 });
 
-const ARC_FIELD = { news_article: 'newsArticleId', reddit_post: 'redditPostId', reddit_comment: 'redditCommentId' } as const;
+const ARC_FIELD = { news_article: 'newsArticleId', reddit_post: 'redditPostId', reddit_comment: 'redditCommentId', tweet: 'tweetId' } as const;
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -36,7 +36,9 @@ function describe(item: Item, indent = ''): string {
       ? `[${item.key}] news · ${item.source} · ${day(item.publishedAt)}${item.lang ? ` · lang ${item.lang}` : ''}`
       : item.kind === 'reddit_post'
         ? `[${item.key}] reddit post · ${item.source} · ${day(item.publishedAt)}`
-        : `[${item.key}] comment on ${item.postKey}`;
+        : item.kind === 'tweet'
+          ? `[${item.key}] tweet · ${item.source} · ${day(item.publishedAt)}${item.lang && item.lang !== 'en' ? ` · lang ${item.lang}` : ''}`
+          : `[${item.key}] comment on ${item.postKey}`;
   const lines = [indent + head];
   if (item.title) lines.push(`${indent}TITLE: ${clip(item.title, 300)}`);
   if (item.text) lines.push(`${indent}TEXT: ${clip(item.text)}`);
@@ -57,7 +59,7 @@ function groupItems(items: Item[]): Group[] {
     list.push(c);
     commentsByPost.set(c.postKey!, list);
   }
-  const groups: Group[] = items.filter((i) => i.kind === 'news_article').map((n) => ({ items: [n] }));
+  const groups: Group[] = items.filter((i) => i.kind === 'news_article' || i.kind === 'tweet').map((n) => ({ items: [n] }));
   for (const post of posts.values()) groups.push({ items: [post, ...(commentsByPost.get(post.key) ?? [])] });
   for (const [postKey, comments] of commentsByPost) {
     if (posts.has(postKey)) continue;

@@ -5,7 +5,7 @@ import { digestFor } from '../../../lib/digests';
 
 export const dynamic = 'force-dynamic';
 
-const KIND_LABEL = { news_article: 'news', reddit_post: 'post', reddit_comment: 'comment' } as const;
+const KIND_LABEL = { news_article: 'news', reddit_post: 'post', reddit_comment: 'comment', tweet: 'tweet' } as const;
 
 const fmtDay = (iso: string) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });

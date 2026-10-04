@@ -20,7 +20,7 @@ interface DeskRow {
 }
 interface ItemRow {
   story_id: string;
-  kind: 'news_article' | 'reddit_post' | 'reddit_comment';
+  kind: 'news_article' | 'reddit_post' | 'reddit_comment' | 'tweet';
   source: string;
   text: string;
   url: string | null;
@@ -40,11 +40,12 @@ const storyIds = [...new Set(rows.map((r) => r.story_id))];
 const items = await sql<ItemRow[]>`
   SELECT story_id::text, kind, source, text, url, published_at::text, note FROM (
     SELECT si.story_id,
-           CASE WHEN n.id IS NOT NULL THEN 'news_article' WHEN p.id IS NOT NULL THEN 'reddit_post' ELSE 'reddit_comment' END AS kind,
-           COALESCE(n.origin, 'r/' || sp.name, 'r/' || sc.name) AS source,
-           COALESCE(n.title, p.title, left(c.body, 200)) AS text,
-           COALESCE(n.url, p.permalink, c.url) AS url,
-           COALESCE(n.published_at, p.published_at, c.published_at) AS published_at,
+           CASE WHEN n.id IS NOT NULL THEN 'news_article' WHEN p.id IS NOT NULL THEN 'reddit_post'
+                WHEN c.id IS NOT NULL THEN 'reddit_comment' ELSE 'tweet' END AS kind,
+           COALESCE(n.origin, 'r/' || sp.name, 'r/' || sc.name, '@' || t.author) AS source,
+           COALESCE(n.title, p.title, left(c.body, 200), left(t.body, 200)) AS text,
+           COALESCE(n.url, p.permalink, c.url, t.url) AS url,
+           COALESCE(n.published_at, p.published_at, c.published_at, t.published_at) AS published_at,
            si.note,
            row_number() OVER (PARTITION BY si.story_id ORDER BY si.added_at DESC) AS rn
     FROM story_items si
@@ -54,6 +55,7 @@ const items = await sql<ItemRow[]>`
     LEFT JOIN reddit_comments c ON c.id = si.reddit_comment_id
     LEFT JOIN reddit_posts pc ON pc.id = c.post_id
     LEFT JOIN reddit_subreddits sc ON sc.id = pc.subreddit_id
+    LEFT JOIN tweets t ON t.id = si.tweet_id
     WHERE si.story_id = ANY(${storyIds}::bigint[]) AND si.kind = 'evidence'
   ) ranked
   WHERE rn <= ${ITEMS_PER_STORY}`;
