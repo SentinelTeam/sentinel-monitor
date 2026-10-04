@@ -9,5 +9,10 @@ if (!url) throw new Error('DATABASE_URL is not set. Copy .env.example to .env an
 
 // Small pool on purpose: the cluster allows ~22 connections in total, shared with the live tools
 // in defaultdb (usul, twitter, 4chan). Raise DB_POOL_MAX only if the cluster's limit goes up.
-export const client = postgres(url, { max: Number(process.env.DB_POOL_MAX ?? 5) });
+// Behind DigitalOcean's connection pooler (PgBouncer, transaction mode) prepared statements
+// can't be used: set DB_POOLER=true there.
+export const client = postgres(url, {
+  max: Number(process.env.DB_POOL_MAX ?? 5),
+  prepare: process.env.DB_POOLER !== 'true',
+});
 export const db = drizzle(client, { schema });

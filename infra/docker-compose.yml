@@ -1,0 +1,49 @@
+# Everything that runs on the server. Secrets come from ../.env (never in the image or git).
+# Deploy: infra/deploy.sh user@host   ·   Logs: docker compose -f infra/docker-compose.yml logs -f <service>
+name: sentinel
+
+x-app: &app
+  image: sentinel-monitor:latest
+  env_file: ../.env
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: '5' }
+
+services:
+  # Reddit collector: always on (docs/reddit-collector.md). Stops cleanly: finishes jobs in progress.
+  reddit:
+    <<: *app
+    build: { context: .., dockerfile: infra/Dockerfile }
+    command: ['pnpm', '-s', 'collect:reddit', '--', '--workers', '12']
+    stop_grace_period: 2m
+
+  # News every 30 min, analysis every 15 min (back to back while catching up), digest daily 06:00 UTC.
+  jobs:
+    <<: *app
+    command: ['node_modules/.bin/tsx', 'infra/jobs.ts']
+    stop_grace_period: 5m
+    depends_on: [reddit] # only so the shared image is built first
+
+  # The digest page, only reachable through caddy.
+  report:
+    <<: *app
+    command: ['pnpm', '-s', 'report:start']
+    expose: ['3005']
+    depends_on: [reddit]
+
+  # HTTPS (automatic certificates) and the shared login in front of the page.
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    env_file: ../.env
+    ports: ['80:80', '443:443']
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [report]
+
+volumes:
+  caddy_data:
+  caddy_config:

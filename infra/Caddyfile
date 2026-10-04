@@ -1,0 +1,8 @@
+# REPORT_DOMAIN, REPORT_USER and REPORT_PASSWORD_HASH come from .env (see docs/deploy.md).
+{$REPORT_DOMAIN} {
+	encode gzip
+	basic_auth {
+		{$REPORT_USER} {$REPORT_PASSWORD_HASH}
+	}
+	reverse_proxy report:3005
+}
