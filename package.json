@@ -24,7 +24,12 @@
     "digest": "tsx report/digest/build.ts",
     "report:dev": "next dev report -p 3005",
     "report:build": "next build report",
-    "report:start": "next start report -p 3005"
+    "report:start": "next start report -p 3005",
+    "test": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "test:all": "vitest run",
+    "test:watch": "vitest --project unit",
+    "test:db": "docker compose -f infra/test-db.yml up -d --wait"
   },
   "dependencies": {
     "csv-parse": "^7.0.3",
@@ -44,6 +49,7 @@
     "@types/react-dom": "^19.3.0",
     "drizzle-kit": "^0.31.11",
     "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.3"
   }
 }

@@ -1,0 +1,15 @@
+# Throwaway Postgres for integration tests: in memory, local only, never the shared cluster.
+# Start: pnpm test:db   ·   Stop: docker compose -f infra/test-db.yml down
+name: sentinel-test
+services:
+  postgres:
+    image: pgvector/pgvector:pg18 # same major version as the DigitalOcean cluster
+    environment:
+      POSTGRES_PASSWORD: test
+      POSTGRES_DB: sentinel_test
+    ports: ['127.0.0.1:5433:5432']
+    tmpfs: ['/var/lib/postgresql'] # data lives in memory: gone when the container stops
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'postgres']
+      interval: 2s
+      retries: 30
