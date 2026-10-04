@@ -1,21 +1,22 @@
 # Status
 
-**As of 2026-10-04 (evening, UTC−3).** The next step is the deployment ([deploy.md](deploy.md)). Everything below the "What runs where" section is what's open.
+**As of 2026-10-04, 23:08 UTC.** The next step is the deployment ([deploy.md](deploy.md)). Everything below the "What runs where" section is what's open.
 
 ## What runs where
 
+**Nothing is collecting or analyzing right now.** The laptop runners were stopped on 2026-10-04 at 23:07 UTC, ready for the server. **Collection has a gap from that moment until the server starts.** Reddit can't backfill beyond about its last 1,000 items per listing, so start the server soon.
+
 | Where | What | State |
 |---|---|---|
-| Laptop, tmux session `sentinel`, window `reddit` | Reddit collector, 12 workers | running (log: `logs/reddit.log`) |
-| Laptop, window `news` | News collector, every 30 min | running (`logs/news.log`) |
-| Laptop, window `report` | Digest page, `next dev` on http://localhost:3005 | running |
-| Laptop | Analysis scheduler | **paused** since the failed runs 16–18. The cause (deadlock, repeated work) is fixed in `95c2c11`. Let the server take it over rather than restarting it here |
-| Laptop | Twitter collector | **not running.** Tested only (~1,780 tweets). Needs its own RapidAPI key first (see below) |
-| Laptop | Digest | by hand: `pnpm digest` (digest 1 exists for 2026-10-04) |
-| Laptop, Docker | Test database (`infra/test-db.yml`) | start with `pnpm test:db` when running integration tests |
+| Laptop | Reddit collector, news collector, digest page (`next dev`) | **stopped** 2026-10-04 23:07 UTC (tmux session `sentinel` closed). They ran there from 2026-10-04 ~20:00 UTC |
+| Laptop | Analysis scheduler | **stopped** since the failed runs 16–18. The cause (deadlock, repeated work) is fixed in `95c2c11` |
+| Laptop | Twitter collector | never run continuously. Tested only (~1,780 tweets); needs its own RapidAPI key first (see below) |
+| Laptop | Digest | one digest exists, for 2026-10-04 (`pnpm digest`, run by hand) |
+| Laptop, Docker | Test database (`infra/test-db.yml`) | only for integration tests: `pnpm test:db` to start, `docker compose -f infra/test-db.yml down` to stop |
 | DigitalOcean, cluster `db-pgsql-nyc3-66031` | Database `sentinel_monitor`: our schema and all collected data | live |
+| — | Server (droplet) | not created yet: see [deploy.md](deploy.md) |
 
-Stop the laptop session with `tmux kill-session -t sentinel` **before** starting the server, so two collectors and two analysis loops never run at once.
+To run things locally again in the meantime: `pnpm collect:reddit -- --workers 12`, `pnpm collect:news`, `pnpm report:dev`. Don't run them on the laptop and the server at the same time.
 
 **The same cluster also holds `defaultdb`, the live data of usul, the old Twitter worker and dredge4us.** Never point `DATABASE_URL` or `drizzle-kit push` at it: push would offer to drop their tables. The cluster allows about 22 connections in total, shared with those tools. Hence `DB_POOL_MAX=5` locally and the connection pooler on the server.
 

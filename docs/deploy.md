@@ -42,12 +42,16 @@ Password hash for the login: `docker run --rm caddy:2 caddy hash-password --plai
 
 ### 3. Switch over
 
-Stop the laptop first, so two analysis loops never process the same window:
-
-```bash
-tmux kill-session -t sentinel        # on the laptop
-infra/deploy.sh root@<droplet-ip>    # from the repo root on the laptop
-```
+1. Make sure nothing runs on the laptop (`tmux ls`; as of 2026-10-04 23:07 UTC the laptop runners are already stopped). Two analysis loops must never process the same window.
+2. Make analysis start at deployment time, not from the old backlog. Run this once in `sentinel_monitor`, for example in DBeaver; otherwise the first run continues from the last finished run's watermark:
+   ```sql
+   INSERT INTO runs (pipeline, window_start, window_end, status, finished_at)
+   VALUES ('analysis', now(), now(), 'done', now());
+   ```
+3. Deploy, from the repo root on the laptop:
+   ```bash
+   infra/deploy.sh root@<droplet-ip>
+   ```
 
 ## Day to day
 
