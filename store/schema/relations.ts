@@ -11,6 +11,7 @@ import {
   redditComments,
   redditPostSnapshots,
   redditPosts,
+  redditSubreddits,
   tweets,
 } from './sources';
 import { stories, storyItems, storyScopes } from './stories';
@@ -21,7 +22,12 @@ import { digests } from './digests';
 
 // ── sources ─────────────────────────────────────────────────────────────
 
-export const redditPostsRelations = relations(redditPosts, ({ many }) => ({
+export const redditSubredditsRelations = relations(redditSubreddits, ({ many }) => ({
+  posts: many(redditPosts),
+}));
+
+export const redditPostsRelations = relations(redditPosts, ({ one, many }) => ({
+  subreddit: one(redditSubreddits, { fields: [redditPosts.subredditId], references: [redditSubreddits.id] }),
   comments: many(redditComments),
   snapshots: many(redditPostSnapshots),
   storyItems: many(storyItems),

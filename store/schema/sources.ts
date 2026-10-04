@@ -1,20 +1,62 @@
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+import { bigint, boolean, check, index, integer, pgEnum, pgTable, primaryKey, real, smallint, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 import { coreColumns } from './_shared';
 
 // ── reddit ──────────────────────────────────────────────────────────────
+
+export const redditSubredditStatus = pgEnum('reddit_subreddit_status', [
+  'candidate', // discovered, not polled yet
+  'active', // polled on schedule
+  'paused', // stopped by hand
+  'private', // Reddit returns 403
+  'banned', // Reddit returns 404 or "banned"
+]);
+
+// Every subreddit we know about, and when it is next polled. See docs/reddit-collector.md.
+export const redditSubreddits = pgTable(
+  'reddit_subreddits',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    name: text('name').notNull(), // lowercase, without r/
+    tier: smallint('tier').notNull().default(3), // 0 = near real time … 3 = long tail
+    scopes: text('scopes').array().notNull().default(sql`'{}'`), // ai | country:IN | region | city
+    status: redditSubredditStatus('status').notNull().default('candidate'),
+    subscribers: integer('subscribers'),
+    over18: boolean('over18'),
+    lang: text('lang'),
+    discoveredVia: text('discovered_via').notNull(), // legacy-import | seed-file | search | sidebar | ...
+    discoveredAt: timestamp('discovered_at', { withTimezone: true }).notNull().defaultNow(),
+    // Scheduling. Each subreddit is polled by one API key (sharding, not round-robin).
+    keySlot: smallint('key_slot').notNull().default(1),
+    postsIntervalSeconds: integer('posts_interval_seconds'),
+    nextPostsAt: timestamp('next_posts_at', { withTimezone: true }),
+    commentsIntervalSeconds: integer('comments_interval_seconds'),
+    nextCommentsAt: timestamp('next_comments_at', { withTimezone: true }),
+    consecutiveErrors: integer('consecutive_errors').notNull().default(0),
+    lastError: text('last_error'),
+  },
+  (t) => [
+    uniqueIndex('reddit_subreddits_name_key').on(t.name),
+    index('reddit_subreddits_next_posts_idx').on(t.status, t.nextPostsAt),
+    index('reddit_subreddits_next_comments_idx').on(t.status, t.nextCommentsAt),
+    check('reddit_subreddits_tier_range', sql`${t.tier} BETWEEN 0 AND 3`),
+  ],
+);
 
 export const redditPosts = pgTable(
   'reddit_posts',
   {
     ...coreColumns(),
-    subreddit: text('subreddit').notNull(),
+    subredditId: bigint('subreddit_id', { mode: 'number' })
+      .notNull()
+      .references(() => redditSubreddits.id),
     title: text('title').notNull(),
     permalink: text('permalink').notNull(),
     contentHash: text('content_hash').notNull(),
   },
   (t) => [
     uniqueIndex('reddit_posts_external_id_key').on(t.externalId),
+    index('reddit_posts_subreddit_published_idx').on(t.subredditId, t.publishedAt),
     index('reddit_posts_published_at_idx').on(t.publishedAt),
     index('reddit_posts_embedding_idx').using('hnsw', t.embedding.op('vector_cosine_ops')),
   ],
@@ -30,13 +72,12 @@ export const redditPostSnapshots = pgTable(
     observedAt: timestamp('observed_at', { withTimezone: true }).notNull(),
     score: integer('score'),
     numComments: integer('num_comments'),
+    upvoteRatio: real('upvote_ratio'),
     contentHash: text('content_hash').notNull(),
   },
   (t) => [primaryKey({ columns: [t.postId, t.observedAt] })],
 );
 
-// No parent_external_id yet: reddit's collector drops ParentID today, and a column
-// without a writer stays out of the schema. Add it when the collector keeps it.
 export const redditComments = pgTable(
   'reddit_comments',
   {
@@ -44,12 +85,14 @@ export const redditComments = pgTable(
     postId: bigint('post_id', { mode: 'number' })
       .notNull()
       .references(() => redditPosts.id, { onDelete: 'cascade' }),
-    depth: integer('depth'),
+    // Reddit's parent fullname: t3_<id> when replying to the post, t1_<id> when replying to a comment.
+    parentExternalId: text('parent_external_id').notNull(),
     contentHash: text('content_hash').notNull(),
   },
   (t) => [
     uniqueIndex('reddit_comments_external_id_key').on(t.externalId),
     index('reddit_comments_post_id_idx').on(t.postId),
+    index('reddit_comments_parent_idx').on(t.parentExternalId),
     index('reddit_comments_published_at_idx').on(t.publishedAt),
     index('reddit_comments_embedding_idx').using('hnsw', t.embedding.op('vector_cosine_ops')),
   ],

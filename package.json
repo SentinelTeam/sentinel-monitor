@@ -13,9 +13,11 @@
     "db:studio": "drizzle-kit studio",
     "typecheck": "tsc --noEmit",
     "collect:news:probe": "tsx collect/traditional-news/probe.ts",
-    "collect:news": "tsx collect/traditional-news/main.ts"
+    "collect:news": "tsx collect/traditional-news/main.ts",
+    "collect:reddit:seed": "tsx collect/reddit/seed.ts"
   },
   "dependencies": {
+    "csv-parse": "^7.0.3",
     "dotenv": "^18.0.5",
     "drizzle-orm": "^0.45.3",
     "postgres": "^3.4.9",
