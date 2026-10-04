@@ -1,0 +1,59 @@
+# Status
+
+**As of 2026-10-04 (evening, UTC−3).** The next step is the deployment ([deploy.md](deploy.md)). Everything below the "What runs where" section is what's open.
+
+## What runs where
+
+| Where | What | State |
+|---|---|---|
+| Laptop, tmux session `sentinel`, window `reddit` | Reddit collector, 12 workers | running (log: `logs/reddit.log`) |
+| Laptop, window `news` | News collector, every 30 min | running (`logs/news.log`) |
+| Laptop, window `report` | Digest page, `next dev` on http://localhost:3005 | running |
+| Laptop | Analysis scheduler | **paused** since the failed runs 16–18. The cause (deadlock, repeated work) is fixed in `95c2c11`. Let the server take it over rather than restarting it here |
+| Laptop | Twitter collector | **not running.** Tested only (~1,780 tweets). Needs its own RapidAPI key first (see below) |
+| Laptop | Digest | by hand: `pnpm digest` (digest 1 exists for 2026-10-04) |
+| Laptop, Docker | Test database (`infra/test-db.yml`) | start with `pnpm test:db` when running integration tests |
+| DigitalOcean, cluster `db-pgsql-nyc3-66031` | Database `sentinel_monitor`: our schema and all collected data | live |
+
+Stop the laptop session with `tmux kill-session -t sentinel` **before** starting the server, so two collectors and two analysis loops never run at once.
+
+**The same cluster also holds `defaultdb`, the live data of usul, the old Twitter worker and dredge4us.** Never point `DATABASE_URL` or `drizzle-kit push` at it: push would offer to drop their tables. The cluster allows about 22 connections in total, shared with those tools. Hence `DB_POOL_MAX=5` locally and the connection pooler on the server.
+
+## State by layer
+
+| Layer | Done | Not done |
+|---|---|---|
+| Collect: news | 43 RSS feeds (`collect/traditional-news`), run-once every 30 min | GDELT, Hacker News, arXiv, Wikipedia current events, GMW; Anthropic scraper (rsshub returns 403); check whether DSCA's feed moved |
+| Collect: Reddit | Queue-based collector, 2 keys in a pool, 1,146 active subreddits ([reddit-collector.md](reddit-collector.md)) | Score refresh, subreddit info, discovery; country codes for ~150 `country` subreddits; fewer database round trips per job (uses ~116 of 200 requests/min) |
+| Collect: Twitter | Queue-based collector, 2,803 accounts ([twitter-collector.html](twitter-collector.html)) | Own RapidAPI key; `not_found` accounts are never retried (add a monthly re-check); a week of side-by-side comparison with the old worker |
+| Collect: 4chan | — | deferred |
+| Store | 23 tables, `analyzable_items` and `desk_stories` views ([store-sketch.html](store-sketch.html)) | **Migration baseline** (below); outlets table; story merging and closing; analyst refs |
+| Analyze | Rules → triage (Luna) → attach per desk (Sol) → story update (Sol), daily budget, catch-up mode ([analysis-pipeline.md](analysis-pipeline.md)) | Extraction (entities, events, claims); `triage.v2`; claim-status and event-confidence views; a quality check against labeled samples |
+| Report | Daily digest writer + page (Next.js) | Scheduled digest (the server's `jobs` does it at 06:00 UTC); more page features; per-analyst access |
+| Infra | Compose for one droplet, deploy script, guide ([deploy.md](deploy.md)) | Not yet run on a server; alerts; per-component database users; smaller image |
+| Tests | Vitest: 9 files, 42 tests (unit + integration on a local Postgres) | Reddit writes and job claiming, Twitter scheduler, news collector end to end, digest writer; **CI** (GitHub Actions) |
+
+## Open items, by priority
+
+1. **Deploy** ([deploy.md](deploy.md)). Waiting on: droplet in NYC3 in the database's VPC, trusted source, connection pool (transaction mode), DNS record, the login password hash, the second RapidAPI key.
+   - **Before starting `jobs` on the server**, make analysis start at deployment time instead of the old backlog. Otherwise it continues from the last finished run's watermark (20:06 UTC on 2026-10-04):
+     ```sql
+     INSERT INTO runs (pipeline, window_start, window_end, status, finished_at)
+     VALUES ('analysis', now(), now(), 'done', now());
+     ```
+     The backlog collected before then stays stored but unanalyzed.
+2. **Rotate four database passwords:** the three pasted in chat on 2026-10-03/04 (`doadmin` on clusters `…66031` and `…46613`, `rsa_app` on `…94422`), and the `doadmin` password committed in the old reddit repo's `migrations/migrate.sh` (cluster `…94422`).
+3. **Separate RapidAPI key for our Twitter collector.** The old Go worker on Nuño's host uses the current key at about 134k requests/day. On 2026-10-04: 674,782 of 1,500,000 left, resetting in 17.7 days, so it runs dry in ~5 days at that pace. That blocks both collectors.
+4. **Clean up duplicate stories** from the failed runs 17 and 18 (about 140, created before the fix). It's a delete on the real database, so it needs an explicit OK.
+5. **Migration baseline.** Since `db:push` started asking interactive questions, schema changes were applied as hand-picked SQL from drizzle-kit's output, and nothing records how the database got here. Plan: generate `store/migrations/0000_baseline.sql` (plus `CREATE EXTENSION vector`), apply it to a scratch database and compare with `sentinel_monitor`, then record it as applied in `drizzle.__drizzle_migrations`. From then on: `pnpm db:generate` → review → commit → `pnpm db:migrate`. (`drizzle-kit pull --init` does this in newer versions; ours, 0.31.11, doesn't have it.)
+6. **Analysis cost.** Real runs on 2026-10-04 spent ~$11.30 in a few hours of catch-up. Attach cost grows with the number of open stories (up to 300 cards per call). Levers: attach on Luna, fewer cards, update only stories with new evidence, a stricter relevance cut. Measure the steady-state volume after deployment, then set `ANALYSIS_DAILY_CAP_USD` (default 20).
+7. **`triage.v2`:** Reddit discussion threads become stories ("Reddit users debate…"), and scopes are too generous. Discussion should count only when it carries new information.
+8. **Tests and CI:** the gaps listed under Tests above; then GitHub Actions running `typecheck`, `test` and `test:integration` (Postgres as a service container).
+9. **Docs drift:** the root `README.md` and `collect/*/README.md` still describe the earlier plan (sync jobs, moving the old Go code in, an `items` table). The current design is in `docs/`.
+
+## Costs so far
+
+- OpenRouter: ~$11.30 in real analysis runs plus ~$1.30 in test runs on 2026-10-04.
+- Reddit API: free tier (2 keys × 1,000 requests / 10 min).
+- RapidAPI twitter-api45: plan of 1.5M requests per cycle, shared with the old worker until the second key exists.
+- Database: the existing DigitalOcean cluster.
