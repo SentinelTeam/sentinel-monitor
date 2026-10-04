@@ -115,16 +115,58 @@ export const redditCommentSnapshots = pgTable(
 
 // ── twitter ─────────────────────────────────────────────────────────────
 
+export const twitterAccountStatus = pgEnum('twitter_account_status', [
+  'active', // polled on schedule
+  'paused', // stopped by hand
+  'not_found', // the API returns nothing for the username: renamed, suspended or deleted
+]);
+
+// Every account we follow, and when it is next polled. See docs/twitter-collector.html.
+export const twitterAccounts = pgTable(
+  'twitter_accounts',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    username: text('username').notNull(), // as Twitter spells it, without @
+    userId: text('user_id'), // Twitter's rest_id, filled on the first poll; survives renames
+    lists: text('lists').array().notNull().default(sql`'{}'`), // legacy list names: signal, osint, ai-more-dakka, ...
+    tier: smallint('tier').notNull().default(2), // 0 = near real time … 2 = wide coverage
+    status: twitterAccountStatus('status').notNull().default('active'),
+    addedVia: text('added_via').notNull(), // legacy-import | ...
+    addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(),
+    // Scheduling, as in reddit_subreddits: a worker claims an account by setting claimed_until.
+    intervalSeconds: integer('interval_seconds').notNull(),
+    nextPollAt: timestamp('next_poll_at', { withTimezone: true }).notNull(),
+    claimedUntil: timestamp('claimed_until', { withTimezone: true }),
+    newestTweetId: text('newest_tweet_id'), // highest tweet id seen on this timeline; paging stops there
+    consecutiveErrors: integer('consecutive_errors').notNull().default(0),
+    lastError: text('last_error'),
+  },
+  (t) => [
+    uniqueIndex('twitter_accounts_username_key').on(sql`lower(${t.username})`),
+    index('twitter_accounts_next_poll_idx').on(t.status, t.nextPollAt),
+    check('twitter_accounts_tier_range', sql`${t.tier} BETWEEN 0 AND 2`),
+  ],
+);
+
+// One row per timeline entry. On a retweet, `author`, `body` and `url` are the original tweet's;
+// external_id and published_at are the retweet's, so a retweet by two accounts is two rows.
 export const tweets = pgTable(
   'tweets',
   {
     ...coreColumns(),
-    // The account whose timeline we fetched. `author` is the real author (differs on retweets).
+    accountId: bigint('account_id', { mode: 'number' })
+      .notNull()
+      .references(() => twitterAccounts.id),
+    // The account whose timeline we fetched, as spelled at the time. `author` is who wrote the tweet.
     timelineUsername: text('timeline_username').notNull(),
     isRetweet: boolean('is_retweet').notNull(),
+    retweetedExternalId: text('retweeted_external_id'), // the original tweet, on retweets
+    inReplyToExternalId: text('in_reply_to_external_id'),
+    lang: text('lang'), // Twitter's guess: en, es, zh, ... (und when unsure)
   },
   (t) => [
     uniqueIndex('tweets_external_id_key').on(t.externalId),
+    index('tweets_account_published_idx').on(t.accountId, t.publishedAt),
     index('tweets_published_at_idx').on(t.publishedAt),
     index('tweets_embedding_idx').using('hnsw', t.embedding.op('vector_cosine_ops')),
   ],

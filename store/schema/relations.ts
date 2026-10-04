@@ -13,6 +13,7 @@ import {
   redditPosts,
   redditSubreddits,
   tweets,
+  twitterAccounts,
 } from './sources';
 import { stories, storyItems, storyScopes } from './stories';
 import { entities, entityMentions } from './entities';
@@ -48,7 +49,12 @@ export const redditCommentSnapshotsRelations = relations(redditCommentSnapshots,
   comment: one(redditComments, { fields: [redditCommentSnapshots.commentId], references: [redditComments.id] }),
 }));
 
-export const tweetsRelations = relations(tweets, ({ many }) => ({
+export const twitterAccountsRelations = relations(twitterAccounts, ({ many }) => ({
+  tweets: many(tweets),
+}));
+
+export const tweetsRelations = relations(tweets, ({ one, many }) => ({
+  account: one(twitterAccounts, { fields: [tweets.accountId], references: [twitterAccounts.id] }),
   storyItems: many(storyItems),
 }));
 
