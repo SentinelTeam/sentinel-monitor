@@ -1,0 +1,63 @@
+// The reading API: reports and story pages, as JSON. Read-only.
+//   GET /health
+//   GET /reports/daily?date=2026-10-05&tag=ai&weak=1     date: the day the period ends (default: latest with data)
+//   GET /reports/weekly?date=2026-10-05&tag=ai&weak=1    tag: a tag id; weak=1 adds single-source stories
+//   GET /stories/60
+// Every response is checked against api/contract.ts before it's sent.
+import express, { type ErrorRequestHandler, type Response } from 'express';
+import { z } from 'zod';
+import { Period, Report, StoryDetail } from './contract';
+import { buildReport, storyDetail, windowFor } from './reports';
+import type { Source } from './source';
+
+const ReportQuery = z.object({
+  date: z.iso.date().optional(),
+  tag: z.string().min(1).optional(),
+  weak: z.enum(['0', '1', 'true', 'false']).optional(),
+});
+
+export function createApp(source: Source) {
+  const app = express();
+  app.disable('x-powered-by');
+
+  app.get('/health', (_req, res) => {
+    res.json({ ok: true, source: source.name });
+  });
+
+  app.get('/reports/:period', async (req, res) => {
+    const period = Period.safeParse(req.params.period);
+    if (!period.success) return badRequest(res, `unknown period "${req.params.period}": use daily or weekly`);
+    const query = ReportQuery.safeParse(req.query);
+    if (!query.success) return badRequest(res, z.prettifyError(query.error));
+    const { date, tag, weak } = query.data;
+    const w = windowFor(period.data, date ?? (await source.latestDate()));
+    const report = await buildReport(source, w, tag ?? null, weak === '1' || weak === 'true');
+    res.json(Report.parse(report));
+  });
+
+  app.get('/stories/:id', async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) return badRequest(res, `bad story id "${req.params.id}"`);
+    const found = await source.story(id);
+    if (!found) return void res.status(404).json({ error: `no story ${id}` });
+    res.json(StoryDetail.parse(storyDetail(found.story, found.items)));
+  });
+
+  app.use((_req, res) => {
+    res.status(404).json({ error: 'not found' });
+  });
+
+  // A response that breaks the contract (or any other failure) is a server bug: say so plainly.
+  const onError: ErrorRequestHandler = (err, req, res, _next) => {
+    console.error(`${req.method} ${req.originalUrl} failed:`, err);
+    const detail = err instanceof z.ZodError ? `response does not match the contract: ${z.prettifyError(err)}` : String(err);
+    res.status(500).json({ error: detail });
+  };
+  app.use(onError);
+
+  return app;
+}
+
+function badRequest(res: Response, error: string): void {
+  res.status(400).json({ error });
+}

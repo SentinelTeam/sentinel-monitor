@@ -1,0 +1,150 @@
+// The API's responses: the one shape the server and the reading pages agree on.
+// The server checks every response against these before sending it (api/app.ts),
+// so a mock and the real data source can't drift apart without failing loudly.
+import { z } from 'zod';
+
+const Time = z.iso.datetime(); // ISO 8601 in UTC, e.g. 2026-10-04T20:39:05.000Z
+const Day = z.iso.date(); // YYYY-MM-DD
+const Count = z.number().int().nonnegative();
+
+export const Period = z.enum(['daily', 'weekly']);
+
+// A country or topic label on stories and items: { id: 'country:IRN', label: 'Iran' }.
+// The id is a scope as stored in the database (story_scopes.scope, item_labels.scopes).
+export const Tag = z.strictObject({ id: z.string(), label: z.string() });
+// A tag on a story, with how relevant the story is to it (1–10).
+export const TagScore = z.strictObject({ ...Tag.shape, relevance: z.number().int().min(1).max(10) });
+
+export const ItemKind = z.enum(['news_article', 'reddit_post', 'reddit_comment', 'tweet']);
+// news = a news feed; social = a subreddit or an X account.
+export const SourceType = z.enum(['news', 'social']);
+
+// One source supplies at least half of a story's items ("15 of 21 items from r/worldnews").
+export const Concentration = z.strictObject({ source: z.string(), items: Count, totalItems: Count });
+
+// ── reports: GET /reports/:period ───────────────────────────────────────
+
+// A story backed by 2+ independent sources, as listed in a report.
+export const ReportStory = z.strictObject({
+  rank: z.number().int().positive(), // across the whole report, not per section
+  id: z.number().int(),
+  title: z.string(),
+  summary: z.string().nullable(),
+  tags: z.array(TagScore), // highest relevance first
+  firstSeen: Time,
+  lastSeen: Time,
+  newsSources: Count, // independent sources, by type
+  socialSources: Count,
+  evidence: Count, // evidence items up to the end of the period
+  newEvidence: Count, // evidence items in the last day of the period
+  evidencePerDay: z.array(Count), // one count per entry of Report.days
+  concentration: Concentration.nullable(),
+});
+
+// A story with evidence in the period but only one source so far.
+export const WeakStory = z.strictObject({
+  id: z.number().int(),
+  title: z.string(),
+  source: z.string(),
+  sourceType: SourceType,
+  lastSeen: Time,
+});
+
+export const Section = z.strictObject({
+  key: z.string(), // the tag id, or '_no-other-tag' / '_low-relevance'
+  label: z.string(),
+  // tag: stories whose top tag (or, with a tag filter, next tag) is this one
+  // no-other-tag: with a tag filter, stories that carry only the filtered tag
+  // low-relevance: with a tag filter, stories where that tag scores below 7 (often a wrong tag)
+  kind: z.enum(['tag', 'no-other-tag', 'low-relevance']),
+  total: Count, // stories listed in this section
+  oneDayOnly: Count, // weekly: stories left out because they were active on one day only (0 for daily)
+  stories: z.array(ReportStory),
+  weak: z.strictObject({ total: Count, stories: z.array(WeakStory) }).nullable(), // null unless asked for (?weak=1)
+});
+
+// A relevant item that never joined a story.
+export const OutsideItem = z.strictObject({
+  id: z.string(), // '<kind>:<id>'
+  kind: ItemKind,
+  source: z.string(),
+  sourceType: SourceType,
+  text: z.string(),
+  url: z.string().nullable(),
+  publishedAt: Time,
+  score: z.number().int().min(1).max(10),
+  reason: z.string(),
+  tags: z.array(Tag), // may be empty
+});
+
+export const Report = z.strictObject({
+  period: Period,
+  date: Day, // the day the period ends on
+  window: z.strictObject({ start: Time, end: Time }),
+  // The period's days, oldest first: 1 for daily, 7 for weekly. Each runs 06:00 → 06:00 UTC
+  // and is named after the date it ends on.
+  days: z.array(Day),
+  tag: Tag.nullable(), // the tag filter, if any
+  counts: z.strictObject({
+    stories: Count, // stories with 2+ sources (weekly: including those active on one day only)
+    weak: Count, // single-source stories
+  }),
+  tags: z.array(z.strictObject({ tag: Tag, stories: Count })), // every tag with stories in the period, most first
+  sections: z.array(Section), // best-ranked first; low-relevance always last
+  // Not narrowed by the tag filter: the page decides which to show.
+  outside: z.strictObject({
+    total: Count, // relevant items outside stories in the period
+    items: z.array(OutsideItem), // the ones scoring 7+, highest first
+  }),
+});
+
+// ── story page: GET /stories/:id ────────────────────────────────────────
+
+export const StoryItem = z.strictObject({
+  id: z.string(), // '<kind>:<id>'
+  kind: ItemKind,
+  role: z.enum(['evidence', 'restatement']), // restatement = repeats facts already in the story
+  source: z.string(),
+  sourceType: SourceType,
+  text: z.string(),
+  url: z.string().nullable(),
+  publishedAt: Time,
+  note: z.string().nullable(), // what this item added, written by the story update
+  // Reddit comments: the post they were made under, so comments from one thread can be grouped.
+  thread: z.strictObject({ id: z.string(), title: z.string().nullable(), url: z.string().nullable() }).nullable(),
+});
+
+export const StoryDetail = z.strictObject({
+  id: z.number().int(),
+  title: z.string(),
+  summary: z.string().nullable(), // current version only
+  status: z.enum(['open', 'closed']),
+  firstSeen: Time,
+  lastSeen: Time,
+  tags: z.array(TagScore), // highest relevance first
+  support: z.strictObject({
+    newsSources: Count, // independent sources (evidence only), by type
+    socialSources: Count,
+    items: Count,
+    evidence: Count,
+    restatements: Count,
+    bySource: z.array(z.strictObject({ source: z.string(), sourceType: SourceType, items: Count })), // most items first
+    concentration: Concentration.nullable(),
+    evidencePerDay: z.array(z.strictObject({ date: Day, count: Count })), // UTC days, first to last evidence
+    activeDays: Count, // days with at least one evidence item
+  }),
+  items: z.array(StoryItem), // oldest first
+});
+
+export type Period = z.infer<typeof Period>;
+export type Tag = z.infer<typeof Tag>;
+export type TagScore = z.infer<typeof TagScore>;
+export type SourceType = z.infer<typeof SourceType>;
+export type Concentration = z.infer<typeof Concentration>;
+export type ReportStory = z.infer<typeof ReportStory>;
+export type WeakStory = z.infer<typeof WeakStory>;
+export type Section = z.infer<typeof Section>;
+export type OutsideItem = z.infer<typeof OutsideItem>;
+export type Report = z.infer<typeof Report>;
+export type StoryItem = z.infer<typeof StoryItem>;
+export type StoryDetail = z.infer<typeof StoryDetail>;
