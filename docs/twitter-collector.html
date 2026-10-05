@@ -113,10 +113,10 @@ ul, ol { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; max-width: 64c
     <section>
       <h3>Still open</h3>
       <ul>
-        <li><b>API quota:</b> the key's plan allows 1,500,000 requests per period; about 675,000 were left on 2026-10-04 with 17.7 days to the reset. Is this the same key as the old worker's? The estimate above is about 6,000 requests a day.</li>
+        <li><b>API quota:</b> the key's plan allows 1,500,000 requests per period; about 675,000 were left on 2026-10-04 with 17.7 days to the reset, because the old worker uses the same key (~134,000 requests/day). Decided: the new collector gets its own key. The estimate above is about 6,000 requests a day.</li>
         <li><b>Retweets:</b> built as one row per timeline entry (figure 3). <code>retweeted_external_id</code> lets analysis treat retweets of the same original as one item if that turns out to be needed.</li>
         <li><b>Which big lists stay:</b> <code>ai-more-dakka</code> (1,707), <code>CA_Users</code> (326), <code>antigavin</code>, <code>ai-safety-xavi</code> and <code>nuno-following</code> make up 90% of the accounts. Who owns the lists from now on?</li>
-        <li><b>Renamed accounts:</b> the API's user id is stored on the first poll. An account that answers empty twice is set to <code>not_found</code>; a later job could look it up again by id.</li><li><b>Analysis:</b> <code>analyze/items.ts</code> doesn't read <code>tweets</code> yet.</li>
+        <li><b>Renamed accounts:</b> the API's user id is stored on the first poll. An account that answers empty twice is set to <code>not_found</code>; a later job could look it up again by id.</li><li><b>Analysis:</b> tweets go through the analysis pipeline since 2026-10-04 (commit <code>95c2c11</code>); copies of the same retweeted original are triaged once.</li>
         <li><b>Tier ranges</b> are starting values, tuned from real polls the way reddit's are.</li>
       </ul>
     </section>
@@ -286,7 +286,7 @@ ul, ol { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; max-width: 64c
     stage(1140, 410, 320, 90, [
       { t: 'analysis pipeline', size: 17 },
       { t: 'triage · attach to stories', size: 14 },
-      { t: 'reads tweets with no changes', c: 't-hand t-muted', size: 14 }
+      { t: 'retweet copies triaged once', c: 't-hand t-muted', size: 14 }
     ], { fill: '--f-story' });
     text(1140, 540, '? = decided after the probe', 't-hand t-muted', 13);
   }
