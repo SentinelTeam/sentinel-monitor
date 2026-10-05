@@ -3,31 +3,27 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getStory } from '../lib/api';
 import * as f from '../lib/format';
-import { currentTheme } from '../lib/theme';
-import { reportHref, type StoryFrom } from '../lib/urls';
+import { reportHref, reportLinks, reportTitle, type StoryFrom } from '../lib/urls';
 import { Header } from './Header';
 import { historyDays } from './history';
 import { Squares } from './marks';
 import { StoryHistory } from './StoryHistory';
 
 export async function StoryPage({ id, from }: { id: number; from: StoryFrom }) {
-  const [story, theme] = await Promise.all([getStory(id), currentTheme()]);
+  const story = await getStory(id);
   if (!story) notFound();
 
   const back = reportHref(from.period, { tag: from.tag, date: from.date });
-  const backTag = from.tag ? ` · ${story.tags.find((t) => t.id === from.tag)?.label ?? from.tag}` : '';
+  const backLabel = reportTitle(from.period, from.tag ? { id: from.tag, label: story.tags.find((t) => t.id === from.tag)?.label ?? from.tag } : null);
   const sup = story.support;
   const maxBySource = Math.max(1, ...sup.bySource.map((s) => s.items));
   const maxPerDay = Math.max(1, ...sup.evidencePerDay.map((d) => d.count));
 
   return (
     <>
-      <Header
-        links={{ daily: reportHref('daily', { tag: from.tag, date: from.date }), weekly: reportHref('weekly', { tag: from.tag, date: from.date }) }}
-        theme={theme}
-      />
+      <Header place={null} reportLinks={reportLinks({ date: from.date })} />
       <div className="story-page">
-        <Link href={back} className="back">← {from.period === 'weekly' ? 'Weekly' : 'Daily'}{backTag}</Link>
+        <Link href={back} className="back">← {backLabel}</Link>
         <div className="story-grid">
           <main className="story-main">
             <div className="story-meta">

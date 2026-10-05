@@ -13,12 +13,16 @@ export const dayMonth = (t: string) => `${at(t).getUTCDate()} ${MONTHS[at(t).get
 export const dayMonthTime = (t: string) => `${dayMonth(t)} ${time(t)}`; // 4 Oct 21:47
 export const weekday = (t: string) => WEEKDAYS[at(t).getUTCDay()]!; // Monday
 export const weekdayDayMonth = (t: string) => `${weekday(t).slice(0, 3)} ${dayMonth(t)}`; // Mon 5 Oct
-export const fullDate = (t: string) => `${weekdayDayMonth(t)} ${at(t).getUTCFullYear()}`; // Mon 5 Oct 2026
 export const initial = (t: string) => weekday(t).charAt(0); // M
 export const dayLabel = (t: string) => dayMonth(t).toUpperCase(); // 4 OCT
 
 export const num = (n: number) => n.toLocaleString('en-US');
 export const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`;
+
+// The date of the latest daily cutoff that has passed: today after 06:00 UTC, yesterday before.
+export function cutoffToday(now = new Date()): string {
+  return new Date(now.getTime() - 6 * 3_600_000).toISOString().slice(0, 10);
+}
 
 // Neighbouring dates, for stepping through periods.
 export function shiftDate(date: string, days: number): string {

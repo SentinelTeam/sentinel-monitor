@@ -80,6 +80,7 @@ export const OutsideItem = z.strictObject({
 export const Report = z.strictObject({
   period: Period,
   date: Day, // the day the period ends on
+  latest: Day, // the most recent date with data: where the reader's "today" starts
   window: z.strictObject({ start: Time, end: Time }),
   // The period's days, oldest first: 1 for daily, 7 for weekly. Each runs 06:00 → 06:00 UTC
   // and is named after the date it ends on.

@@ -26,6 +26,7 @@ describe('reading API on mock data', () => {
     expect(status).toBe(200);
     const report = Report.parse(body);
     expect(report.date).toBe('2026-10-05'); // the mock's latest date
+    expect(report.latest).toBe('2026-10-05');
     expect(report.sections.length).toBeGreaterThan(0);
   });
 

@@ -34,6 +34,33 @@ export function reportHref(period: Period, s: ReportState): string {
   return `/${period}${qs ? `?${qs}` : ''}`;
 }
 
+// The four reports in the Reports menu. AI daily and AI weekly are Daily and Weekly filtered to the AI tag.
+export type ReportKey = 'daily' | 'weekly' | 'ai-daily' | 'ai-weekly';
+export const REPORTS: { key: ReportKey; label: string; period: Period; tag?: string }[] = [
+  { key: 'daily', label: 'Daily', period: 'daily' },
+  { key: 'weekly', label: 'Weekly', period: 'weekly' },
+  { key: 'ai-daily', label: 'AI daily', period: 'daily', tag: 'ai' },
+  { key: 'ai-weekly', label: 'AI weekly', period: 'weekly', tag: 'ai' },
+];
+
+export function reportKeyOf(period: Period, tag: string | undefined): ReportKey {
+  return tag === 'ai' ? (period === 'daily' ? 'ai-daily' : 'ai-weekly') : period;
+}
+
+// "Daily", "AI weekly" (the AI reports, as named in the Reports menu), "Daily · Iran" for other tags.
+export function reportTitle(period: Period, tag: { id: string; label: string } | null): string {
+  const base = period === 'daily' ? 'Daily' : 'Weekly';
+  if (tag?.id === 'ai') return `AI ${base.toLowerCase()}`;
+  return tag ? `${base} · ${tag.label}` : base;
+}
+
+// Links for the Reports menu that keep the date and the layout the reader is on.
+export function reportLinks(s: Pick<ReportState, 'date' | 'view' | 'weak'>): Record<ReportKey, string> {
+  const links = {} as Record<ReportKey, string>;
+  for (const r of REPORTS) links[r.key] = reportHref(r.period, { date: s.date, view: s.view, weak: s.weak, tag: r.tag });
+  return links;
+}
+
 export interface StoryFrom {
   period: Period;
   tag?: string;

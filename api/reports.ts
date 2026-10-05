@@ -57,7 +57,7 @@ interface SectionHead {
 //   Weekly lists only stories active on 2+ days; the others are counted per section.
 export async function buildReport(source: Source, w: Window, tagId: string | null, withWeak: boolean): Promise<Report> {
   // The weak list can be long (weekly: thousands); a database source may want a count-only path.
-  const [all, weakAll, outsideAll] = await Promise.all([source.stories(w), source.weak(w), source.outside(w)]);
+  const [all, weakAll, outsideAll, latest] = await Promise.all([source.stories(w), source.weak(w), source.outside(w), source.latestDate()]);
 
   const matches = (tags: { id: string }[]) => tagId === null || tags.some((t) => t.id === tagId);
   const score = (tags: TagScore[]) =>
@@ -128,6 +128,7 @@ export async function buildReport(source: Source, w: Window, tagId: string | nul
   return {
     period: w.period,
     date: w.date,
+    latest,
     window: { start: w.start.toISOString(), end: w.end.toISOString() },
     days: w.days,
     tag: tagId === null ? null : tag(tagId),

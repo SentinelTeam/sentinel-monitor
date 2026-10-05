@@ -1,27 +1,28 @@
 import Link from 'next/link';
-import type { Period } from '../../api/contract';
-import type { Theme } from '../lib/theme';
-import { ThemeToggle } from './ThemeToggle';
+import { REPORTS, type ReportKey } from '../lib/urls';
+import { ReportsMenu } from './ReportsMenu';
 
-export function Header({ active, links, stamp, theme, children }: {
-  active?: Period; // none on the story page
-  links: Record<Period, string>;
-  stamp?: string; // "Mon 5 Oct 2026 · 06:00 UTC": the end of the period on screen
-  theme: Theme;
-  children?: React.ReactNode; // the filter bar, on Daily and Weekly
+// Where the reader is: a report (Reports menu), Explore, or neither (a story page).
+export type Place = { section: 'reports'; report: ReportKey } | { section: 'explore' } | null;
+
+export function Header({ place, reportLinks, children }: {
+  place: Place;
+  reportLinks: Record<ReportKey, string>;
+  children?: React.ReactNode; // the filter bar, on the reports
 }) {
   return (
     <header className="top">
       <div className="top-bar">
         <Link href="/daily" className="wordmark">SENTINEL</Link>
-        <nav className="nav" aria-label="Reports">
-          <Link href={links.daily} aria-current={active === 'daily' ? 'page' : undefined}>Daily</Link>
-          <Link href={links.weekly} aria-current={active === 'weekly' ? 'page' : undefined}>Weekly</Link>
+        <nav className="nav" aria-label="Main">
+          <ReportsMenu
+            items={REPORTS.map((r) => ({ key: r.key, label: r.label, href: reportLinks[r.key] }))}
+            current={place?.section === 'reports' ? place.report : null}
+          />
+          <Link href="/explore" className={`nav-item${place?.section === 'explore' ? ' active' : ''}`} aria-current={place?.section === 'explore' ? 'page' : undefined}>
+            Explore
+          </Link>
         </nav>
-        <div className="top-right">
-          {stamp && <span className="mono">{stamp}</span>}
-          <ThemeToggle initial={theme} />
-        </div>
       </div>
       {children}
     </header>
