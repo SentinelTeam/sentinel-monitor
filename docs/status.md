@@ -32,7 +32,7 @@ To run things locally again in the meantime: `pnpm collect:reddit -- --workers 1
 | Analyze | Rules → triage (Luna) → attach per desk (Sol) → story update (Sol), daily budget, catch-up mode ([analysis-pipeline.md](analysis-pipeline.md)) | Extraction (entities, events, claims); `triage.v2`; claim-status and event-confidence views; a quality check against labeled samples |
 | Report | Reading API (`api/`, Express, mock data) and reading pages (`frontend/`, Next.js workspace package): Daily, Weekly, story page | API on real data (replace `api/mock/source.ts`; until then the server shows mock data); per-analyst access |
 | Infra | Compose for one droplet, deploy script, guide ([deploy.md](deploy.md)) | Not yet run on a server; alerts; per-component database users; smaller image |
-| Tests | Vitest: 9 files, 42 tests (unit + integration on a local Postgres) | Reddit writes and job claiming, Twitter scheduler, news collector end to end, digest writer; **CI** (GitHub Actions) |
+| Tests | Vitest: 9 files, 42 tests (unit + integration on a local Postgres) | **Failures while processing items, above all the LLM provider failing** (item 8); Reddit writes and job claiming, Twitter scheduler, news collector end to end; **CI** (GitHub Actions) |
 
 ## Open items, by priority
 
@@ -50,6 +50,10 @@ To run things locally again in the meantime: `pnpm collect:reddit -- --workers 1
 6. **Analysis cost.** Real runs on 2026-10-04 spent ~$11.30 in a few hours of catch-up. Attach cost grows with the number of open stories (up to 300 cards per call). Levers: attach on Luna, fewer cards, update only stories with new evidence, a stricter relevance cut. Measure the steady-state volume after deployment, then set `ANALYSIS_DAILY_CAP_USD` (default 20).
 7. **`triage.v2`:** Reddit discussion threads become stories ("Reddit users debate…"), and scopes are too generous. Discussion should count only when it carries new information.
 8. **Tests and CI:** the gaps listed under Tests above; then GitHub Actions running `typecheck`, `test` and `test:integration` (Postgres as a service container).
+   - **First: what happens when processing an item fails, above all when the LLM provider fails** (OpenRouter, or whichever provider is behind it). It's the most common failure: timeouts, 429s, 5xx, an answer that doesn't match the schema. Nothing tests it today; `test/fake-llm.ts` always answers.
+   - Today's behaviour, from the code: `analyze/lib/openrouter.ts` tries 3 times (2 s, 4 s apart) and gives up at once on other 4xx. After that, the stage catches the error, logs it and goes on: a triage batch counts as `unlabeled`, an attach batch as `unassigned`, a story update as `update_failed` (the story keeps its old summary). **The run still finishes `done` and the window moves on, so those items are never processed again.** The only trace is the count in `runs.counts`.
+   - Tests to write (integration, with the fake LLM made to fail on demand): a provider that fails once and then answers (the retry works); one that always fails (what happens to the items and to the run: decide whether they should be retried in a later run instead of dropped); a non-retryable 4xx; an answer that doesn't match the schema; a budget or cost cap hit mid-run.
+   - Then the other failure paths: the database dropping mid-run, a collector's API failing (Reddit, RapidAPI, a feed), a story update that fails halfway.
 9. **Docs drift:** the root `README.md` and `collect/*/README.md` still describe the earlier plan (sync jobs, moving the old Go code in, an `items` table). The current design is in `docs/`.
 
 ## Costs so far
