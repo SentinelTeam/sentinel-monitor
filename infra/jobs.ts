@@ -1,7 +1,6 @@
 // The scheduled jobs, in one long-running process (the `jobs` container):
 //   news     pnpm collect:news   every 30 minutes
 //   analyze  pnpm analyze        every 15 minutes; right away again while items are waiting (exit code 3)
-//   digest   pnpm digest         every day at 06:00 UTC
 // Each job runs one at a time (never overlapping itself) and its output goes to this process's stdout.
 import { spawn, type ChildProcess } from 'node:child_process';
 
@@ -42,18 +41,6 @@ async function every(name: string, args: string[], intervalMs: number, againOnEx
   }
 }
 
-async function dailyAt(name: string, args: string[], hourUtc: number) {
-  while (!stopping) {
-    const now = new Date();
-    const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hourUtc));
-    if (next <= now) next.setUTCDate(next.getUTCDate() + 1);
-    console.log(`${stamp()} [${name}] next run at ${next.toISOString()}`);
-    // Sleep in short steps so a stop request isn't stuck behind a long sleep.
-    while (!stopping && Date.now() < next.getTime()) await sleep(Math.min(MINUTE, next.getTime() - Date.now()));
-    if (!stopping) await run(name, args);
-  }
-}
-
 const stop = () => {
   if (stopping) return;
   stopping = true;
@@ -66,6 +53,5 @@ process.on('SIGINT', stop);
 await Promise.all([
   every('news', ['collect:news'], 30 * MINUTE),
   every('analyze', ['analyze', '--', '--max-items', '2000', '--max-cost', '3'], 15 * MINUTE, true),
-  dailyAt('digest', ['digest'], 6),
 ]);
 console.log(`${stamp()} stopped`);

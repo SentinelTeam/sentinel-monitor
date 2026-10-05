@@ -11,7 +11,7 @@
 | Laptop | Reddit collector, news collector, digest page (`next dev`) | **stopped** 2026-10-04 23:07 UTC (tmux session `sentinel` closed). They ran there from 2026-10-04 ~20:00 UTC |
 | Laptop | Analysis scheduler | **stopped** since the failed runs 16–18. The cause (deadlock, repeated work) is fixed in `95c2c11` |
 | Laptop | Twitter collector | never run continuously. Tested only (~1,780 tweets). Has its own RapidAPI key since 2026-10-04 (see below); starts with the server |
-| Laptop | Digest | one digest exists, for 2026-10-04 (`pnpm digest`, run by hand) |
+| Laptop | Reading pages + reading API | dev only, on mock data: `pnpm api:dev` and `pnpm frontend:dev` (the old digest page and `pnpm digest` were removed on 2026-10-05; the one stored digest stays in the `digests` table) |
 | Laptop, Docker | Test database (`infra/test-db.yml`) | only for integration tests: `pnpm test:db` to start, `docker compose -f infra/test-db.yml down` to stop |
 | DigitalOcean, cluster `db-pgsql-nyc3-66031` | Database `sentinel_monitor`: our schema and all collected data | live |
 | — | Server (droplet) | not created yet: see [deploy.md](deploy.md) |
@@ -30,7 +30,7 @@ To run things locally again in the meantime: `pnpm collect:reddit -- --workers 1
 | Collect: 4chan | — | deferred |
 | Store | 23 tables, `analyzable_items` and `desk_stories` views ([store-sketch.html](store-sketch.html)) | **Migration baseline** (below); outlets table; story merging and closing; analyst refs |
 | Analyze | Rules → triage (Luna) → attach per desk (Sol) → story update (Sol), daily budget, catch-up mode ([analysis-pipeline.md](analysis-pipeline.md)) | Extraction (entities, events, claims); `triage.v2`; claim-status and event-confidence views; a quality check against labeled samples |
-| Report | Daily digest writer + page (Next.js) | Scheduled digest (the server's `jobs` does it at 06:00 UTC); more page features; per-analyst access |
+| Report | Reading API (`api/`, Express, mock data) and reading pages (`frontend/`, Next.js workspace package): Daily, Weekly, story page | API on real data (replace `api/mock/source.ts`); an `api` service in docker-compose (the frontend needs it); per-analyst access |
 | Infra | Compose for one droplet, deploy script, guide ([deploy.md](deploy.md)) | Not yet run on a server; alerts; per-component database users; smaller image |
 | Tests | Vitest: 9 files, 42 tests (unit + integration on a local Postgres) | Reddit writes and job claiming, Twitter scheduler, news collector end to end, digest writer; **CI** (GitHub Actions) |
 

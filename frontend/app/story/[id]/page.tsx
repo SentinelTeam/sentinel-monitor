@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { readStoryFrom } from '../../../../lib/urls';
-import { StoryPage } from '../../../../reader/StoryPage';
+import { readStoryFrom } from '../../../lib/urls';
+import { StoryPage } from '../../../reader/StoryPage';
 
 export const metadata: Metadata = { title: 'Story' };
 

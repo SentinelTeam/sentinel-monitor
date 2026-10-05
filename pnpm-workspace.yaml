@@ -1,0 +1,4 @@
+# The repo root is one package (collectors, analysis, store, reading API); frontend/ is a second one, the Next.js app.
+# `pnpm install` at the root installs both. https://pnpm.io/workspaces
+packages:
+  - frontend

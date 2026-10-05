@@ -1,4 +1,4 @@
-/* Reading pages. Tokens, type scale and layout from docs/design/design_handoff_sentinel_reading/README.md.
+/* The reading pages. Tokens, type scale and layout from docs/design/design_handoff_sentinel_reading/README.md.
    Light is the default; the theme toggle sets data-theme="dark" on <html> (kept in a cookie). */
 :root {
   --bg: oklch(0.985 0.003 90);

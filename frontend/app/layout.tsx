@@ -1,6 +1,8 @@
+// The reading pages: Daily, Weekly and the story page. Design: docs/design/design_handoff_sentinel_reading/README.md
 import type { Metadata } from 'next';
 import { IBM_Plex_Mono, IBM_Plex_Sans, Source_Serif_4 } from 'next/font/google';
 import { currentTheme } from '../lib/theme';
+import './globals.css';
 
 const sans = IBM_Plex_Sans({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-sans' });
 const mono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['400', '500'], variable: '--font-mono' });
@@ -8,7 +10,6 @@ const serif = Source_Serif_4({ subsets: ['latin'], weight: ['400', '500', '600']
 
 export const metadata: Metadata = { title: { default: 'Sentinel', template: '%s · Sentinel' } };
 
-// Each route group brings its own stylesheet: (reader) for Daily, Weekly and story pages, (digest) for the old page.
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const theme = await currentTheme();
   return (

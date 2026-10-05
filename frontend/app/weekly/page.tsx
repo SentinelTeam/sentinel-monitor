@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
-import { readReportState } from '../../../lib/urls';
-import { ReportPage } from '../../../reader/ReportPage';
+import { readReportState } from '../../lib/urls';
+import { ReportPage } from '../../reader/ReportPage';
 
 export const metadata: Metadata = { title: 'Weekly' };
 
