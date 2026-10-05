@@ -32,15 +32,18 @@ services:
     stop_grace_period: 5m
     depends_on: [reddit] # only so the shared image is built first
 
-  # The digest page, only reachable through caddy.
+  # The digest page. Published on this machine only (127.0.0.1): a proxy in front adds HTTPS and the login,
+  # either the host's nginx (shared server, docs/deploy.md) or the caddy service below.
   report:
     <<: *app
     command: ['pnpm', '-s', 'frontend:start']
-    expose: ['3005']
+    ports: ['127.0.0.1:3005:3005']
     depends_on: [reddit]
 
-  # HTTPS (automatic certificates) and the shared login in front of the page.
+  # HTTPS (automatic certificates) and the shared login in front of the page. Only with `--profile https`,
+  # on a server where nothing else uses ports 80 and 443.
   caddy:
+    profiles: [https]
     image: caddy:2
     restart: unless-stopped
     env_file: ../.env
