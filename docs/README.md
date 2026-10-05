@@ -1,0 +1,23 @@
+# docs
+
+## Diagrams
+
+Hand-drawn diagrams of the design. **Open them in a browser:** GitHub shows `.html` files as source code, so download the file (on GitHub: **Raw**, then save) or open it from a local checkout. They need an internet connection for the drawing library and fonts.
+
+| Diagram | What it shows |
+|---|---|
+| [analysis-pipeline.html](analysis-pipeline.html) | How collected items become stories: rules, LLM triage on every item, LLM grouping into stories per desk, summaries; estimated daily volumes |
+| [store-sketch.html](store-sketch.html) | How the data is organized: one table per source, the cross-source view, the story layer (stories, scopes, entities, events, claims); an example of one story on two desks |
+| [store-example.html](store-example.html) | A worked example, row by row: two stories followed through every table, from raw posts to the daily digest |
+| [reddit-collector.html](reddit-collector.html) | Reddit collection: the subreddit queue, interchangeable workers, the shared pool of API keys, adaptive polling, failure handling |
+| [twitter-collector.html](twitter-collector.html) | Twitter collection: the account queue, request volume compared with the old worker, how tweets are stored |
+
+## Documents
+
+| Document | What it is |
+|---|---|
+| [status.md](status.md) | **Start here:** what runs where, the state of each part, open items by priority |
+| [deploy.md](deploy.md) | How to set up and run the server |
+| [analysis-pipeline.md](analysis-pipeline.md) | Analysis design: decisions, stages, cost estimates, open questions |
+| [reddit-collector.md](reddit-collector.md) | Reddit collector design and decisions |
+| [../collect/twitter/README.md](../collect/twitter/README.md) | Twitter collector: how it works and how to run it |

@@ -1,6 +1,6 @@
 # Reddit collector: plan
 
-**Status:** decided 2026-10-03; collector running since 2026-10-04 (phase 1). Diagram: https://claude.ai/artifact/NtWeFYuyBwzDJ2mZ7Z2EKL
+**Status:** decided 2026-10-03; phase 1 built and tested 2026-10-04 (ran on a laptop; runs on the server once deployed). Diagram: [reddit-collector.html](reddit-collector.html) (open in a browser)
 
 ## Goal
 
