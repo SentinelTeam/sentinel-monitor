@@ -6,3 +6,4 @@ node_modules/
 logs/
 .next/
 *.tsbuildinfo
+next-env.d.ts
