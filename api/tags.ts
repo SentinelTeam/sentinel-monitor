@@ -1,5 +1,5 @@
 // Readable names for tags (scopes): "country:IRN" → "Iran", "ai" → "AI", "biosecurity" → "Biosecurity".
-// Same rule as deskLabel() in report/digest/schema.ts; that copy goes away with the old digest page.
+// Same rule as deskLabel() in frontend/digest/schema.ts; that copy goes away with the old digest page.
 import countries from 'i18n-iso-countries';
 import type { Tag } from './contract';
 

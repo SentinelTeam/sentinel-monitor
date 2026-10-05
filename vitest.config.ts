@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config';
 // Integration tests run against the throwaway Postgres in infra/test-db.yml (pnpm test:db).
 export const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL ?? 'postgres://postgres:test@127.0.0.1:5433/sentinel_test';
 
-const dirs = '{api,collect,analyze,report,store,infra,test}';
+const dirs = '{api,collect,analyze,frontend,store,infra,test}';
 
 export default defineConfig({
   test: {
@@ -13,7 +13,7 @@ export default defineConfig({
         test: {
           name: 'unit',
           include: [`${dirs}/**/*.test.ts`],
-          exclude: ['**/*.int.test.ts', '**/node_modules/**', 'report/.next/**'],
+          exclude: ['**/*.int.test.ts', '**/node_modules/**', 'frontend/.next/**'],
           // Modules that import the database client need a URL; nothing in a unit test may use it.
           env: { DATABASE_URL: 'postgres://unit-tests-must-not-connect@127.0.0.1:1/none' },
         },

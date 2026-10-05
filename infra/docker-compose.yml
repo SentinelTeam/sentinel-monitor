@@ -35,7 +35,7 @@ services:
   # The digest page, only reachable through caddy.
   report:
     <<: *app
-    command: ['pnpm', '-s', 'report:start']
+    command: ['pnpm', '-s', 'frontend:start']
     expose: ['3005']
     depends_on: [reddit]
 

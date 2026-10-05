@@ -16,7 +16,7 @@
 | DigitalOcean, cluster `db-pgsql-nyc3-66031` | Database `sentinel_monitor`: our schema and all collected data | live |
 | — | Server (droplet) | not created yet: see [deploy.md](deploy.md) |
 
-To run things locally again in the meantime: `pnpm collect:reddit -- --workers 12`, `pnpm collect:news`, `pnpm report:dev`. Don't run them on the laptop and the server at the same time.
+To run things locally again in the meantime: `pnpm collect:reddit -- --workers 12`, `pnpm collect:news`, `pnpm frontend:dev`. Don't run them on the laptop and the server at the same time.
 
 **The same cluster also holds `defaultdb`, the live data of usul, the old Twitter worker and dredge4us.** Never point `DATABASE_URL` or `drizzle-kit push` at it: push would offer to drop their tables. The cluster allows about 22 connections in total, shared with those tools. Hence `DB_POOL_MAX=5` locally and the connection pooler on the server.
 

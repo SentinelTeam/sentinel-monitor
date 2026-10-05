@@ -35,7 +35,7 @@ Each collector is a folder with `main.ts`, `fetch.ts`, `transform.ts`, and `conf
 ## What leaves eye-of-sauron but isn't collection
 
 - **Importance prompts.** `CheckExistentialImportance` and `CheckExistentialImportanceChina` in `server/lib/llm/llm.go` move to `analyze/prompts/` and seed the global-risk relevance filter. They hold a curated definition of what matters, so keep them.
-- **Analyst review TUI** (`client/articles`). Forecasters use it to cluster items, mark them relevant, and append picks to the weekly minutes for the Global Risks Weekly Roundup. If it's still in use, it moves to `report/` or `tools/`, not here.
+- **Analyst review TUI** (`client/articles`). Forecasters use it to cluster items, mark them relevant, and append picks to the weekly minutes for the Global Risks Weekly Roundup. If it's still in use, it moves to `frontend/` or `tools/`, not here.
 
 ## Retiring eye-of-sauron's collectors
 

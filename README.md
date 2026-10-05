@@ -99,7 +99,7 @@ analyze/
   prompts/           # versioned prompt files
   pipelines/         # cross-source digest, country, AI, …
   legacy/reddit/     # Go two-stage analyzer and report daemons, until they are ported
-report/
+frontend/
   digest/            # Next.js: the unified digest
 infra/               # docker compose, DigitalOcean deploy, env templates
 docs/                # source map, ADRs, runbook
@@ -112,7 +112,7 @@ docs/                # source map, ADRs, runbook
 | `usul` | `fetch/` news collectors; `filter/lib` as the starting point for pipeline stages; `psql/` as reference | `collect/traditional-news`, `analyze/lib` |
 | `reddit` | Collection packages and daemons; analyzer, pipeline, and report daemons | `collect/reddit`, `analyze/legacy/reddit` |
 | `twitter-tools-public` | The worker | `collect/twitter` |
-| `eye-of-sauron` | CNN and xAI collectors (ported to TS); importance prompts; analyst review TUI (if still used) | `collect/traditional-news`, `analyze/prompts`, `report/` or `tools/` |
+| `eye-of-sauron` | CNN and xAI collectors (ported to TS); importance prompts; analyst review TUI (if still used) | `collect/traditional-news`, `analyze/prompts`, `frontend/` or `tools/` |
 | `dredge4us` (4chan) | Later, after the migration | `collect/4chan` |
 
 Old repos are frozen (read-only) once their code has moved. Each moved folder gets an `ORIGIN.md` that records the source repo and commit.
