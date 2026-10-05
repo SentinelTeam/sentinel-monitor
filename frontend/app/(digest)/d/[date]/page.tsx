@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import type { DigestDesk, DigestStory } from '../../../digest/schema';
-import { digestFor } from '../../../lib/digests';
+import type { DigestDesk, DigestStory } from '../../../../digest/schema';
+import { digestFor } from '../../../../lib/digests';
 
 export const dynamic = 'force-dynamic';
 

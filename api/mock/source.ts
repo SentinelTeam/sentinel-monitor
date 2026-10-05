@@ -198,6 +198,18 @@ export const mockSource: Source = {
 
   async story(id) {
     if (id === STORY_60.id) return { story: STORY_60, items: STORY_60_ITEMS };
+    const weak = WEAK.find((x) => x.id === id);
+    if (weak) {
+      const sourceType = weak.source.startsWith('@') || weak.source.startsWith('r/') ? 'social' : 'news';
+      return {
+        story: { id, title: weak.title, summary: null, status: 'open', firstSeen: iso(weak.time), lastSeen: iso(weak.time), tags: scored(weak.tags) },
+        items: [{
+          id: `${sourceType === 'news' ? 'news_article' : 'reddit_post'}:mock-${id}`, kind: sourceType === 'news' ? 'news_article' : 'reddit_post',
+          role: 'evidence', source: weak.source, sourceType, text: `Mock item: ${weak.title}`, url: null, publishedAt: iso(weak.time),
+          note: 'Mock note: the only item so far, so this story is weak.', thread: null,
+        }],
+      };
+    }
     const s = STORIES.find((x) => x.id === id);
     if (!s) return null;
     const row = mockRow(s);
