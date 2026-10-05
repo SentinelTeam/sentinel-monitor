@@ -30,7 +30,7 @@ To run things locally again in the meantime: `pnpm collect:reddit -- --workers 1
 | Collect: 4chan | — | deferred |
 | Store | 23 tables, `analyzable_items` and `desk_stories` views ([store-sketch.html](store-sketch.html)) | **Migration baseline** (below); outlets table; story merging and closing; analyst refs |
 | Analyze | Rules → triage (Luna) → attach per desk (Sol) → story update (Sol), daily budget, catch-up mode ([analysis-pipeline.md](analysis-pipeline.md)) | Extraction (entities, events, claims); `triage.v2`; claim-status and event-confidence views; a quality check against labeled samples |
-| Report | Reading API (`api/`, Express, mock data) and reading pages (`frontend/`, Next.js workspace package): Daily, Weekly, story page | API on real data (replace `api/mock/source.ts`); an `api` service in docker-compose (the frontend needs it); per-analyst access |
+| Report | Reading API (`api/`, Express, mock data) and reading pages (`frontend/`, Next.js workspace package): Daily, Weekly, story page | API on real data (replace `api/mock/source.ts`; until then the server shows mock data); per-analyst access |
 | Infra | Compose for one droplet, deploy script, guide ([deploy.md](deploy.md)) | Not yet run on a server; alerts; per-component database users; smaller image |
 | Tests | Vitest: 9 files, 42 tests (unit + integration on a local Postgres) | Reddit writes and job claiming, Twitter scheduler, news collector end to end, digest writer; **CI** (GitHub Actions) |
 

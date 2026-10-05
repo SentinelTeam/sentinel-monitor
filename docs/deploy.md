@@ -6,8 +6,9 @@ Everything runs with Docker Compose (`infra/docker-compose.yml`) on the DigitalO
 |---|---|---|
 | `reddit` | Reddit collector | always on |
 | `twitter` | Twitter collector, on its own RapidAPI key (100k requests / 31 days; paces itself to last until the reset) | always on |
-| `jobs` | News collector, analysis pipeline, daily digest (`infra/jobs.ts`) | news every 30 min · analysis every 15 min (back to back while catching up) · digest 06:00 UTC |
-| `report` | Digest page (`next start`), published on `127.0.0.1:3005` only | always on, reachable from outside only through the proxy |
+| `jobs` | News collector and analysis pipeline (`infra/jobs.ts`) | news every 30 min · analysis every 15 min (back to back while catching up) |
+| `api` | Reading API (`api/`): reports and story pages as JSON. **Mock data for now** (the week ending 2026-10-05, `api/mock/source.ts`) until it reads the database. Not published: only `report` reaches it, at `http://api:3006` | always on |
+| `report` | Reading pages (`frontend/`, `next start`): Daily, Weekly and story pages, with their data from `api`. Published on `127.0.0.1:3005` only | always on, reachable from outside only through the proxy |
 | `caddy` | HTTPS and login in front of `report`. **Not used on `reddit-monitoring`** (the host's nginx does it); only with `--profile https` on a server of our own | off by default |
 
 All of them share one image (`infra/Dockerfile`), built on the server. Secrets live only in `~/Projects/sentinel-monitor/.env` on the server.
@@ -20,7 +21,7 @@ All of them share one image (`infra/Dockerfile`), built on the server. Secrets l
 
 1. **Database → Trusted sources:** add the droplet `reddit-monitoring`.
 2. **Database → Connection pools → Create:** database `sentinel_monitor`, mode **Transaction**, size 10. Copy its **VPC (private network)** connection string. The server connects through it.
-3. **DNS:** an `A` record for the digest page's name, pointing at `134.199.211.6`.
+3. **DNS:** an `A` record for the reading pages' name, pointing at `134.199.211.6`.
 
 ### 2. Server
 
@@ -50,7 +51,7 @@ DB_POOLER=true
 |---|---|
 | deploy a new version | `infra/deploy.sh admin@134.199.211.6` |
 | see what's running | `ssh admin@134.199.211.6 'cd Projects/sentinel-monitor && docker compose -f infra/docker-compose.yml ps'` |
-| follow logs | `… docker compose -f infra/docker-compose.yml logs -f reddit` (or `twitter`, `jobs`, `report`) |
+| follow logs | `… docker compose -f infra/docker-compose.yml logs -f reddit` (or `twitter`, `jobs`, `api`, `report`) |
 | restart one service | `… docker compose -f infra/docker-compose.yml restart jobs` |
 | stop everything | `… docker compose -f infra/docker-compose.yml down` (ours only: the compose project is `sentinel`) |
 
