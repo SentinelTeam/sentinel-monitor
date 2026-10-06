@@ -101,7 +101,7 @@ analyze/
   legacy/reddit/     # Go two-stage analyzer and report daemons, until they are ported
 api/                 # reading API (Express): reports and story pages as JSON
 frontend/            # Next.js reading pages (own package in the pnpm workspace)
-infra/               # docker compose, DigitalOcean deploy, env templates
+deploy/              # docker compose, Dockerfile, deploy guide
 docs/                # source map, ADRs, runbook
 ```
 

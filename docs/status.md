@@ -1,6 +1,6 @@
 # Status
 
-**As of 2026-10-04, 23:08 UTC.** The next step is the deployment ([deploy.md](deploy.md)). Everything below the "What runs where" section is what's open.
+**As of 2026-10-04, 23:08 UTC.** The next step is the deployment ([deploy/README.md](../deploy/README.md)). Everything below the "What runs where" section is what's open.
 
 ## What runs where
 
@@ -12,9 +12,9 @@
 | Laptop | Analysis scheduler | **stopped** since the failed runs 16–18. The cause (deadlock, repeated work) is fixed in `95c2c11` |
 | Laptop | Twitter collector | never run continuously. Tested only (~1,780 tweets). Has its own RapidAPI key since 2026-10-04 (see below); starts with the server |
 | Laptop | Reading pages + reading API | dev only, on mock data: `pnpm api:dev` and `pnpm frontend:dev` (the old digest page and `pnpm digest` were removed on 2026-10-05; the one stored digest stays in the `digests` table) |
-| Laptop, Docker | Test database (`infra/test-db.yml`) | only for integration tests: `pnpm test:db` to start, `docker compose -f infra/test-db.yml down` to stop |
+| Laptop, Docker | Test database (`deploy/test-db.yml`) | only for integration tests: `pnpm test:db` to start, `docker compose -f deploy/test-db.yml down` to stop |
 | DigitalOcean, cluster `db-pgsql-nyc3-66031` | Database `sentinel_monitor`: our schema and all collected data | live |
-| — | Server (droplet) | not created yet: see [deploy.md](deploy.md) |
+| — | Server (droplet) | not created yet: see [deploy/README.md](../deploy/README.md) |
 
 To run things locally again in the meantime: `pnpm collect:reddit -- --workers 12`, `pnpm collect:news`, `pnpm frontend:dev`. Don't run them on the laptop and the server at the same time.
 
@@ -31,12 +31,12 @@ To run things locally again in the meantime: `pnpm collect:reddit -- --workers 1
 | Store | 23 tables, `analyzable_items` and `desk_stories` views ([store-sketch.html](store-sketch.html)) | **Migration baseline** (below); outlets table; story merging and closing; analyst refs |
 | Analyze | Rules → triage (Luna) → attach per desk (Sol) → story update (Sol), daily budget, catch-up mode ([analysis-pipeline.md](analysis-pipeline.md)) | Extraction (entities, events, claims); `triage.v2`; claim-status and event-confidence views; a quality check against labeled samples |
 | Report | Reading API (`api/`, Express, mock data) and reading pages (`frontend/`, Next.js workspace package): Daily, Weekly, story page | API on real data (replace `api/mock/source.ts`; until then the server shows mock data); per-analyst access |
-| Infra | Compose for one droplet, deploy script, guide ([deploy.md](deploy.md)) | Not yet run on a server; alerts; per-component database users; smaller image |
+| Infra | Compose for one droplet, guide ([deploy/README.md](../deploy/README.md)) | Not yet run on a server; alerts; per-component database users; smaller image |
 | Tests | Vitest: 12 files, 63 tests (unit + integration on a local Postgres). CI: GitHub Actions runs `typecheck`, `test` and `test:integration` on every push to main and every PR (`.github/workflows/ci.yml`) | **Failures while processing items, above all the LLM provider failing** (item 8); Reddit writes and job claiming, Twitter scheduler, news collector end to end |
 
 ## Open items, by priority
 
-1. **Deploy** ([deploy.md](deploy.md)). Waiting on: droplet in NYC3 in the database's VPC, trusted source, connection pool (transaction mode), DNS record, the login password hash.
+1. **Deploy** ([deploy/README.md](../deploy/README.md)). Waiting on: droplet in NYC3 in the database's VPC, trusted source, connection pool (transaction mode), DNS record, the login password hash.
    - **Before starting `analyze` on the server**, make analysis start at deployment time instead of the old backlog. Otherwise it continues from the last finished run's watermark (20:06 UTC on 2026-10-04):
      ```sql
      INSERT INTO runs (pipeline, window_start, window_end, status, finished_at)
@@ -44,7 +44,7 @@ To run things locally again in the meantime: `pnpm collect:reddit -- --workers 1
      ```
      The backlog collected before then stays stored but unanalyzed.
 2. **Rotate four database passwords:** the three pasted in chat on 2026-10-03/04 (`doadmin` on clusters `…66031` and `…46613`, `rsa_app` on `…94422`), and the `doadmin` password committed in the old reddit repo's `migrations/migrate.sh` (cluster `…94422`).
-3. **Bigger RapidAPI plan for our Twitter collector.** Since 2026-10-04 it has its own key (twitter-api45, separate subscription from the old worker's 1.5M one), on a plan of **100,000 requests / 31 days**: about 3,200/day, so each of the 2,803 accounts gets roughly one poll a day instead of the ~6,000 requests/day the design assumes. Waiting on the manager's OK for a plan of about 180k/month or more; then swap `RAPIDAPI_KEY` in the server's `.env` (if the key changes) and `docker compose -f infra/docker-compose.yml restart twitter`. The old Go worker on Nuño's host keeps the old key (`/home/sealtiel/twitter-tools/backend/.env`).
+3. **Bigger RapidAPI plan for our Twitter collector.** Since 2026-10-04 it has its own key (twitter-api45, separate subscription from the old worker's 1.5M one), on a plan of **100,000 requests / 31 days**: about 3,200/day, so each of the 2,803 accounts gets roughly one poll a day instead of the ~6,000 requests/day the design assumes. Waiting on the manager's OK for a plan of about 180k/month or more; then swap `RAPIDAPI_KEY` in the server's `.env` (if the key changes) and `docker compose -f deploy/docker-compose.yml restart twitter`. The old Go worker on Nuño's host keeps the old key (`/home/sealtiel/twitter-tools/backend/.env`).
 4. **Clean up duplicate stories** from the failed runs 17 and 18 (about 140, created before the fix). It's a delete on the real database, so it needs an explicit OK.
 5. **Migration baseline.** Since `db:push` started asking interactive questions, schema changes were applied as hand-picked SQL from drizzle-kit's output, and nothing records how the database got here. Plan: generate `store/migrations/0000_baseline.sql` (plus `CREATE EXTENSION vector`), apply it to a scratch database and compare with `sentinel_monitor`, then record it as applied in `drizzle.__drizzle_migrations`. From then on: `pnpm db:generate` → review → commit → `pnpm db:migrate`. (`drizzle-kit pull --init` does this in newer versions; ours, 0.31.11, doesn't have it.)
 6. **Analysis cost.** Real runs on 2026-10-04 spent ~$11.30 in a few hours of catch-up. Attach cost grows with the number of open stories (up to 300 cards per call). Levers: attach on Luna, fewer cards, update only stories with new evidence, a stricter relevance cut. Measure the steady-state volume after deployment, then set `ANALYSIS_DAILY_CAP_USD` (default 20).

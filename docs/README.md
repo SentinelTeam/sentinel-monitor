@@ -17,7 +17,7 @@ Hand-drawn diagrams of the design, each as an **image** (shows on GitHub and in 
 | Document | What it is |
 |---|---|
 | [status.md](status.md) | **Start here:** what runs where, the state of each part, open items by priority |
-| [deploy.md](deploy.md) | How to set up and run the server |
+| [deploy/README.md](../deploy/README.md) | How to set up and run the server |
 | [analysis-pipeline.md](analysis-pipeline.md) | Analysis design: decisions, stages, cost estimates, open questions |
 | [reddit-collector.md](reddit-collector.md) | Reddit collector design and decisions |
 | [../collect/twitter/README.md](../collect/twitter/README.md) | Twitter collector: how it works and how to run it |

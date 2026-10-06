@@ -1,5 +1,5 @@
 # Throwaway Postgres for integration tests: in memory, local only, never the shared cluster.
-# Start: pnpm test:db   ·   Stop: docker compose -f infra/test-db.yml down
+# Start: pnpm test:db   ·   Stop: docker compose -f deploy/test-db.yml down
 name: sentinel-test
 services:
   postgres:

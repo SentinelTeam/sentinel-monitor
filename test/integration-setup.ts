@@ -6,7 +6,7 @@ import { TEST_DATABASE_URL } from '../vitest.config';
 
 export default async function setup() {
   if (!/@(localhost|127\.0\.0\.1)(:\d+)?\//.test(TEST_DATABASE_URL)) {
-    throw new Error('TEST_DATABASE_URL must point at this machine (see infra/test-db.yml)');
+    throw new Error('TEST_DATABASE_URL must point at this machine (see deploy/test-db.yml)');
   }
   const sql = postgres(TEST_DATABASE_URL, { max: 1, onnotice: () => {} });
   try {

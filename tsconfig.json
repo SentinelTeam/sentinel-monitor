@@ -11,5 +11,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["api/**/*.ts", "store/**/*.ts", "collect/**/*.ts", "analyze/**/*.ts", "infra/**/*.ts", "test/**/*.ts", "drizzle.config.ts", "vitest.config.ts"]
+  "include": ["api/**/*.ts", "store/**/*.ts", "collect/**/*.ts", "analyze/**/*.ts", "test/**/*.ts", "drizzle.config.ts", "vitest.config.ts"]
 }
