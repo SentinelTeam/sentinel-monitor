@@ -1,6 +1,6 @@
-// Every RSS/Atom feed the traditional-news collector reads.
+// Every RSS/Atom feed the rss collector reads.
 // Merged from usul (fetch/src/*/config.ts) and eye-of-sauron (server/sources/*).
-// Non-feed sources (GDELT, Hacker News, arXiv, Wikipedia current events, GMW) have their own fetchers.
+// Non-feed sources (GDELT, Hacker News, arXiv, Wikipedia current events, GMW) get their own collector folders next to rss/.
 // Removed after probing on 2026-10-03: CNN (all six feeds dead, newest item 2+ years old)
 // and The Batch (feed URL returns 404).
 

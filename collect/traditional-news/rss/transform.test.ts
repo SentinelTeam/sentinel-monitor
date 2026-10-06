@@ -1,8 +1,8 @@
 import type Parser from 'rss-parser';
 import { describe, expect, it } from 'vitest';
-import { sha256 } from '../lib/util';
-import type { Feed } from './feeds';
-import { toArticle } from './rss';
+import { sha256 } from '../../lib/util';
+import type { Feed } from './config';
+import { toArticle } from './transform';
 
 const fetchedAt = new Date('2026-10-04T12:00:00Z');
 const feed: Feed = { name: 'RT', url: 'https://www.rt.com/rss/', origin: 'rss:rt', tags: ['news', 'russia'], lang: 'ru' };

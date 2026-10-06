@@ -1,19 +1,8 @@
-// Fetch one feed and turn its items into news_articles rows.
-import Parser from 'rss-parser';
-import type { newsArticles } from '../../store/schema';
-import { canonicalUrl, plainText, sha256 } from '../lib/util';
-import type { Feed } from './feeds';
-
-export type NewsArticle = typeof newsArticles.$inferInsert;
-
-const parser = new Parser({ timeout: 20_000 });
-
-export async function fetchFeed(feed: Feed): Promise<Parser.Item[]> {
-  const res = await fetch(feed.url, { headers: feed.headers, signal: AbortSignal.timeout(20_000) });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const parsed = await parser.parseString(await res.text());
-  return parsed.items ?? [];
-}
+// Turn parsed feed items into news_articles rows.
+import type Parser from 'rss-parser';
+import { canonicalUrl, plainText, sha256 } from '../../lib/util';
+import type { NewsArticle } from '../shared/types';
+import type { Feed } from './config';
 
 // Feeds don't always send plain strings: some send XML objects, e.g. an Atom author
 // { name: ['Aaron Luber'], ... } or an empty guid { $: { isPermaLink: 'false' } }.

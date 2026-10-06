@@ -7,7 +7,16 @@ It merges two older implementations that collected mostly the same feeds:
 - **usul `fetch/`** (Bun + TypeScript). **This is the base.** It saves everything it fetches, already runs in compose, and is actively developed.
 - **eye-of-sauron `server/sources/`** (Go + one Python collector). Being retired. Each feed it covers is either already in usul or gets ported to TS.
 
-Each collector is a folder with `main.ts`, `fetch.ts`, `transform.ts`, and `config.ts`. They share code in `shared/` (db, types, dedup).
+Each collector is a folder with `main.ts`, `fetch.ts`, `transform.ts`, and `config.ts`. They share code in `shared/` (`types.ts` for the row type, `save.ts` for the insert with dedup).
+
+```
+traditional-news/
+  shared/   types.ts, save.ts
+  rss/      config.ts (the feed list), fetch.ts, transform.ts, main.ts, probe.ts   <- built
+  gdelt/ hn/ arxiv/ wikinews/ labs/ gmw/ ...                                      <- not built yet
+```
+
+**Built so far:** only `rss/`, which runs every generic RSS/Atom feed in `config.ts` (Google Alerts, government, labs and the 23 outlet feeds are all entries there for now). The other rows below get their own folder when they are built. Run it with `pnpm collect:news`.
 
 ## Feeds
 
