@@ -1,6 +1,6 @@
 # collect/twitter
 
-Collects the timelines of the Twitter/X accounts in `twitter_accounts` and stores every new tweet in `tweets`. It replaces the Go worker in `../nuno-sampere-twitter-public-tools/twitter-tools-public`, which polls every account every 30 minutes. Plan and diagrams: [docs/twitter-collector.html](../../docs/twitter-collector.html).
+Collects the timelines of the Twitter/X accounts in `twitter_accounts` and stores every new tweet in `tweets`. It replaces the Go worker in `../nuno-sampere-twitter-public-tools/twitter-tools-public`, which polls every account every 30 minutes. Plan and diagrams: [docs/designs/twitter-collector.html](../../docs/designs/twitter-collector.html).
 
 ## Run it
 

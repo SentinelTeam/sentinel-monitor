@@ -24,7 +24,7 @@ interface MockStory {
   last: string;
 }
 
-// Adapted from the handoff (docs/design/design_handoff_sentinel_reading/SentinelScreen.dc.html).
+// Adapted from the design handoff (since deleted from the repo).
 const STORIES: MockStory[] = [
   { id: 101, title: 'US to send third aircraft carrier toward Iran', tags: [['country:IRN', 10], ['military', 10], ['country:USA', 10]], sources: 'nnnnss', perDay: [0, 0, 0, 0, 0, 4, 5], first: '2026-10-04T08:12:00Z', last: '2026-10-05T04:51:00Z',
     summary: 'A US official told Al Jazeera that the United States plans to send a third aircraft carrier toward Iran.' },

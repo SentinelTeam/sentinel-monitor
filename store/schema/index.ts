@@ -1,6 +1,6 @@
 // Single source of truth for the database schema, split by domain.
 // Edit these files, then run `pnpm db:push` (dev) or `pnpm db:generate` (once production data exists).
-// Design: docs/store-sketch.html · worked example: docs/store-example.html
+// Design: docs/designs/store-sketch.html · worked example: docs/designs/store-example.html
 // Files import one way only: _shared → runs → sources → stories → entities → events → claims.
 
 export * from './_shared';

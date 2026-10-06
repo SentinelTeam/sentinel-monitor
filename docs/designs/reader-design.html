@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sentinel Reader Design</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Assistant:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a whiteboard, same kit as the store and pipeline diagrams. One wide board per screen, numbered notes beside each wireframe. */
+:root {
+  --paper: #f7f8fa;
+  --board: #ffffff;
+  --ink: #1e1e1e;
+  --muted: #646a73;
+  --grid: #dfe3e8;
+  --accent: #d6336c;
+  --f-note: #fff3bf;
+  --f-api: #ffe066;
+  --f-story: #fcc2d7;
+  --f-news: #8ce99a;
+  --f-reddit: #ffc078;
+  --f-table: #74c0fc;
+  --f-new: #b2f2bb;
+  --f-moved: #ffec99;
+  --f-weak: #dee2e6;
+  --c-good: #2b8a3e;
+  --c-bad: #c92a2a;
+  --hand: "Kalam", "Comic Neue", "Segoe Print", cursive;
+  --body: "Assistant", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #111316; --board: #16181c; --ink: #e4e6ea; --muted: #9aa1ab; --grid: #2a2e35; --accent: #f06595;
+    --f-note: #4a4320; --f-api: #a8901c; --f-story: #a63a6a; --f-news: #2f8a45; --f-reddit: #b8641c; --f-table: #2c7cb8;
+    --f-new: #2b6a3a; --f-moved: #7a6a1c; --f-weak: #3a3f47;
+    --c-good: #8ce99a; --c-bad: #ff8787;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #111316; --board: #16181c; --ink: #e4e6ea; --muted: #9aa1ab; --grid: #2a2e35; --accent: #f06595;
+  --f-note: #4a4320; --f-api: #a8901c; --f-story: #a63a6a; --f-news: #2f8a45; --f-reddit: #b8641c; --f-table: #2c7cb8;
+  --f-new: #2b6a3a; --f-moved: #7a6a1c; --f-weak: #3a3f47;
+  --c-good: #8ce99a; --c-bad: #ff8787;
+  color-scheme: dark;
+}
+body { background: var(--paper); color: var(--ink); font: 16px/1.55 var(--body); }
+.wrap { max-width: 1240px; margin: 0 auto; padding-inline: 20px; padding-block: 28px 56px; display: grid; gap: 22px; }
+header { display: grid; gap: 4px; }
+h1 { font: 700 2.1rem/1.1 var(--hand); margin: 0; text-wrap: balance; }
+h2 { font: 700 1.55rem/1.2 var(--hand); margin: 14px 0 0; text-wrap: balance; }
+.sub { color: var(--muted); margin: 0; max-width: 72ch; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.facts li { border: 1.5px dashed var(--grid); border-radius: 10px; padding: 12px 14px; background: var(--board); min-width: 0; }
+.facts b { display: block; font: 700 1.35rem/1.2 var(--hand); }
+.facts span { color: var(--muted); font-size: 0.95rem; }
+.board {
+  overflow-x: auto; border: 1.5px solid var(--grid); border-radius: 12px;
+  background-color: var(--board);
+  background-image: radial-gradient(var(--grid) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+}
+.board svg { display: block; width: 100%; min-width: 1150px; height: auto; color: var(--ink); }
+figure { margin: 0; display: grid; gap: 8px; }
+figcaption { color: var(--muted); font-size: 0.93rem; max-width: 80ch; }
+code { font-family: var(--mono); font-size: 0.86em; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 720px; background: var(--board); border: 1.5px solid var(--grid); border-radius: 10px; }
+th, td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--grid); }
+th { font: 700 1.05rem/1.2 var(--hand); }
+tr:last-child td { border-bottom: 0; }
+ol.decisions { margin: 0; padding-left: 1.4em; display: grid; gap: 10px; max-width: 80ch; }
+ol.decisions li::marker { font: 700 1.1rem var(--hand); color: var(--accent); }
+ol.decisions b { font-weight: 600; }
+.rec { color: var(--muted); }
+.foot { color: var(--muted); font-size: 0.9rem; }
+.t-hand { font-family: var(--hand); fill: var(--ink); }
+.t-b { font-weight: 700; }
+.t-mono { font-family: var(--mono); font-size: 12px; fill: var(--ink); }
+.t-muted { fill: var(--muted); }
+.t-accent { fill: var(--accent); }
+.t-good { fill: var(--c-good); }
+.t-bad { fill: var(--c-bad); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Sentinel reader design</h1>
+    <p class="sub">The analyst-facing frontend: the daily digest you have now, plus three new screens (a story page, a live desk and search). The drawings use real stories from the database as of 5 October 2026, so they show what the data can fill today and what needs backend work first.</p>
+  </header>
+
+  <ul class="facts" aria-label="What the data looks like today">
+    <li><b>99 desks</b><span>9 topics and 90 countries. AI has 564 stories; most countries have fewer than 10.</span></li>
+    <li><b>2,590 weak · 224 new</b><span>Most stories still rest on one item (1.6 items per story on average).</span></li>
+    <li><b>818 of 1,498</b><span>stories sit on two or more desks, so the same story repeats across desk sections.</span></li>
+    <li><b>Not there yet</b><span>Entities, events and claims have 0 rows. Summaries are overwritten, not versioned. Analyst refs are never set.</span></li>
+  </ul>
+
+  <h2>1 · How the screens connect</h2>
+  <figure>
+    <div class="board"><svg id="fig1" viewBox="0 0 1500 650" role="img"
+      aria-label="A top bar on every screen switches between Digest, Live and Search and holds the analyst's desk choice. Digest, Live desk and Search each link to the Story page. Digest reads the frozen digests table; Live reads the desk_stories view; Search reads stories and later raw items; Story reads stories, story_scopes and story_items."></svg></div>
+    <figcaption>Four screens. Digest is the morning paper, Live is the wire and Search is the archive. The Story page is the folder all three open into. Digest and Live show the same new, moved and weak buckets: the digest is a snapshot taken once a day, Live is the view right now.</figcaption>
+  </figure>
+
+  <h2>2 · Digest: rework of today's page</h2>
+  <figure>
+    <div class="board"><svg id="fig2" viewBox="0 0 1500 980" role="img"
+      aria-label="Wireframe of the digest page at /d/2026-10-05: a top bar with the analyst's desks, the date with previous and next day links, a sidebar listing only the analyst's four desks, and desk sections with short story cards, also-on desk names, a folded weak line and one-line rows for stories already shown under another desk."></svg></div>
+    <figcaption>Same URL and same frozen data as today. What changes is what the page shows: only your desks, shorter cards, where else a story appears, and no repeated cards. Everything it needs is already in the digest JSON. A story's other desks show up as the same <code>storyId</code> under other desks.</figcaption>
+  </figure>
+
+  <h2>3 · Story page (new)</h2>
+  <figure>
+    <div class="board"><svg id="fig3" viewBox="0 0 1500 960" role="img"
+      aria-label="Wireframe of a story page at /s/60: title, desk chips with relevance per desk, summary, facts line, a source-mix bar, a timeline of items with what each one added, folded restatements, comments from one thread grouped into one row, and a dashed Later column for entities, events, claims, summary history and related stories."></svg></div>
+    <figcaption>Story 60 is the one with the most items in the database: 21 items, 17 evidence and 4 restatements, from 5 independent sources. The timeline is <code>story_items</code> joined to the source tables, the same join <code>pnpm digest</code> already makes, without the limit of 5.</figcaption>
+  </figure>
+
+  <h2>4 · Live desk (new)</h2>
+  <figure>
+    <div class="board"><svg id="fig4" viewBox="0 0 1500 840" role="img"
+      aria-label="Wireframe of the live desk at /live/iran: desk switcher, live status with a reload button, the 24 hour window, tabs for New, Moved, Weak and Quiet, filters, a list of stories sorted by newest evidence with a line marking the last visit, and a Coming in panel of newly attached items."></svg></div>
+    <figcaption>One desk at a time, always current. It covers what happened since this morning's digest without waiting for tomorrow's.</figcaption>
+  </figure>
+
+  <h2>5 · Search (new)</h2>
+  <figure>
+    <div class="board"><svg id="fig5" viewBox="0 0 1500 820" role="img"
+      aria-label="Wireframe of search at /search?q=hormuz: a search box, filters for desk, dates, source and relevance, a Stories tab with matching stories, and a preview of the Items tab showing raw items with the story each joined or why it did not."></svg></div>
+    <figcaption>Stories first, raw items second. Search over raw items is also how an analyst checks whether something was collected and left out of a story, or never collected at all.</figcaption>
+  </figure>
+
+  <h2>What each screen takes</h2>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Screen</th><th>Route</th><th>Reads</th><th>Backend work</th></tr></thead>
+      <tbody>
+        <tr><td>Digest</td><td><code>/d/[date]</code> (exists)</td><td><code>digests</code></td><td>None. Desk filter, also-on and folding all come from the JSON that is already stored.</td></tr>
+        <tr><td>Story</td><td><code>/s/[id]</code></td><td><code>stories</code>, <code>story_scopes</code>, <code>story_items</code> + source tables</td><td>One query, like the item query in <code>build.ts</code>. Grouping comments by thread needs <code>reddit_comments.post_id</code>, which is already there.</td></tr>
+        <tr><td>Live desk</td><td><code>/live/[desk]</code></td><td><code>desk_stories</code> view + <code>story_items</code></td><td>None for 24 hours. A 7-day window needs the view changed or a second view.</td></tr>
+        <tr><td>Search</td><td><code>/search</code></td><td><code>stories</code>, later <code>analyzable_items</code></td><td>Stories: none (1,500 rows; a plain text match is fine). Items: a full-text column and index on the source tables.</td></tr>
+        <tr><td>My desks</td><td>top bar</td><td>nothing</td><td>None without logins: a cookie the server can read. Per-analyst logins come later.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Decisions, one at a time</h2>
+  <ol class="decisions">
+    <li><b>How analysts pick their desks.</b> <span class="rec">Suggested: a desk picker that stores the choice in a cookie, with no logins for now.</span></li>
+    <li><b>How much evidence a digest card shows.</b> <span class="rec">Suggested: none on the card, and the story page has it all. Alternative: the two newest items.</span></li>
+    <li><b>Build order.</b> <span class="rec">Suggested: the story page first, because every other screen links to it. Then the digest changes, then Live, then Search.</span></li>
+    <li><b>How Live refreshes.</b> <span class="rec">Suggested: a reload button first.</span></li>
+    <li><b>Search scope for v1.</b> <span class="rec">Suggested: stories only. Raw items once the index exists.</span></li>
+    <li><b>Summary history.</b> <span class="rec">Later: a table of summary versions written by the story update, if analysts want to see how a story changed.</span></li>
+  </ol>
+
+  <p class="foot">Story titles, the France timeline and the counts in the facts row are real. Counts, times and item text in the wireframes are illustrative, and squiggles stand for text.</p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/roughjs@4.6.6/bundled/rough.js"></script>
+<script>
+(function () {
+  const NS = 'http://www.w3.org/2000/svg';
+  function el(name, attrs) {
+    const n = document.createElementNS(NS, name);
+    for (const k in attrs) if (attrs[k] !== null && attrs[k] !== undefined) n.setAttribute(k, attrs[k]);
+    return n;
+  }
+  const dash = o => (o.strokeLineDash ? o.strokeLineDash.join(' ') : null);
+  const plain = {
+    rectangle(x, y, w, h, o) { return el('rect', { x, y, width: w, height: h, rx: 4, fill: o.fill || 'none', 'fill-opacity': o.fill ? 0.55 : null, stroke: o.stroke === 'none' ? 'none' : o.stroke, 'stroke-width': o.strokeWidth || 1, 'stroke-dasharray': dash(o) }); },
+    line(x1, y1, x2, y2, o) { return el('line', { x1, y1, x2, y2, stroke: o.stroke, 'stroke-width': o.strokeWidth || 1, 'stroke-dasharray': dash(o) }); },
+    path(d, o) { return el('path', { d, fill: 'none', stroke: o.stroke, 'stroke-width': o.strokeWidth || 1, 'stroke-dasharray': dash(o) }); },
+    circle(cx, cy, d, o) { return el('circle', { cx, cy, r: d / 2, fill: o.fill || 'none', stroke: o.stroke === 'none' ? 'none' : o.stroke, 'stroke-width': o.strokeWidth || 1 }); }
+  };
+
+  function kit(svg) {
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    const cs = getComputedStyle(document.documentElement);
+    const C = k => cs.getPropertyValue(k).trim();
+    const ink = C('--ink'), muted = C('--muted'), accent = C('--accent'), grid = C('--grid');
+    const rc = window.rough ? rough.svg(svg) : plain;
+    let seed = 7;
+    const S = o => Object.assign({ seed: seed++ }, o);
+    const add = n => svg.appendChild(n);
+    function text(x, y, s, cls, size, anchor) {
+      const t = el('text', { x, y, class: cls, 'font-size': size || null, 'text-anchor': anchor || null });
+      t.textContent = s; add(t); return t;
+    }
+    function line(x1, y1, x2, y2, o) {
+      o = o || {};
+      const st = { stroke: o.color || ink, strokeWidth: o.w || 1, roughness: o.r == null ? 0.8 : o.r };
+      if (o.dash) st.strokeLineDash = o.dash;
+      add(rc.line(x1, y1, x2, y2, S(st)));
+    }
+    function box(x, y, w, h, o) {
+      o = o || {};
+      if (o.fill) add(rc.rectangle(x + 2, y + 2, w - 4, h - 4, S({ stroke: 'none', fill: C(o.fill), fillStyle: o.solid ? 'solid' : 'hachure', hachureGap: 6, fillWeight: 1.2, roughness: 1.4 })));
+      const st = { stroke: o.color || ink, strokeWidth: o.w || 1.5, roughness: 1.15 };
+      if (o.dashed) st.strokeLineDash = [8, 6];
+      add(rc.rectangle(x, y, w, h, S(st)));
+    }
+    function arrow(d, tip, from, o) {
+      o = o || {};
+      const st = { stroke: o.color || ink, strokeWidth: o.w || 1.5, roughness: 1, bowing: 1.2 };
+      if (o.dash) st.strokeLineDash = o.dash;
+      add(rc.path(d, S(st)));
+      const a = Math.atan2(tip[1] - from[1], tip[0] - from[0]);
+      const hs = { stroke: o.color || ink, strokeWidth: o.w || 1.5, roughness: 1 };
+      [-0.42, 0.42].forEach(s => add(rc.line(tip[0], tip[1], tip[0] - 12 * Math.cos(a + s), tip[1] - 12 * Math.sin(a + s), S(hs))));
+    }
+    function note(x, y, w, h, lines) {
+      add(rc.rectangle(x, y, w, h, S({ stroke: muted, strokeWidth: 1.1, fill: C('--f-note'), fillStyle: 'solid', roughness: 1.6 })));
+      lines.forEach((l, i) => text(x + 14, y + 26 + i * 21, l, 't-hand', 15));
+    }
+    // a wavy placeholder for text we don't spell out
+    function squig(x, y, w) { line(x, y, x + w, y, { color: muted, w: 2.4, r: 1.9 }); }
+    function chip(x, y, label, fill) {
+      const w = Math.round(label.length * 6.9 + 20);
+      if (fill) add(rc.rectangle(x + 1, y + 1, w - 2, 20, S({ stroke: 'none', fill: C(fill), fillStyle: 'solid', roughness: 0.8 })));
+      add(rc.rectangle(x, y, w, 22, S({ stroke: ink, strokeWidth: 1, roughness: 0.9 })));
+      text(x + 10, y + 16, label, 't-hand', 13);
+      return w;
+    }
+    function chips(x, y, labels, fill) {
+      let cx = x;
+      labels.forEach(l => { cx += chip(cx, y, l, fill) + 8; });
+      return cx;
+    }
+    // browser window with a URL bar
+    function frame(x, y, w, h, url) {
+      add(rc.rectangle(x, y, w, h, S({ stroke: ink, strokeWidth: 2, roughness: 1 })));
+      line(x, y + 36, x + w, y + 36, { w: 1.2 });
+      [18, 36, 54].forEach(dx => add(rc.circle(x + dx, y + 18, 10, S({ stroke: muted, strokeWidth: 1, roughness: 0.7 }))));
+      add(rc.rectangle(x + 78, y + 8, 420, 20, S({ stroke: muted, strokeWidth: 1, roughness: 0.7 })));
+      text(x + 90, y + 23, url, 't-mono t-muted', 12);
+    }
+    // the top bar every screen shares
+    function nav(x, y, w, active) {
+      text(x + 20, y + 27, 'Sentinel', 't-hand t-b', 19);
+      [['Digest', 120], ['Live', 195], ['Search', 255]].forEach(([t, dx]) => {
+        text(x + dx, y + 27, t, 't-hand' + (t === active ? ' t-accent t-b' : ''), 16);
+        if (t === active) line(x + dx - 2, y + 33, x + dx + t.length * 8.6, y + 33, { color: accent, w: 2.2 });
+      });
+      text(x + w - 20, y + 27, 'My desks: Iran · AI · Military · Ukraine ▾', 't-hand', 15, 'end');
+      line(x, y + 42, x + w, y + 42, { color: grid, w: 1 });
+    }
+    function marker(n, x, y) {
+      add(rc.circle(x, y, 26, S({ stroke: accent, strokeWidth: 1.7, fill: C('--board'), fillStyle: 'solid', roughness: 1 })));
+      text(x, y + 5, String(n), 't-hand t-accent t-b', 15, 'middle');
+    }
+    function sticky(n, x, y, w, lines) {
+      const h = 22 + lines.length * 21 + 6;
+      add(rc.rectangle(x, y, w, h, S({ stroke: muted, strokeWidth: 1.1, fill: C('--f-note'), fillStyle: 'solid', roughness: 1.6 })));
+      marker(n, x + 24, y + 24);
+      lines.forEach((l, i) => text(x + 46, y + 29 + i * 21, l, 't-hand', 15));
+      return h;
+    }
+    function notes(x, y, w, list) {
+      let cy = y;
+      list.forEach((lines, i) => { cy += sticky(i + 1, x, cy, w, lines) + 14; });
+    }
+    // one story card in a desk list
+    function storyRow(x, y, w, s) {
+      chip(x, y + 2, s.b, '--f-' + s.b);
+      if (s.title) text(x + 66, y + 18, s.title, 't-hand t-b', s.size || 17);
+      else squig(x + 66, y + 13, s.sq || 380);
+      text(x + 66, y + 41, s.meta, 't-hand t-muted', 14);
+      if (s.also) text(x + w, y + 41, s.also, 't-hand t-accent', 14, 'end');
+      if (s.summary) text(x + 66, y + 61, s.summary, 't-hand', 14);
+      else squig(x + 66, y + 57, s.sw || 440);
+      line(x, y + 70, x + w, y + 70, { color: grid });
+      return 74;
+    }
+    return { rc, S, add, C, ink, muted, accent, grid, text, line, box, arrow, note, squig, chip, chips, frame, nav, marker, sticky, notes, storyRow };
+  }
+
+  // 1 · map of screens
+  function fig1(svg) {
+    const { rc, S, add, C, text, box, arrow, note, line, accent } = kit(svg);
+    box(40, 30, 1420, 50, {});
+    text(62, 63, 'Sentinel', 't-hand t-b', 21);
+    text(190, 63, 'Digest   ·   Live   ·   Search', 't-hand', 18);
+    text(1438, 63, 'My desks: Iran · AI · Military · Ukraine ▾', 't-hand', 17, 'end');
+    text(40, 106, 'the top bar, on every screen: switch view, pick your desks', 't-hand t-muted', 15);
+
+    const screen = (x, y, w, h, title, url, metaphor, lines, reads, fill, dashed) => {
+      add(rc.rectangle(x + 2, y + 2, w - 4, 44, S({ stroke: 'none', fill: C(fill), fillStyle: 'hachure', hachureGap: 5, fillWeight: 1.3, roughness: 1.5 })));
+      box(x, y, w, h, { dashed });
+      line(x, y + 48, x + w, y + 48, { w: 1 });
+      text(x + 18, y + 32, title, 't-hand t-b', 22);
+      text(x + w - 18, y + 30, url, 't-mono', 12, 'end');
+      text(x + 18, y + 76, metaphor, 't-hand t-accent', 17);
+      lines.forEach((l, i) => text(x + 18, y + 102 + i * 22, '· ' + l, 't-hand', 15));
+      text(x + 18, y + h - 16, 'reads: ' + reads, 't-mono t-muted', 12);
+    };
+    screen(40, 130, 420, 210, 'Digest', '/d/2026-10-05', 'the morning paper', ['frozen once a day at 06:00 UTC', 'new and moved stories on your desks', 'go back day by day'], 'digests', '--f-news');
+    screen(540, 130, 420, 210, 'Live desk', '/live/iran', 'the wire', ['always now: the last 24 hours', 'one desk at a time', 'what came in since your last visit'], 'desk_stories (live view)', '--f-api');
+    screen(1040, 130, 420, 210, 'Search', '/search?q=hormuz', 'the archive', ['stories first, then raw items', 'filter by desk, date, source', 'a link you can share'], 'stories, later analyzable_items', '--f-table');
+    screen(540, 410, 420, 200, 'Story', '/s/60', 'the folder', ['title, summary, desks and relevance', 'every item, with what it added', 'where it came from, at a glance'], 'stories · story_scopes · story_items', '--f-story');
+
+    arrow('M250,342 C250,470 400,510 536,510', [538, 510], [400, 510]);
+    arrow('M750,342 L750,406', [750, 408], [750, 342]);
+    arrow('M1250,342 C1250,470 1100,510 964,510', [962, 510], [1100, 510]);
+    text(264, 404, 'click a title', 't-hand t-muted', 15);
+    text(1236, 404, 'click a result', 't-hand t-muted', 15, 'end');
+    text(762, 382, 'click a story', 't-hand t-muted', 15);
+
+    note(40, 520, 440, 100, ['Digest and Live show the same buckets', '(new · moved · weak). The digest is a', 'snapshot; Live is the view right now.']);
+    note(1020, 520, 440, 100, ['Every story title, on any screen,', 'opens its story page. Only Search', 'needs a schema change (an index).']);
+  }
+
+  // 2 · digest
+  function fig2(svg) {
+    const { text, line, box, frame, nav, marker, notes, storyRow, grid, accent } = kit(svg);
+    frame(30, 30, 1080, 920, 'sentinel / d / 2026-10-05');
+    nav(30, 66, 1080, 'Digest');
+    marker(1, 722, 86);
+
+    text(60, 140, 'DAILY DIGEST', 't-mono t-muted', 12);
+    text(60, 174, 'Monday 5 October 2026', 't-hand t-b', 28);
+    text(60, 202, 'your 4 desks: 23 new · 41 moved · generated 06:00 UTC · covers the previous 24 h', 't-hand t-muted', 15);
+    text(1085, 174, '← Sun 4 Oct        Tue 6 Oct →', 't-hand', 16, 'end');
+    marker(2, 836, 168);
+
+    text(60, 246, 'MY DESKS', 't-mono t-muted', 12);
+    [['Iran', '4 · 9'], ['AI', '8 · 12'], ['Military', '6 · 14'], ['Ukraine', '5 · 6']].forEach(([d, c], i) => {
+      text(60, 276 + i * 30, d, 't-hand' + (i === 0 ? ' t-b t-accent' : ''), 16);
+      text(240, 276 + i * 30, c, 't-mono t-muted', 12, 'end');
+    });
+    line(60, 390, 240, 390, { color: grid });
+    text(60, 416, '95 other desks ▸', 't-hand t-muted', 15);
+    text(60, 444, '✎ edit my desks', 't-hand t-accent', 15);
+    text(60, 476, 'counts: new · moved', 't-mono t-muted', 11);
+    line(255, 228, 255, 930, { color: grid });
+
+    const x0 = 275, w = 810;
+    text(x0, 252, 'Iran', 't-hand t-b', 22);
+    text(x0 + 56, 252, '4 new · 9 moved · 31 weak', 't-hand t-muted', 15);
+    let y = 268;
+    y += storyRow(x0, y, w, { b: 'new', title: 'Iran keeps Strait of Hormuz closed amid wartime trade disruption', meta: 'relevance 9 · 5 sources · 8 items · first seen 3 Oct', also: 'also on Military · USA', sw: 470 });
+    y += storyRow(x0, y, w, { b: 'new', title: 'Iranian rial hits reported record low under U.S. blockade', meta: 'relevance 9 · 2 sources · 4 items', also: 'also on Finance', sw: 400 });
+    y += storyRow(x0, y, w, { b: 'new', title: 'Houthis claim missile and drone strikes on two Saudi Aramco facilities', meta: 'relevance 8 · 4 sources · 4 items', also: 'also on Military · Yemen · Saudi Arabia', sw: 430 });
+    y += storyRow(x0, y, w, { b: 'moved', title: 'US to send third aircraft carrier toward Iran', meta: 'relevance 10 · +3 items today · first seen 2 Oct', also: 'also on Military · USA', summary: 'A US official told Al Jazeera that the United States plans to send a third aircraft carrier toward Iran.' });
+    marker(3, 1068, 280);
+    marker(4, 910, 304);
+
+    box(x0, 574, w, 30, { dashed: true, color: grid });
+    text(x0 + 12, 594, '▸ 31 weak stories: one source so far', 't-hand t-muted', 15);
+    marker(5, 1062, 589);
+
+    text(x0, 646, 'AI', 't-hand t-b', 22);
+    text(x0 + 34, 646, '8 new · 12 moved · 64 weak', 't-hand t-muted', 15);
+    y = 662;
+    y += storyRow(x0, y, w, { b: 'new', title: 'Trump names Jay Clayton to lead US federal AI task force', meta: 'relevance 8 · 5 sources · 5 items', also: 'also on USA', sw: 420 });
+    y += storyRow(x0, y, w, { b: 'new', title: 'North Korea tests AI-enabled intermediate-range missile from Wonsan', meta: 'relevance 8 · 3 sources · 3 items', also: 'also on Military · North Korea', sw: 380 });
+    marker(7, 860, 674);
+
+    text(x0, 846, 'Military', 't-hand t-b', 22);
+    text(x0 + 88, 846, '6 new · 14 moved · 58 weak', 't-hand t-muted', 15);
+    text(x0 + 10, 878, '↑ US to send third aircraft carrier toward Iran · shown under Iran', 't-hand t-muted', 15);
+    line(x0, 890, x0 + w, 890, { color: grid });
+    text(x0 + 10, 914, '↑ Houthis claim missile and drone strikes on two Saudi Aramco facilities · shown under Iran', 't-hand t-muted', 15);
+    marker(6, 1062, 874);
+
+    notes(1140, 40, 330, [
+      ['Only your desks. 99 is too many', 'for one page; the other 95 stay', 'one click away.'],
+      ['Still frozen: everyone sees the', 'same page, and you can go back', 'by date.'],
+      ['Shorter cards: title, numbers,', 'one line of summary. The evidence', 'moves to the story page.'],
+      ['818 stories sit on 2+ desks.', 'Say where else each one appears.'],
+      ['Weak stays folded. Right now it is', '2,590 weak against 224 new.'],
+      ['Already shown under Iran: one', 'line here, not the whole card again.'],
+      ['Click any title to open its', 'story page (next drawing).']
+    ]);
+  }
+
+  // 3 · story page
+  function fig3(svg) {
+    const { rc, S, add, C, text, line, box, frame, nav, marker, notes, chip, chips, grid } = kit(svg);
+    frame(30, 30, 1080, 900, 'sentinel / s / 60');
+    nav(30, 66, 1080, null);
+
+    text(60, 138, '← France desk (digest, 5 Oct)', 't-hand t-accent', 15);
+    text(60, 176, 'France closes hundreds of high schools amid destructive student protests', 't-hand t-b', 26);
+    const cx = chips(60, 192, ['France · 8', 'Extremism · 8', 'Disinformation · 6'], '--f-story');
+    text(cx + 4, 208, 'relevance on each desk', 't-hand t-muted', 13);
+    marker(1, cx + 170, 203);
+
+    [
+      'France will fully or partly suspend lessons at 400–500 high schools over security concerns, Education Minister Edouard Geffray said,',
+      'with 24 schools reportedly burned or ransacked since the student movement began. BBC Russian reported that dozens of school',
+      'employees and hundreds of police officers were injured as protests over poor school conditions descended into arson and violence.'
+    ].forEach((l, i) => text(60, 248 + i * 22, l, 't-hand', 15));
+    text(60, 326, 'first seen 1 Oct 22:08 · last seen 4 Oct 21:47 · 21 items: 17 evidence, 4 restatements · 5 independent sources', 't-hand t-muted', 15);
+
+    add(rc.rectangle(61, 343, 112, 20, S({ stroke: 'none', fill: C('--f-news'), fillStyle: 'hachure', hachureGap: 4, roughness: 1.2 })));
+    add(rc.rectangle(175, 343, 364, 20, S({ stroke: 'none', fill: C('--f-reddit'), fillStyle: 'hachure', hachureGap: 4, roughness: 1.2 })));
+    box(60, 342, 480, 22, { w: 1.2 });
+    line(174, 342, 174, 364, { w: 1.2 });
+    text(70, 358, 'news 5', 't-mono', 12);
+    text(186, 358, 'reddit 16', 't-mono', 12);
+    text(556, 358, 'r/worldnews alone: 15 of 21', 't-hand t-muted', 15);
+    marker(2, 790, 352);
+    line(60, 392, 1090, 392, { color: grid });
+
+    // later column
+    text(60, 424, 'LATER', 't-mono t-muted', 12);
+    text(60, 444, 'dashed = needs backend work first', 't-hand t-muted', 13);
+    marker(6, 316, 420);
+    [['People, places, organizations', 'entities: table empty'], ['Events with dates', 'events: table empty'], ['Claims and whether they hold', 'claims: table empty'], ['How the summary changed', 'not stored: it is overwritten'], ['Related stories', 'no way to find them yet']].forEach(([t, s], i) => {
+      const y = 462 + i * 84;
+      box(60, y, 270, 72, { dashed: true, color: C('--muted'), w: 1.2 });
+      text(76, y + 30, t, 't-hand', 15);
+      text(76, y + 52, s, 't-mono t-muted', 11);
+    });
+
+    // timeline
+    text(370, 424, 'Timeline', 't-hand t-b', 20);
+    text(462, 424, 'newest first', 't-hand t-muted', 14);
+    let fx = 700;
+    [['all', '--f-api'], ['news', null], ['reddit', null], ['twitter', null], ['☐ restatements', null]].forEach(([l, f]) => { fx += chip(fx, 409, l, f) + 6; });
+    text(370, 462, '4 OCT', 't-mono t-muted', 12);
+
+    const row = (y, time, src, title, adds, extra) => {
+      text(370, y + 14, time, 't-mono t-muted', 12);
+      text(420, y + 14, src, 't-mono t-muted', 12);
+      if (extra) chip(420 + src.length * 7.3 + 12, y, extra, '--f-new');
+      text(420, y + 37, title, 't-hand', 16);
+      text(420, y + 59, '↳ adds: ' + adds, 't-hand t-muted', 14);
+      line(370, y + 70, 1090, y + 70, { color: grid });
+      return 74;
+    };
+    let y = 476;
+    y += row(y, '21:22', 'news · galerts', 'France: High School Students, Civil Service Unions, and Firefighters…', 'teachers and education workers joined some blockades');
+    marker(3, 1068, 520);
+    y += row(y, '21:15', 'news · bbc-russian', 'Протесты школьников во Франции: ранены десятки работников школ', 'dozens of school workers and hundreds of police injured');
+    box(370, y + 2, 720, 30, { dashed: true, color: grid });
+    text(382, y + 22, '▸ 4 restatements: same facts, nothing new', 't-hand t-muted', 15);
+    marker(4, 1068, y + 17);
+    y += 42;
+    y += row(y, '21:07', 'r/worldnews · comment', '“The use of force is very disproportionate…”', 'alleges a 40 mm projectile fired at close range (unverified)');
+    const yc = y;
+    y += row(y, '20:49', 'r/worldnews · 7 comments, one thread', '“About students: yes, it could…” and 6 more  ▸', 'a teacher’s view, unfilled posts, media criticism, injury claims');
+    marker(5, 1068, yc + 30);
+    row(y, '20:39', 'news · ndtv', 'Nearly 500 Schools In France To Be Closed Monday Over Student Protests', '400–500 high schools to suspend lessons; 24 burned or ransacked', 'first item');
+
+    notes(1140, 40, 330, [
+      ['Relevance is per desk: the same', 'story is 8 for France and 6 for', 'Disinformation.'],
+      ['Source mix at a glance: 15 of the', '21 items come from r/worldnews.'],
+      ['Each item says what it added.', 'Read top to bottom, these notes', 'are the story’s history.'],
+      ['Restatements fold away: they', 'repeat facts already in the story.'],
+      ['Comments from one thread show', 'as one row. Open it to read them.'],
+      ['Dashed boxes need backend work:', 'extraction hasn’t run yet, and', 'summaries are overwritten.']
+    ]);
+  }
+
+  // 4 · live desk
+  function fig4(svg) {
+    const { rc, S, add, C, text, line, box, frame, nav, marker, notes, chips, squig, storyRow, grid, accent } = kit(svg);
+    frame(30, 30, 1080, 780, 'sentinel / live / iran');
+    nav(30, 66, 1080, 'Live');
+
+    text(60, 162, 'Iran ▾', 't-hand t-b', 30);
+    add(rc.circle(176, 153, 11, S({ stroke: 'none', fill: C('--c-good'), fillStyle: 'solid', roughness: 0.6 })));
+    text(190, 159, 'live · updated 2 min ago', 't-hand', 15);
+    text(386, 159, '↻ reload', 't-hand t-accent', 15);
+    marker(1, 270, 126);
+    marker(2, 476, 153);
+    text(1085, 159, 'window: last 24 h', 't-hand t-muted', 15, 'end');
+    marker(3, 948, 153);
+
+    [['New 12', 60], ['Moved 30', 150], ['Weak 31', 258], ['Quiet 180', 356]].forEach(([t, x], i) => {
+      text(x, 206, t, 't-hand' + (i === 0 ? ' t-b t-accent' : ''), 18);
+      if (i === 0) line(x - 2, 214, x + 62, 214, { color: accent, w: 2.2 });
+    });
+    line(60, 222, 1090, 222, { color: grid });
+    chips(60, 238, ['relevance ≥ 6 ▾', 'news ✓  reddit ✓  twitter ✓', 'sort: newest evidence ▾'], null);
+
+    const x0 = 60, w = 640;
+    let y = 284;
+    y += storyRow(x0, y, w, { b: 'new', size: 16, title: 'Iran keeps Strait of Hormuz closed amid wartime trade disruption', meta: 'last evidence 12 min ago · relevance 9 · 5 sources', sw: 420 });
+    y += storyRow(x0, y, w, { b: 'new', size: 16, title: 'Police investigate suspected Iran-linked plot near RAF Fairford', meta: 'last evidence 40 min ago · relevance 8 · 2 sources', sw: 380 });
+    line(x0, y + 4, x0 + 630, y + 4, { color: accent, w: 1.6, dash: [7, 5] });
+    text(x0 + 630, y + 22, 'above: new since your last visit, 08:10', 't-hand t-accent', 13, 'end');
+    marker(4, 714, y + 4);
+    y += 34;
+    y += storyRow(x0, y, w, { b: 'new', size: 16, title: 'Iranian rial hits reported record low under U.S. blockade', meta: 'last evidence 2 h ago · relevance 9 · 2 sources', sw: 400 });
+    y += storyRow(x0, y, w, { b: 'new', size: 16, title: 'Houthis claim missile and drone strikes on two Saudi Aramco facilities', meta: 'last evidence 5 h ago · relevance 8 · 4 sources', sw: 430 });
+    storyRow(x0, y, w, { b: 'new', meta: 'last evidence 7 h ago · relevance 7 · 2 sources', sq: 340, sw: 360 });
+
+    box(730, 280, 360, 510, {});
+    text(746, 308, 'Coming in', 't-hand t-b', 18);
+    text(746, 328, 'items just attached to Iran stories', 't-hand t-muted', 13);
+    marker(5, 1066, 302);
+    [['12 min · r/worldnews · post', '→ Strait of Hormuz closed'], ['25 min · news · galerts', '→ Strait of Hormuz closed'], ['40 min · tweet', '→ Plot near RAF Fairford'], ['1 h · r/iran · comment', '→ Rial at record low'], ['2 h · news · rss feed', '→ Rial at record low']].forEach(([src, to], i) => {
+      const yy = 348 + i * 86;
+      text(746, yy + 14, src, 't-mono t-muted', 12);
+      squig(746, yy + 34, 310);
+      squig(746, yy + 50, 200);
+      text(746, yy + 74, to, 't-hand t-accent', 14);
+      if (i < 4) line(746, yy + 84, 1074, yy + 84, { color: grid });
+    });
+
+    notes(1140, 40, 330, [
+      ['Same buckets as the digest, but', 'always now: it reads desk_stories', 'each time the page loads.'],
+      ['Refresh with a reload button first.', 'Auto-refresh can come later.'],
+      ['The 24 h window is built into the', 'view. “Last 7 days” needs a', 'change there.'],
+      ['A line marks what arrived since', 'your last visit, remembered in', 'your browser.'],
+      ['The wire: the newest items attached', 'to this desk’s stories. Each one', 'links to its story.']
+    ]);
+  }
+
+  // 5 · search
+  function fig5(svg) {
+    const { rc, S, add, C, text, line, box, frame, nav, marker, notes, chips, squig, grid, accent } = kit(svg);
+    frame(30, 30, 1080, 760, 'sentinel / search ? q=hormuz & days=7');
+    nav(30, 66, 1080, 'Search');
+
+    box(60, 124, 640, 44, { w: 1.6 });
+    text(78, 153, 'hormuz', 't-hand', 20);
+    line(146, 134, 146, 158, { w: 1.2 });
+    box(712, 124, 110, 44, { fill: '--f-api' });
+    text(767, 152, 'Search', 't-hand t-b', 17, 'middle');
+    marker(1, 846, 146);
+    const fx = chips(60, 190, ['desk: any ▾', 'last 7 days ▾', 'source: all ▾', 'relevant only ✓'], null);
+    marker(2, fx + 14, 201);
+
+    text(60, 258, 'Stories 14', 't-hand t-b t-accent', 18);
+    line(58, 266, 152, 266, { color: accent, w: 2.2 });
+    text(186, 258, 'Items 2,310', 't-hand', 18);
+    line(60, 274, 600, 274, { color: grid });
+    marker(3, 588, 252);
+
+    const hl = (x, y, w) => add(rc.rectangle(x, y, w, 20, S({ stroke: 'none', fill: C('--f-api'), fillStyle: 'solid', roughness: 0.8 })));
+    const srow = (y, title, desks, meta) => {
+      if (title) {
+        hl(60 + 21 * 7.5, y, 58);
+        text(60, y + 16, title, 't-hand t-b', 17);
+      } else {
+        squig(60, y + 10, 120); hl(190, y, 54); squig(252, y + 10, 220);
+      }
+      chips(60, y + 28, desks, '--f-story');
+      text(60, y + 72, meta, 't-hand t-muted', 14);
+      line(60, y + 84, 600, y + 84, { color: grid });
+      return 92;
+    };
+    let y = 290;
+    y += srow(y, 'Iran keeps Strait of Hormuz closed amid wartime trade disruption', ['Iran', 'Military', 'USA'], '3 Oct → 5 Oct · 5 sources · 8 items · open');
+    y += srow(y, null, ['Iran', 'Finance'], '4 Oct → 5 Oct · 3 sources · 4 items · open');
+    y += srow(y, null, ['Military', 'USA'], '2 Oct → 4 Oct · 2 sources · 3 items · open');
+    y += srow(y, null, ['Saudi Arabia'], '30 Sep → 1 Oct · 1 source · 1 item · open');
+    text(60, y + 16, '+ 10 more', 't-hand t-muted', 15);
+
+    box(630, 250, 460, 500, { dashed: true });
+    text(648, 280, 'Items tab', 't-hand t-b', 18);
+    text(648, 300, 'the same search over raw items', 't-hand t-muted', 13);
+    marker(4, 1066, 272);
+    [['r/worldnews · post · 4 Oct 19:02', '→ in story: Strait of Hormuz closed', 't-accent'],
+     ['tweet · 4 Oct 18:40', '✗ not in a story: triage said not relevant (3/10)', 't-bad'],
+     ['news · galerts · 4 Oct 17:15', '→ in story: Rial at record low', 't-accent'],
+     ['r/iran · comment · 4 Oct 16:02', '… collected, not analyzed yet', 't-muted']].forEach(([src, status, cls], i) => {
+      const yy = 318 + i * 100;
+      text(648, yy + 14, src, 't-mono t-muted', 12);
+      squig(648, yy + 38, 150); hl(806, yy + 28, 54); squig(868, yy + 38, 190);
+      squig(648, yy + 56, 330);
+      text(648, yy + 82, status, 't-hand ' + cls, 14);
+      if (i < 3) line(648, yy + 94, 1072, yy + 94, { color: grid });
+    });
+
+    notes(1140, 40, 330, [
+      ['Postgres full-text search. Cheap', 'on 1,500 stories; ~300k items a', 'week need an index first (a', 'schema change).'],
+      ['Filters live in the URL, so a', 'search can be shared or bookmarked.'],
+      ['Stories first: the unit analysts', 'think in.'],
+      ['Items: every post, comment, tweet', 'and article. Each one says which', 'story it joined, or why not.']
+    ]);
+  }
+
+  function draw() {
+    [fig1, fig2, fig3, fig4, fig5].forEach((f, i) => {
+      try { f(document.getElementById('fig' + (i + 1))); } catch (e) { console.error(e); }
+    });
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
+  draw();
+  try {
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+    new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>

@@ -11,7 +11,7 @@ type NewSubreddit = typeof redditSubreddits.$inferInsert;
 
 const SEED_FILE = new URL('./seed/legacy-subreddits.csv.gz', import.meta.url);
 
-// Starting poll intervals per tier, inside the ranges in docs/reddit-collector.md. Adaptive later.
+// Starting poll intervals per tier, inside the ranges in docs/designs/reddit-collector.md. Adaptive later.
 const INTERVAL_SECONDS: Record<number, number> = { 0: 5 * 60, 1: 30 * 60, 2: 3 * 3600, 3: 12 * 3600 };
 
 

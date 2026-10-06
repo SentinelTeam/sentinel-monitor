@@ -14,13 +14,13 @@ x-app: &app
     options: { max-size: 10m, max-file: '5' }
 
 services:
-  # Reddit collector: always on (docs/reddit-collector.md). Stops cleanly: finishes jobs in progress.
+  # Reddit collector: always on (docs/designs/reddit-collector.md). Stops cleanly: finishes jobs in progress.
   reddit:
     <<: *app
     command: ['pnpm', '-s', 'collect:reddit', '--', '--workers', '12']
     stop_grace_period: 2m
 
-  # Twitter collector: always on (docs/twitter-collector.html). Stops cleanly: finishes polls in progress.
+  # Twitter collector: always on (docs/designs/twitter-collector.html). Stops cleanly: finishes polls in progress.
   twitter:
     <<: *app
     command: ['pnpm', '-s', 'collect:twitter']

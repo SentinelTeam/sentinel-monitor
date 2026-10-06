@@ -6,11 +6,11 @@ Hand-drawn diagrams of the design, each as an **image** (shows on GitHub and in 
 
 | Diagram | What it shows |
 |---|---|
-| [image](img/analysis-pipeline.png) · [analysis-pipeline.html](analysis-pipeline.html) | How collected items become stories: rules, LLM triage on every item, LLM grouping into stories per desk, summaries; estimated daily volumes |
-| [image](img/store-sketch.png) · [store-sketch.html](store-sketch.html) | How the data is organized: one table per source, the cross-source view, the story layer (stories, scopes, entities, events, claims); an example of one story on two desks |
-| [image](img/store-example.png) · [store-example.html](store-example.html) | A worked example, row by row: two stories followed through every table, from raw posts to the daily digest |
-| [image](img/reddit-collector.png) · [reddit-collector.html](reddit-collector.html) | Reddit collection: the subreddit queue, interchangeable workers, the shared pool of API keys, adaptive polling, failure handling |
-| [image](img/twitter-collector.png) · [twitter-collector.html](twitter-collector.html) | Twitter collection: the account queue, request volume compared with the old worker, how tweets are stored |
+| [image](img/analysis-pipeline.png) · [analysis-pipeline.html](designs/analysis-pipeline.html) | How collected items become stories: rules, LLM triage on every item, LLM grouping into stories per desk, summaries; estimated daily volumes |
+| [image](img/store-sketch.png) · [store-sketch.html](designs/store-sketch.html) | How the data is organized: one table per source, the cross-source view, the story layer (stories, scopes, entities, events, claims); an example of one story on two desks |
+| [image](img/store-example.png) · [store-example.html](designs/store-example.html) | A worked example, row by row: two stories followed through every table, from raw posts to the daily digest |
+| [image](img/reddit-collector.png) · [reddit-collector.html](designs/reddit-collector.html) | Reddit collection: the subreddit queue, interchangeable workers, the shared pool of API keys, adaptive polling, failure handling |
+| [image](img/twitter-collector.png) · [twitter-collector.html](designs/twitter-collector.html) | Twitter collection: the account queue, request volume compared with the old worker, how tweets are stored |
 
 ## Documents
 
@@ -18,8 +18,8 @@ Hand-drawn diagrams of the design, each as an **image** (shows on GitHub and in 
 |---|---|
 | [status.md](status.md) | **Start here:** what runs where, the state of each part, open items by priority |
 | [deploy/README.md](../deploy/README.md) | How to set up and run the server |
-| [analysis-pipeline.md](analysis-pipeline.md) | Analysis design: decisions, stages, cost estimates, open questions |
-| [reddit-collector.md](reddit-collector.md) | Reddit collector design and decisions |
+| [analysis-pipeline.md](designs/analysis-pipeline.md) | Analysis design: decisions, stages, cost estimates, open questions |
+| [reddit-collector.md](designs/reddit-collector.md) | Reddit collector design and decisions |
 | [../collect/twitter/README.md](../collect/twitter/README.md) | Twitter collector: how it works and how to run it |
 
 To regenerate the images after changing a diagram (needs Google Chrome and ImageMagick):
@@ -27,7 +27,7 @@ To regenerate the images after changing a diagram (needs Google Chrome and Image
 ```bash
 for f in analysis-pipeline store-sketch store-example reddit-collector twitter-collector; do
   google-chrome --headless=new --hide-scrollbars --window-size=1400,9000 --virtual-time-budget=8000 \
-    --screenshot="docs/img/$f.png" "file://$PWD/docs/$f.html"
+    --screenshot="docs/img/$f.png" "file://$PWD/docs/designs/$f.html"
   convert "docs/img/$f.png" -fuzz 2% -trim +repage -bordercolor '#f7f8fa' -border 28 "docs/img/$f.png"
 done
 ```

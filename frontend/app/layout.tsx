@@ -1,4 +1,4 @@
-// The reading pages: Daily, Weekly and the story page. Design: docs/design/design_handoff_sentinel_reading/README.md
+// The reading pages: Daily, Weekly and the story page. Design: docs/designs/reader-design.html
 import type { Metadata } from 'next';
 import { IBM_Plex_Mono, IBM_Plex_Sans, Source_Serif_4 } from 'next/font/google';
 import './globals.css';

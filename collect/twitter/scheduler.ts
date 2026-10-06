@@ -26,7 +26,7 @@ export class AccountNotFound extends Error {}
 
 const LEASE_SECONDS = 5 * 60;
 
-// Interval range per tier, in seconds (docs/twitter-collector.html, figure 2).
+// Interval range per tier, in seconds (docs/designs/twitter-collector.html, figure 2).
 const TIER_BOUNDS: Record<number, [number, number]> = {
   0: [5 * 60, 30 * 60],
   1: [15 * 60, 6 * 3600],

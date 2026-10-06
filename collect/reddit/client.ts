@@ -1,5 +1,5 @@
 // Reddit OAuth client: one instance per API key.
-// Spends that key's budget evenly using Reddit's X-Ratelimit-* headers. See docs/reddit-collector.md.
+// Spends that key's budget evenly using Reddit's X-Ratelimit-* headers. See docs/designs/reddit-collector.md.
 import 'dotenv/config';
 
 export interface RedditKey {

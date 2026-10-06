@@ -1,5 +1,5 @@
-/* The reading pages. Tokens, type scale and layout from docs/design/design_handoff_sentinel_reading/README.md.
-   Light theme only for now; the handoff README lists dark tokens if they come back. */
+/* The reading pages. Tokens, type scale and layout from the design handoff (since deleted; see docs/designs/reader-design.html).
+   Light theme only for now. */
 :root {
   --bg: oklch(0.985 0.003 90);
   --panel: oklch(0.962 0.004 90);

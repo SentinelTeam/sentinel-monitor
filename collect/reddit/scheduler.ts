@@ -23,7 +23,7 @@ export interface JobResult {
 
 const LEASE_SECONDS = 5 * 60;
 
-// Interval range per tier, in seconds (docs/reddit-collector.md).
+// Interval range per tier, in seconds (docs/designs/reddit-collector.md).
 const TIER_BOUNDS: Record<number, [number, number]> = {
   0: [2 * 60, 10 * 60],
   1: [10 * 60, 60 * 60],

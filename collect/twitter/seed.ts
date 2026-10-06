@@ -11,7 +11,7 @@ type NewAccount = typeof twitterAccounts.$inferInsert;
 
 const SEED_FILE = new URL('./seed/legacy-accounts.csv.gz', import.meta.url);
 
-// Tiers come from the lists (docs/twitter-collector.html, figure 2). An account takes its highest tier.
+// Tiers come from the lists (docs/designs/twitter-collector.html, figure 2). An account takes its highest tier.
 const TIER_0 = new Set(['signal', 'whitehouse', 'osint']);
 const TIER_1 = new Set([
   'russia-ukraine-nato', 'biorisk', 'econ', 'venezuela', 'climate', 'mainstream-us-media',
