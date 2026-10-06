@@ -13,17 +13,18 @@ Each collector is a folder with `main.ts`, `fetch.ts`, `transform.ts`, and `conf
 traditional-news/
   shared/   types.ts, save.ts
   rss/      config.ts (the feed list), fetch.ts, transform.ts, main.ts, probe.ts   <- built
-  gdelt/ hn/ arxiv/ wikinews/ labs/ gmw/ ...                                      <- not built yet
+  gdelt/    config.ts, fetch.ts, transform.ts, main.ts, sample.gkg.tsv (test data)  <- built
+  hn/ arxiv/ wikinews/ labs/ gmw/ ...                                             <- not built yet
 ```
 
-**Built so far:** only `rss/`, which runs every generic RSS/Atom feed in `config.ts` (Google Alerts, government, labs and the 23 outlet feeds are all entries there for now). The other rows below get their own folder when they are built. Run it with `pnpm collect:news`.
+**Built so far:** `rss/` and `gdelt/`. `rss/` runs every generic RSS/Atom feed in `config.ts` (Google Alerts, government, labs and the 23 outlet feeds are all entries there for now). The other rows below get their own folder when they are built. Run it with `pnpm collect:news`. `gdelt/` is long-running, like usul's: every 15 minutes it downloads the newest GKG file and keeps the articles over the casualty cut (a failed run retries after 5 minutes). Run it with `pnpm collect:gdelt`.
 
 ## Feeds
 
 | Collector | Source | From |
 |---|---|---|
 | `galerts` | About 20 Google Alerts RSS feeds (war, nuclear, pandemic…) | usul (eye-of-sauron duplicate dropped) |
-| `gdelt` | GDELT GKG | usul (eye-of-sauron duplicate dropped) |
+| `gdelt` | GDELT GKG | usul (eye-of-sauron duplicate dropped). **Built** |
 | `hn` | Hacker News via Algolia | usul (eye-of-sauron duplicate dropped) |
 | `wikinews` | Wikipedia current events | usul (eye-of-sauron duplicate dropped) |
 | `labs` | OpenAI, Anthropic, DeepMind | usul (eye-of-sauron duplicate dropped) |
@@ -36,7 +37,7 @@ traditional-news/
 
 ## Changes from the originals
 
-- **The GDELT casualty threshold is removed.** usul's `gdelt` only kept events with more than 100 killed or more than 1000 wounded, which breaks rule 1 of the [collector contract](../README.md#the-collector-contract). That threshold becomes a relevance rule in `analyze/`.
+- **The GDELT casualty threshold stays.** One GKG file holds thousands of articles every 15 minutes, so `gdelt/` keeps only those with more than 100 killed or more than 1,000 wounded, as usul and eye-of-sauron did. This is the one exception to rule 1 of the [collector contract](../README.md#the-collector-contract), chosen in [docs/news-parity.md](../../docs/news-parity.md). GDELT often parses a year or a road number as a count (11 of 26 hits in one real file had "killed" between 1900 and 2030), so `analyze/` has to cope with false hits.
 - **There is no LLM step before saving.** eye-of-sauron summarized each item and checked its importance, then saved only the items that passed. Here everything is saved, and relevance is decided in `analyze/`.
 - usul's `twitter`, `reddit`, and `4chan` copiers are not part of this folder. Those sources have their own collectors.
 - Old systemd units (`User=gabriel`, `User=sentinel`) and per-collector makefiles are dropped. Scheduling is done by compose in `infra/`.

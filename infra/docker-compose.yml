@@ -25,6 +25,13 @@ services:
     stop_grace_period: 2m
     depends_on: [reddit] # only so the shared image is built first
 
+  # GDELT collector: always on, one download every 15 min (collect/traditional-news/gdelt).
+  gdelt:
+    <<: *app
+    command: ['pnpm', '-s', 'collect:gdelt']
+    stop_grace_period: 1m
+    depends_on: [reddit] # only so the shared image is built first
+
   # News every 30 min, analysis every 15 min (back to back while catching up).
   jobs:
     <<: *app

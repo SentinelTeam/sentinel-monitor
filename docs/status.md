@@ -24,7 +24,7 @@ To run things locally again in the meantime: `pnpm collect:reddit -- --workers 1
 
 | Layer | Done | Not done |
 |---|---|---|
-| Collect: news | 43 RSS feeds (`collect/traditional-news/rss`), run-once every 30 min | GDELT, Hacker News, arXiv, Wikipedia current events, GMW; Anthropic scraper (rsshub returns 403); check whether DSCA's feed moved |
+| Collect: news | 43 RSS feeds (`collect/traditional-news/rss`), run-once every 30 min; GDELT (`gdelt/`, own compose service, loops every 15 min) | Hacker News, arXiv, Wikipedia current events, GMW; Anthropic scraper (rsshub returns 403); check whether DSCA's feed moved |
 | Collect: Reddit | Queue-based collector, 2 keys in a pool, 1,146 active subreddits ([reddit-collector.md](reddit-collector.md)) | Score refresh, subreddit info, discovery; country codes for ~150 `country` subreddits; fewer database round trips per job (uses ~116 of 200 requests/min) |
 | Collect: Twitter | Queue-based collector, 2,803 accounts ([twitter-collector.html](twitter-collector.html)) | A bigger RapidAPI plan (item 3); `not_found` accounts are never retried (add a monthly re-check); a week of side-by-side comparison with the old worker |
 | Collect: 4chan | — | deferred |
