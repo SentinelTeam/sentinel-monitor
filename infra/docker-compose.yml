@@ -1,5 +1,5 @@
 # Everything that runs on the server. Secrets come from ../.env (never in the image or git).
-# Deploy: infra/deploy.sh user@host   ·   Logs: docker compose -f infra/docker-compose.yml logs -f <service>
+# Deploy: git pull, then docker compose -f infra/docker-compose.yml up -d --build   ·   Logs: docker compose -f infra/docker-compose.yml logs -f <service>
 name: sentinel
 
 x-app: &app
@@ -25,17 +25,26 @@ services:
     stop_grace_period: 2m
     depends_on: [reddit] # only so the shared image is built first
 
-  # GDELT collector: always on, one download every 15 min (collect/traditional-news/gdelt).
+  # GDELT collector: always on, one download every 15 min (collect/traditional-news/gdelt). Stops cleanly.
   gdelt:
     <<: *app
     command: ['pnpm', '-s', 'collect:gdelt']
     stop_grace_period: 1m
     depends_on: [reddit] # only so the shared image is built first
 
-  # News every 30 min, analysis every 15 min (back to back while catching up).
-  jobs:
+  # News collector: always on, every 30 min (collect/traditional-news/rss). Stops cleanly: finishes the run in progress.
+  news:
     <<: *app
-    command: ['node_modules/.bin/tsx', 'infra/jobs.ts']
+    command: ['pnpm', '-s', 'collect:news']
+    stop_grace_period: 2m
+    depends_on: [reddit] # only so the shared image is built first
+
+  # Analysis: always on, every 15 min, and again right away while items are waiting. It calls the LLM, so it costs
+  # money (the per-run and daily caps are in analyze/run.ts and ANALYSIS_DAILY_CAP_USD). Stop it alone with
+  # `docker compose stop analyze`. Stops cleanly: finishes the run in progress.
+  analyze:
+    <<: *app
+    command: ['pnpm', '-s', 'analyze', '--', '--max-items', '2000', '--max-cost', '3']
     stop_grace_period: 5m
     depends_on: [reddit] # only so the shared image is built first
 
@@ -49,29 +58,11 @@ services:
     depends_on: [reddit] # only so the shared image is built first
 
   # The reading pages (frontend/: Daily, Weekly, story pages), which get their data from `api`.
-  # Published on this machine only (127.0.0.1): a proxy in front adds HTTPS and the login,
-  # either the host's nginx (shared server, docs/deploy.md) or the caddy service below.
+  # Published on this machine only (127.0.0.1): a reverse proxy on the host (nginx on the shared server,
+  # docs/deploy.md) adds HTTPS and the login.
   report:
     <<: *app
     command: ['pnpm', '-s', 'frontend:start']
     environment: { API_URL: 'http://api:3006' }
     ports: ['127.0.0.1:3005:3005']
     depends_on: [api]
-
-  # HTTPS (automatic certificates) and the shared login in front of the page. Only with `--profile https`,
-  # on a server where nothing else uses ports 80 and 443.
-  caddy:
-    profiles: [https]
-    image: caddy:2
-    restart: unless-stopped
-    env_file: ../.env
-    ports: ['80:80', '443:443']
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    depends_on: [report]
-
-volumes:
-  caddy_data:
-  caddy_config:

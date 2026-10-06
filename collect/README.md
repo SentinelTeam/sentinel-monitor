@@ -22,4 +22,4 @@ Every collector follows these rules, whatever language it is written in:
 4. **Be idempotent.** `external_id` is unique per table. Insert with `ON CONFLICT DO NOTHING`, or update only the fields that are allowed to change (score, comment count). Running a collector twice must not create duplicates.
 5. **Use UTC timestamps.** `published_at` is the time from the source; `collected_at` is when you fetched it.
 6. **Config comes from the environment.** Read `DATABASE_URL`. Keys specific to a source go in that collector's `.env.example`. Never commit `.env` files or compiled binaries.
-7. **Run in the foreground and log to stdout.** `infra/` (Docker Compose) handles scheduling, restarts, and logs.
+7. **Run in the foreground, keep your own timer, and log to stdout.** A collector loops on its own interval, finishes a run in progress when it gets SIGTERM, and closes its database connection. `infra/` (Docker Compose) handles restarts and logs, one service per collector.

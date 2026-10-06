@@ -17,7 +17,7 @@ traditional-news/
   hn/ arxiv/ wikinews/ labs/ gmw/ ...                                             <- not built yet
 ```
 
-**Built so far:** `rss/` and `gdelt/`. `rss/` runs every generic RSS/Atom feed in `config.ts` (Google Alerts, government, labs and the 23 outlet feeds are all entries there for now). The other rows below get their own folder when they are built. Run it with `pnpm collect:news`. `gdelt/` is long-running, like usul's: every 15 minutes it downloads the newest GKG file and keeps the articles over the casualty cut (a failed run retries after 5 minutes). Run it with `pnpm collect:gdelt`.
+**Built so far:** `rss/` and `gdelt/`. `rss/` runs every 30 minutes over every generic RSS/Atom feed in `config.ts` (Google Alerts, government, labs and the 23 outlet feeds are all entries there for now). The other rows below get their own folder when they are built. Run it with `pnpm collect:news`. `gdelt/` is the same kind of loop: every 15 minutes it downloads the newest GKG file and keeps the articles over the casualty cut (a failed run retries after 5 minutes). Run it with `pnpm collect:gdelt`.
 
 ## Feeds
 

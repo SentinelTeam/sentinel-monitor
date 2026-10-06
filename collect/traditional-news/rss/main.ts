@@ -1,4 +1,5 @@
-// Traditional-news collector: fetch every enabled feed once, store new articles, exit.
+// Traditional-news collector: every 30 minutes, fetch every enabled feed and store the new articles.
+// Long-running: it loops until the container is stopped (a run in progress finishes first).
 // Run: pnpm collect:news
 import { client } from '../../../store/db';
 import { mapLimited } from '../../lib/util';
@@ -9,6 +10,8 @@ import { fetchFeed } from './fetch';
 import { toArticle } from './transform';
 
 const CONCURRENCY = 6;
+const INTERVAL_MINUTES = 30;
+const RETRY_MINUTES = 5; // wait after a run that threw
 
 type Result = { feed: string; fetched: number; new: number; error?: string };
 
@@ -24,17 +27,47 @@ async function collect(feed: Feed): Promise<Result> {
   }
 }
 
-const enabled = FEEDS.filter((f) => !f.disabled);
-const started = Date.now();
-console.log(`Collecting ${enabled.length} feeds (${FEEDS.length - enabled.length} disabled)`);
-
-try {
+async function collectAll(): Promise<void> {
+  const enabled = FEEDS.filter((f) => !f.disabled);
+  const started = Date.now();
+  console.log(`${new Date().toISOString()} Collecting ${enabled.length} feeds (${FEEDS.length - enabled.length} disabled)`);
   const results = await mapLimited(enabled, CONCURRENCY, collect);
   console.table(results);
   const failed = results.filter((r) => r.error);
   const total = results.reduce((n, r) => n + r.new, 0);
   console.log(`${total} new articles · ${failed.length} feeds failed · ${((Date.now() - started) / 1000).toFixed(1)}s`);
-  if (failed.length === results.length) process.exitCode = 1;
+  if (failed.length === results.length) console.error('Every feed failed: no network?');
+}
+
+let stopping = false;
+let wake: (() => void) | undefined;
+const sleep = (minutes: number) =>
+  new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, minutes * 60_000);
+    wake = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+  });
+const stop = () => {
+  console.log('Stopping');
+  stopping = true;
+  wake?.();
+};
+process.on('SIGTERM', stop);
+process.on('SIGINT', stop);
+
+try {
+  while (!stopping) {
+    let wait = INTERVAL_MINUTES;
+    try {
+      await collectAll();
+    } catch (e) {
+      console.error('News run failed:', (e as Error).message);
+      wait = RETRY_MINUTES;
+    }
+    if (!stopping) await sleep(wait);
+  }
 } finally {
   await client.end();
 }

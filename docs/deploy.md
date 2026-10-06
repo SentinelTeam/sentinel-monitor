@@ -6,10 +6,11 @@ Everything runs with Docker Compose (`infra/docker-compose.yml`) on the DigitalO
 |---|---|---|
 | `reddit` | Reddit collector | always on |
 | `twitter` | Twitter collector, on its own RapidAPI key (100k requests / 31 days; paces itself to last until the reset) | always on |
-| `jobs` | News collector and analysis pipeline (`infra/jobs.ts`) | news every 30 min · analysis every 15 min (back to back while catching up) |
+| `news` | News collector (`collect/traditional-news/rss`) | every 30 min |
+| `gdelt` | GDELT collector (`collect/traditional-news/gdelt`) | every 15 min |
+| `analyze` | Analysis pipeline (`analyze/`). Calls the LLM, so it costs money | every 15 min, and again right away while items are waiting |
 | `api` | Reading API (`api/`): reports and story pages as JSON. **Mock data for now** (the week ending 2026-10-05, `api/mock/source.ts`) until it reads the database. Not published: only `report` reaches it, at `http://api:3006` | always on |
 | `report` | Reading pages (`frontend/`, `next start`): Daily, Weekly and story pages, with their data from `api`. Published on `127.0.0.1:3005` only | always on, reachable from outside only through the proxy |
-| `caddy` | HTTPS and login in front of `report`. **Not used on `reddit-monitoring`** (the host's nginx does it); only with `--profile https` on a server of our own | off by default |
 
 All of them share one image (`infra/Dockerfile`), built on the server. Secrets live only in `~/Projects/sentinel-monitor/.env` on the server.
 
@@ -40,26 +41,26 @@ DB_POOLER=true
    INSERT INTO runs (pipeline, window_start, window_end, status, finished_at)
    VALUES ('analysis', now(), now(), 'done', now());
    ```
-3. Deploy, from the repo root on the laptop:
+3. Deploy, on the server. The first time, clone the repo and create the `.env` (step 2) inside it; after that it is a pull:
    ```bash
-   infra/deploy.sh admin@134.199.211.6
+   ssh admin@134.199.211.6
+   git clone <repo-url> ~/Projects/sentinel-monitor   # first time only; the server needs read access to the repo
+   cd ~/Projects/sentinel-monitor
+   git pull
+   docker compose -f infra/docker-compose.yml up -d --build
    ```
 
 ## Day to day
 
 | To… | Run |
 |---|---|
-| deploy a new version | `infra/deploy.sh admin@134.199.211.6` |
+| deploy a new version | on the server: `git pull`, then `docker compose -f infra/docker-compose.yml up -d --build` |
 | see what's running | `ssh admin@134.199.211.6 'cd Projects/sentinel-monitor && docker compose -f infra/docker-compose.yml ps'` |
-| follow logs | `… docker compose -f infra/docker-compose.yml logs -f reddit` (or `twitter`, `jobs`, `api`, `report`) |
-| restart one service | `… docker compose -f infra/docker-compose.yml restart jobs` |
+| follow logs | `… docker compose -f infra/docker-compose.yml logs -f reddit` (or `twitter`, `news`, `gdelt`, `analyze`, `api`, `report`) |
+| restart one service | `… docker compose -f infra/docker-compose.yml restart news` |
 | stop everything | `… docker compose -f infra/docker-compose.yml down` (ours only: the compose project is `sentinel`) |
 
-`deploy.sh` copies the repo with rsync (no Git credentials on the server), keeps the server's `.env`, rebuilds the image and restarts what changed. Logs are capped at 5 × 10 MB per service.
-
-## On a server of our own
-
-Same steps, plus HTTPS and the login from our caddy: point DNS at that server, add `REPORT_DOMAIN`, `REPORT_USER` and `REPORT_PASSWORD_HASH` to its `.env` (hash: `docker run --rm caddy:2 caddy hash-password --plaintext '<password>'`, with every `$` written as `$$`), and start with `docker compose -f infra/docker-compose.yml --profile https up -d`.
+`git pull` updates the code, `.env` stays untouched (it is not in git), and `up -d --build` rebuilds the image and restarts what changed. Logs are capped at 5 × 10 MB per service.
 
 ## Not done yet
 
