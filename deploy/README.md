@@ -20,7 +20,7 @@ Do this before the first deploy. The database is a Postgres cluster with the pgv
    ```bash
    docker compose -f deploy/docker-compose.yml run --rm -e DATABASE_URL=<direct connection string> news pnpm -s db:migrate
    ```
-   This needs `store/migrations/`, which doesn't exist yet. See "Status" in `store/README.md`.
+   This applies `store/migrations/`. It hasn't been run on the real cluster yet; see "Status" in `store/README.md`.
 5. **Fill the poll queues** (subreddits and Twitter accounts), with the same `DATABASE_URL`:
    ```bash
    pnpm collect:reddit:seed

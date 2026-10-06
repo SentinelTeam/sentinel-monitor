@@ -84,11 +84,13 @@ SELECT * FROM drizzle.__drizzle_migrations;                                     
 
 ## Status
 
-**`migrations/` doesn't exist yet.** So far the tables were created with `db:push` and hand-picked SQL, and nothing records how the current database got its shape (see "Migration baseline" in [status.md](../docs/status.md)). The plan, on the new production cluster, which starts empty:
+`migrations/` has the first migration, `0000_init.sql`, generated from `schema/` for the new production cluster, which starts empty. The older database was built with `db:push` and hand-picked SQL, so nothing records how it got its shape (see "Migration baseline" in [status.md](../docs/status.md)); the new one has a real history from the first day.
 
-1. Generate `0000_init.sql` from `schema/`, add `CREATE EXTENSION IF NOT EXISTS vector` at the top, and review it.
-2. Apply it to the local test database and compare the result with `schema/`.
-3. Make the integration tests build their database from `migrations/` instead of `drizzle-kit export`, so tests run the same SQL as production.
-4. Apply it to the new cluster. `pnpm db:setup` (`store/setup.ts`, which only enables pgvector) goes away.
+Done:
+- `0000_init.sql` is generated, and `CREATE EXTENSION IF NOT EXISTS vector` is added at the top by hand.
+- It was applied to a throwaway Postgres 18 and gives the same schema as `drizzle-kit export`.
+- The integration tests build their database from `migrations/`, so tests run the same SQL as production.
 
-Until step 1 is done, the commands above that mention `migrations/` can't run.
+Not done:
+- Applying it to the new cluster. Can its admin user run `CREATE EXTENSION`?
+- Running `db:migrate` through the connection pool. Nobody has tried it, which is why the rule above says to use the direct connection.
