@@ -5,6 +5,31 @@
 
 Run every command in this file from inside the `sentinel-monitor` directory.
 
+## Database (first time only)
+
+Do this before the first deploy. The database is a Postgres cluster with the pgvector extension. What's in it and how to change it: [store/README.md](../store/README.md).
+
+1. **Create the cluster,** and a database named `sentinel_monitor` in it.
+2. **Trusted sources:** add the server. Add your laptop too if you'll run the migrations from it.
+3. **Connection pool:** create one for the app, in **transaction** mode. Its private (VPC) connection string is the `DATABASE_URL` in the server's `.env`, together with `DB_POOLER=true`.
+4. **Create the tables.** Use the cluster's **direct** connection string, not the pool's, from any machine that has the repo (after `pnpm install`) and can reach the cluster:
+   ```bash
+   DATABASE_URL=<direct connection string> pnpm db:migrate
+   ```
+   Or from the server, with the image already built:
+   ```bash
+   docker compose -f deploy/docker-compose.yml run --rm -e DATABASE_URL=<direct connection string> news pnpm -s db:migrate
+   ```
+   This needs `store/migrations/`, which doesn't exist yet. See "Status" in `store/README.md`.
+5. **Fill the poll queues** (subreddits and Twitter accounts), with the same `DATABASE_URL`:
+   ```bash
+   pnpm collect:reddit:seed
+   pnpm collect:twitter:seed
+   ```
+6. **Check it:** run the three queries at the end of "Setting up a new database" in `store/README.md`. You should see 23 tables, the `vector` extension, and one applied migration.
+
+Don't point any of this at a database that other tools use. Migrations create tables and views in the `public` schema.
+
 ## Settings
 
 **Global, needed by every service** :
