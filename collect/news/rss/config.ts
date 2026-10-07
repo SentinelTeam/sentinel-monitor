@@ -1,10 +1,11 @@
 // Every RSS/Atom feed the rss collector reads.
 // Merged from usul (fetch/src/*/config.ts) and eye-of-sauron (server/sources/*).
-// Google Alerts has its own collector (galerts/); so do the non-feed sources (GDELT, and later Hacker News, arXiv, ...).
+// The 18 Google Alerts are in google-alerts.ts. Sources that are not feeds (GDELT, later Hacker News, ...) have their own folders.
 // Removed after probing on 2026-10-03: CNN (all six feeds dead, newest item 2+ years old)
 // and The Batch (feed URL returns 404).
 
-import type { Feed } from '../_shared/feed';
+import type { Feed } from './feed';
+import { GOOGLE_ALERTS } from './google-alerts';
 
 const BROWSER_UA = {
   'User-Agent':
@@ -12,6 +13,8 @@ const BROWSER_UA = {
 };
 
 export const FEEDS: Feed[] = [
+  ...GOOGLE_ALERTS,
+
   // ── AI labs ───────────────────────────────────────────────────────────
   { name: 'OpenAI', url: 'https://openai.com/news/rss.xml', origin: 'rss:openai', tags: ['ai', 'lab'] },
   {

@@ -83,10 +83,22 @@ Run the probe on it first. A site that needs different code is not a line of con
 | File | What it's for |
 |---|---|
 | `config.ts` | the list of feeds |
+| `google-alerts.ts` | the 18 Google Alerts feeds, generated from a list of keywords (see below) |
+| `feed.ts` | the `Feed` type and the builder that turns a feed item into a `news_articles` row |
 | `fetch.ts` | downloads a feed and parses it into items |
-| `transform.ts` | turns an item into a `news_articles` row |
+| `transform.ts` | decides the item's URL and id (normal feeds, and Google Alerts), then builds the row with `feed.ts` |
+| `collect.ts` | one pass over the list: fetch each feed, transform, store, print a summary |
 | `main.ts` | the loop: every 30 minutes, fetch every enabled feed and store the new items |
 | `probe.ts` | looks at one feed (see above) |
 | `tests/` | the tests |
 
-The shared pieces (the row builder, the pass over a list of feeds, the insert) are in `../_shared/`. Google Alerts is also an RSS feed, but it has its own folder, [`../galerts/`](../galerts/), because its links and ids work differently.
+The insert into `news_articles` is in `../_shared/save.ts`, shared with GDELT.
+
+## Google Alerts
+
+A Google Alert is an ordinary Atom feed: you give Google a keyword and it publishes a feed of the news it finds. We have 18 of them (`google-alerts.ts`), stored with `origin = 'galerts'` and the keyword as a tag. Two things differ from a normal feed, so those feeds carry `identity: 'google-alerts'`:
+
+- **The link is a redirect.** Google wraps each link in a google.com address, and the real article is in its `url` parameter. We unwrap it.
+- **The guid isn't the article's.** It identifies the alert entry, so the same article found by two alerts has two guids. We use a hash of the article's URL as the id instead, and `_shared/save.ts` merges the keyword tags into one row.
+
+In a survey of all 18 on 2026-10-07, each returned at most 20 items, which for the busiest covered only 3 to 6 hours; about 28% of the links were YouTube, Facebook, Reddit, Instagram or LinkedIn posts, not news articles.

@@ -1,9 +1,9 @@
-// One pass over a list of RSS/Atom feeds: fetch, transform, store. Used by rss/ and galerts/.
+// One pass over a list of feeds: fetch each, transform its items, store the rows, print a summary.
 import type Parser from 'rss-parser';
 import type { NewsArticleInsert } from '../../../store/schema';
 import { mapLimited } from '../../_shared/util';
+import { save } from '../_shared/save';
 import type { Feed } from './feed';
-import { save } from './save';
 
 type Result = { feed: string; fetched: number; new: number; error?: string };
 

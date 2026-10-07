@@ -1,6 +1,6 @@
-// Code shared by the collectors that read RSS/Atom feeds: rss/ and galerts/.
-// Each of them has its own fetch.ts and transform.ts; this file holds what they have in common.
-// Pure code: no database, so a probe can import it. Storing is in collect.ts.
+// The pieces of reading a feed that don't depend on which feed it is: the Feed type, a helper for the
+// odd XML values feeds contain, and the builder that turns a feed item into a news_articles row.
+// Pure code: no database, so the probe can import it. Storing is in collect.ts.
 import type Parser from 'rss-parser';
 import { plainText } from '../../_shared/util';
 import type { NewsArticleInsert } from '../../../store/schema';
@@ -13,6 +13,7 @@ export interface Feed {
   lang?: string; // ISO code when the feed is not in English
   headers?: Record<string, string>;
   disabled?: string; // why it is not fetched; the collector skips it
+  identity?: 'google-alerts'; // set when the feed's links and ids are not normal; see rss/transform.ts
 }
 
 // Feeds don't always send plain strings: some send XML objects, e.g. an Atom author

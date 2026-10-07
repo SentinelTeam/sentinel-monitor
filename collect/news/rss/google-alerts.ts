@@ -1,6 +1,7 @@
 // Google Alerts: one RSS feed per keyword, all under one Google account.
-// Moved out of rss/ because these feeds are handled differently (see transform.ts).
-import type { Feed } from '../_shared/feed';
+// A separate file because the list is generated from keywords, and because these feeds are read
+// differently from normal ones (identity: 'google-alerts', see transform.ts).
+import type { Feed } from './feed';
 
 const GALERTS_BASE = 'https://www.google.com/alerts/feeds/12823167512648692611/';
 
@@ -26,9 +27,10 @@ const GALERTS: [keyword: string, id: string][] = [
   ['Cyberattack', '4267352864131660551'],
 ];
 
-export const FEEDS: Feed[] = GALERTS.map(([keyword, id]) => ({
+export const GOOGLE_ALERTS: Feed[] = GALERTS.map(([keyword, id]) => ({
   name: `Google Alerts: ${keyword}`,
   url: GALERTS_BASE + id,
   origin: 'galerts',
   tags: ['galerts', keyword.toLowerCase()],
+  identity: 'google-alerts',
 }));

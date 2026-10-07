@@ -3,7 +3,7 @@
 // Run: pnpm collect:rss:probe -- <feed URL, or a feed name from config.ts>
 //   pnpm collect:rss:probe -- https://openai.com/news/rss.xml
 //   pnpm collect:rss:probe -- "White House presidential actions"
-import type { Feed } from '../_shared/feed';
+import type { Feed } from './feed';
 import { FEEDS } from './config';
 import { fetchFeed } from './fetch';
 import { toArticle } from './transform';
@@ -58,7 +58,7 @@ const oldest = dates.length ? now - Math.min(...dates) : undefined;
 console.log(`\nItems:         ${items.length}`);
 console.log(`Become rows:   ${rows.length}${items.length > rows.length ? `  (${items.length - rows.length} skipped: no link or no title)` : ''}`);
 console.log(`With a date:   ${dates.length}/${items.length}${newest !== undefined ? `  · newest ${ago(newest)} · oldest ${ago(oldest!)}` : ''}`);
-console.log(`With a guid:   ${guids.length}/${items.length}${guids.length ? `  · guid is the link in ${guidIsLink.length}` : ''}  → ids come from ${guids.length ? 'the guid' : 'a hash of the URL'}`);
+console.log(`With a guid:   ${guids.length}/${items.length}${guids.length ? `  · guid is the link in ${guidIsLink.length}` : ''}  → ids come from ${feed.identity === 'google-alerts' ? 'a hash of the article URL (Google Alerts)' : guids.length ? 'the guid' : 'a hash of the URL'}`);
 
 const warnings: string[] = [];
 if (items.length === 0) warnings.push('the feed has no items');

@@ -8,7 +8,7 @@ This layer is fully separated from analysis or report. The only target of this s
 |---|---|---|
 | [reddit/](reddit/) | Reddit posts and comments | `reddit_subreddits`, `reddit_posts`, `reddit_comments`, and their snapshot tables |
 | [twitter/](twitter/) | Twitter/X timelines | `twitter_accounts`, `tweets` |
-| [news/](news/) | Outlets, wires, government, AI labs, papers (`rss/`, `galerts/`, `gdelt/`) | `news_articles` |
+| [news/](news/) | Outlets, wires, government, AI labs, papers (`rss/`, `gdelt/`) | `news_articles` |
 
 ## How the folders are laid out
 
@@ -18,14 +18,13 @@ collect/
   reddit/           writes the reddit_* tables
   twitter/          writes tweets and twitter_accounts
   news/             writes news_articles
-    _shared/        code only the news collectors use (the insert, the RSS code)
-    rss/            the generic RSS/Atom feeds, listed in config.ts
-    galerts/        Google Alerts: its links and ids work differently
+    _shared/        code only the news collectors use (the insert into news_articles)
+    rss/            RSS/Atom feeds, listed in config.ts (including the Google Alerts)
     gdelt/          GDELT: a file of articles every 15 minutes
 ```
 
 - **A top-level folder owns a family of tables.** `reddit/` fills the `reddit_*` tables, `twitter/` fills `tweets`, and `news/` fills `news_articles`. When you add a source, the first question is which table it writes to. That tells you the folder.
-- **Inside a group, each folder is one way of filling the table.** `rss/`, `galerts/` and `gdelt/` all write `news_articles`, but what they receive is different: RSS feeds, links wrapped in a redirect, a tab-separated file. A source that differs only by its URL is not a new folder; it is a line in `rss/config.ts`. A source that needs its own code gets its own folder.
+- **Inside a group, each folder is one way of filling the table.** `rss/` and `gdelt/` both write `news_articles`, but what they receive is different: RSS feeds, and a tab-separated file. A source that differs only by its URL is not a new folder; it is a line in `rss/config.ts`. Even one that reads its links and ids differently, like Google Alerts, stays in `rss/` as a feed with a setting. A source that needs its own code gets its own folder.
 - **Reddit and Twitter have one way each, so they have no subfolders.** News has several, which is why it has a level of its own.
 - **The group is named after the table, not after the kind of publisher.** The folder holds arXiv, AI lab blogs, government feeds and GDELT, so "traditional news" would have described only part of it.
 - **An underscore marks shared code, not a source.** `_shared/` holds what the folders next to it use, so `news/_shared/save.ts` is about `news_articles`, and `collect/_shared/util.ts` is for every collector.

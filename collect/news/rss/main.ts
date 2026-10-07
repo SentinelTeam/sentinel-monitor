@@ -2,7 +2,7 @@
 // Long-running: it loops until the container is stopped (a run in progress finishes first).
 // Run: pnpm collect:rss
 import { client } from '../../../store/db';
-import { collectFeeds } from '../_shared/collect';
+import { collectFeeds } from './collect';
 import { FEEDS } from './config';
 import { fetchFeed } from './fetch';
 import { toArticle } from './transform';

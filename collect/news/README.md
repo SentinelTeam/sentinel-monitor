@@ -7,24 +7,23 @@ It merges two older implementations that collected mostly the same feeds:
 - **usul `fetch/`** (Bun + TypeScript). **This is the base.** It saves everything it fetches, already runs in compose, and is actively developed.
 - **eye-of-sauron `server/sources/`** (Go + one Python collector). Being retired. Each feed it covers is either already in usul or gets ported to TS.
 
-Each collector is a folder with `main.ts`, `fetch.ts`, `transform.ts` and `config.ts`. The shared code is in `_shared/`: `save.ts` for the insert with dedup, and `feed.ts` for what the two feed collectors, `rss/` and `galerts/`, have in common (the `Feed` type, the row builder, and one pass over a list of feeds). Each of them still has its own `fetch.ts` and `transform.ts`.
+Each collector is a folder with `main.ts`, `fetch.ts`, `transform.ts` and `config.ts`. The code that both collectors use is in `_shared/`: `save.ts`, the insert with dedup. The feed-reading code (the `Feed` type, the row builder, one pass over a list of feeds) is in `rss/`, because nothing else uses it.
 
 ```
 news/
-  _shared/  save.ts, feed.ts (the RSS code rss/ and galerts/ share)
-  rss/      README.md (what a feed is), config.ts (the feed list), fetch.ts, transform.ts, main.ts, probe.ts, tests/   <- built
-  galerts/  config.ts (the 18 alerts), fetch.ts, transform.ts, main.ts, tests/   <- built
+  _shared/  save.ts (the insert, used by rss/ and gdelt/)
+  rss/      README.md (what a feed is), config.ts (the feed list), google-alerts.ts, feed.ts, collect.ts, fetch.ts, transform.ts, main.ts, probe.ts, tests/   <- built
   gdelt/    config.ts, types.ts (the GKG file format), fetch.ts, transform.ts, main.ts, tests/ (a test and its sample data)  <- built
   hn/ arxiv/ wikinews/ labs/ gmw/ ...                                             <- not built yet
 ```
 
-**Built so far:** `rss/`, `galerts/` and `gdelt/`. `rss/` runs every 30 minutes over the generic RSS/Atom feeds in its `config.ts` (government, labs and the outlet feeds are all entries there for now). `galerts/` has its own folder because Google Alerts feeds are different: every link is wrapped in a google.com redirect, and the guid identifies the alert entry, not the article. The other rows below get their own folder when they are built. Run it with `pnpm collect:rss`. `gdelt/` is the same kind of loop: every 15 minutes it downloads the newest GKG file and keeps the articles over the casualty cut (a failed run retries after 5 minutes). Run it with `pnpm collect:gdelt`.
+**Built so far:** `rss/` and `gdelt/`. `rss/` runs every 30 minutes over the RSS/Atom feeds in its `config.ts` (government, labs and the outlet feeds, plus the 18 Google Alerts from `google-alerts.ts`). The Google Alerts feeds are read slightly differently: every link is wrapped in a google.com redirect, and the guid identifies the alert entry, not the article, so a feed can set `identity: 'google-alerts'`. The other rows below get their own folder when they are built. Run it with `pnpm collect:rss`. `gdelt/` is the same kind of loop: every 15 minutes it downloads the newest GKG file and keeps the articles over the casualty cut (a failed run retries after 5 minutes). Run it with `pnpm collect:gdelt`.
 
 ## Feeds
 
 | Collector | Source | From |
 |---|---|---|
-| `galerts` | 18 Google Alerts RSS feeds (war, nuclear, pandemic…) | usul (eye-of-sauron duplicate dropped). **Built** |
+| `galerts` | 18 Google Alerts RSS feeds (war, nuclear, pandemic…) | usul (eye-of-sauron duplicate dropped). **Built**, inside `rss/` |
 | `gdelt` | GDELT GKG | usul (eye-of-sauron duplicate dropped). **Built** |
 | `hn` | Hacker News via Algolia | usul (eye-of-sauron duplicate dropped) |
 | `wikinews` | Wikipedia current events | usul (eye-of-sauron duplicate dropped) |
@@ -57,4 +56,4 @@ news/
 
 ## Writes
 
-Directly to `news_articles`, with `origin` set to the collector name (`gdelt`, `galerts`, `rss:<feed>`, …).
+Directly to `news_articles`, with `origin` set to the source (`gdelt`, `galerts`, `rss:<feed>`, …).

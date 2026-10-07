@@ -1,6 +1,6 @@
 // Download one RSS/Atom feed and parse it into raw items.
 import Parser from 'rss-parser';
-import type { Feed } from '../_shared/feed';
+import type { Feed } from './feed';
 
 const parser = new Parser({ timeout: 20_000 });
 
