@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalUrl, chunk, mapLimited, plainText, sha256 } from './util';
+import { canonicalUrl, chunk, mapLimited, plainText, sha256 } from '../util';
 
 describe('canonicalUrl', () => {
   it('strips tracking parameters and the #fragment, keeps the rest', () => {

@@ -1,8 +1,8 @@
 import type Parser from 'rss-parser';
 import { describe, expect, it } from 'vitest';
-import { sha256 } from '../../_shared/util';
-import type { Feed } from '../_shared/feed';
-import { toArticle } from './transform';
+import { sha256 } from '../../../_shared/util';
+import type { Feed } from '../../_shared/feed';
+import { toArticle } from '../transform';
 
 const fetchedAt = new Date('2026-10-04T12:00:00Z');
 const feed: Feed = { name: 'Google Alerts: War', url: 'x', origin: 'galerts', tags: ['galerts', 'war'] };

@@ -12,9 +12,9 @@ Each collector is a folder with `main.ts`, `fetch.ts`, `transform.ts` and `confi
 ```
 traditional-news/
   _shared/  save.ts, feed.ts (the RSS code rss/ and galerts/ share)
-  rss/      config.ts (the feed list), fetch.ts, transform.ts, main.ts, probe.ts   <- built
-  galerts/  config.ts (the 18 alerts), fetch.ts, transform.ts, main.ts   <- built
-  gdelt/    config.ts, fetch.ts, transform.ts, main.ts, sample.gkg.tsv (test data)  <- built
+  rss/      config.ts (the feed list), fetch.ts, transform.ts, main.ts, probe.ts, tests/   <- built
+  galerts/  config.ts (the 18 alerts), fetch.ts, transform.ts, main.ts, tests/   <- built
+  gdelt/    config.ts, fetch.ts, transform.ts, main.ts, tests/ (a test and its sample data)  <- built
   hn/ arxiv/ wikinews/ labs/ gmw/ ...                                             <- not built yet
 ```
 

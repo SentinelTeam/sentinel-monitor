@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { publishedAtOf, toTweetRow, type ApiTweet } from './timeline';
+import { publishedAtOf, toTweetRow, type ApiTweet } from '../timeline';
 
 const now = new Date('2026-10-05T00:00:00Z');
 const account = { id: 7, username: 'osint_tw' };

@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { sha256 } from '../../_shared/util';
-import { gkgUrlFrom } from './fetch';
-import { isFresh, isGoodHost, parseGkg, toArticle } from './transform';
+import { sha256 } from '../../../_shared/util';
+import { gkgUrlFrom } from '../fetch';
+import { isFresh, isGoodHost, parseGkg, toArticle } from '../transform';
 
 // Five real lines from the 2026-10-06 16:45 UTC GKG file: one with no casualties, three with KILL
 // over 100 (one of them a year, which GDELT parses as a count) and one with WOUND over 1000.
