@@ -192,6 +192,9 @@ export const newsArticles = pgTable(
   ],
 );
 
+// A row ready to insert into news_articles. Every news collector produces these.
+export type NewsArticleInsert = typeof newsArticles.$inferInsert;
+
 // ── 4chan ───────────────────────────────────────────────────────────────
 
 // Anonymous: author stays null. Like dredge4us, nothing an image URL could be built from.

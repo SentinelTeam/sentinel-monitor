@@ -1,8 +1,9 @@
 // Code shared by the collectors that read RSS/Atom feeds: rss/ and galerts/.
-import Parser from 'rss-parser';
+// Each of them has its own fetch.ts and transform.ts; this file holds what they have in common.
+import type Parser from 'rss-parser';
 import { mapLimited, plainText } from '../../_shared/util';
 import { save } from './save';
-import type { NewsArticle } from './types';
+import type { NewsArticleInsert } from '../../../store/schema';
 
 export interface Feed {
   name: string;
@@ -12,16 +13,6 @@ export interface Feed {
   lang?: string; // ISO code when the feed is not in English
   headers?: Record<string, string>;
   disabled?: string; // why it is not fetched; the collector skips it
-}
-
-const parser = new Parser({ timeout: 20_000 });
-
-// Download one feed and parse it into raw items. Throws on any failure.
-export async function fetchFeed(feed: Feed): Promise<Parser.Item[]> {
-  const res = await fetch(feed.url, { headers: feed.headers, signal: AbortSignal.timeout(20_000) });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const parsed = await parser.parseString(await res.text());
-  return parsed.items ?? [];
 }
 
 // Feeds don't always send plain strings: some send XML objects, e.g. an Atom author
@@ -49,7 +40,7 @@ function publishedAt(item: Parser.Item, fetchedAt: Date): Date {
 export type Identify = (link: string, guid: string | undefined) => { url: string; externalId: string };
 
 // Build a news_articles row from a feed item, or null when it has no link or no title.
-export function itemToArticle(feed: Feed, item: Parser.Item, fetchedAt: Date, identify: Identify): NewsArticle | null {
+export function itemToArticle(feed: Feed, item: Parser.Item, fetchedAt: Date, identify: Identify): NewsArticleInsert | null {
   const link = text(item.link);
   const title = text(item.title);
   if (!link || !title) return null;
@@ -74,14 +65,14 @@ export function itemToArticle(feed: Feed, item: Parser.Item, fetchedAt: Date, id
 
 type Result = { feed: string; fetched: number; new: number; error?: string };
 
-async function collectOne(
-  feed: Feed,
-  toArticle: (feed: Feed, item: Parser.Item, fetchedAt: Date) => NewsArticle | null,
-): Promise<Result> {
+type FetchFeed = (feed: Feed) => Promise<Parser.Item[]>;
+type ToArticle = (feed: Feed, item: Parser.Item, fetchedAt: Date) => NewsArticleInsert | null;
+
+async function collectOne(feed: Feed, fetchFeed: FetchFeed, toArticle: ToArticle): Promise<Result> {
   const fetchedAt = new Date();
   try {
     const items = await fetchFeed(feed);
-    const rows = items.map((item) => toArticle(feed, item, fetchedAt)).filter((r): r is NewsArticle => r !== null);
+    const rows = items.map((item) => toArticle(feed, item, fetchedAt)).filter((r): r is NewsArticleInsert => r !== null);
     return { feed: feed.name, fetched: rows.length, new: await save(rows) };
   } catch (e) {
     const err = e as Error & { cause?: { code?: string } };
@@ -92,14 +83,12 @@ async function collectOne(
 const CONCURRENCY = 6;
 
 // One pass over the feeds: fetch each enabled one, store the new articles, print a table and a summary.
-export async function collectFeeds(
-  feeds: Feed[],
-  toArticle: (feed: Feed, item: Parser.Item, fetchedAt: Date) => NewsArticle | null,
-): Promise<void> {
+// Each collector passes its own fetch and its own transform.
+export async function collectFeeds(feeds: Feed[], fetchFeed: FetchFeed, toArticle: ToArticle): Promise<void> {
   const enabled = feeds.filter((f) => !f.disabled);
   const started = Date.now();
   console.log(`${new Date().toISOString()} Collecting ${enabled.length} feeds (${feeds.length - enabled.length} disabled)`);
-  const results = await mapLimited(enabled, CONCURRENCY, (feed) => collectOne(feed, toArticle));
+  const results = await mapLimited(enabled, CONCURRENCY, (feed) => collectOne(feed, fetchFeed, toArticle));
   console.table(results);
   const failed = results.filter((r) => r.error);
   const total = results.reduce((n, r) => n + r.new, 0);

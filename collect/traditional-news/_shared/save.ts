@@ -1,15 +1,14 @@
 // Store news_articles rows. Shared by every news collector.
 import { sql } from 'drizzle-orm';
 import { db } from '../../../store/db';
-import { newsArticles } from '../../../store/schema';
+import { newsArticles, type NewsArticleInsert } from '../../../store/schema';
 import { chunk } from '../../_shared/util';
-import type { NewsArticle } from './types';
 
 const BATCH = 500;
 
 // Same article twice in one batch (possible on Google Alerts): keep one row with both tags.
-function mergeDuplicates(rows: NewsArticle[]): NewsArticle[] {
-  const byKey = new Map<string, NewsArticle>();
+function mergeDuplicates(rows: NewsArticleInsert[]): NewsArticleInsert[] {
+  const byKey = new Map<string, NewsArticleInsert>();
   for (const row of rows) {
     const key = `${row.origin}\u0000${row.externalId}`;
     const seen = byKey.get(key);
@@ -21,7 +20,7 @@ function mergeDuplicates(rows: NewsArticle[]): NewsArticle[] {
 
 // Insert rows; an article already stored is left alone, except that Google Alerts
 // adds the new keyword to its feed_tags. Returns how many rows were new.
-export async function save(rows: NewsArticle[]): Promise<number> {
+export async function save(rows: NewsArticleInsert[]): Promise<number> {
   let inserted = 0;
   for (const batch of chunk(mergeDuplicates(rows), BATCH)) {
     const result = await db

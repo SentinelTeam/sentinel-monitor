@@ -1,6 +1,6 @@
 // Turn GKG lines into news_articles rows. Ported from usul (gdelt/fetch.ts, filters.ts, transform.ts).
 import { canonicalUrl, sha256 } from '../../_shared/util';
-import type { NewsArticle } from '../_shared/types';
+import type { NewsArticleInsert } from '../../../store/schema';
 import { GDELT_CONFIG } from './config';
 
 export interface GkgNode {
@@ -66,7 +66,7 @@ export function isGoodHost(url: string): boolean {
   }
 }
 
-export function toArticle(node: GkgNode, fetchedAt: Date): NewsArticle {
+export function toArticle(node: GkgNode, fetchedAt: Date): NewsArticleInsert {
   const url = canonicalUrl(node.link);
   return {
     origin: 'gdelt',

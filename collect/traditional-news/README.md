@@ -7,13 +7,13 @@ It merges two older implementations that collected mostly the same feeds:
 - **usul `fetch/`** (Bun + TypeScript). **This is the base.** It saves everything it fetches, already runs in compose, and is actively developed.
 - **eye-of-sauron `server/sources/`** (Go + one Python collector). Being retired. Each feed it covers is either already in usul or gets ported to TS.
 
-Each collector is a folder with `main.ts`, `transform.ts` and `config.ts`, plus a `fetch.ts` when it has its own way of fetching (`gdelt/` does). The two feed collectors, `rss/` and `galerts/`, fetch through `_shared/feed.ts`. The other shared code is in `_shared/` too: `types.ts` for the row type and `save.ts` for the insert with dedup.
+Each collector is a folder with `main.ts`, `fetch.ts`, `transform.ts` and `config.ts`. The shared code is in `_shared/`: `save.ts` for the insert with dedup, and `feed.ts` for what the two feed collectors, `rss/` and `galerts/`, have in common (the `Feed` type, the row builder, and one pass over a list of feeds). Each of them still has its own `fetch.ts` and `transform.ts`.
 
 ```
 traditional-news/
-  _shared/  types.ts, save.ts, feed.ts (the RSS code rss/ and galerts/ share)
-  rss/      config.ts (the feed list), transform.ts, main.ts, probe.ts   <- built
-  galerts/  config.ts (the 18 alerts), transform.ts, main.ts   <- built
+  _shared/  save.ts, feed.ts (the RSS code rss/ and galerts/ share)
+  rss/      config.ts (the feed list), fetch.ts, transform.ts, main.ts, probe.ts   <- built
+  galerts/  config.ts (the 18 alerts), fetch.ts, transform.ts, main.ts   <- built
   gdelt/    config.ts, fetch.ts, transform.ts, main.ts, sample.gkg.tsv (test data)  <- built
   hn/ arxiv/ wikinews/ labs/ gmw/ ...                                             <- not built yet
 ```

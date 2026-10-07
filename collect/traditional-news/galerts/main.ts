@@ -4,6 +4,7 @@
 import { client } from '../../../store/db';
 import { collectFeeds } from '../_shared/feed';
 import { FEEDS } from './config';
+import { fetchFeed } from './fetch';
 import { toArticle } from './transform';
 
 const INTERVAL_MINUTES = 30;
@@ -31,7 +32,7 @@ try {
   while (!stopping) {
     let wait = INTERVAL_MINUTES;
     try {
-      await collectFeeds(FEEDS, toArticle);
+      await collectFeeds(FEEDS, fetchFeed, toArticle);
     } catch (e) {
       console.error('Google Alerts run failed:', (e as Error).message);
       wait = RETRY_MINUTES;
