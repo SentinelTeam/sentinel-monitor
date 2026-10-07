@@ -33,7 +33,7 @@ How it was checked: by reading the code of all three tools (usul's `fetch/src/`,
 | White House presidential actions | ✓ | ✓ | ✓ | `done` |
 | Global Biodefense | ✓ | ✓ | ✓ | `done` |
 | Hacker News | Algolia, ≥10 points, hourly | Same API, ≥2 points or comments | – | `todo` |
-| GDELT GKG | Every 15 min, >100 killed or >1,000 wounded | Same | `collect/traditional-news/gdelt`, same cut | `done` |
+| GDELT GKG | Every 15 min, >100 killed or >1,000 wounded | Same | `collect/news/gdelt`, same cut | `done` |
 | arXiv (cs.AI/LG/CL/CV, stat.ML) | Newest 50, every 30 min | – | – | `todo` |
 | Wikipedia current events | Through the to-rss.xyz proxy, every 12 h | Same | – | `todo`: read Wikipedia directly |
 | GMW Chinese military news (mil.gmw.cn) | Scraper, every 12 h | Scraper + translation | – | `todo` |

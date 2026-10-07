@@ -1,6 +1,6 @@
 # sentinel-monitor
 
-A single repo for Sentinel's data collection and analysis tools. It is also where the **unified cross-source digest** lives: a daily report for internal analysts that looks at Reddit, Twitter, traditional news, and (later) 4chan *together*, instead of one source at a time.
+A single repo for Sentinel's data collection and analysis tools. It is also where the **unified cross-source digest** lives: a daily report for internal analysts that looks at Reddit, Twitter, news, and (later) 4chan *together*, instead of one source at a time.
 
 sentinel-monitor replaces [usul](https://github.com/jcl80/usul). It keeps usul's core idea: **collection and analysis are separate layers that only talk to each other through the database**. It changes the parts of usul that didn't work:
 
@@ -22,7 +22,7 @@ sentinel-monitor replaces [usul](https://github.com/jcl80/usul). It keeps usul's
  │ reddit           │──▶│ reddit_posts             │   │ filter (relevance)│       │ digest web   │
  │                  │──▶│ reddit_comments          │   │ embed             │──────▶│ app (Next.js)│
  │ twitter          │──▶│ tweets                   ├──▶│ cluster (x-source)│       │              │
- │ traditional-news │──▶│ news_articles            │   │ summarize         │       └──────────────┘
+ │ news             │──▶│ news_articles            │   │ summarize         │       └──────────────┘
  │ 4chan*           │   │   └─ analyzable_items    │◀──│ digest            │
  └──────────────────┘   │      (view, UNION ALL)   │   └───────────────────┘
                         │ runs, item_labels,       │
@@ -88,7 +88,7 @@ Each table adds its own typed columns on top:
 collect/
   reddit/            # Go: collection parts of ../reddit (clients, collectors, discovery)
   twitter/           # Go: worker from twitter-tools-public
-  traditional-news/  # TS (Bun): usul fetchers, plus CNN and xAI from eye-of-sauron
+  news/              # TS (Bun): usul fetchers, plus CNN and xAI from eye-of-sauron
   4chan/             # later (dredge4us)
 store/
   migrations/        # source tables, analyzable_items view, analysis tables
@@ -108,10 +108,10 @@ docs/                # source map, ADRs, runbook
 
 | Repo | What moves in | Goes to |
 |---|---|---|
-| `usul` | `fetch/` news collectors; `filter/lib` as the starting point for pipeline stages; `psql/` as reference | `collect/traditional-news`, `analyze/lib` |
+| `usul` | `fetch/` news collectors; `filter/lib` as the starting point for pipeline stages; `psql/` as reference | `collect/news`, `analyze/lib` |
 | `reddit` | Collection packages and daemons; analyzer, pipeline, and report daemons | `collect/reddit`, `analyze/legacy/reddit` |
 | `twitter-tools-public` | The worker | `collect/twitter` |
-| `eye-of-sauron` | CNN and xAI collectors (ported to TS); importance prompts; analyst review TUI (if still used) | `collect/traditional-news`, `analyze/prompts`, `frontend/` or `tools/` |
+| `eye-of-sauron` | CNN and xAI collectors (ported to TS); importance prompts; analyst review TUI (if still used) | `collect/news`, `analyze/prompts`, `frontend/` or `tools/` |
 | `dredge4us` (4chan) | Later, after the migration | `collect/4chan` |
 
 Old repos are frozen (read-only) once their code has moved. Each moved folder gets an `ORIGIN.md` that records the source repo and commit.

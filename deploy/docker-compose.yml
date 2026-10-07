@@ -26,22 +26,22 @@ services:
     command: ['pnpm', '-s', 'collect:twitter']
     stop_grace_period: 2m
 
-  # GDELT collector: always on, one download every 15 min (collect/traditional-news/gdelt). Stops cleanly.
+  # GDELT collector: always on, one download every 15 min (collect/news/gdelt). Stops cleanly.
   gdelt:
     <<: *app
     command: ['pnpm', '-s', 'collect:gdelt']
     stop_grace_period: 1m
 
-  # Google Alerts collector: always on, every 30 min (collect/traditional-news/galerts). Stops cleanly: finishes the run in progress.
+  # Google Alerts collector: always on, every 30 min (collect/news/galerts). Stops cleanly: finishes the run in progress.
   galerts:
     <<: *app
     command: ['pnpm', '-s', 'collect:galerts']
     stop_grace_period: 2m
 
-  # News collector: always on, every 30 min (collect/traditional-news/rss). Stops cleanly: finishes the run in progress.
-  news:
+  # RSS collector: always on, every 30 min (collect/news/rss). Stops cleanly: finishes the run in progress.
+  rss:
     <<: *app
-    command: ['pnpm', '-s', 'collect:news']
+    command: ['pnpm', '-s', 'collect:rss']
     stop_grace_period: 2m
 
   # Analysis: always on, every 15 min, and again right away while items are waiting. It calls the LLM, so it costs

@@ -1,6 +1,6 @@
-# collect/traditional-news
+# collect/news
 
-This folder collects traditional news: news outlets, wire services, government feeds, AI lab blogs, and papers. Social media sources live elsewhere: Reddit, Twitter, and 4chan.
+This folder collects news: news outlets, wire services, government feeds, AI lab blogs, and papers. Social media sources live elsewhere: Reddit, Twitter, and 4chan.
 
 It merges two older implementations that collected mostly the same feeds:
 
@@ -10,7 +10,7 @@ It merges two older implementations that collected mostly the same feeds:
 Each collector is a folder with `main.ts`, `fetch.ts`, `transform.ts` and `config.ts`. The shared code is in `_shared/`: `save.ts` for the insert with dedup, and `feed.ts` for what the two feed collectors, `rss/` and `galerts/`, have in common (the `Feed` type, the row builder, and one pass over a list of feeds). Each of them still has its own `fetch.ts` and `transform.ts`.
 
 ```
-traditional-news/
+news/
   _shared/  save.ts, feed.ts (the RSS code rss/ and galerts/ share)
   rss/      config.ts (the feed list), fetch.ts, transform.ts, main.ts, probe.ts, tests/   <- built
   galerts/  config.ts (the 18 alerts), fetch.ts, transform.ts, main.ts, tests/   <- built
@@ -18,7 +18,7 @@ traditional-news/
   hn/ arxiv/ wikinews/ labs/ gmw/ ...                                             <- not built yet
 ```
 
-**Built so far:** `rss/`, `galerts/` and `gdelt/`. `rss/` runs every 30 minutes over the generic RSS/Atom feeds in its `config.ts` (government, labs and the outlet feeds are all entries there for now). `galerts/` has its own folder because Google Alerts feeds are different: every link is wrapped in a google.com redirect, and the guid identifies the alert entry, not the article. The other rows below get their own folder when they are built. Run it with `pnpm collect:news`. `gdelt/` is the same kind of loop: every 15 minutes it downloads the newest GKG file and keeps the articles over the casualty cut (a failed run retries after 5 minutes). Run it with `pnpm collect:gdelt`.
+**Built so far:** `rss/`, `galerts/` and `gdelt/`. `rss/` runs every 30 minutes over the generic RSS/Atom feeds in its `config.ts` (government, labs and the outlet feeds are all entries there for now). `galerts/` has its own folder because Google Alerts feeds are different: every link is wrapped in a google.com redirect, and the guid identifies the alert entry, not the article. The other rows below get their own folder when they are built. Run it with `pnpm collect:rss`. `gdelt/` is the same kind of loop: every 15 minutes it downloads the newest GKG file and keeps the articles over the casualty cut (a failed run retries after 5 minutes). Run it with `pnpm collect:gdelt`.
 
 ## Feeds
 

@@ -1,6 +1,6 @@
 # News collection: parity with usul and eye-of-sauron
 
-**As of 2026-10-06.** This doc compares our news collector (`collect/traditional-news`) with the two older tools, source by source. It covers what each one fetches, how often, and what it keeps. Goal: ours collects at least everything they did, and does it better. Reviewed before any code changes.
+**As of 2026-10-06.** This doc compares our news collector (`collect/news`) with the two older tools, source by source. It covers what each one fetches, how often, and what it keeps. Goal: ours collects at least everything they did, and does it better. Reviewed before any code changes.
 
 How it was checked: by reading the code of all three tools, and by querying our `news_articles` table (read-only). The full list of sources, including social media and the ones only on a roadmap, is in [sources.md](sources.md). Usul's database wasn't queried. The query is at the end, if you want to run it yourself.
 
@@ -50,7 +50,7 @@ How it was checked: by reading the code of all three tools, and by querying our 
 1. **Simon Willison's bodies are empty.** It's an Atom feed whose text is in `summary`, and `toArticle` doesn't read that field. Easy fix, with a test.
 2. Indian Express bodies are empty too, but the feed itself sends empty content. Nothing to fix.
 3. No full article text. Usul doesn't have it either, so it isn't needed for parity. Eye-of-sauron had it, through a private service we can't count on. Defer until analysis shows it needs more than the summary.
-4. `collect/traditional-news/README.md` describes the earlier plan (one folder per collector, writing to usul's table). Rewrite it after this work.
+4. `collect/news/README.md` describes the earlier plan (one folder per collector, writing to usul's table). Rewrite it after this work.
 
 ## Tests to add
 
@@ -61,7 +61,7 @@ Today: 6 unit tests on turning a feed item into a row. Missing:
 - **Feed list sanity** (unit): no two feeds share a URL or origin; every URL parses.
 - **Each new source:** a test against a saved real response (HN JSON, a GDELT zip, arXiv Atom, the Wikipedia page, a GMW page).
 
-`pnpm collect:news:probe` stays the manual live check that every feed still answers.
+`pnpm collect:rss:probe -- <feed URL or name>` stays the manual live check of one feed: whether it still answers, how old its newest item is, and what the collector would store.
 
 ## Decisions for later (one per new source)
 

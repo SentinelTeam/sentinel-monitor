@@ -172,7 +172,7 @@ export const tweets = pgTable(
   ],
 );
 
-// ── traditional news ────────────────────────────────────────────────────
+// ── news ────────────────────────────────────────────────────────────────
 
 export const newsArticles = pgTable(
   'news_articles',

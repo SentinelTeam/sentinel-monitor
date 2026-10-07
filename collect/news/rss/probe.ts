@@ -1,8 +1,8 @@
 // Look at one RSS/Atom feed: fetch it the way the collector does and show what would be stored.
 // Writes nothing and needs no database.
-// Run: pnpm collect:news:probe -- <feed URL, or a feed name from config.ts>
-//   pnpm collect:news:probe -- https://openai.com/news/rss.xml
-//   pnpm collect:news:probe -- "White House presidential actions"
+// Run: pnpm collect:rss:probe -- <feed URL, or a feed name from config.ts>
+//   pnpm collect:rss:probe -- https://openai.com/news/rss.xml
+//   pnpm collect:rss:probe -- "White House presidential actions"
 import type { Feed } from '../_shared/feed';
 import { FEEDS } from './config';
 import { fetchFeed } from './fetch';
@@ -14,7 +14,7 @@ const DAY_MS = 86_400_000;
 const arg = process.argv.slice(2).find((a) => a !== '--');
 
 function usage(): never {
-  console.log('Usage: pnpm collect:news:probe -- <feed URL or feed name>\n\nFeeds in config.ts:');
+  console.log('Usage: pnpm collect:rss:probe -- <feed URL or feed name>\n\nFeeds in config.ts:');
   for (const f of FEEDS) console.log(`  ${f.name}${f.disabled ? '  (disabled)' : ''}`);
   process.exit(arg ? 1 : 0);
 }

@@ -1,6 +1,6 @@
-// Traditional-news collector: every 30 minutes, fetch every enabled feed and store the new articles.
+// RSS collector: every 30 minutes, fetch every enabled feed and store the new articles.
 // Long-running: it loops until the container is stopped (a run in progress finishes first).
-// Run: pnpm collect:news
+// Run: pnpm collect:rss
 import { client } from '../../../store/db';
 import { collectFeeds } from '../_shared/collect';
 import { FEEDS } from './config';
@@ -34,7 +34,7 @@ try {
     try {
       await collectFeeds(FEEDS, fetchFeed, toArticle);
     } catch (e) {
-      console.error('News run failed:', (e as Error).message);
+      console.error('RSS run failed:', (e as Error).message);
       wait = RETRY_MINUTES;
     }
     if (!stopping) await sleep(wait);

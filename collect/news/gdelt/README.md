@@ -47,7 +47,7 @@ The cut lets in many wrong ones, because GDELT counts any number next to a word 
 From the repo root:
 
 ```bash
-pnpm exec vitest run --project unit collect/traditional-news/gdelt
+pnpm exec vitest run --project unit collect/news/gdelt
 ```
 
 ## Checking it works

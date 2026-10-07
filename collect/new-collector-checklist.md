@@ -18,7 +18,7 @@ A working checklist for adding a source. Go through it in order. It is meant to 
 - [ ] **Look at the source first.** Save one real response to a file. Everything else is tested against it.
 - [ ] **Write the fetch:** it returns the raw data and throws on failure.
 - [ ] **Write the transform:** raw item to row. Write a test against the saved response.
-- [ ] **Write the store step,** or reuse `traditional-news/_shared/save.ts` if it fits.
+- [ ] **Write the store step,** or reuse `news/_shared/save.ts` if it fits.
 - [ ] **Write the loop:** own timer, finish the run in progress on SIGTERM, close the database connection.
 - [ ] **Run it once** against a scratch database. Look at the rows. Run it again and check that nothing is duplicated.
 
