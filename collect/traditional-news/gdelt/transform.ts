@@ -2,29 +2,22 @@
 import { canonicalUrl, sha256 } from '../../_shared/util';
 import type { NewsArticleInsert } from '../../../store/schema';
 import { GDELT_CONFIG } from './config';
-
-export interface GkgNode {
-  title: string;
-  link: string;
-  date: Date;
-  killed: number;
-  wounded: number;
-}
+import { GKG_COLUMN, GKG_COLUMN_COUNT, type GkgNode, type GkgRecord } from './types';
 
 const NO_TITLE = 'New GKG node with high casualties (GKG can be unreliable)';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// The Extras column is a small XML string; the page title is the only part we use.
-function pageTitle(extras: string | undefined): string {
-  return extras?.match(/<PAGE_TITLE>(.*?)<\/PAGE_TITLE>/)?.[1] || NO_TITLE;
+// The extras column is a small XML string; the page title is the only part we use.
+function pageTitle(extras: string): string {
+  return extras.match(/<PAGE_TITLE>(.*?)<\/PAGE_TITLE>/)?.[1] || NO_TITLE;
 }
 
 // Counts look like "KILL#12#people#1#...;WOUND#3#...". Returns the biggest numbers
 // and whether either passes its threshold.
-function parseCounts(counts: string | undefined): { report: boolean; killed: number; wounded: number } {
+function parseCounts(counts: string): { report: boolean; killed: number; wounded: number } {
   let killed = 0;
   let wounded = 0;
-  for (const pair of (counts ?? '').split(';')) {
+  for (const pair of counts.split(';')) {
     const [type, num] = pair.split('#');
     const n = parseInt(num ?? '', 10);
     if (Number.isNaN(n)) continue;
@@ -40,15 +33,27 @@ function parseDate(s: string): Date {
   return new Date(Date.UTC(y!, mo! - 1, d!, h!, mi!, sec!));
 }
 
+// The four columns we use from one line, or null for a blank or malformed line.
+export function readRecord(line: string): GkgRecord | null {
+  const c = line.split('\t');
+  if (c.length < GKG_COLUMN_COUNT) return null;
+  return {
+    date: c[GKG_COLUMN.date]!,
+    url: c[GKG_COLUMN.url]!,
+    counts: c[GKG_COLUMN.counts]!,
+    extras: c[GKG_COLUMN.extras]!,
+  };
+}
+
 // The GKG lines whose counts pass the casualty thresholds.
 export function parseGkg(content: string): GkgNode[] {
   const nodes: GkgNode[] = [];
   for (const line of content.split('\n')) {
-    const c = line.split('\t');
-    if (c.length < 27) continue; // blank or malformed line
-    const { report, killed, wounded } = parseCounts(c[5]);
+    const record = readRecord(line);
+    if (!record) continue;
+    const { report, killed, wounded } = parseCounts(record.counts);
     if (!report) continue;
-    nodes.push({ title: pageTitle(c[26]), link: c[4]!, date: parseDate(c[1]!), killed, wounded });
+    nodes.push({ title: pageTitle(record.extras), link: record.url, date: parseDate(record.date), killed, wounded });
   }
   return nodes;
 }

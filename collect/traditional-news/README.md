@@ -14,7 +14,7 @@ traditional-news/
   _shared/  save.ts, feed.ts (the RSS code rss/ and galerts/ share)
   rss/      config.ts (the feed list), fetch.ts, transform.ts, main.ts, probe.ts, tests/   <- built
   galerts/  config.ts (the 18 alerts), fetch.ts, transform.ts, main.ts, tests/   <- built
-  gdelt/    config.ts, fetch.ts, transform.ts, main.ts, tests/ (a test and its sample data)  <- built
+  gdelt/    config.ts, types.ts (the GKG file format), fetch.ts, transform.ts, main.ts, tests/ (a test and its sample data)  <- built
   hn/ arxiv/ wikinews/ labs/ gmw/ ...                                             <- not built yet
 ```
 

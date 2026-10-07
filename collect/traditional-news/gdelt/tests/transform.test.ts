@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { sha256 } from '../../../_shared/util';
 import { gkgUrlFrom } from '../fetch';
-import { isFresh, isGoodHost, parseGkg, toArticle } from '../transform';
+import { isFresh, isGoodHost, parseGkg, readRecord, toArticle } from '../transform';
+import { GKG_COLUMN_COUNT } from '../types';
 
 // Five real lines from the 2026-10-06 16:45 UTC GKG file: one with no casualties, three with KILL
 // over 100 (one of them a year, which GDELT parses as a count) and one with WOUND over 1000.
@@ -25,6 +26,24 @@ describe('parseGkg', () => {
 
   it('skips blank and short lines', () => {
     expect(parseGkg('\n\nnot\ta\tgkg\tline\n')).toEqual([]);
+  });
+});
+
+describe('readRecord', () => {
+  const lines = sample.split('\n').filter(Boolean);
+
+  it('reads the four columns we use from a real line', () => {
+    const r = readRecord(lines[1]!)!;
+    expect(r.date).toMatch(/^\d{14}$/);
+    expect(r.url).toMatch(/^https?:\/\//);
+    expect(r.counts).toMatch(/^[A-Z_]+#\d+/);
+    expect(r.extras).toContain('<PAGE_');
+  });
+
+  it('returns null for a blank line or one with too few columns', () => {
+    expect(readRecord('')).toBeNull();
+    expect(readRecord(Array(GKG_COLUMN_COUNT - 1).fill('x').join('\t'))).toBeNull();
+    expect(readRecord(Array(GKG_COLUMN_COUNT).fill('x').join('\t'))).not.toBeNull();
   });
 });
 
