@@ -2,7 +2,7 @@
 import { sql } from 'drizzle-orm';
 import { db } from '../../../store/db';
 import { newsArticles } from '../../../store/schema';
-import { chunk } from '../../lib/util';
+import { chunk } from '../../_shared/util';
 import type { NewsArticle } from './types';
 
 const BATCH = 500;

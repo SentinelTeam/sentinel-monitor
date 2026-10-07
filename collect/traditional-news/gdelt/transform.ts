@@ -1,6 +1,6 @@
 // Turn GKG lines into news_articles rows. Ported from usul (gdelt/fetch.ts, filters.ts, transform.ts).
-import { canonicalUrl, sha256 } from '../../lib/util';
-import type { NewsArticle } from '../shared/types';
+import { canonicalUrl, sha256 } from '../../_shared/util';
+import type { NewsArticle } from '../_shared/types';
 import { GDELT_CONFIG } from './config';
 
 export interface GkgNode {

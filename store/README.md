@@ -38,7 +38,7 @@ store/
 | Output | `digests` |
 | Views  | `analyzable_items` (every source in one shape), `desk_stories` (what each desk sees now) |
 
-Every source table has the same core columns (`id`, `external_id`, `url`, `author`, `body`, `published_at`, `collected_at`, `embedding`), defined once in `schema/_shared.ts`. `analyzable_items` reads exactly those, so every collector must fill them ([collector contract](../collect/README.md#the-collector-contract), rule 3).
+Every source table has the same core columns (`id`, `external_id`, `url`, `author`, `body`, `published_at`, `collected_at`, `embedding`), defined once in `schema/_shared.ts`. `analyzable_items` reads exactly those, so every collector must fill them ([collector guide](../collect/README.md#adding-a-collector)).
 
 `schema/index.ts` lists the files in dependency order: a file only imports from the ones above it.
 

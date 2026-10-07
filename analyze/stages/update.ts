@@ -3,7 +3,7 @@
 // unrelated (attached by mistake: removed from the story). A story left with no items is deleted.
 import { z } from 'zod';
 import { client as sql } from '../../store/db';
-import { mapLimited } from '../../collect/lib/util';
+import { mapLimited } from '../../collect/_shared/util';
 import { EFFORT, LIMITS, MODELS, PROMPTS } from '../config';
 import { ARC_COLUMN, clip, loadPrompt, type Item } from '../items';
 import { callJson, spend } from '../lib/openrouter';

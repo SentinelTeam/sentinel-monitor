@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import { db } from '../../store/db';
 import { itemLabels } from '../../store/schema';
-import { chunk, mapLimited } from '../../collect/lib/util';
+import { chunk, mapLimited } from '../../collect/_shared/util';
 import { EFFORT, isValidScope, LIMITS, MODELS, PROMPTS, TOPIC_SCOPES } from '../config';
 import { clip, loadPrompt, type Item } from '../items';
 import { callJson, spend } from '../lib/openrouter';

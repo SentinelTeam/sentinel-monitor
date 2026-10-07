@@ -1,13 +1,13 @@
 // Timeline job: page back through an account's timeline until a tweet we already have, store what's new.
 import { db } from '../../../store/db';
 import { tweets } from '../../../store/schema';
-import { chunk } from '../../lib/util';
+import { chunk } from '../../_shared/util';
 import type { TwitterClient } from '../client';
 import { AccountNotFound, type Claimed, type JobResult } from '../scheduler';
 import { idOf, toTweetRow, type ApiTweet } from '../timeline';
 
 const MAX_PAGES = 5;
-// Older tweets are outside the window we collect (collect/README.md, rule 1). They show up on the
+// Older tweets are outside the window we collect (collect/README.md, "Adding a collector"). They show up on the
 // first poll of a quiet account, whose newest 20 tweets can be months old.
 const MAX_AGE_MS = 7 * 86_400_000;
 

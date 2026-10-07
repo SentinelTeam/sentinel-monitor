@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { sha256 } from '../../lib/util';
+import { sha256 } from '../../_shared/util';
 import { gkgUrlFrom } from './fetch';
 import { isFresh, isGoodHost, parseGkg, toArticle } from './transform';
 

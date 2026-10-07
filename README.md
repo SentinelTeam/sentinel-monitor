@@ -31,7 +31,7 @@ sentinel-monitor replaces [usul](https://github.com/jcl80/usul). It keeps usul's
 ```
 
 **Rules:**
-1. **Collectors only collect.** They save everything they fetch ("gather everything, filter later"). They make no LLM calls and drop nothing for being irrelevant, so a better prompt can be re-run over old data later. See the [collector contract](collect/README.md#the-collector-contract).
+1. **Collectors only collect.** They save everything they fetch ("gather everything, filter later"). They make no LLM calls and drop nothing for being irrelevant, so a better prompt can be re-run over old data later. See the [collector guide](collect/README.md#adding-a-collector).
 2. **The store is the contract.** Layers never call each other directly; they read from and write to Postgres.
 3. **Analysis is cross-source by default.** Pipelines read `analyzable_items`, so a story that shows up on Reddit, Twitter, and in the news becomes *one* cluster with evidence from all three.
 4. **Every analysis output is a typed row tied to a run.** A run records the pipeline, prompt versions, model, time window, and cost.
@@ -89,7 +89,6 @@ collect/
   reddit/            # Go: collection parts of ../reddit (clients, collectors, discovery)
   twitter/           # Go: worker from twitter-tools-public
   traditional-news/  # TS (Bun): usul fetchers, plus CNN and xAI from eye-of-sauron
-  sync/              # TS: temporary jobs that copy existing tool tables into the source tables
   4chan/             # later (dredge4us)
 store/
   migrations/        # source tables, analyzable_items view, analysis tables
@@ -121,7 +120,7 @@ Old repos are frozen (read-only) once their code has moved. Each moved folder ge
 
 Goal: **a live digest on real data, led by clusters that span sources.**
 
-Build order: source map → store schema and types → sync jobs → analysis pipeline → digest app. Moving code into `collect/` happens alongside this, since it doesn't touch the new tables.
+Build order: source map → store schema and types → analysis pipeline → digest app. Moving code into `collect/` happens alongside this, since it doesn't touch the new tables.
 
 **Out of scope for the first 5 days:**
 - Porting reddit's Go analysis

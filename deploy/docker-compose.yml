@@ -32,6 +32,12 @@ services:
     command: ['pnpm', '-s', 'collect:gdelt']
     stop_grace_period: 1m
 
+  # Google Alerts collector: always on, every 30 min (collect/traditional-news/galerts). Stops cleanly: finishes the run in progress.
+  galerts:
+    <<: *app
+    command: ['pnpm', '-s', 'collect:galerts']
+    stop_grace_period: 2m
+
   # News collector: always on, every 30 min (collect/traditional-news/rss). Stops cleanly: finishes the run in progress.
   news:
     <<: *app

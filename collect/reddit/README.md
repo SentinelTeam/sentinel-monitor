@@ -23,5 +23,4 @@ Paths are relative to `../reddit`.
 
 ## Writes
 
-- **Now:** reddit's own database (`post_snapshots`, `comment_snapshots`). [../sync](../sync/) copies these rows into `reddit_posts` and `reddit_comments`.
-- **Target:** write to `reddit_posts` and `reddit_comments` directly. Or, if day 1 shows reddit's existing tables can serve as the source tables, keep them and drop the sync.
+Directly to `reddit_subreddits`, `reddit_posts`, `reddit_comments` and the two snapshot tables.

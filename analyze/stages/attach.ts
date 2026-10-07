@@ -4,7 +4,7 @@
 // item is added to the story, so every desk still sees it. Desks run in parallel.
 import { z } from 'zod';
 import { client as sql } from '../../store/db';
-import { chunk, mapLimited } from '../../collect/lib/util';
+import { chunk, mapLimited } from '../../collect/_shared/util';
 import { EFFORT, LIMITS, MODELS, PROMPTS } from '../config';
 import { ARC_COLUMN, clip, loadPrompt, type Item } from '../items';
 import { callJson, spend } from '../lib/openrouter';

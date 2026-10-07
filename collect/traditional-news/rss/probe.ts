@@ -1,7 +1,7 @@
 // Fetch every feed once and report what it actually contains. Writes nothing.
 // Run: pnpm collect:news:probe
 import Parser from 'rss-parser';
-import { mapLimited } from '../../lib/util';
+import { mapLimited } from '../../_shared/util';
 import { FEEDS } from './config';
 
 const parser = new Parser({ timeout: 20_000 });

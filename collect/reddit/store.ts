@@ -2,7 +2,7 @@
 import { inArray, sql } from 'drizzle-orm';
 import { db } from '../../store/db';
 import { redditCommentSnapshots, redditComments, redditPostSnapshots, redditPosts } from '../../store/schema';
-import { chunk } from '../lib/util';
+import { chunk } from '../_shared/util';
 import { commentHash, postHash, toCommentRow, toPostRow, type RedditComment, type RedditPost } from './listing';
 
 // Store posts and a snapshot of each one. Returns how many posts were new,

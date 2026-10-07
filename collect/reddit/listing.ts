@@ -1,6 +1,6 @@
 // The parts of Reddit's JSON we read, and how they become rows.
 import type { redditComments, redditPosts } from '../../store/schema';
-import { sha256 } from '../lib/util';
+import { sha256 } from '../_shared/util';
 
 export interface Listing<T> {
   data: { after: string | null; children: { kind: string; data: T }[] };

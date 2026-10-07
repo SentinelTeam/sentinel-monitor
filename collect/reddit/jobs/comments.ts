@@ -1,7 +1,7 @@
 // Comments job: page back through /r/<sub>/comments until a comment we already have.
 // Comments on posts we never stored bring their posts along, 100 per /api/info request.
 import { client as sql } from '../../../store/db';
-import { chunk } from '../../lib/util';
+import { chunk } from '../../_shared/util';
 import type { Listing, RedditComment, RedditPost } from '../listing';
 import type { KeyPool } from '../pool';
 import { postIds, saveComments, savePosts } from '../store';

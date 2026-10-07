@@ -1,12 +1,11 @@
 import type Parser from 'rss-parser';
 import { describe, expect, it } from 'vitest';
-import { sha256 } from '../../lib/util';
-import type { Feed } from './config';
+import { sha256 } from '../../_shared/util';
+import type { Feed } from '../_shared/feed';
 import { toArticle } from './transform';
 
 const fetchedAt = new Date('2026-10-04T12:00:00Z');
 const feed: Feed = { name: 'RT', url: 'https://www.rt.com/rss/', origin: 'rss:rt', tags: ['news', 'russia'], lang: 'ru' };
-const galerts: Feed = { name: 'Google Alerts: War', url: 'x', origin: 'galerts', tags: ['galerts', 'war'] };
 const item = (over: Partial<Parser.Item> & Record<string, unknown> = {}) =>
   ({ title: 'Title', link: 'https://www.rt.com/news/1/?utm_source=rss', guid: 'guid-1', isoDate: '2026-10-04T10:00:00Z', ...over }) as Parser.Item;
 
@@ -24,13 +23,6 @@ describe('toArticle', () => {
       feedTags: ['news', 'russia'],
     });
     expect(a.publishedAt).toEqual(new Date('2026-10-04T10:00:00Z'));
-  });
-
-  it('Google Alerts: unwraps the redirect and keys by the article URL, not the guid', () => {
-    const link = 'https://www.google.com/url?rct=j&url=https://www.reuters.com/world/x/&ct=ga';
-    const a = toArticle(galerts, item({ link, guid: 'tag:google.com,2013:googlealerts/feed:123' }), fetchedAt)!;
-    expect(a.url).toBe('https://www.reuters.com/world/x/');
-    expect(a.externalId).toBe(sha256('https://www.reuters.com/world/x/'));
   });
 
   it('falls back to a URL hash when the guid is an empty XML object', () => {

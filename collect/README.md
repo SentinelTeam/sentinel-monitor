@@ -1,25 +1,39 @@
 # collect/
 
-The collection layer. Each folder fetches one kind of source and writes it to that source's own table in the store. No analysis happens here. See the [root README](../README.md) for the overall architecture.
+This layer is fully separated from analysis or report. The only target of this service, is to pull data that might prove relevant later. 
 
 ## Collectors
 
-| Folder | Source | Language | Origin | Writes to | Status |
-|---|---|---|---|---|---|
-| [reddit/](reddit/) | Reddit posts and comments | Go | `../reddit` | `reddit_posts`, `reddit_comments` | to move in |
-| [twitter/](twitter/) | Twitter/X timelines | TS | rewrite of `../nuno-sampere-twitter-public-tools/twitter-tools-public` | `twitter_accounts`, `tweets` | running alongside the old worker |
-| [traditional-news/](traditional-news/) | Outlets, wires, government, AI labs, papers | TS (Bun) | `../usul/fetch`, plus CNN and xAI ported from eye-of-sauron | `news_articles` | to move in |
-| [sync/](sync/) | Copies tables from the existing tools into the source tables | TS | new | all of the above | to build |
-| `4chan/` | 4chan boards | Go | `../dredge4us` | `chan_posts` | deferred until after the migration |
+| Folder | Source | Writes to |
+|---|---|---|
+| [reddit/](reddit/) | Reddit posts and comments | `reddit_subreddits`, `reddit_posts`, `reddit_comments`, and their snapshot tables |
+| [twitter/](twitter/) | Twitter/X timelines | `twitter_accounts`, `tweets` |
+| [traditional-news/](traditional-news/) | Outlets, wires, government, AI labs, papers (`rss/`, `gdelt/`) | `news_articles` |
 
-## The collector contract
+## Adding a collector
 
-Every collector follows these rules, whatever language it is written in:
+A collector gets items from one source into that source's table. Use the following instructions if you want to contribute:
 
-1. **Collect, don't judge.** Make no LLM calls and drop nothing for being irrelevant. You may drop duplicates, items outside the time window, and broken items. Relevance is decided in `analyze/`, so a better prompt can be re-run over old data.
-2. **Write to your source's table and nowhere else.** Each source has its own typed table (see [Store](../README.md#store)). Until a collector writes there directly, it keeps writing to its old tables, and [sync/](sync/) copies the rows across.
-3. **Fill the shared core columns.** Every source table has `external_id`, `url`, `author`, `body`, `published_at`, and `collected_at`. The cross-source view `analyzable_items` depends on these. Anything specific to a source goes in its own typed columns, never in a JSON blob.
-4. **Be idempotent.** `external_id` is unique per table. Insert with `ON CONFLICT DO NOTHING`, or update only the fields that are allowed to change (score, comment count). Running a collector twice must not create duplicates.
-5. **Use UTC timestamps.** `published_at` is the time from the source; `collected_at` is when you fetched it.
-6. **Config comes from the environment.** Read `DATABASE_URL`. Keys specific to a source go in that collector's `.env.example`. Never commit `.env` files or compiled binaries.
-7. **Run in the foreground, keep your own timer, and log to stdout.** A collector loops on its own interval, finishes a run in progress when it gets SIGTERM, and closes its database connection. `deploy/` (Docker Compose) handles restarts and logs, one service per collector.
+**A collector is a few files, each with one job.** Most collectors are one folder shaped like this; `traditional-news/rss/` and `traditional-news/gdelt/` are the examples to copy.
+
+- **`config.ts`:** everything you would want to tune, and nothing else: URLs, the list of feeds, thresholds, intervals. No logic, so changing a setting never means reading code. (`gdelt/config.ts` holds the casualty thresholds and the bad-host list.)
+- **`fetch.ts`:** gets the raw data from the source and returns it as it came. It deals with the network, authentication, timeouts and the container format (RSS, a zip file). It throws when something fails and does not catch anything: `main.ts` decides what a failure means.
+- **`transform.ts`:** turns the raw items into rows for your table. Keep it to pure functions with no network and no database, so you can test it against a saved real response (`gdelt/sample.gkg.tsv` is five real lines from GDELT). This is where you may drop duplicates, items outside the time window, and broken items, and nothing else. Don't call an LLM and don't filter by topic: relevance is decided later in `analyze/`, so a better prompt can be re-run over old data, and an item dropped here can't be recovered. GDELT is the one exception, because a single file holds thousands of articles; see [its README](traditional-news/README.md).
+- **Storing:** one function that inserts a batch of rows and skips the ones already stored. `traditional-news/_shared/save.ts` does this for `news_articles`. A source with its own table gets its own function, next to the collector, or in `_shared/` if other collectors use it. Keep SQL out of `transform.ts`.
+- **`main.ts`:** ties them together: fetch, transform, store, on a loop (see "Run as a loop" below). It catches errors, logs a one-line summary of each run, and closes the database connection when it stops.
+- **`probe.ts` (optional):** fetches the source and prints what it contains without writing anything. Run it before you trust a new source (`rss/probe.ts`).
+
+Reddit and Twitter work differently. They poll thousands of targets taken from a queue in the database (subreddits, accounts), so they have a scheduler, a `jobs/` folder and a store file instead. Their READMEs explain them.
+
+**Fill the shared columns.** Every source table has `external_id`, `url`, `author`, `body`, `published_at` and `collected_at`, and the view `analyzable_items` reads those, so a source that leaves them empty is invisible to the analysis. 
+
+**Make a second run harmless.** Collectors restart and runs overlap, so the same item will arrive twice. `external_id` is unique in each table; insert with `ON CONFLICT DO NOTHING`, or update only the fields that are allowed to change, such as a score.
+
+**Run as a loop.** Keep your own timer, finish the current run when you get SIGTERM, close the database connection, and log to stdout. Docker Compose handles restarts and logs. Read `DATABASE_URL` and your keys from the environment; the key names go in the root `.env.example`.
+
+### Steps for a new source
+
+1. Add its table in `store/schema/`, a branch for it in `analyzable_items`, and generate a migration. Adding a source touches a few other places too; see "Changing the schema" in [store/README.md](../store/README.md).
+2. Add the collector folder with the files described above (`config.ts`, `fetch.ts`, `transform.ts`, `main.ts`, and a store function). Shared code goes in a `_shared/` folder next to the collectors that use it.
+3. Add a service in `deploy/docker-compose.yml`, and a row in the services table of [deploy/README.md](../deploy/README.md).
+4. Add a row to the table at the top of this file.

@@ -1,56 +1,17 @@
 // Every RSS/Atom feed the rss collector reads.
 // Merged from usul (fetch/src/*/config.ts) and eye-of-sauron (server/sources/*).
-// Non-feed sources (GDELT, Hacker News, arXiv, Wikipedia current events, GMW) get their own collector folders next to rss/.
+// Google Alerts has its own collector (galerts/); so do the non-feed sources (GDELT, and later Hacker News, arXiv, ...).
 // Removed after probing on 2026-10-03: CNN (all six feeds dead, newest item 2+ years old)
 // and The Batch (feed URL returns 404).
 
-export interface Feed {
-  name: string;
-  url: string;
-  origin: string; // stored in news_articles.origin
-  tags: string[]; // stored in news_articles.feed_tags: what the feed publishes, not a routing decision
-  lang?: string; // ISO code when the feed is not in English
-  headers?: Record<string, string>;
-  disabled?: string; // why it is not fetched; the collector skips it
-}
+import type { Feed } from '../_shared/feed';
 
 const BROWSER_UA = {
   'User-Agent':
     'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36',
 };
 
-// ── Google Alerts ───────────────────────────────────────────────────────
-// Links come wrapped in a google.com redirect; the real URL is its `url` parameter.
-const GALERTS_BASE = 'https://www.google.com/alerts/feeds/12823167512648692611/';
-const GALERTS: [keyword: string, id: string][] = [
-  ['War', '14775069330880237129'],
-  ['Emergency', '10752650238419774131'],
-  ['disaster', '1731039193900529474'],
-  ['alert', '1731039193900529512'],
-  ['nuclear', '16302398974188618783'],
-  ['human-to-human', '16363046595406729950'],
-  ['pandemic', '1689941676777225519'],
-  ['blockade', '8592384102868889996'],
-  ['invasion', '14400132195257773260'],
-  ['undersea cables', '16660286502183277886'],
-  ['Carrington event', '17032681478781817561'],
-  ['mystery pneumonia', '17032681478781820157'],
-  ['China Taiwan', '3055804732710246461'],
-  ['Russia Ukraine', '16094280695893389744'],
-  ['OpenAI announces AGI', '500375972710348852'],
-  ['military exercise', '267614087142809738'],
-  ['Kessler syndrome', '14873084661553437561'],
-  ['Cyberattack', '4267352864131660551'],
-];
-
 export const FEEDS: Feed[] = [
-  ...GALERTS.map(([keyword, id]) => ({
-    name: `Google Alerts: ${keyword}`,
-    url: GALERTS_BASE + id,
-    origin: 'galerts',
-    tags: ['galerts', keyword.toLowerCase()],
-  })),
-
   // ── AI labs ───────────────────────────────────────────────────────────
   { name: 'OpenAI', url: 'https://openai.com/news/rss.xml', origin: 'rss:openai', tags: ['ai', 'lab'] },
   {

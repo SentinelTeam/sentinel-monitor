@@ -5,7 +5,7 @@ import { createGunzip } from 'node:zlib';
 import { parse } from 'csv-parse';
 import { client, db } from '../../store/db';
 import { redditSubreddits } from '../../store/schema';
-import { chunk } from '../lib/util';
+import { chunk } from '../_shared/util';
 
 type NewSubreddit = typeof redditSubreddits.$inferInsert;
 

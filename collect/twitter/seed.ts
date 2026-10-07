@@ -5,7 +5,7 @@ import { createGunzip } from 'node:zlib';
 import { parse } from 'csv-parse';
 import { client, db } from '../../store/db';
 import { twitterAccounts } from '../../store/schema';
-import { chunk } from '../lib/util';
+import { chunk } from '../_shared/util';
 
 type NewAccount = typeof twitterAccounts.$inferInsert;
 

@@ -3,7 +3,7 @@
 // finishes before the container stops.
 // Run: pnpm collect:gdelt
 import { client } from '../../../store/db';
-import { save } from '../shared/save';
+import { save } from '../_shared/save';
 import { GDELT_CONFIG } from './config';
 import { fetchGkg } from './fetch';
 import { isFresh, isGoodHost, parseGkg, toArticle } from './transform';

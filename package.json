@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit && pnpm --filter frontend typecheck",
     "collect:news:probe": "tsx collect/traditional-news/rss/probe.ts",
     "collect:news": "tsx collect/traditional-news/rss/main.ts",
+    "collect:galerts": "tsx collect/traditional-news/galerts/main.ts",
     "collect:gdelt": "tsx collect/traditional-news/gdelt/main.ts",
     "collect:reddit:seed": "tsx collect/reddit/seed.ts",
     "collect:reddit:check": "tsx collect/reddit/check.ts",
