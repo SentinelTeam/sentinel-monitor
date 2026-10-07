@@ -42,6 +42,14 @@ The cut lets in many wrong ones, because GDELT counts any number next to a word 
 - A volleyball article (in `tests/sample.gkg.tsv`) has `KILL#157`: that is kills in the game.
 - In one file, 11 of the 26 articles that passed had a "killed" number between 1900 and 2030, which means a year.
 
+## Why it waits 30 seconds
+
+`fetch.ts` reads `lastupdate.txt`, waits 30 seconds, and then downloads the file listed there. The older tools (usul and eye-of-sauron) wait the same way.
+
+The reason is a problem we hit on 2026-10-07. Our first server runs got `HTTP 404` for GKG files that existed: from the server, two of four consecutive files returned 404, while from another machine all four returned 200. GDELT answers "not found" with `cache-control: public, max-age=3600`, so a cache can remember a 404 for an hour, and it ignores the query string. A file is listed in `lastupdate.txt` a little before it can be read everywhere, so a request in that gap, from anyone in the same region, can leave a cached 404 for a file that exists. The wait makes it less likely that this collector is the one that asks too early. It does not protect against someone else's early request, so an occasional lost 15-minute window is still possible.
+
+**An address we know works but do not use:** `https://storage.googleapis.com/data.gdeltproject.org/gdeltv2/<file>` is Google's address for the same bucket. It returned 200 from our server for the two files that were 404 on `data.gdeltproject.org`, and a missing file there is not cached (`cache-control: private, max-age=0`). If lost windows keep happening, switching `fetch.ts` to it is the first thing to try.
+
 ## Running the tests
 
 From the repo root:
