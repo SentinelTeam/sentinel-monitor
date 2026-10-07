@@ -42,13 +42,20 @@ The cut lets in many wrong ones, because GDELT counts any number next to a word 
 - A volleyball article (in `tests/sample.gkg.tsv`) has `KILL#157`: that is kills in the game.
 - In one file, 11 of the 26 articles that passed had a "killed" number between 1900 and 2030, which means a year.
 
-## Why it waits 30 seconds
+## Where it downloads from, and why it waits
 
-`fetch.ts` reads `lastupdate.txt`, waits 30 seconds, and then downloads the file listed there. The older tools (usul and eye-of-sauron) wait the same way.
+`fetch.ts` reads `lastupdate.txt` from GDELT to learn the newest file, waits 30 seconds, and then downloads the file from two places in turn:
 
-The reason is a problem we hit on 2026-10-07. Our first server runs got `HTTP 404` for GKG files that existed: from the server, two of four consecutive files returned 404, while from another machine all four returned 200. GDELT answers "not found" with `cache-control: public, max-age=3600`, so a cache can remember a 404 for an hour, and it ignores the query string. A file is listed in `lastupdate.txt` a little before it can be read everywhere, so a request in that gap, from anyone in the same region, can leave a cached 404 for a file that exists. The wait makes it less likely that this collector is the one that asks too early. It does not protect against someone else's early request, so an occasional lost 15-minute window is still possible.
+1. `https://storage.googleapis.com/data.gdeltproject.org/gdeltv2/<file>`: Google's address for GDELT's bucket.
+2. `https://data.gdeltproject.org/gdeltv2/<file>`: GDELT's own address, used only if the first fails.
 
-**An address we know works but do not use:** `https://storage.googleapis.com/data.gdeltproject.org/gdeltv2/<file>` is Google's address for the same bucket. It returned 200 from our server for the two files that were 404 on `data.gdeltproject.org`, and a missing file there is not cached (`cache-control: private, max-age=0`). If lost windows keep happening, switching `fetch.ts` to it is the first thing to try.
+When the second one is used, the log says so (`GDELT: used the gdelt address after: google HTTP 404`).
+
+**Why not GDELT's own address first.** On 2026-10-07 our first server runs got `HTTP 404` for GKG files that exist. From the server, two of four consecutive files returned 404 on `data.gdeltproject.org`, while from another machine all four returned 200; a plain `curl` on the host and inside a container gave the same 404, so it was not our code or Docker. GDELT answers a missing file with `cache-control: public, max-age=3600`, so a cache can remember a 404 for an hour, and it ignores the query string. A file is listed in `lastupdate.txt` a little before it can be read everywhere, so a request in that gap, from anyone in the same region, can leave a cached 404 for a file that exists. The Google address does not cache a 404 (`private, max-age=0`) and returned 200 from our server for the files that were 404 on GDELT's.
+
+**Why it still waits.** The older tools (usul and eye-of-sauron) wait the same 30 seconds. It lowers the chance that this collector is the one that asks too early. On its own it is not enough: a file whose 404 was already cached by someone else's request stays 404 on GDELT's address, which is what we saw after adding the wait.
+
+**The risk of the first address.** It is not an address GDELT advertises: it reads their storage bucket directly. If GDELT moved its files, that route could stop working before theirs does, which is why GDELT's own address stays as the fallback.
 
 ## Running the tests
 
