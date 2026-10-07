@@ -1,8 +1,8 @@
 // Code shared by the collectors that read RSS/Atom feeds: rss/ and galerts/.
 // Each of them has its own fetch.ts and transform.ts; this file holds what they have in common.
+// Pure code: no database, so a probe can import it. Storing is in collect.ts.
 import type Parser from 'rss-parser';
-import { mapLimited, plainText } from '../../_shared/util';
-import { save } from './save';
+import { plainText } from '../../_shared/util';
 import type { NewsArticleInsert } from '../../../store/schema';
 
 export interface Feed {
@@ -61,37 +61,4 @@ export function itemToArticle(feed: Feed, item: Parser.Item, fetchedAt: Date, id
     publishedAt: publishedAt(item, fetchedAt),
     collectedAt: fetchedAt,
   };
-}
-
-type Result = { feed: string; fetched: number; new: number; error?: string };
-
-type FetchFeed = (feed: Feed) => Promise<Parser.Item[]>;
-type ToArticle = (feed: Feed, item: Parser.Item, fetchedAt: Date) => NewsArticleInsert | null;
-
-async function collectOne(feed: Feed, fetchFeed: FetchFeed, toArticle: ToArticle): Promise<Result> {
-  const fetchedAt = new Date();
-  try {
-    const items = await fetchFeed(feed);
-    const rows = items.map((item) => toArticle(feed, item, fetchedAt)).filter((r): r is NewsArticleInsert => r !== null);
-    return { feed: feed.name, fetched: rows.length, new: await save(rows) };
-  } catch (e) {
-    const err = e as Error & { cause?: { code?: string } };
-    return { feed: feed.name, fetched: 0, new: 0, error: (err.cause?.code ?? err.message).slice(0, 80) };
-  }
-}
-
-const CONCURRENCY = 6;
-
-// One pass over the feeds: fetch each enabled one, store the new articles, print a table and a summary.
-// Each collector passes its own fetch and its own transform.
-export async function collectFeeds(feeds: Feed[], fetchFeed: FetchFeed, toArticle: ToArticle): Promise<void> {
-  const enabled = feeds.filter((f) => !f.disabled);
-  const started = Date.now();
-  console.log(`${new Date().toISOString()} Collecting ${enabled.length} feeds (${feeds.length - enabled.length} disabled)`);
-  const results = await mapLimited(enabled, CONCURRENCY, (feed) => collectOne(feed, fetchFeed, toArticle));
-  console.table(results);
-  const failed = results.filter((r) => r.error);
-  const total = results.reduce((n, r) => n + r.new, 0);
-  console.log(`${total} new articles · ${failed.length} feeds failed · ${((Date.now() - started) / 1000).toFixed(1)}s`);
-  if (results.length > 0 && failed.length === results.length) console.error('Every feed failed: no network?');
 }
