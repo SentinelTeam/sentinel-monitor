@@ -25,6 +25,11 @@ process.on('SIGTERM', stop);
 process.on('SIGINT', stop);
 
 console.log(`Article text service: ${TEXT_CONFIG.batchSize} rows per pass, ${TEXT_CONFIG.concurrency} pages at once`);
+// A pass with nothing to do prints nothing, so an idle service looks like a hung one. This line says it is alive.
+const HEARTBEAT_MS = 10 * 60_000;
+let lastLine = Date.now();
+let idlePasses = 0;
+
 try {
   while (!stopping) {
     let handled = 0;
@@ -32,8 +37,20 @@ try {
       handled = await runOnce();
     } catch (e) {
       console.error('Pass failed:', (e as Error).message);
+      lastLine = Date.now(); // the error is the sign of life; "idle" would be wrong
     }
-    if (!stopping && handled === 0) await sleep(TEXT_CONFIG.pollSeconds);
+    if (handled > 0) {
+      lastLine = Date.now();
+      idlePasses = 0;
+    } else if (!stopping) {
+      idlePasses++;
+      if (Date.now() - lastLine >= HEARTBEAT_MS) {
+        console.log(`${new Date().toISOString()} idle: no pending rows (${idlePasses} checks)`);
+        lastLine = Date.now();
+        idlePasses = 0;
+      }
+      await sleep(TEXT_CONFIG.pollSeconds);
+    }
   }
 } finally {
   await client.end();
