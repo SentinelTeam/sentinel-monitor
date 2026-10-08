@@ -56,6 +56,7 @@ export const PIPELINE = {
   idleSeconds: 20, // wait of a worker that found nothing to do
 
   reportHourUtc: 6, // the report runs after this hour (UTC); the day it covers ends here
+  reportMaxWaitMinutes: 120, // the report waits this long after the day ends for items still in stage 1 or 2
   reportItemsPerCall: 60, // items of one desk in one call of the report's map step
   reportMaxItems: 600, // items in one report; the rest waits for the next
 };

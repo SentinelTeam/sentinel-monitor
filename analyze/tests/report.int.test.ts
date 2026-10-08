@@ -57,6 +57,23 @@ describe('report', () => {
     expect(await reportOnce('r1', { now: NOW })).toEqual({ status: 'nothing' });
   });
 
+  it('waits for items still in stage 1 or 2 that were enqueued before the day ended, but not for ever', async () => {
+    await ready(2);
+    await seedQueue(1, 'pending_2'); // enqueued now (2026), before the 2030 day below ends
+    const day = new Date('2030-10-08T07:00:00Z'); // an hour after the day ended
+    expect(await reportDue(day)).toBe(false);
+    expect(await reportDue(new Date('2030-10-08T07:59:00Z'))).toBe(false);
+    expect(await reportDue(new Date('2030-10-08T08:00:00Z'))).toBe(true); // two hours after the end: goes without it
+    await sql`UPDATE analyzable_items SET state = 'ready' WHERE state = 'pending_2'`;
+    expect(await reportDue(day)).toBe(true); // nothing in flight any more
+  });
+
+  it('items enqueued after the day ended do not hold the report back', async () => {
+    await ready(2);
+    await seedQueue(1, 'pending_1'); // enqueued now: after the 2020 day below ended
+    expect(await reportDue(new Date('2020-10-08T07:00:00Z'))).toBe(true);
+  });
+
   it('a provider failure saves nothing: the items stay ready and the lease is released', async () => {
     await ready(3);
     fake.failures = [new LlmError('OpenRouter 503', 'provider')];

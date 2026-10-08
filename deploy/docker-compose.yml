@@ -46,12 +46,12 @@ services:
     command: ['pnpm', '-s', 'collect:text']
     stop_grace_period: 1m
 
-  # Analysis: always on, every 15 min, and again right away while items are waiting. It calls the LLM, so it costs
-  # money (the per-run and daily caps are in analyze/run.ts and ANALYSIS_DAILY_CAP_USD). Stop it alone with
-  # `docker compose stop analyze`. Stops cleanly: finishes the run in progress.
+  # Analysis: always on. Item by item (docs/designs/analysis-pipeline.md): enqueue, stage 1 and stage 2 workers, and the
+  # daily report after 06:00 UTC. It calls the LLM, so it costs money: the daily cap is ANALYSIS_DAILY_CAP_USD (default 20,
+  # "none" lifts it). Stop it alone with `docker compose stop analyze`. Stops cleanly: each loop finishes its batch.
   analyze:
     <<: *app
-    command: ['pnpm', '-s', 'analyze', '--', '--max-items', '2000', '--max-cost', '3']
+    command: ['pnpm', '-s', 'analyze']
     stop_grace_period: 5m
 
   # The reading API (api/): reports and story pages as JSON, for the reading pages. Serves mock data for now

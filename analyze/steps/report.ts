@@ -26,11 +26,19 @@ export function reportWindow(now: Date, hourUtc = PIPELINE.reportHourUtc): { sta
   return { start, end, date: end.toISOString().slice(0, 10) };
 }
 
-// True when no report exists yet for the day that last ended.
+// True when the report for the day that last ended should be made now:
+//  - no report exists for that day yet, and
+//  - no item enqueued before the day's end is still waiting for stage 1 or 2 (they would miss the report and wait a whole
+//    day for the next one), unless the day ended PIPELINE.reportMaxWaitMinutes ago: a backlog or a spent budget must not hold
+//    the report back forever.
 export async function reportDue(now = new Date()): Promise<boolean> {
-  const { date } = reportWindow(now);
-  const [row] = await sql`SELECT 1 FROM digests WHERE date = ${date}::date LIMIT 1`;
-  return !row;
+  const { date, end } = reportWindow(now);
+  const [done] = await sql`SELECT 1 FROM digests WHERE date = ${date}::date LIMIT 1`;
+  if (done) return false;
+  if (now.getTime() - end.getTime() >= PIPELINE.reportMaxWaitMinutes * 60_000) return true;
+  const [inFlight] = await sql`
+    SELECT 1 FROM analyzable_items WHERE state IN ('pending_1', 'pending_2') AND enqueued_at <= ${end.toISOString()}::timestamptz LIMIT 1`;
+  return !inFlight;
 }
 
 // ── reading the ready items ─────────────────────────────────────────────

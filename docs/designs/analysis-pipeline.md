@@ -1,16 +1,16 @@
 # Analysis pipeline: design
 
-**Status:** redesign, 2026-10-08. **Agreed in conversation:** the shape (items → stage 1 → stage 2 → report), item state in one table, items enqueued by scanning, one report a day, no stories for now. **Proposed, not yet agreed:** everything under "Proposal" and "Open questions".
-**What is built today** is the stories design ([analysis-stories.md](analysis-stories.md)): triage → attach to stories → story update, driven by a window of time per run. **Stories are expected to be the end state.** This redesign is the step before them: it makes the item the unit of work and ends in a report without stories. Stories slot in later between stage 2 and the report (stage 2's `ready` items are what attach would take).
-**Diagram:** not drawn yet.
+**Status:** implemented 2026-10-08 (see [analyze/README.md](../../analyze/README.md)); never run on real items or the real model. **Agreed in conversation:** the shape (items → stage 1 → stage 2 → report), item state in one table, items enqueued by scanning, one report a day, no stories for now. **Chosen while building, not discussed:** the defaults under "Decided while building". **Still open:** the questions at the end.
+**The stories design** ([analysis-stories.md](analysis-stories.md)) is built too (triage → attach to stories → story update, driven by a window of time per run) but no longer runs: `pnpm analyze` starts this pipeline. **Stories are expected to be the end state.** This redesign is the step before them: it makes the item the unit of work and ends in a report without stories. Stories slot in later between stage 2 and the report (stage 2's `ready` items are what attach would take).
+**Diagram:** [analysis-pipeline.html](analysis-pipeline.html) (open in a browser).
 
 ## Goal
 
 Every day, one report: what happened in the last day that an analyst of global risks should know, written from the items the collectors stored (news, Reddit posts and comments, tweets). Reading it takes minutes, and every point links to the items behind it.
 
-## Why change what is built
+## Why change what was built
 
-The built pipeline walks a *window of time* ("everything collected since the last run"). That makes the run the unit of work, and a run that half-fails has to be redone as a whole. Today a failed LLM call is logged, the run still finishes `done`, the window moves on, and those items are never processed again (status.md item 9). Reusing earlier runs' labels (`priorLabels`, `attachedKeys`) patches the opposite case.
+The stories pipeline walks a *window of time* ("everything collected since the last run"). That makes the run the unit of work, and a run that half-fails has to be redone as a whole. Today a failed LLM call is logged, the run still finishes `done`, the window moves on, and those items are never processed again (status.md item 9). Reusing earlier runs' labels (`priorLabels`, `attachedKeys`) patches the opposite case.
 
 The redesign makes **the item the unit of work**. Each item carries its own state. What is not done is whatever has not reached the end. A failure leaves the item where it was, and the next loop picks it up. There is no cursor.
 
@@ -70,11 +70,23 @@ items → [enqueue] → stage 1 → stage 2 → report
 - Stored in `digests` (`content jsonb`, validated with zod before insert). `digests.run_id` points at a `runs` row for the report job (cost, counts).
 - The reading API and pages are built on stories (`api/contract.ts`: `ReportStory`, sections of stories, the story page). A report of items needs a new response shape and a new page.
 
+## Decided while building (2026-10-08)
+
+Defaults chosen to get it running; all in `PIPELINE` in `analyze/config.ts` and to be replaced by measurements.
+
+- Stage 1 passes at score ≥ 5; stage 2 at importance ≥ 6; stage 2 sends one item per call, with up to 6,000 characters of text.
+- Backlog order: newest first. A `failed` item stays failed until reset by hand (SQL in analyze/README.md).
+- An item is listed once in the report, under the biggest of its desks that day; "other" when it has none.
+- **The report waits for items still in stage 1 or 2 that were enqueued before the day's end, for up to two hours.** Found by the end-to-end test: without it the report was due as soon as the first items were `ready`, and made a partial report with the rest still in flight.
+- A post's comments are no longer guaranteed to travel in one stage 1 call: batches are claimed by kind, and a comment whose post is not in the batch gets the post's title as context.
+- Stage 1 and 2 count a model that skips an item as a bad answer for that item.
+
 ## Open questions
 
-1. **Thresholds.** Which score passes stage 1 (5?) and which importance passes stage 2 (6?). Pick from a measured sample of real items, not by guess.
+
+1. **Thresholds.** Whether 5 and 6 are right. Pick from a measured sample of real items, not by guess.
 2. **Stage 2 models and batch size.** One item per call, or about 5? Which model?
-3. **Backlog order.** Newest first (a fresh report, old items wait) or oldest first.
+3. **Backlog order.** Newest first today.
 4. **A `failed` item.** Stays `failed` until someone resets it, or retries after a day.
 5. **Report size.** How many items at most go into one report call, and what the desk sections do when a desk has hundreds.
 6. **Items of several desks.** Listed in each desk's section, or once in the first.

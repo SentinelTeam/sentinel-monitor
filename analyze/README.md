@@ -1,21 +1,71 @@
 # Analysis
 
-Everything collected since the last run → labels → stories → summaries.
+Collected items → a daily report. The design is in [docs/designs/analysis-pipeline.md](../docs/designs/analysis-pipeline.md); the picture in [analysis-pipeline.html](../docs/designs/analysis-pipeline.html).
 
-Long-running: a run every 15 minutes, and the next one right away while items are waiting. A run in progress finishes before the container stops.
+```
+items → enqueue → stage 1 → stage 2 → report
+                  cheap     full text   one job a day
+```
+
+The **item** is the unit of work. Each item has one row in `analyzable_items` with its state, the output of each stage and the lease of the worker that has it. Nothing hands items from one stage to the next: a stage writes a state, and the next stage's workers look for that state.
 
 ## Run
 
 ```
-pnpm analyze [-- --since 60] [-- --max-items 2000] [-- --max-cost 5]
+pnpm analyze
 ```
 
-| Option | Meaning | Default |
+It starts the loops and runs until stopped (`Ctrl-C` or `docker stop`): each loop finishes the batch it holds. On the server it is the `analyze` compose service.
+
+| Setting | Meaning | Default |
 |---|---|---|
-| `--since N` | minutes to look back when there is no previous run | 60 |
-| `--max-items N` | items per run; the rest waits for the next run | 2000 |
-| `--max-cost N` | USD; stops sending LLM calls once the run has spent this much | 5 |
+| `ANALYSIS_DAILY_CAP_USD` | USD spent per UTC day across all LLM calls; workers stop claiming when it is spent. `none` lifts it | 20 |
+| `MODEL_TRIAGE`, `MODEL_REVIEW`, `MODEL_REPORT` | models for stage 1, stage 2 and the report | see [config.ts](config.ts) |
+| `OPENROUTER_API_KEY` | the key | none: required |
 
-## Daily budget
+Thresholds, batch sizes and the number of workers are in `PIPELINE` in [config.ts](config.ts). They are first guesses.
 
-`ANALYSIS_DAILY_CAP_USD` (default 20). Each run is capped at what is left of today's budget (UTC); when it is spent, runs are skipped until midnight UTC.
+## The loops ([runner.ts](runner.ts))
+
+| Loop | Does | Code |
+|---|---|---|
+| enqueue | a row for every new item; the rules (deleted, bot, too short, duplicate retweet) mark items `skipped`; news waits for its text ([collect/news_text](../collect/news_text/README.md)) | [steps/enqueue.ts](steps/enqueue.ts) |
+| stage 1 (2 workers) | the cheap model: relevant or not, score, desks. Relevant and score ≥ 5 → `pending_2`, else `rejected_1` | [steps/stage1.ts](steps/stage1.ts) |
+| stage 2 (2 workers) | a stronger model reads the full text: summary and importance. Importance ≥ 6 → `ready`, else `rejected_2` | [steps/stage2.ts](steps/stage2.ts) |
+| report | one report a day: groups the `ready` items by desk, writes the sections and the top, stores it in `digests` and marks the items `reported`, in one transaction | [steps/report.ts](steps/report.ts) |
+| status | logs how many items are in each state every 5 minutes | |
+
+Prompts: [prompts/](prompts/). Queue and failure rules: [lib/queue.ts](lib/queue.ts).
+
+## The queue
+
+- **Claim:** a worker takes a batch with `FOR UPDATE SKIP LOCKED` and a lease (5 minutes), newest first, one kind of item at a time (the kind with the biggest backlog). No session locks: the server's connection pooler does not support them.
+- **Write:** only if the worker still owns the item, so a worker that was too slow cannot overwrite.
+- **A crash** costs nothing: the lease expires and another worker takes the item.
+- **The provider failing** (429, 5xx, timeout, no credit): the items are given back and wait 30 s; nothing is counted. **A bad answer** (not JSON, wrong shape, an item skipped) counts an attempt; the third marks the item `failed` with `last_error`. A `failed` item stays failed until someone resets it:
+
+```sql
+UPDATE analyzable_items SET state = 'pending_1', attempts = 0, last_error = NULL, lease_expires_at = NULL
+WHERE state = 'failed';   -- or 'pending_2', if it failed in stage 2: check score_1 first
+```
+
+## The report
+
+Runs once per day, after 06:00 UTC, over every item that is `ready` (not a window of time). It waits for items enqueued before the day's end to finish stages 1 and 2, for up to two hours. A provider failure saves nothing: the items stay `ready` and the next attempt (a minute later) makes the report. If the model gives an unusable answer for a desk, that desk lists one point per item; for the summary, the report has none. Every item the model leaves out still gets its own point.
+
+## Looking at it
+
+```sql
+SELECT state, count(*) FROM analyzable_items GROUP BY 1 ORDER BY 1;      -- where the items are
+SELECT stage, sum(cost_usd) FROM llm_spend WHERE at > now() - interval '1 day' GROUP BY 1;   -- today's cost
+SELECT id, date, jsonb_path_query(content, '$.counts') FROM digests ORDER BY id DESC LIMIT 3;
+SELECT last_error, count(*) FROM analyzable_items WHERE state = 'failed' GROUP BY 1;
+```
+
+## The stories pipeline (built earlier, not run)
+
+`pipeline.ts`, `stages/` (triage, attach, update) and the `stories` tables are the earlier design ([docs/designs/analysis-stories.md](../docs/designs/analysis-stories.md)), expected to come back as the end state. Nothing starts them now. Their tests still run. `stages/triage.ts` is shared with stage 1 (its prompt, batching and rendering).
+
+## Tests
+
+`analyze/tests/`: unit tests for the rules, the report's window and desk assignment; integration tests (a local Postgres, `pnpm test:db`) with a fake LLM (`test/fake-llm.ts`) for the queue, enqueue, both stages, the report and all the loops together.
