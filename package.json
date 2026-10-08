@@ -14,6 +14,7 @@
     "collect:rss:probe": "tsx collect/news/rss/probe.ts",
     "collect:rss": "tsx collect/news/rss/main.ts",
     "collect:gdelt": "tsx collect/news/gdelt/main.ts",
+    "collect:text": "tsx collect/news_text/main.ts",
     "collect:reddit:seed": "tsx collect/reddit/seed.ts",
     "collect:reddit:check": "tsx collect/reddit/check.ts",
     "collect:reddit": "tsx collect/reddit/main.ts",
@@ -33,12 +34,14 @@
     "test:db": "docker compose -f deploy/test-db.yml up -d --wait"
   },
   "dependencies": {
+    "@mozilla/readability": "^0.6.0",
     "adm-zip": "^0.6.1",
     "csv-parse": "^7.0.3",
     "dotenv": "^18.0.5",
     "drizzle-orm": "^0.45.3",
     "express": "^5.2.1",
     "i18n-iso-countries": "^7.14.0",
+    "linkedom": "^0.18.13",
     "postgres": "^3.4.9",
     "rss-parser": "^3.13.0",
     "zod": "^4.6.5"

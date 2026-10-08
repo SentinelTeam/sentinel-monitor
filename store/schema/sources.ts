@@ -182,8 +182,14 @@ export const newsArticles = pgTable(
     title: text('title').notNull(),
     lang: text('lang'),
     feedTags: text('feed_tags').array().notNull().default(sql`'{}'`),
+    // Article text (collect/news_text): 'pending' until the text service has looked at the row, then
+    // 'fetched' (body replaced by the page's text), 'kept' (body already long enough) or 'failed'
+    // (body stays as the collector wrote it). Analysis skips 'pending' rows, so they are triaged on text.
+    textStatus: text('text_status').notNull().default('pending'),
+    textReadyAt: timestamp('text_ready_at', { withTimezone: true }), // when textStatus left 'pending'
   },
   (t) => [
+    index('news_articles_text_pending_idx').on(t.collectedAt).where(sql`text_status = 'pending'`),
     // external_id is only unique within an origin (an HN objectID, an arXiv id, a url hash...).
     uniqueIndex('news_articles_origin_external_id_key').on(t.origin, t.externalId),
     index('news_articles_url_idx').on(t.url), // cross-origin dedup

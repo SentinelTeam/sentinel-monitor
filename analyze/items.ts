@@ -62,7 +62,10 @@ export async function readItems(since: Date, until: Date, limit: number, kinds: 
     SELECT * FROM (
       SELECT 'news_article' AS kind, id::text, origin AS source, title, body, author, lang,
              published_at::text, collected_at::text, NULL AS post_id, NULL AS post_title, NULL AS original
-      FROM news_articles WHERE ${want('news_article')} AND collected_at > ${since.toISOString()}::timestamptz AND collected_at <= ${until.toISOString()}::timestamptz
+      FROM news_articles
+      -- A news row is read once the text service has looked at it, and counts from that moment, not from collection.
+      WHERE ${want('news_article')} AND text_status <> 'pending'
+        AND coalesce(text_ready_at, collected_at) > ${since.toISOString()}::timestamptz AND coalesce(text_ready_at, collected_at) <= ${until.toISOString()}::timestamptz
       UNION ALL
       SELECT 'reddit_post', p.id::text, 'r/' || s.name, p.title, p.body, p.author, s.lang,
              p.published_at::text, p.collected_at::text, NULL, NULL, NULL

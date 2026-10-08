@@ -11,9 +11,9 @@ const opts: RunOptions = { sinceMinutes: 10, maxItems: 100, maxCostUsd: 5, daily
 
 async function seedNews(n: number) {
   for (let i = 1; i <= n; i++) {
-    await sql`INSERT INTO news_articles (external_id, origin, title, body, published_at, collected_at)
+    await sql`INSERT INTO news_articles (external_id, origin, title, body, published_at, collected_at, text_status)
               VALUES (${'n' + i}, 'rss:test', ${'PLA vessels reported near Kinmen, report ' + i}, 'Details of the report.',
-                      now() - interval '5 minutes', now() - interval '1 minute')`;
+                      now() - interval '5 minutes', now() - interval '1 minute', 'kept')`;
   }
 }
 

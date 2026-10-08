@@ -24,7 +24,8 @@ To run things locally again in the meantime: `pnpm collect:reddit -- --workers 1
 
 | Layer | Done | Not done |
 |---|---|---|
-| Collect: news | 44 RSS feeds (`collect/news/rss`, every 30 min; 18 of them Google Alerts), its own compose service; GDELT (`gdelt/`, own compose service, every 15 min) | Hacker News, arXiv, Wikipedia current events, GMW; Anthropic scraper (rsshub returns 403); check whether DSCA's feed moved |
+| Collect: news | article text service (`collect/news_text`); 44 RSS feeds (`collect/news/rss`, every 30 min; 18 of them Google Alerts), its own compose service; GDELT (`gdelt/`, own compose service, every 15 min) | Hacker News, arXiv, Wikipedia current events, GMW; Anthropic scraper (rsshub returns 403); check whether DSCA's feed moved |
+| Collect: news text | `collect/news_text`: fetches the article page for news rows with only a snippet (built 2026-10-08, untested on the real database) | retry for timeouts, per-site politeness |
 | Collect: Reddit | Queue-based collector, 2 keys in a pool, 1,146 active subreddits ([reddit-collector.md](designs/reddit-collector.md)) | Score refresh, subreddit info, discovery; country codes for ~150 `country` subreddits; fewer database round trips per job (uses ~116 of 200 requests/min) |
 | Collect: Twitter | Queue-based collector, 2,803 accounts ([twitter-collector.html](designs/twitter-collector.html)) | A bigger RapidAPI plan (item 4); `not_found` accounts are never retried (add a monthly re-check); a week of side-by-side comparison with the old worker |
 | Collect: 4chan | — | deferred |
@@ -43,10 +44,7 @@ To run things locally again in the meantime: `pnpm collect:reddit -- --workers 1
      VALUES ('analysis', now(), now(), 'done', now());
      ```
      The backlog collected before then stays stored but unanalyzed.
-2. **A service that fetches the article text** (urgent; deferred on 2026-10-07). Several news sources give no text: GDELT's `body` is only a counts line, Google Alerts and Wikipedia are empty, and RSS gives short snippets. So `analyze/` triages those items on a title alone. eye-of-sauron fetches the article itself (a private readability service, `lynx -dump` as the fallback) before it summarizes; we have nothing like that.
-   - To decide: one separate service that fills `body` for any news row that has none or little, not code inside each collector. A cheap first step is GDELT's own fields (themes, people, locations, quotations) as context.
-   - Costs to weigh: requests to thousands of sites, paywalls and bot blocking, and one more thing to run.
-   - More in [gdelt/README.md](../collect/news/gdelt/README.md) and the "Body" row of [news-parity.md](designs/news-parity.md).
+2. **Article text service: built 2026-10-08, UNTESTED against the real database and not deployed.** `collect/news_text` ([README](../collect/news_text/README.md)) fills `news_articles.body` from the article page; analysis skips news rows until the service has looked at them. Needs migration `0001_news_text_status` (`pnpm db:migrate`) and the new compose service `text`. Still open: a retry for timeouts, per-site politeness, GDELT's own fields (themes, people, locations) as extra context.
 3. **Rotate four database passwords:** the three pasted in chat on 2026-10-03/04 (`doadmin` on clusters `…66031` and `…46613`, `rsa_app` on `…94422`), and the `doadmin` password committed in the old reddit repo's `migrations/migrate.sh` (cluster `…94422`).
 4. **Bigger RapidAPI plan for our Twitter collector.** Since 2026-10-04 it has its own key (twitter-api45, separate subscription from the old worker's 1.5M one), on a plan of **100,000 requests / 31 days**: about 3,200/day, so each of the 2,803 accounts gets roughly one poll a day instead of the ~6,000 requests/day the design assumes. Waiting on the manager's OK for a plan of about 180k/month or more; then swap `RAPIDAPI_KEY` in the server's `.env` (if the key changes) and `docker compose -f deploy/docker-compose.yml restart twitter`. The old Go worker on Nuño's host keeps the old key (`/home/sealtiel/twitter-tools/backend/.env`).
 5. **Clean up duplicate stories** from the failed runs 17 and 18 (about 140, created before the fix). It's a delete on the real database, so it needs an explicit OK.
