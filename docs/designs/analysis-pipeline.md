@@ -1,77 +1,89 @@
 # Analysis pipeline: design
 
-**Status:** design agreed 2026-10-04. Nothing is built yet.
-**Diagram:** [analysis-pipeline.html](analysis-pipeline.html) (open in a browser).
+**Status:** redesign, 2026-10-08. **Agreed in conversation:** the shape (items → stage 1 → stage 2 → report), item state in one table, items enqueued by scanning, one report a day, no stories for now. **Proposed, not yet agreed:** everything under "Proposal" and "Open questions".
+**What is built today** is the stories design ([analysis-stories.md](analysis-stories.md)): triage → attach to stories → story update, driven by a window of time per run. **Stories are expected to be the end state.** This redesign is the step before them: it makes the item the unit of work and ends in a report without stories. Stories slot in later between stage 2 and the report (stage 2's `ready` items are what attach would take).
+**Diagram:** not drawn yet.
 
 ## Goal
 
-Turn everything the collectors store into **stories**: developments tracked across days and across sources. Each desk (a scope such as `country:CN` or `ai`) sees what is NEW, what MOVED and what is WEAK. This is the layer that the daily digest reads.
+Every day, one report: what happened in the last day that an analyst of global risks should know, written from the items the collectors stored (news, Reddit posts and comments, tweets). Reading it takes minutes, and every point links to the items behind it.
 
-## Decisions
+## Why change what is built
 
-| Decision | Choice | Why |
-|---|---|---|
-| LLM provider | **OpenRouter** for every LLM step | One API, many models; the cheap and strong models can be switched without code changes |
-| First LLM step | **Every item gets a small triage label** (relevant, score, scopes, reason) | Irrelevant items never become stories, so the story layer stays clean |
-| Comments | Sent to triage **together with their post** (one call = a post and its new comments) | Cheaper than one call per comment, and the model reads each comment in context |
-| Comments and stories | A relevant comment can **start a story** like any other item | Some developments only appear in comment threads |
-| Grouping into stories | **An LLM, one desk at a time**, not embeddings | The old reddit tool never ran clustering in production and its reports are good: the LLM groups while it reads. "Same event" vs "same topic" is a judgement, and an LLM makes it better than a distance threshold |
-| Embeddings | **Not used in v1.** The `embedding` and `centroid` columns stay, unused | Added back only to shortlist candidate stories if a desk's open-story list outgrows a prompt |
-| Cadence | A **run every ~15 minutes** over what arrived since the last run, then exit | Same model as the news collector; simple to schedule and to re-run |
+The built pipeline walks a *window of time* ("everything collected since the last run"). That makes the run the unit of work, and a run that half-fails has to be redone as a whole. Today a failed LLM call is logged, the run still finishes `done`, the window moves on, and those items are never processed again (status.md item 9). Reusing earlier runs' labels (`priorLabels`, `attachedKeys`) patches the opposite case.
 
-## One run
+The redesign makes **the item the unit of work**. Each item carries its own state. What is not done is whatever has not reached the end. A failure leaves the item where it was, and the next loop picks it up. There is no cursor.
+
+## The shape
 
 ```
-0. open a run                    runs: window, models, status
-1. read new items                analyzable_items, collected since the last run
-2. rules (no LLM)                skip deleted/removed, too short, spam patterns
-3. triage (cheap model)          every item → item_labels; ~25 items per call; a post + its new comments together
-      not relevant → stops here, label kept (can be re-judged with a better prompt)
-4. attach (LLM, per desk)        the desk's open stories (seen in the last ~7 days) as short cards
-                                 + ~25 new relevant items with that scope
-                                 → each item: an existing story (MOVED) or a new story (NEW)
-5. story update (strong model)   only stories touched in this run: title, summary,
-                                 each new item marked evidence or restatement
-6. close the run                 counts per stage, cost_usd, status
+items → [enqueue] → stage 1 → stage 2 → report
+                    cheap     full text   one job a day
 ```
 
-- An item with two scopes is offered to both desks. If both attach it to the same story, the unique index on `(item, story)` in `story_items` keeps it to one row.
-- Stage 4 is the usul `DATA_MODEL.md` "attach" step, run per desk so the list of open stories fits in a prompt.
-- Every LLM output is validated before it is written. Story refs and item ids must be ones we sent. Later, quotes must appear verbatim in the item.
+| Step | Input | Does | Output |
+|---|---|---|---|
+| **Enqueue** | source tables | Adds a row to `analyzable_items` for every item not in it yet. Applies the rules (deleted, bot, too short, duplicate retweet) and records those items as `skipped`. News is enqueued only once `text_status` is not `pending` (collect/news_text). | one row per item, state `pending_1` |
+| **Stage 1** | title + the first 600 characters, 25 items per call, a post with its new comments | Cheap model: relevant or not, score 1–10, desks (scopes), a short reason | `pending_2` or `rejected_1` |
+| **Stage 2** | one item with its full text (news: the fetched article) | Stronger model: a 2–3 sentence summary, an importance score 1–10, the desks confirmed | `ready` or `rejected_2` |
+| **Report** | every item in state `ready` | Groups items about the same development, orders them, writes the report, validates every link | a row in `digests`; the items become `reported` |
 
-## Schema changes this needs
+**No stories in this step.** The report groups items itself, inside the report call. The story tables and code stay in the repository, and nothing runs them. Adding stories later means a stage between stage 2 and the report that attaches `ready` items; the item states and leases here do not change for that.
 
-- **`item_labels` comes back.** It now has a writer (stage 3): `run_id`, the exclusive arc to the five source tables, `relevant`, `score` (1–10), `scopes text[]`, `reason`, `model`. It is unique per (item, run) so a re-run can label again.
-- Nothing else for phase 1. `stories`, `story_scopes`, `story_items` and `runs` already exist.
+## Item state
 
-## Volume and cost (rough estimates, to be replaced by measurements)
+`analyzable_items` stops being a view and becomes a table: one row per item that analysis knows about, and where that item is. (Nothing reads the view today: `analyze/items.ts` has its own four-way `UNION`. Only the docs mention it.) The columns (names are a proposal):
 
-Per day, once the collectors reach a steady state:
+- **Which item:** `kind` and the same exclusive arc the other tables use (`news_article_id`, `reddit_post_id`, `reddit_comment_id`, `tweet_id`), unique per item.
+- **State:** `skipped` · `pending_1` · `rejected_1` · `pending_2` · `rejected_2` · `ready` · `reported` · `failed`, with `skip_reason`.
+- **Stage 1 output:** `relevant`, `score_1`, `scopes text[]`, `reason_1`, `model_1`, `prompt_1`.
+- **Stage 2 output:** `summary`, `importance`, `reason_2`, `model_2`, `prompt_2`, `text_chars` (how much text the model saw).
+- **Report:** `report_id` (the `digests` row).
+- **Work bookkeeping:** `attempts`, `last_error`, `lease_owner`, `lease_expires_at`, `enqueued_at`, `updated_at`.
 
-| Stage | Estimate |
-|---|---|
-| Items arriving (Reddit posts, comments, news) | ~130,000 |
-| Pass the rules | ~110,000 |
-| Triage calls (~25 items each) | ~5,000 |
-| Relevant items | ~15,000 (10–15%) |
-| Attach calls | ~600 |
-| Stories touched → story-update calls | ~1,500 |
+**The table holds identity and state, not the item's text.** The text stays in the source tables and is read by joining on `kind` and the item's id when a batch is claimed. Copying it would double the storage (about 130,000 items a day), would go stale (the text service replaces news bodies, Reddit posts are edited), and would put every collector's data in two places to keep in step. The one thing a copy would give is a record of exactly what the model saw; `text_chars` and the model and prompt versions cover most of that. Revisit if it is ever needed, perhaps for items that pass stage 1 only.
 
-**The cost sits in triage**, the only LLM step that sees every item: roughly 20M input tokens a day plus a few million output tokens. On a cheap model that's probably single-digit to low double-digit dollars a day. Model choice changes this a lot, so the models are picked with a measured test (below).
+`item_labels` is replaced by the stage 1 columns. It stays in the schema and is not written to.
 
-## Phases
+## Concurrency (the rules)
 
-1. **Pipeline core:** run bookkeeping, rules, triage, attach, story update. NEW / MOVED / WEAK as SQL views.
-2. **Extraction in the story update:** entities, events and claims, with quotes checked against the item text.
-3. **The digest page:** desk views frozen daily into `digests`, plus the Next.js page that shows them.
+1. **Claim by lease.** A worker takes a batch with `UPDATE … WHERE id IN (SELECT … FOR UPDATE SKIP LOCKED LIMIT n) RETURNING …`, setting `lease_owner` and `lease_expires_at`. Two workers never get the same item.
+2. **No session locks.** The server connects through PgBouncer in transaction mode, where session-level locks do not work, and a lock cannot be held across an LLM call. Leases are rows.
+3. **Write only with the lease.** A result is written with `WHERE id = … AND lease_owner = me`. A worker whose lease expired and was taken over by another cannot overwrite the new result (it is a "fencing" check).
+4. **A crash costs nothing but a delay.** An expired lease makes the item claimable again.
+5. **Two kinds of failure.** The provider failing (429, 5xx, timeout) releases the lease, backs off and does *not* count an attempt. An answer that does not match the schema counts an attempt. After 3 the item is `failed` with `last_error`. Nothing is dropped silently.
+6. **Stages 1 and 2 are per item**, so several workers of each can run at once, in one process or several. A deploy always briefly runs two containers, so this is designed in.
+7. **The report is one job behind one lease**, named `report`.
+8. **The report is state-based, not time-based.** It takes every `ready` item when it starts, and marks them `reported` in the same transaction that stores the report. An item that becomes ready late goes into the next report. Nothing is missed and nothing is repeated.
+
+## Workers
+
+- Stage 1 and stage 2 workers are generic: each loop picks the kind of item with the biggest backlog, claims a batch of that kind (comments with their post), and works it. That balances tweets, Reddit and news without a process per source.
+- Items are claimed **newest first** in a backlog, so the report stays fresh (to confirm, below).
+- Cost is recorded per LLM call in a ledger table, and the daily cap is its sum for the day. A worker checks it before claiming.
+
+## The report
+
+- One a day, over what is `ready` when it runs. The reading pages already use days that run 06:00 → 06:00 UTC (`api/contract.ts`); the report runs after 06:00 UTC.
+- Made in two steps. *Map:* the items are split by desk and the model writes each desk's section, grouping items about the same development and giving each point links to its items. *Reduce:* a final call writes the headline summary and orders the sections.
+- Every link must be an item that was sent; anything else is dropped before saving.
+- Stored in `digests` (`content jsonb`, validated with zod before insert). `digests.run_id` points at a `runs` row for the report job (cost, counts).
+- The reading API and pages are built on stories (`api/contract.ts`: `ReportStory`, sections of stories, the story page). A report of items needs a new response shape and a new page.
 
 ## Open questions
 
-1. **Which two models.** Test about 200 real items from the database on a few cheap OpenRouter models for triage, and a couple of stronger ones for story updates. Compare quality and cost before choosing.
-2. **What makes an item relevant.** The triage prompt needs a short definition per scope (what the China desk, the AI desk and so on care about). usul's per-country prompts and eye-of-sauron's importance prompt are the starting material.
-3. **The story card format** shown to the attach step: title, one-line summary, last seen, maybe the two latest items. Short enough for ~300 cards per prompt.
-4. **When a story closes**, and so stops being offered to attach: after N days with no new items?
-5. **Database budget.** Connections and size, now that the pipeline adds writes (see the `DB_POOL_MAX` commit).
+1. **Thresholds.** Which score passes stage 1 (5?) and which importance passes stage 2 (6?). Pick from a measured sample of real items, not by guess.
+2. **Stage 2 models and batch size.** One item per call, or about 5? Which model?
+3. **Backlog order.** Newest first (a fresh report, old items wait) or oldest first.
+4. **A `failed` item.** Stays `failed` until someone resets it, or retries after a day.
+5. **Report size.** How many items at most go into one report call, and what the desk sections do when a desk has hundreds.
+6. **Items of several desks.** Listed in each desk's section, or once in the first.
+7. **Late news.** Whether a report may be re-generated for a day (a second `digests` row for the same date).
+8. **What happens to the story code and tables.** Left in place for now.
+
+## The built version
+
+Rules → triage (`analyze/stages/triage.ts`) → attach to stories per desk (`attach.ts`) → story update (`update.ts`), in runs of 15 minutes over a window of time, with a per-run and a daily cost cap and catch-up mode. The built code is described by itself in `analyze/` and by [analyze/README.md](../../analyze/README.md). Known problems: items lost on a failed LLM call (status.md item 9), duplicate stories, discussion threads becoming stories (`triage.v2`).
 
 ## Needs
 

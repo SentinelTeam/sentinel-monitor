@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analysis pipeline: items to a daily report</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Assistant:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a whiteboard. Three wide hand-drawn boards that scroll inside their own frames, short notes between them. */
+:root {
+  --paper: #f7f8fa;
+  --board: #ffffff;
+  --ink: #1e1e1e;
+  --muted: #646a73;
+  --grid: #dfe3e8;
+  --accent: #d6336c;
+  --f-registry: #ffc078;
+  --f-worker: #b197fc;
+  --f-key: #8ce99a;
+  --f-api: #ffe066;
+  --f-table: #74c0fc;
+  --f-note: #fff3bf;
+  --f-story: #fcc2d7;
+  --f-news: #8ce99a;
+  --f-reddit: #ffc078;
+  --c-good: #2b8a3e;
+  --c-bad: #c92a2a;
+  --hand: "Kalam", "Comic Neue", "Segoe Print", cursive;
+  --body: "Assistant", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #111316; --board: #16181c; --ink: #e4e6ea; --muted: #9aa1ab; --grid: #2a2e35; --accent: #f06595;
+    --f-registry: #b8641c; --f-worker: #6e52c4; --f-key: #2f8a45; --f-api: #a8901c; --f-table: #2c7cb8; --f-note: #4a4320; --f-story: #a63a6a; --f-news: #2f8a45; --f-reddit: #b8641c;
+    --c-good: #8ce99a; --c-bad: #ff8787;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #111316; --board: #16181c; --ink: #e4e6ea; --muted: #9aa1ab; --grid: #2a2e35; --accent: #f06595;
+  --f-registry: #b8641c; --f-worker: #6e52c4; --f-key: #2f8a45; --f-api: #a8901c; --f-table: #2c7cb8; --f-note: #4a4320; --f-story: #a63a6a; --f-news: #2f8a45; --f-reddit: #b8641c;
+  --c-good: #8ce99a; --c-bad: #ff8787;
+  color-scheme: dark;
+}
+body { background: var(--paper); color: var(--ink); font: 16px/1.55 var(--body); }
+.wrap { max-width: 1240px; margin: 0 auto; padding-inline: 20px; padding-block: 28px 48px; display: grid; gap: 22px; }
+header { display: grid; gap: 4px; }
+h1 { font: 700 2.1rem/1.1 var(--hand); margin: 0; text-wrap: balance; }
+h2 { font: 700 1.55rem/1.2 var(--hand); margin: 10px 0 0; }
+.sub { color: var(--muted); margin: 0; max-width: 72ch; }
+.board {
+  overflow-x: auto; border: 1.5px solid var(--grid); border-radius: 12px;
+  background-color: var(--board);
+  background-image: radial-gradient(var(--grid) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+}
+.board svg { display: block; width: 100%; min-width: 1150px; height: auto; color: var(--ink); }
+figure { margin: 0; display: grid; gap: 8px; }
+figcaption { color: var(--muted); font-size: 0.93rem; max-width: 80ch; }
+code { font-family: var(--mono); font-size: 0.86em; }
+.t-hand { font-family: var(--hand); fill: var(--ink); }
+.t-mono { font-family: var(--mono); font-size: 12px; fill: var(--ink); }
+.t-muted { fill: var(--muted); }
+.t-accent { fill: var(--accent); }
+.t-good { fill: var(--c-good); }
+.t-bad { fill: var(--c-bad); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Analysis pipeline: items to a daily report</h1>
+    <p class="sub">Redesign, 2026-10-08. The <em>item</em> is the unit of work, not a window of time. Each item carries its own state in one table; workers claim items by lease; a failure leaves the item where it was. No stories in this step: they slot in later between stage 2 and the report. <strong>Proposed.</strong> Thresholds and models are still open.</p>
+  </header>
+
+  <h2>1 &middot; The shape</h2>
+  <figure>
+    <div class="board"><svg id="fig1" viewBox="0 0 1500 680" role="img"
+      aria-label="Collected items from news, reddit posts, reddit comments and tweets are enqueued with rules into the analyzable_items table. Stage 1 with a cheap model, stage 2 with a stronger model and the full text, then one daily report that is stored in digests. Every stage claims items from analyzable_items and writes its result back to it."></svg></div>
+    <figcaption>Every stage reads from and writes to <code>analyzable_items</code>; none of them hands items to the next. That table is what makes a crash harmless: the item simply stays in its state. The text of an item is not copied into the table; it is read from the source table when a batch is claimed.</figcaption>
+  </figure>
+
+  <h2>2 &middot; The states of one item</h2>
+  <figure>
+    <div class="board"><svg id="fig2" viewBox="0 0 1500 620" role="img"
+      aria-label="An item is enqueued as skipped or pending_1. Stage 1 moves it to pending_2 or rejected_1. Stage 2 moves it to ready or rejected_2. The report moves ready items to reported. After three bad answers any pending item becomes failed."></svg></div>
+    <figcaption>Rejected items keep their label and reason, so a better prompt can re-judge them. <code>failed</code> is a state like any other: it stays visible with its <code>last_error</code> and nothing is dropped silently.</figcaption>
+  </figure>
+
+  <h2>3 &middot; Two workers, one crash</h2>
+  <figure>
+    <div class="board"><svg id="fig3" viewBox="0 0 1500 600" role="img"
+      aria-label="Worker A claims items 1 to 25 with a lease and crashes. Worker B claims items 26 to 50, skipping the locked rows, and finishes. When A's lease expires B claims items 1 to 25 again and finishes. If A comes back late, its write is refused because the lease now belongs to B."></svg></div>
+    <figcaption>The claim is <code>FOR UPDATE SKIP LOCKED</code> plus a lease row, because the server connects through PgBouncer in transaction mode, where session locks do not work and no lock can be held across an LLM call. A result is written only if the worker still holds the lease.</figcaption>
+  </figure>
+
+  <h2>4 &middot; The daily report</h2>
+  <figure>
+    <div class="board"><svg id="fig4" viewBox="0 0 1500 640" role="img"
+      aria-label="One report job behind one lease takes every ready item, splits them by desk, an LLM writes each desk's section in a map step, a reduce step writes the headline and orders the sections, every link is checked against the items that were sent, and in one transaction the report is stored in digests and the items are marked reported."></svg></div>
+    <figcaption>The report takes every item that is <code>ready</code> when it starts, not the items of a time window. An item that becomes ready later goes into the next report, so nothing is missed and nothing appears twice.</figcaption>
+  </figure>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/roughjs@4.6.6/bundled/rough.js"></script>
+<script>
+(function () {
+  const NS = 'http://www.w3.org/2000/svg';
+  function el(name, attrs) {
+    const n = document.createElementNS(NS, name);
+    for (const k in attrs) if (attrs[k] !== null && attrs[k] !== undefined) n.setAttribute(k, attrs[k]);
+    return n;
+  }
+  const plain = {
+    rectangle(x, y, w, h, o) { return el('rect', { x, y, width: w, height: h, rx: 4, fill: o.fill || 'none', 'fill-opacity': o.fill ? 0.55 : null, stroke: o.stroke === 'none' ? 'none' : o.stroke, 'stroke-width': o.strokeWidth || 1, 'stroke-dasharray': o.strokeLineDash ? o.strokeLineDash.join(' ') : null }); },
+    line(x1, y1, x2, y2, o) { return el('line', { x1, y1, x2, y2, stroke: o.stroke, 'stroke-width': o.strokeWidth || 1, 'stroke-dasharray': o.strokeLineDash ? o.strokeLineDash.join(' ') : null }); },
+    path(d, o) { return el('path', { d, fill: 'none', stroke: o.stroke, 'stroke-width': o.strokeWidth || 1, 'stroke-dasharray': o.strokeLineDash ? o.strokeLineDash.join(' ') : null }); },
+    ellipse(cx, cy, w, h, o) { return el('ellipse', { cx, cy, rx: w / 2, ry: h / 2, fill: o.fill || 'none', 'fill-opacity': o.fill ? 0.55 : null, stroke: o.stroke, 'stroke-width': o.strokeWidth || 1 }); }
+  };
+
+  function kit(svg) {
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    const cs = getComputedStyle(document.documentElement);
+    const C = k => cs.getPropertyValue(k).trim();
+    const ink = C('--ink'), muted = C('--muted'), accent = C('--accent');
+    const rc = window.rough ? rough.svg(svg) : plain;
+    let seed = 11;
+    const S = o => Object.assign({ seed: seed++ }, o);
+    const add = n => svg.appendChild(n);
+    function text(x, y, s, cls, size, anchor) {
+      const t = el('text', { x, y, class: cls, 'font-size': size || null, 'text-anchor': anchor || null });
+      t.textContent = s; add(t); return t;
+    }
+    function box(x, y, w, h, o) {
+      o = o || {};
+      if (o.fill) add(rc.rectangle(x + 2, y + 2, w - 4, h - 4, S({ stroke: 'none', fill: C(o.fill), fillStyle: o.solid ? 'solid' : 'hachure', hachureGap: 6, fillWeight: 1.2, roughness: 1.4 })));
+      const st = { stroke: o.color || ink, strokeWidth: o.w || 1.5, roughness: 1.15 };
+      if (o.dashed) st.strokeLineDash = [8, 6];
+      add(rc.rectangle(x, y, w, h, S(st)));
+    }
+    function table(x, y, w, title, rows, o) {
+      o = o || {};
+      const h = 30 + rows.length * 18 + 8;
+      add(rc.rectangle(x + 2, y + 2, w - 4, 27, S({ stroke: 'none', fill: C(o.fill || '--f-table'), fillStyle: 'hachure', hachureGap: 5, fillWeight: 1.3, roughness: 1.5 })));
+      const st = { stroke: ink, strokeWidth: 1.5, roughness: 1.1 };
+      add(rc.rectangle(x, y, w, h, S(st)));
+      add(rc.line(x, y + 30, x + w, y + 30, S({ stroke: ink, strokeWidth: 1, roughness: 0.8 })));
+      text(x + 12, y + 21, title, 't-hand', 17);
+      if (o.tag) text(x + w - 12, y + 20, o.tag, 't-mono t-muted', 11, 'end');
+      rows.forEach((r, i) => {
+        const v = typeof r === 'string' ? { t: r } : r;
+        text(x + 12, y + 30 + 14 + i * 18, v.t, 't-mono' + (v.c ? ' ' + v.c : ''));
+      });
+      return h;
+    }
+    function arrow(d, tip, from, o) {
+      o = o || {};
+      const st = { stroke: o.color || ink, strokeWidth: o.w || 1.5, roughness: 1, bowing: 1.2 };
+      if (o.dash) st.strokeLineDash = o.dash;
+      add(rc.path(d, S(st)));
+      const a = Math.atan2(tip[1] - from[1], tip[0] - from[0]);
+      const hs = { stroke: o.color || ink, strokeWidth: o.w || 1.5, roughness: 1 };
+      [-0.42, 0.42].forEach(s => add(rc.line(tip[0], tip[1], tip[0] - 12 * Math.cos(a + s), tip[1] - 12 * Math.sin(a + s), S(hs))));
+    }
+    function note(x, y, w, h, lines) {
+      add(rc.rectangle(x, y, w, h, S({ stroke: muted, strokeWidth: 1.1, fill: C('--f-note'), fillStyle: 'solid', roughness: 1.6 })));
+      lines.forEach((l, i) => text(x + 14, y + 26 + i * 21, l.t, l.c || 't-hand', l.size || 15));
+    }
+    return { rc, S, add, C, ink, muted, accent, text, box, table, arrow, note };
+  }
+
+
+  function fig1(svg) {
+    const { rc, S, add, C, ink, muted, accent, text, box, table, arrow, note } = kit(svg);
+    const stage = (x, y, w, h, lines, o) => {
+      box(x, y, w, h, o || {});
+      lines.forEach((l, i) => text(x + 14, y + 28 + i * 21, l.t, l.c || 't-hand', l.size || 15));
+    };
+    // sources
+    text(40, 44, 'collected', 't-hand t-muted', 18);
+    box(40, 60, 180, 190, {});
+    [['news_articles', '--f-news'], ['reddit_posts', '--f-reddit'], ['reddit_comments', '--f-reddit'], ['tweets', '--f-table']].forEach(([n, f], i) => {
+      add(rc.rectangle(52, 74 + i * 42, 156, 32, S({ stroke: 'none', fill: C(f), fillStyle: 'hachure', hachureGap: 5, roughness: 1.3 })));
+      text(62, 95 + i * 42, n, 't-mono', 12);
+    });
+    arrow('M222,155 L256,155', [258, 155], [222, 155]);
+    stage(260, 60, 220, 190, [
+      { t: '⓪ enqueue', size: 18 },
+      { t: 'rows for new items', size: 14 },
+      { t: 'rules: deleted, bot,', size: 14 }, { t: 'too short, dup retweet', size: 14 },
+      { t: 'news waits for its text', size: 14 },
+      { t: 'no LLM, ~free', c: 't-hand t-muted', size: 14 }]);
+    arrow('M482,155 L516,155', [518, 155], [482, 155]);
+    stage(520, 60, 230, 190, [
+      { t: '① stage 1', size: 18 },
+      { t: 'cheap model', size: 14 },
+      { t: 'title + first 600 chars', size: 14 },
+      { t: '25 items per call', size: 14 },
+      { t: 'a post with its comments', size: 14 },
+      { t: 'relevant? score, desks', c: 't-hand t-muted', size: 14 }], { fill: '--f-api' });
+    arrow('M752,155 L786,155', [788, 155], [752, 155]);
+    stage(790, 60, 230, 190, [
+      { t: '② stage 2', size: 18 },
+      { t: 'stronger model', size: 14 },
+      { t: 'the full article text', size: 14 },
+      { t: 'summary, importance 1–10', size: 14 },
+      { t: 'few items, worth the cost', c: 't-hand t-muted', size: 14 }], { fill: '--f-api' });
+    arrow('M1022,155 L1056,155', [1058, 155], [1022, 155]);
+    stage(1060, 60, 200, 190, [
+      { t: '③ report', size: 18 },
+      { t: 'one job a day', size: 14 },
+      { t: 'groups the items', size: 14 },
+      { t: 'writes the report', size: 14 },
+      { t: 'checks every link', size: 14 }], { fill: '--f-key' });
+    arrow('M1262,155 L1296,155', [1298, 155], [1262, 155]);
+    table(1300, 100, 180, 'digests', ['one row a day', 'content jsonb', 'validated (zod)'], { fill: '--f-worker' });
+
+    // the table
+    table(520, 380, 500, 'analyzable_items', [
+      { t: 'kind + item id  (exclusive arc)', c: 't-accent' },
+      'state · skip_reason',
+      'stage 1: relevant · score · scopes · reason',
+      'stage 2: summary · importance · reason',
+      'model + prompt version, per stage',
+      'report_id → digests',
+      'attempts · last_error · lease_owner · lease_expires_at'], { fill: '--f-worker', tag: 'TABLE (was a view)' });
+    arrow('M400,252 C400,330 440,430 516,440', [518, 440], [450, 430]);
+    text(410, 318, 'adds rows', 't-hand t-accent', 16);
+    // each stage: one arrow up (claims items in its state), one down (writes the result and the new state)
+    [[635, 'stage 1', 'pending_1'], [905, 'stage 2', 'pending_2']].forEach(([x, name, st]) => {
+      arrow(`M${x - 14},378 L${x - 14},254`, [x - 14, 252], [x - 14, 340], { color: accent, w: 1.8 });
+      arrow(`M${x + 14},254 L${x + 14},376`, [x + 14, 378], [x + 14, 290], { color: accent, w: 1.8 });
+      text(x + 30, 300, 'claims its items', 't-hand t-accent', 15);
+      text(x + 30, 320, `(state ${st})`, 't-mono t-muted', 11);
+      text(x + 30, 346, 'writes result + new state', 't-hand t-accent', 15);
+    });
+    arrow('M1160,252 C1160,340 1100,420 1022,470', [1020, 471], [1100, 420]);
+    text(1180, 380, 'takes every', 't-hand t-accent', 15);
+    text(1180, 400, 'ready item', 't-hand t-accent', 15);
+
+    note(40, 300, 330, 130, [{ t: 'no stories in this step', size: 16 }, { t: 'they slot in later, between ② and ③:', size: 14 }, { t: 'ready items get attached to stories,', size: 14 }, { t: 'and the report reads the stories', size: 14 }]);
+    note(40, 460, 320, 130, [{ t: 'the text is not copied here', size: 16 }, { t: 'it stays in the source tables and is', size: 14 }, { t: 'read by a join when a batch is claimed:', size: 14 }, { t: 'no second copy to go stale', size: 14 }]);
+    note(1060, 520, 420, 100, [{ t: 'rejected items keep their label', size: 15 }, { t: 'a better prompt can judge them again', size: 14 }, { t: 'a failure never moves the item on', size: 14 }]);
+  }
+
+  function fig2(svg) {
+    const { rc, S, add, C, ink, muted, accent, text, box, arrow, note } = kit(svg);
+    const state = (x, y, w, name, sub, fill, dashed) => {
+      box(x, y, w, 110, { fill, dashed });
+      text(x + w / 2, y + 44, name, 't-mono', 15, 'middle');
+      text(x + w / 2, y + 74, sub, 't-hand t-muted', 14, 'middle');
+    };
+    text(40, 44, 'enqueue', 't-hand t-muted', 18);
+    arrow('M40,130 L126,130', [128, 130], [40, 130]);
+    state(130, 75, 190, 'pending_1', 'waiting for stage 1', '--f-api');
+    arrow('M322,130 L506,130', [508, 130], [322, 130], { w: 1.8 });
+    text(345, 104, 'stage 1 passes:', 't-hand t-good', 15);
+    text(345, 124, 'score ≥ T1', 't-hand t-good', 15);
+    state(510, 75, 190, 'pending_2', 'waiting for stage 2', '--f-api');
+    arrow('M702,130 L886,130', [888, 130], [702, 130], { w: 1.8 });
+    text(725, 104, 'stage 2 passes:', 't-hand t-good', 15);
+    text(725, 124, 'importance ≥ T2', 't-hand t-good', 15);
+    state(890, 75, 190, 'ready', 'waiting for the report', '--f-key');
+    arrow('M1082,130 L1266,130', [1268, 130], [1082, 130], { w: 1.8 });
+    text(1130, 116, 'the report', 't-hand t-good', 15);
+    state(1270, 75, 190, 'reported', 'report_id set', '--f-worker');
+
+    // the ways out
+    arrow('M225,188 L225,300', [225, 302], [225, 250]);
+    text(237, 250, 'not relevant', 't-hand t-bad', 15);
+    state(130, 305, 190, 'rejected_1', 'label + reason kept', null, true);
+    arrow('M605,188 L605,300', [605, 302], [605, 250]);
+    text(617, 250, 'not important enough', 't-hand t-bad', 15);
+    state(510, 305, 190, 'rejected_2', 'summary + reason kept', null, true);
+    // skipped
+    arrow('M60,160 C40,220 60,270 60,302', [60, 304], [50, 270], { dash: [5, 5] });
+    text(76, 250, 'rules', 't-hand t-muted', 14);
+    box(40, 305, 80, 110, { dashed: true });
+    text(80, 350, 'skipped', 't-mono', 12, 'middle');
+    text(80, 376, 'by rules', 't-hand t-muted', 13, 'middle');
+    // failed
+    state(890, 305, 190, 'failed', 'last_error kept', null, true);
+    arrow('M985,468 L985,420', [985, 418], [985, 450], { dash: [6, 5], color: accent, w: 1.6 });
+    note(830, 470, 330, 110, [{ t: 'any pending_* state → failed', size: 16 }, { t: 'after 3 bad answers (schema mismatch).', size: 14 }, { t: 'The provider failing does not count:', size: 14 }, { t: 'the item waits and is tried again.', size: 14 }]);
+    note(1130, 305, 330, 110, [{ t: 'a failed item stays failed', size: 16 }, { t: 'until someone resets it', size: 14 }, { t: '(or retries after a day: open question)', c: 't-hand t-muted', size: 14 }]);
+    note(40, 470, 440, 90, [{ t: 'T1, T2 and the models are open questions:', size: 15 }, { t: 'choose them from a measured sample of real items', size: 14 }]);
+  }
+
+  function fig3(svg) {
+    const { rc, S, add, C, ink, muted, accent, text, box, arrow, note } = kit(svg);
+    const bar = (x1, x2, y, label, fill) => {
+      add(rc.rectangle(x1, y, x2 - x1, 46, S({ stroke: 'none', fill: C(fill), fillStyle: 'hachure', hachureGap: 6, roughness: 1.3 })));
+      add(rc.rectangle(x1, y, x2 - x1, 46, S({ stroke: ink, strokeWidth: 1.3, roughness: 1.1 })));
+      text(x1 + 10, y + 29, label, 't-hand', 15);
+    };
+    const cross = (x, y) => {
+      add(rc.line(x - 12, y - 12, x + 12, y + 12, S({ stroke: C('--c-bad'), strokeWidth: 3, roughness: 0.8 })));
+      add(rc.line(x - 12, y + 12, x + 12, y - 12, S({ stroke: C('--c-bad'), strokeWidth: 3, roughness: 0.8 })));
+    };
+    const tick = (x, y) => add(rc.path(`M${x - 10},${y} L${x - 3},${y + 10} L${x + 12},${y - 12}`, S({ stroke: C('--c-good'), strokeWidth: 3, roughness: 0.8 })));
+    text(40, 44, 'time →', 't-hand t-muted', 18);
+    // lanes
+    text(40, 128, 'worker A', 't-hand', 20);
+    text(40, 238, 'worker B', 't-hand', 20);
+    add(rc.line(40, 170, 1460, 170, S({ stroke: C('--grid'), strokeWidth: 1, roughness: 0.4 })));
+    add(rc.line(40, 280, 1460, 280, S({ stroke: C('--grid'), strokeWidth: 1, roughness: 0.4 })));
+
+    // A claims 1-25, crashes
+    bar(180, 560, 96, 'claims items 1–25 · lease until here', '--f-api');
+    cross(420, 119);
+    text(380, 84, 'crashes', 't-hand t-bad', 16);
+    // B claims 26-50
+    bar(220, 560, 206, 'claims 26–50 (skips locked 1–25)', '--f-key');
+    tick(578, 230);
+    text(540, 196, 'writes', 't-hand t-good', 15);
+    // lease expires
+    add(rc.line(560, 70, 560, 330, S({ stroke: accent, strokeWidth: 1.4, roughness: 0.8, strokeLineDash: [6, 6] })));
+    text(570, 62, 'A’s lease expires', 't-hand t-accent', 15);
+    // B claims 1-25 again
+    bar(600, 980, 206, 'claims 1–25 again · new lease', '--f-key');
+    tick(998, 230);
+    text(960, 196, 'writes', 't-hand t-good', 15);
+    // A comes back
+    bar(1060, 1280, 96, 'A wakes up', '--f-api');
+    cross(1300, 119);
+    text(1130, 84, 'its write is refused', 't-hand t-bad', 16);
+    text(1060, 160, 'lease_owner is B now', 't-mono t-muted', 12);
+
+    // table of rules
+    const rules = [
+      ['1', 'claim', 'UPDATE … WHERE id IN (SELECT … FOR UPDATE SKIP LOCKED LIMIT n) sets lease_owner and lease_expires_at'],
+      ['2', 'write', 'only WHERE id = … AND lease_owner = me: a worker that was too slow cannot overwrite a newer result'],
+      ['3', 'crash', 'nothing to clean up: the expired lease makes the item claimable again'],
+      ['4', 'provider fails', '429, 5xx, timeout: release the lease, wait, do not count an attempt'],
+      ['5', 'bad answer', 'schema mismatch counts an attempt; the 3rd makes the item failed, with last_error'],
+    ];
+    text(40, 352, 'the rules', 't-hand t-muted', 18);
+    rules.forEach(([n, k, t], i) => {
+      const y = 384 + i * 42;
+      text(40, y, n, 't-mono t-accent', 14);
+      text(70, y, k, 't-hand', 17);
+      text(240, y, t, 't-mono', 12);
+    });
+  }
+
+  function fig4(svg) {
+    const { rc, S, add, C, ink, muted, accent, text, box, table, arrow, note } = kit(svg);
+    const stage = (x, y, w, h, lines, o) => {
+      box(x, y, w, h, o || {});
+      lines.forEach((l, i) => text(x + 14, y + 28 + i * 21, l.t, l.c || 't-hand', l.size || 15));
+    };
+    text(40, 44, 'one job behind one lease, after 06:00 UTC', 't-hand t-muted', 18);
+    table(40, 60, 230, 'analyzable_items', [{ t: "state = 'ready'", c: 't-accent' }, 'summary · importance', 'scopes (desks)', 'link to the source item'], { fill: '--f-worker' });
+    arrow('M272,120 L316,120', [318, 120], [272, 120]);
+    stage(320, 60, 200, 120, [{ t: '① split by desk', size: 18 }, { t: 'ai, military, cyber,', size: 14 }, { t: 'country:CHN …', size: 14 }, { t: 'one item, several desks:', c: 't-hand t-muted', size: 13 }]);
+    // map
+    arrow('M522,100 L576,80', [578, 79], [522, 100]);
+    arrow('M522,120 L576,150', [578, 150], [522, 120]);
+    arrow('M522,140 L576,220', [578, 221], [522, 140]);
+    [['ai', 50], ['military', 120], ['country:CHN', 190]].forEach(([d, y]) => stage(580, y, 330, 60, [{ t: '\u2461 map: ' + d, size: 16 }, { t: 'LLM writes the section, groups duplicates', size: 13 }], { fill: '--f-story' }));
+    arrow('M912,80 L976,110', [978, 111], [912, 80]);
+    arrow('M912,150 L976,135', [978, 134], [912, 150]);
+    arrow('M912,220 L976,160', [978, 159], [912, 220]);
+    stage(980, 60, 240, 150, [{ t: '③ reduce', size: 18 }, { t: 'headline summary', size: 14 }, { t: 'orders the sections', size: 14 }, { t: 'drops what repeats', size: 14 }, { t: 'across desks', size: 14 }], { fill: '--f-story' });
+    arrow('M1222,135 L1266,135', [1268, 135], [1222, 135]);
+    stage(1270, 60, 200, 150, [{ t: '④ check', size: 18 }, { t: 'every link must be', size: 14 }, { t: 'an item that was sent', size: 14 }, { t: 'else it is dropped', size: 14 }, { t: 'zod validates it all', size: 14 }], { fill: '--f-api' });
+
+    // transaction
+    box(40, 300, 1430, 200, { dashed: true });
+    text(60, 328, 'one transaction', 't-hand t-accent', 18);
+    arrow('M1370,212 C1370,260 1370,270 1370,350', [1370, 352], [1370, 300], { color: accent, w: 1.8 });
+    table(1150, 352, 290, 'digests', ['date · run_id', 'content (jsonb, validated)'], { fill: '--f-worker' });
+    arrow('M1148,400 L760,400', [758, 400], [1000, 400], { color: accent, w: 1.8 });
+    text(800, 384, 'then, in the same transaction:', 't-hand t-accent', 15);
+    table(480, 352, 280, 'analyzable_items', ["state: ready → reported", 'report_id = the new row'], { fill: '--f-worker' });
+    note(60, 352, 380, 120, [{ t: 'it takes every ready item', size: 16 }, { t: 'when it starts, not a time window', size: 14 }, { t: 'an item ready later goes in the', size: 14 }, { t: 'next report: none missed, none twice', size: 14 }]);
+
+    note(40, 530, 700, 90, [{ t: 'one report a day to start; per desk later if analysts ask', size: 15 }, { t: 'cost: one call per desk plus one, over only the items that passed both stages', size: 14 }]);
+    note(780, 530, 690, 90, [{ t: 'the reading pages are built on stories and need a new view', size: 15 }, { t: 'for a report of items (api/contract.ts). Separate piece of work.', size: 14 }]);
+  }
+
+  function draw() {
+    ['fig1', 'fig2', 'fig3', 'fig4'].forEach((id, i) => {
+      try { [fig1, fig2, fig3, fig4][i](document.getElementById(id)); } catch (e) { console.error(id, e); }
+    });
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
+  draw();
+  try {
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+    new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>
