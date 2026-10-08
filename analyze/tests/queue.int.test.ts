@@ -1,0 +1,115 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { client as sql } from '../../store/db';
+import { resetData } from '../../test/db';
+import { seedQueue } from '../../test/analysis';
+import { badAnswer, biggestBacklog, claim, finishStage1, finishStage2, QUEUE, release, takeLease } from '../lib/queue';
+
+const row = async (id: number) => (await sql`SELECT * FROM analyzable_items WHERE id = ${id!}`)[0]!;
+
+describe('queue', () => {
+  beforeEach(resetData);
+
+  it('claims newest first, and only items in that state', async () => {
+    const ids = await seedQueue(5);
+    await seedQueue(2, 'pending_2');
+    const got = await claim('pending_1', 'news_article', 3, 'w1');
+    expect(got.map((c) => c.id).sort((a, b) => a - b)).toEqual([ids[2], ids[3], ids[4]]); // the three newest
+    expect((await row(ids[4]!)).lease_owner).toBe('w1');
+  });
+
+  it('parallel workers never get the same item', async () => {
+    await seedQueue(60);
+    const batches = await Promise.all(Array.from({ length: 6 }, (_, i) => claim('pending_1', 'news_article', 10, `w${i}`)));
+    const all = batches.flat().map((c) => c.id);
+    expect(all).toHaveLength(60);
+    expect(new Set(all).size).toBe(60); // no duplicates
+    expect(await claim('pending_1', 'news_article', 10, 'late')).toHaveLength(0); // all leased
+  });
+
+  it('an expired lease makes the item claimable again, and the slow worker can no longer write', async () => {
+    const [id] = await seedQueue(1);
+    await claim('pending_1', 'news_article', 1, 'slow');
+    await sql`UPDATE analyzable_items SET lease_expires_at = now() - interval '1 second' WHERE id = ${id!}`; // the worker crashed or stalled
+    const second = await claim('pending_1', 'news_article', 1, 'fast');
+    expect(second.map((c) => c.id)).toEqual([id]);
+
+    const result = { id: id!, relevant: true, score: 8, scopes: ['military'], reason: 'r' };
+    expect(await finishStage1(result, 'slow', 'm', 'p', 5)).toBe(false); // fenced out
+    expect((await row(id!)).state).toBe('pending_1');
+    expect(await finishStage1(result, 'fast', 'm', 'p', 5)).toBe(true);
+    expect((await row(id!)).state).toBe('pending_2');
+  });
+
+  it('stage 1 sends relevant items on and rejects the rest, keeping the label', async () => {
+    const [a, b, c] = await seedQueue(3);
+    await claim('pending_1', 'news_article', 3, 'w');
+    await finishStage1({ id: a!, relevant: true, score: 8, scopes: ['ai', 'country:CHN'], reason: 'x' }, 'w', 'm', 'p', 5);
+    await finishStage1({ id: b!, relevant: true, score: 3, scopes: ['ai'], reason: 'weak' }, 'w', 'm', 'p', 5);
+    await finishStage1({ id: c!, relevant: false, score: 1, scopes: [], reason: 'joke' }, 'w', 'm', 'p', 5);
+    expect((await row(a!)).state).toBe('pending_2');
+    expect((await row(a!)).scopes).toEqual(['ai', 'country:CHN']);
+    expect((await row(b!)).state).toBe('rejected_1'); // below the pass score
+    expect((await row(c!)).state).toBe('rejected_1');
+    expect((await row(c!)).reason_1).toBe('joke');
+    expect((await row(a!)).lease_owner).toBeNull();
+  });
+
+  it('stage 2 makes important items ready and rejects the rest', async () => {
+    const [a, b] = await seedQueue(2, 'pending_2');
+    await claim('pending_2', 'news_article', 2, 'w');
+    await finishStage2({ id: a!, summary: 'S', importance: 8, reason: 'r', textChars: 900 }, 'w', 'm', 'p', 6);
+    await finishStage2({ id: b!, summary: 'S', importance: 4, reason: 'r', textChars: 900 }, 'w', 'm', 'p', 6);
+    expect((await row(a!)).state).toBe('ready');
+    expect((await row(b!)).state).toBe('rejected_2');
+    expect((await row(a!)).text_chars).toBe(900);
+  });
+
+  it('a provider failure releases the items, counts nothing, and they wait before the next claim', async () => {
+    const [id] = await seedQueue(1);
+    await claim('pending_1', 'news_article', 1, 'w');
+    expect(await release([id!], 'w', 30)).toBe(1);
+    expect((await row(id!)).attempts).toBe(0);
+    expect(await claim('pending_1', 'news_article', 1, 'w2')).toHaveLength(0); // still backing off
+    await sql`UPDATE analyzable_items SET lease_expires_at = now() - interval '1 second' WHERE id = ${id!}`;
+    expect(await claim('pending_1', 'news_article', 1, 'w2')).toHaveLength(1);
+  });
+
+  it('only the owner can release', async () => {
+    const [id] = await seedQueue(1);
+    await claim('pending_1', 'news_article', 1, 'w');
+    expect(await release([id!], 'someone-else')).toBe(0);
+    expect((await row(id!)).lease_owner).toBe('w');
+  });
+
+  it('bad answers count attempts; the last one marks the item failed with the error', async () => {
+    const [id] = await seedQueue(1);
+    for (let i = 1; i <= QUEUE.maxAttempts; i++) {
+      await sql`UPDATE analyzable_items SET lease_expires_at = NULL, lease_owner = NULL WHERE id = ${id!}`;
+      const got = await claim('pending_1', 'news_article', 1, 'w');
+      expect(got).toHaveLength(1);
+      await badAnswer([id!], 'w', 'Answer did not match triage_labels');
+      expect((await row(id!)).attempts).toBe(i);
+    }
+    const final = await row(id!);
+    expect(final.state).toBe('failed');
+    expect(final.last_error).toContain('did not match');
+    await sql`UPDATE analyzable_items SET lease_expires_at = NULL WHERE id = ${id!}`;
+    expect(await claim('pending_1', 'news_article', 1, 'w')).toHaveLength(0); // failed items are not claimed
+  });
+
+  it('biggestBacklog picks the kind with most waiting items', async () => {
+    await seedQueue(2);
+    const more = await seedQueue(3);
+    await sql`UPDATE analyzable_items SET kind = 'tweet' WHERE id = ANY(${more}::bigint[])`; // the queue only reads `kind`
+    expect(await biggestBacklog('pending_1')).toBe('tweet');
+    expect(await biggestBacklog('ready')).toBeNull();
+  });
+
+  it('a named lease has one holder at a time', async () => {
+    expect(await takeLease('report', 'a', 60)).toBe(true);
+    expect(await takeLease('report', 'b', 60)).toBe(false);
+    expect(await takeLease('report', 'a', 60)).toBe(true); // the holder renews
+    await sql`UPDATE analysis_leases SET expires_at = now() - interval '1 second'`;
+    expect(await takeLease('report', 'b', 60)).toBe(true); // expired: b takes over
+  });
+});

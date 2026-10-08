@@ -15,6 +15,13 @@
       "when": 1791490631606,
       "tag": "0001_news_text_status",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1791502524535,
+      "tag": "0002_analysis_items_table",
+      "breakpoints": true
     }
   ]
 }

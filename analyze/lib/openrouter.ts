@@ -2,6 +2,7 @@
 // Every answer is validated with zod before the caller sees it; the real cost of each call is tracked.
 import 'dotenv/config';
 import { z } from 'zod';
+import { LlmError } from './llm-error';
 
 const ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
 const MAX_ATTEMPTS = 3;
@@ -16,6 +17,8 @@ export interface CallOptions<T extends z.ZodType> {
   schemaName: string;
   effort?: Effort;
   maxTokens?: number;
+  // Called with what each answered call cost, so the caller can record it (analyze/lib/spend.ts).
+  onUsage?: (usage: { costUsd: number; inputTokens: number; outputTokens: number }) => void;
 }
 
 // Running total for the whole process, so a run can stop before it overspends.
@@ -60,8 +63,12 @@ export async function callJson<T extends z.ZodType>(opts: CallOptions<T>): Promi
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(180_000),
       });
-      if (res.status === 429 || res.status >= 500) throw new Error(`OpenRouter ${res.status}: ${(await res.text()).slice(0, 200)}`);
-      if (!res.ok) throw Object.assign(new Error(`OpenRouter ${res.status}: ${(await res.text()).slice(0, 300)}`), { fatal: true });
+      if (res.status === 429 || res.status >= 500) throw new LlmError(`OpenRouter ${res.status}: ${(await res.text()).slice(0, 200)}`, 'provider');
+      if (!res.ok) {
+        // 401/402/403/404: our key, our credit or the model name, not the item. Other 4xx: the request itself.
+        const kind = [401, 402, 403, 404].includes(res.status) ? 'provider' : 'answer';
+        throw Object.assign(new LlmError(`OpenRouter ${res.status}: ${(await res.text()).slice(0, 300)}`, kind), { fatal: true });
+      }
 
       const data = (await res.json()) as {
         choices?: { message?: { content?: string } }[];
@@ -72,15 +79,23 @@ export async function callJson<T extends z.ZodType>(opts: CallOptions<T>): Promi
       spend.usd += data.usage?.cost ?? 0;
       spend.inputTokens += data.usage?.prompt_tokens ?? 0;
       spend.outputTokens += data.usage?.completion_tokens ?? 0;
-      if (data.error) throw new Error(`OpenRouter error: ${data.error.message}`);
+      opts.onUsage?.({ costUsd: data.usage?.cost ?? 0, inputTokens: data.usage?.prompt_tokens ?? 0, outputTokens: data.usage?.completion_tokens ?? 0 });
+      if (data.error) throw new LlmError(`OpenRouter error: ${data.error.message}`, 'provider');
 
       const content = data.choices?.[0]?.message?.content;
-      if (!content) throw new Error('OpenRouter returned no content');
-      const parsed = opts.schema.safeParse(JSON.parse(content));
-      if (!parsed.success) throw new Error(`Answer did not match ${opts.schemaName}: ${parsed.error.message.slice(0, 300)}`);
+      if (!content) throw new LlmError('OpenRouter returned no content', 'answer');
+      let json: unknown;
+      try {
+        json = JSON.parse(content);
+      } catch {
+        throw new LlmError(`Answer for ${opts.schemaName} is not JSON`, 'answer');
+      }
+      const parsed = opts.schema.safeParse(json);
+      if (!parsed.success) throw new LlmError(`Answer did not match ${opts.schemaName}: ${parsed.error.message.slice(0, 300)}`, 'answer');
       return parsed.data;
     } catch (e) {
-      lastError = e;
+      // fetch() itself failing (no network, timeout) is the provider's, not the item's.
+      lastError = e instanceof LlmError ? e : new LlmError((e as Error).message, 'provider');
       if ((e as { fatal?: boolean }).fatal || attempt === MAX_ATTEMPTS) break;
       await sleep(2_000 * attempt);
     }

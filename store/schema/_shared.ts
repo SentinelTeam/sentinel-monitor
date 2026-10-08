@@ -4,7 +4,7 @@ import { bigint, text, timestamp, vector } from 'drizzle-orm/pg-core';
 
 export const EMBEDDING_DIMENSIONS = 1536; // text-embedding-3-small
 
-// Core columns shared by every source table. analyzable_items reads exactly these,
+// Core columns shared by every source table. Analysis reads exactly these (analyze/items.ts),
 // so every collector must fill them (see "Adding a collector" in collect/README.md).
 export const coreColumns = () => ({
   id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
