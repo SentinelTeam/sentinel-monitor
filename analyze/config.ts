@@ -6,11 +6,14 @@ export const MODELS = {
   triage: process.env.MODEL_TRIAGE ?? 'openai/gpt-5.6-luna', // cheap: sees every item
   attach: process.env.MODEL_ATTACH ?? 'openai/gpt-5.6-sol', // judgement: same story or not
   update: process.env.MODEL_UPDATE ?? 'openai/gpt-5.6-sol', // writes titles and summaries
+  // The item-by-item pipeline (docs/designs/analysis-pipeline.md): stage 1 uses `triage`.
+  review: process.env.MODEL_REVIEW ?? 'openai/gpt-5.6-sol', // stage 2: reads the full text
+  report: process.env.MODEL_REPORT ?? 'openai/gpt-5.6-sol', // writes the daily report
 };
 
-export const EFFORT: Record<keyof typeof MODELS, Effort> = { triage: 'low', attach: 'low', update: 'low' };
+export const EFFORT: Record<keyof typeof MODELS, Effort> = { triage: 'low', attach: 'low', update: 'low', review: 'low', report: 'medium' };
 
-export const PROMPTS = { triage: 'triage.v1', attach: 'attach.v1', update: 'update.v2' };
+export const PROMPTS = { triage: 'triage.v1', attach: 'attach.v1', update: 'update.v2', review: 'review.v1', report: 'report.v1' };
 
 // Desks. Every relevant item is tagged with one or more of these; each desk groups its own stories.
 export const TOPIC_SCOPES: Record<string, string> = {
@@ -35,4 +38,24 @@ export const LIMITS = {
   openStoryDays: 7, // a story is offered to attach while it was seen in the last N days
   itemChars: 600, // text per item sent to a model
   concurrency: 6, // LLM calls in flight
+};
+
+// The item-by-item pipeline. Every number here is a first guess to be replaced by a measurement
+// (docs/designs/analysis-pipeline.md, "Open questions").
+export const PIPELINE = {
+  enqueueLookbackDays: 3, // items collected longer ago than this are never enqueued
+  enqueueBatch: 2000, // items enqueued per kind per pass
+
+  stage1Pass: 5, // stage 1: a relevant item needs at least this score to go to stage 2
+  stage2Pass: 6, // stage 2: an item needs at least this importance to be in the report
+  stage2Chars: 6000, // text of one item sent to stage 2
+  stage2Batch: 1, // items per stage 2 call
+
+  stage1Workers: 2, // loops of each stage in this process
+  stage2Workers: 2,
+  idleSeconds: 20, // wait of a worker that found nothing to do
+
+  reportHourUtc: 6, // the report runs after this hour (UTC); the day it covers ends here
+  reportItemsPerCall: 60, // items of one desk in one call of the report's map step
+  reportMaxItems: 600, // items in one report; the rest waits for the next
 };

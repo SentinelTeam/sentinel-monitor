@@ -83,7 +83,11 @@ export async function readItems(since: Date, until: Date, limit: number): Promis
     ) items
     ORDER BY collected_at, kind, id
     LIMIT ${limit}`;
-  return rows.map((r) => ({
+  return rows.map(rowToItem);
+}
+
+function rowToItem(r: Row): Item {
+  return {
     key: `${KEY_PREFIX[r.kind]}${r.id}`,
     kind: r.kind,
     id: Number(r.id),
@@ -97,7 +101,65 @@ export async function readItems(since: Date, until: Date, limit: number): Promis
     postKey: r.post_id ? `p${r.post_id}` : undefined,
     postTitle: r.post_title ?? undefined,
     original: r.original ?? undefined,
-  }));
+  };
+}
+
+// ── reading items for the queue ─────────────────────────────────────────
+// The queue holds identity and state only (analyzable_items); the text is read from the source table here.
+
+// What to select from one kind's table: the items with these ids, or the ones with no row in analyzable_items yet.
+type Which = { ids: number[] } | { unqueued: { lookbackDays: number } };
+
+const ids_ = (w: Which) => ('ids' in w ? w.ids : []);
+
+// The query of each kind. `cond` picks the rows; every query LEFT JOINs analyzable_items (q) so "no row yet" is one test.
+async function selectKind(kind: ItemKind, which: Which, limit: number): Promise<Row[]> {
+  const byIds = 'ids' in which;
+  const days = byIds ? 0 : which.unqueued.lookbackDays;
+  switch (kind) {
+    case 'news_article':
+      return sql<Row[]>`
+        SELECT 'news_article' AS kind, n.id::text, n.origin AS source, n.title, n.body, n.author, n.lang,
+               n.published_at::text, n.collected_at::text, NULL AS post_id, NULL AS post_title, NULL AS original
+        FROM news_articles n LEFT JOIN analyzable_items q ON q.news_article_id = n.id
+        WHERE ${byIds ? sql`n.id = ANY(${ids_(which)}::bigint[])` : sql`q.id IS NULL AND n.text_status <> 'pending' AND n.collected_at > now() - make_interval(days => ${days})`}
+        ORDER BY n.collected_at LIMIT ${limit}`;
+    case 'reddit_post':
+      return sql<Row[]>`
+        SELECT 'reddit_post' AS kind, p.id::text, 'r/' || s.name AS source, p.title, p.body, p.author, s.lang,
+               p.published_at::text, p.collected_at::text, NULL AS post_id, NULL AS post_title, NULL AS original
+        FROM reddit_posts p JOIN reddit_subreddits s ON s.id = p.subreddit_id LEFT JOIN analyzable_items q ON q.reddit_post_id = p.id
+        WHERE ${byIds ? sql`p.id = ANY(${ids_(which)}::bigint[])` : sql`q.id IS NULL AND p.collected_at > now() - make_interval(days => ${days})`}
+        ORDER BY p.collected_at LIMIT ${limit}`;
+    case 'reddit_comment':
+      return sql<Row[]>`
+        SELECT 'reddit_comment' AS kind, c.id::text, 'r/' || s.name AS source, NULL AS title, c.body, c.author, s.lang,
+               c.published_at::text, c.collected_at::text, p.id::text AS post_id, p.title AS post_title, NULL AS original
+        FROM reddit_comments c JOIN reddit_posts p ON p.id = c.post_id JOIN reddit_subreddits s ON s.id = p.subreddit_id
+             LEFT JOIN analyzable_items q ON q.reddit_comment_id = c.id
+        WHERE ${byIds ? sql`c.id = ANY(${ids_(which)}::bigint[])` : sql`q.id IS NULL AND c.collected_at > now() - make_interval(days => ${days})`}
+        ORDER BY c.collected_at LIMIT ${limit}`;
+    case 'tweet':
+      return sql<Row[]>`
+        SELECT 'tweet' AS kind, t.id::text, '@' || t.author AS source, NULL AS title, t.body, t.author, t.lang,
+               t.published_at::text, t.collected_at::text, NULL AS post_id, NULL AS post_title,
+               coalesce(t.retweeted_external_id, t.external_id) AS original
+        FROM tweets t LEFT JOIN analyzable_items q ON q.tweet_id = t.id
+        WHERE ${byIds ? sql`t.id = ANY(${ids_(which)}::bigint[])` : sql`q.id IS NULL AND t.collected_at > now() - make_interval(days => ${days})`}
+        ORDER BY t.collected_at LIMIT ${limit}`;
+  }
+}
+
+// Items of one kind by id, in the shape the stages read.
+export async function loadItems(kind: ItemKind, ids: number[]): Promise<Item[]> {
+  if (!ids.length) return [];
+  return (await selectKind(kind, { ids }, ids.length)).map(rowToItem);
+}
+
+// Items of one kind collected in the last `lookbackDays` that have no row in analyzable_items yet, oldest first.
+// News is included once the text service is done with it (text_status is not 'pending').
+export async function readUnqueued(kind: ItemKind, limit: number, lookbackDays: number): Promise<Item[]> {
+  return (await selectKind(kind, { unqueued: { lookbackDays } }, limit)).map(rowToItem);
 }
 
 // ── rules ───────────────────────────────────────────────────────────────

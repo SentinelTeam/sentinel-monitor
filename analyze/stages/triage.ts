@@ -14,7 +14,7 @@ export interface Label {
   reason: string;
 }
 
-const Answer = z.strictObject({
+export const Answer = z.strictObject({
   labels: z.array(
     z.strictObject({
       id: z.string(),
@@ -51,7 +51,7 @@ interface Group {
   items: Item[];
 }
 
-function groupItems(items: Item[]): Group[] {
+export function groupItems(items: Item[]): Group[] {
   const posts = new Map(items.filter((i) => i.kind === 'reddit_post').map((p) => [p.key, p]));
   const commentsByPost = new Map<string, Item[]>();
   for (const c of items.filter((i) => i.kind === 'reddit_comment')) {
@@ -70,7 +70,7 @@ function groupItems(items: Item[]): Group[] {
 }
 
 // Pack groups into batches of at most `size` labeled items; big groups are split, each part keeping its context.
-function batchGroups(groups: Group[], size: number): Group[][] {
+export function batchGroups(groups: Group[], size: number): Group[][] {
   const parts: Group[] = [];
   for (const g of groups) {
     if (g.items.length <= size) {
@@ -100,7 +100,7 @@ function batchGroups(groups: Group[], size: number): Group[][] {
   return batches;
 }
 
-function render(batch: Group[]): string {
+export function render(batch: Group[]): string {
   return batch
     .map((g) => {
       const lines: string[] = [];
@@ -117,12 +117,16 @@ export interface TriageResult {
   unlabeled: number; // items the model skipped, or batches not sent because of the cost cap
 }
 
-export async function triage(items: Item[], runId: number, maxCostUsd: number): Promise<TriageResult> {
-  const system = loadPrompt(PROMPTS.triage, {
+// The triage prompt with the desks filled in. Shared by the stories pipeline and stage 1 of the item pipeline.
+export const triageSystem = () =>
+  loadPrompt(PROMPTS.triage, {
     TOPIC_SCOPES: Object.entries(TOPIC_SCOPES)
       .map(([k, v]) => `  - ${k}: ${v}`)
       .join('\n'),
   });
+
+export async function triage(items: Item[], runId: number, maxCostUsd: number): Promise<TriageResult> {
+  const system = triageSystem();
   const byKey = new Map(items.map((i) => [i.key, i]));
   const labels = new Map<string, Label>();
   let calls = 0;

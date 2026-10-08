@@ -18,7 +18,7 @@ export interface CallOptions<T extends z.ZodType> {
   effort?: Effort;
   maxTokens?: number;
   // Called with what each answered call cost, so the caller can record it (analyze/lib/spend.ts).
-  onUsage?: (usage: { costUsd: number; inputTokens: number; outputTokens: number }) => void;
+  onUsage?: (usage: { costUsd: number; inputTokens: number; outputTokens: number }) => void | Promise<void>;
 }
 
 // Running total for the whole process, so a run can stop before it overspends.
@@ -79,7 +79,7 @@ export async function callJson<T extends z.ZodType>(opts: CallOptions<T>): Promi
       spend.usd += data.usage?.cost ?? 0;
       spend.inputTokens += data.usage?.prompt_tokens ?? 0;
       spend.outputTokens += data.usage?.completion_tokens ?? 0;
-      opts.onUsage?.({ costUsd: data.usage?.cost ?? 0, inputTokens: data.usage?.prompt_tokens ?? 0, outputTokens: data.usage?.completion_tokens ?? 0 });
+      await opts.onUsage?.({ costUsd: data.usage?.cost ?? 0, inputTokens: data.usage?.prompt_tokens ?? 0, outputTokens: data.usage?.completion_tokens ?? 0 });
       if (data.error) throw new LlmError(`OpenRouter error: ${data.error.message}`, 'provider');
 
       const content = data.choices?.[0]?.message?.content;
