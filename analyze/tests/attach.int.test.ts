@@ -4,8 +4,8 @@ import { fake, resetFake } from '../../test/fake-llm';
 import { resetData } from '../../test/db';
 import { client as sql } from '../../store/db';
 import type { Item } from '../items';
-import { attach } from './attach';
-import type { Label } from './triage';
+import { attach } from '../stages/attach';
+import type { Label } from '../stages/triage';
 
 vi.mock('../lib/openrouter', () => import('../../test/fake-llm'));
 

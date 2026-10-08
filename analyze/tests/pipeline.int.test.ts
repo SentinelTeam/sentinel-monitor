@@ -1,13 +1,13 @@
 // Whole runs, with the LLM faked (test/fake-llm.ts).
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { calls, resetFake } from '../test/fake-llm';
-import { resetData } from '../test/db';
-import { client as sql } from '../store/db';
-import { runAnalysis, type RunOptions } from './pipeline';
+import { calls, resetFake } from '../../test/fake-llm';
+import { resetData } from '../../test/db';
+import { client as sql } from '../../store/db';
+import { runAnalysis, type RunOptions } from '../pipeline';
 
-vi.mock('./lib/openrouter', () => import('../test/fake-llm'));
+vi.mock('../lib/openrouter', () => import('../../test/fake-llm'));
 
-const opts: RunOptions = { sinceMinutes: 10, maxItems: 100, maxCostUsd: 5, dailyCapUsd: 100, pipeline: 'analysis' };
+const opts: RunOptions = { sinceMinutes: 10, maxItems: 100, maxCostUsd: 5, dailyCapUsd: 100 };
 
 async function seedNews(n: number) {
   for (let i = 1; i <= n; i++) {
@@ -33,6 +33,14 @@ describe('runAnalysis', () => {
     expect(await count('stories')).toBe(1);
     expect(await count('story_items')).toBe(3);
     expect((await sql`SELECT title FROM stories`)[0]!.title).toBe('Updated title');
+  });
+
+  it('runs with no cost cap and no daily cap when none is given', async () => {
+    await seedNews(3);
+    const out = await runAnalysis({ sinceMinutes: 10, maxItems: 100 });
+    expect(out.status).toBe('done');
+    expect(await count('story_items')).toBe(3);
+    expect((out as { counts: Record<string, number> }).counts.stopped_by_cost_cap).toBeUndefined();
   });
 
   it('re-running the window of a failed run does not pay for triage again or duplicate stories', async () => {

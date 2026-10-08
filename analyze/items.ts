@@ -56,31 +56,30 @@ interface Row {
 }
 
 // Everything collected in (since, until], oldest first, at most `limit` items.
-export async function readItems(since: Date, until: Date, limit: number, kinds: Set<string> | null = null): Promise<Item[]> {
-  const want = (k: ItemKind) => !kinds || kinds.has(k);
+export async function readItems(since: Date, until: Date, limit: number): Promise<Item[]> {
   const rows = await sql<Row[]>`
     SELECT * FROM (
       SELECT 'news_article' AS kind, id::text, origin AS source, title, body, author, lang,
              published_at::text, collected_at::text, NULL AS post_id, NULL AS post_title, NULL AS original
       FROM news_articles
       -- A news row is read once the text service has looked at it, and counts from that moment, not from collection.
-      WHERE ${want('news_article')} AND text_status <> 'pending'
+      WHERE text_status <> 'pending'
         AND coalesce(text_ready_at, collected_at) > ${since.toISOString()}::timestamptz AND coalesce(text_ready_at, collected_at) <= ${until.toISOString()}::timestamptz
       UNION ALL
       SELECT 'reddit_post', p.id::text, 'r/' || s.name, p.title, p.body, p.author, s.lang,
              p.published_at::text, p.collected_at::text, NULL, NULL, NULL
       FROM reddit_posts p JOIN reddit_subreddits s ON s.id = p.subreddit_id
-      WHERE ${want('reddit_post')} AND p.collected_at > ${since.toISOString()}::timestamptz AND p.collected_at <= ${until.toISOString()}::timestamptz
+      WHERE p.collected_at > ${since.toISOString()}::timestamptz AND p.collected_at <= ${until.toISOString()}::timestamptz
       UNION ALL
       SELECT 'reddit_comment', c.id::text, 'r/' || s.name, NULL, c.body, c.author, s.lang,
              c.published_at::text, c.collected_at::text, p.id::text, p.title, NULL
       FROM reddit_comments c JOIN reddit_posts p ON p.id = c.post_id JOIN reddit_subreddits s ON s.id = p.subreddit_id
-      WHERE ${want('reddit_comment')} AND c.collected_at > ${since.toISOString()}::timestamptz AND c.collected_at <= ${until.toISOString()}::timestamptz
+      WHERE c.collected_at > ${since.toISOString()}::timestamptz AND c.collected_at <= ${until.toISOString()}::timestamptz
       UNION ALL
       SELECT 'tweet', t.id::text, '@' || t.author, NULL, t.body, t.author, t.lang,
              t.published_at::text, t.collected_at::text, NULL, NULL, coalesce(t.retweeted_external_id, t.external_id)
       FROM tweets t
-      WHERE ${want('tweet')} AND t.collected_at > ${since.toISOString()}::timestamptz AND t.collected_at <= ${until.toISOString()}::timestamptz
+      WHERE t.collected_at > ${since.toISOString()}::timestamptz AND t.collected_at <= ${until.toISOString()}::timestamptz
     ) items
     ORDER BY collected_at, kind, id
     LIMIT ${limit}`;

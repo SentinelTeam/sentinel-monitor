@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ruleOut, type Item } from './items';
+import { ruleOut, type Item } from '../items';
 
 const item = (over: Partial<Item> = {}): Item => ({
   key: 'p1',
