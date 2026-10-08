@@ -14,7 +14,11 @@ export function lynxDump(source: LynxSource): Promise<string> {
   else args.push(source.url);
   return new Promise((resolve, reject) => {
     const child = execFile('lynx', args, { timeout: TEXT_CONFIG.lynxTimeoutMs, maxBuffer: 5_000_000, encoding: 'utf8' }, (err, stdout) => {
-      if (err) reject(err.message.includes('ENOENT') ? new Error('lynx is not installed') : err);
+      if (err) {
+        const code = (err as { code?: unknown }).code;
+        // The message of a failed command repeats the whole command line; say what matters.
+        reject(new Error(code === 'ENOENT' ? 'lynx is not installed' : typeof code === 'number' ? `lynx exited with code ${code}` : err.killed ? 'lynx timed out' : err.message.split('\n')[0]!));
+      }
       else resolve(stdout.trim());
     });
     if ('html' in source) child.stdin?.end(source.html);
