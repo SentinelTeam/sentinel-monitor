@@ -1,0 +1,54 @@
+// The shape of a daily report as stored in digests.content (validated before it is written).
+import { z } from 'zod';
+
+const ItemId = z.string(); // analyzable_items.id as text: the key of `items`
+
+export const ReportItem = z.strictObject({
+  kind: z.enum(['news_article', 'reddit_post', 'reddit_comment', 'tweet']),
+  source: z.string(),
+  title: z.string().nullable(),
+  url: z.string().nullable(),
+  publishedAt: z.iso.datetime(),
+  summary: z.string(),
+  importance: z.number().int().min(1).max(10),
+  scopes: z.array(z.string()),
+});
+
+export const ReportPoint = z.strictObject({
+  id: z.string(), // "<desk>.<n>", e.g. "military.2"
+  headline: z.string(),
+  text: z.string(),
+  items: z.array(ItemId).min(1), // keys of `items`
+});
+
+export const ReportSection = z.strictObject({
+  desk: z.string(), // a scope, or "other"
+  label: z.string(),
+  points: z.array(ReportPoint).min(1),
+});
+
+export const ReportContent = z
+  .strictObject({
+    version: z.literal(1),
+    date: z.iso.date(), // the day the report's window ends on
+    window: z.strictObject({ start: z.iso.datetime(), end: z.iso.datetime() }),
+    generatedAt: z.iso.datetime(),
+    summary: z.string(), // the day in brief; empty when the model could not write it
+    top: z.array(z.string()), // point ids
+    sections: z.array(ReportSection).min(1),
+    items: z.record(ItemId, ReportItem),
+    counts: z.strictObject({ items: z.number().int(), points: z.number().int(), sections: z.number().int() }),
+  })
+  .superRefine((r, ctx) => {
+    // Every link in the report must lead to an item that is in it.
+    const points = new Set<string>();
+    for (const s of r.sections)
+      for (const p of s.points) {
+        points.add(p.id);
+        for (const i of p.items) if (!(i in r.items)) ctx.addIssue({ code: 'custom', message: `point ${p.id} links to unknown item ${i}` });
+      }
+    for (const t of r.top) if (!points.has(t)) ctx.addIssue({ code: 'custom', message: `top links to unknown point ${t}` });
+  });
+
+export type ReportContent = z.infer<typeof ReportContent>;
+export type ReportItem = z.infer<typeof ReportItem>;

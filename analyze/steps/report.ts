@@ -1,0 +1,239 @@
+// The daily report: one job behind one lease. It takes every item that is 'ready', groups them by desk, has the model write
+// each desk's section (map) and the top of the report (reduce), checks every link, and in ONE transaction stores the report
+// in digests and marks the items 'reported'. If anything fails before that transaction, nothing is saved and the items are
+// still 'ready' for the next attempt. (docs/designs/analysis-pipeline.md, "The report".)
+import { z } from 'zod';
+import { tagLabel } from '../../api/tags';
+import { client as sql } from '../../store/db';
+import { EFFORT, MODELS, PIPELINE, PROMPTS, TOPIC_SCOPES } from '../config';
+import { clip, loadPrompt } from '../items';
+import { isAnswerError } from '../lib/llm-error';
+import { callJson } from '../lib/openrouter';
+import { dropLease, takeLease } from '../lib/queue';
+import { overBudget, recordSpend } from '../lib/spend';
+import { ReportContent, type ReportItem } from './report-schema';
+
+const LEASE_NAME = 'report';
+const LEASE_SECONDS = 30 * 60;
+
+// ── when a report is due ────────────────────────────────────────────────
+
+// The report's day runs hourUtc → hourUtc and is named after the date it ends on (as the reading pages' days are).
+export function reportWindow(now: Date, hourUtc = PIPELINE.reportHourUtc): { start: Date; end: Date; date: string } {
+  const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hourUtc));
+  if (end > now) end.setUTCDate(end.getUTCDate() - 1);
+  const start = new Date(end.getTime() - 24 * 3600_000);
+  return { start, end, date: end.toISOString().slice(0, 10) };
+}
+
+// True when no report exists yet for the day that last ended.
+export async function reportDue(now = new Date()): Promise<boolean> {
+  const { date } = reportWindow(now);
+  const [row] = await sql`SELECT 1 FROM digests WHERE date = ${date}::date LIMIT 1`;
+  return !row;
+}
+
+// ── reading the ready items ─────────────────────────────────────────────
+
+interface Ready extends ReportItem {
+  id: number;
+}
+
+async function readReady(limit: number): Promise<Ready[]> {
+  const rows = await sql<(Omit<Ready, 'publishedAt'> & { published_at: string })[]>`
+    SELECT * FROM (
+      SELECT q.id::int AS id, q.kind, q.summary, q.importance, q.scopes,
+             CASE q.kind WHEN 'news_article' THEN n.origin WHEN 'reddit_post' THEN 'r/' || ps.name
+                         WHEN 'reddit_comment' THEN 'r/' || cs.name ELSE '@' || t.author END AS source,
+             CASE q.kind WHEN 'news_article' THEN n.title WHEN 'reddit_post' THEN p.title WHEN 'reddit_comment' THEN cp.title END AS title,
+             coalesce(n.url, p.url, c.url, t.url) AS url,
+             coalesce(n.published_at, p.published_at, c.published_at, t.published_at)::text AS published_at
+      FROM analyzable_items q
+      LEFT JOIN news_articles n ON n.id = q.news_article_id
+      LEFT JOIN reddit_posts p ON p.id = q.reddit_post_id LEFT JOIN reddit_subreddits ps ON ps.id = p.subreddit_id
+      LEFT JOIN reddit_comments c ON c.id = q.reddit_comment_id LEFT JOIN reddit_posts cp ON cp.id = c.post_id
+        LEFT JOIN reddit_subreddits cs ON cs.id = cp.subreddit_id
+      LEFT JOIN tweets t ON t.id = q.tweet_id
+      WHERE q.state = 'ready') ready
+    ORDER BY importance DESC, published_at DESC
+    LIMIT ${limit}`;
+  return rows.map(({ published_at, ...r }) => ({ ...r, publishedAt: new Date(published_at).toISOString(), summary: r.summary ?? '' }));
+}
+
+// Each item sits in one desk: the biggest of its scopes today (ties: alphabetical), or "other" when it has none.
+export function assignDesks(items: { id: number; scopes: string[] }[]): Map<string, number[]> {
+  const size = new Map<string, number>();
+  for (const i of items) for (const s of i.scopes) size.set(s, (size.get(s) ?? 0) + 1);
+  const desks = new Map<string, number[]>();
+  for (const i of items) {
+    const desk = [...i.scopes].sort((a, b) => size.get(b)! - size.get(a)! || a.localeCompare(b))[0] ?? 'other';
+    desks.set(desk, [...(desks.get(desk) ?? []), i.id]);
+  }
+  return desks;
+}
+
+const deskAbout = (desk: string) =>
+  TOPIC_SCOPES[desk] ?? (desk.startsWith('country:') ? `developments that are materially about ${tagLabel(desk)}` : 'items that fit none of the other desks');
+const deskLabel = (desk: string) => (desk === 'other' ? 'Other' : tagLabel(desk));
+
+// ── the model's two steps ───────────────────────────────────────────────
+
+const SectionAnswer = z.strictObject({
+  points: z.array(z.strictObject({ headline: z.string(), text: z.string(), items: z.array(z.string()) })),
+});
+const SummaryAnswer = z.strictObject({ summary: z.string(), section_order: z.array(z.string()), top: z.array(z.string()) });
+
+interface Point {
+  headline: string;
+  text: string;
+  items: number[];
+}
+
+const day = (iso: string) => iso.slice(0, 10);
+
+function renderItems(items: Ready[]): string {
+  return items
+    .map((i) => [`[i${i.id}] ${i.source} · ${day(i.publishedAt)} · importance ${i.importance}`, i.title ? `TITLE: ${clip(i.title, 200)}` : '', `SUMMARY: ${i.summary}`].filter(Boolean).join('\n'))
+    .join('\n\n');
+}
+
+// An item the model left out, or a whole chunk it could not answer: one point per item, with the item's own summary.
+const mechanical = (i: Ready): Point => ({ headline: clip(i.title ?? i.summary, 90), text: i.summary, items: [i.id] });
+
+// Keep only what refers to items we sent, each item once; whatever the model left out is added as its own point.
+export function cleanPoints(answer: z.infer<typeof SectionAnswer>, chunk: Ready[]): Point[] {
+  const byRef = new Map(chunk.map((i) => [`i${i.id}`, i]));
+  const used = new Set<number>();
+  const points: Point[] = [];
+  for (const p of answer.points) {
+    const items = [...new Set(p.items)].flatMap((ref) => (byRef.has(ref) && !used.has(byRef.get(ref)!.id) ? [byRef.get(ref)!.id] : []));
+    if (!items.length || !p.headline.trim() || !p.text.trim()) continue;
+    items.forEach((id) => used.add(id));
+    points.push({ headline: clip(p.headline.trim(), 200), text: clip(p.text.trim(), 1500), items });
+  }
+  for (const i of chunk) if (!used.has(i.id)) points.push(mechanical(i));
+  return points;
+}
+
+// ── the job ─────────────────────────────────────────────────────────────
+
+export type ReportOutcome =
+  | { status: 'done'; digestId: number; items: number; points: number; costUsd: number }
+  | { status: 'nothing' } // no ready items
+  | { status: 'busy' } // another worker holds the report lease
+  | { status: 'over-budget' }
+  | { status: 'failed'; error: string };
+
+export async function reportOnce(owner: string, opts: { now?: Date; dailyCapUsd?: number; log?: (m: string) => void } = {}): Promise<ReportOutcome> {
+  const log = opts.log ?? (() => {});
+  const now = opts.now ?? new Date();
+  if (await overBudget(opts.dailyCapUsd)) return { status: 'over-budget' };
+  if (!(await takeLease(LEASE_NAME, owner, LEASE_SECONDS))) return { status: 'busy' };
+  try {
+    const items = await readReady(PIPELINE.reportMaxItems);
+    if (!items.length) return { status: 'nothing' };
+    const byId = new Map(items.map((i) => [i.id, i]));
+    let cost = 0;
+    const onUsage = (model: string) => {
+      const record = recordSpend('report', model);
+      return async (u: Parameters<typeof record>[0]) => {
+        cost += u.costUsd;
+        await record(u);
+      };
+    };
+
+    // Map: one section per desk, in chunks. A provider failure stops the whole job (nothing is saved);
+    // an answer we cannot use for a chunk falls back to one point per item.
+    const sections: { desk: string; points: Point[] }[] = [];
+    for (const [desk, ids] of assignDesks(items)) {
+      const system = loadPrompt(PROMPTS.reportSection, { DESK: deskLabel(desk), DESK_ABOUT: deskAbout(desk) });
+      const points: Point[] = [];
+      for (let from = 0; from < ids.length; from += PIPELINE.reportItemsPerCall) {
+        const chunk = ids.slice(from, from + PIPELINE.reportItemsPerCall).map((id) => byId.get(id)!);
+        try {
+          const answer = await callJson({
+            model: MODELS.report, effort: EFFORT.report, system, user: renderItems(chunk),
+            schema: SectionAnswer, schemaName: 'report_section', onUsage: onUsage(MODELS.report),
+          });
+          points.push(...cleanPoints(answer, chunk));
+        } catch (e) {
+          if (!isAnswerError(e)) throw e;
+          log(`desk ${desk}: unusable answer, one point per item (${(e as Error).message})`);
+          points.push(...chunk.map(mechanical));
+        }
+      }
+      sections.push({ desk, points });
+    }
+
+    // Point ids: "<desk>.<n>", numbered across the desk's chunks.
+    const pointId = (desk: string, n: number) => `${desk}.${n + 1}`;
+    const known = new Map(sections.map((s) => [s.desk, s.points.length]));
+
+    // Reduce: the top of the report and the order of the sections.
+    let summary = '';
+    let order = sections.map((s) => s.desk).sort((a, b) => known.get(b)! - known.get(a)!);
+    let top: string[] = sections.flatMap((s) => s.points.slice(0, 1).map((_, n) => pointId(s.desk, n))).slice(0, 3);
+    const validPoint = (id: string) => sections.some((s) => s.points.some((_, n) => pointId(s.desk, n) === id));
+    try {
+      const listing = sections
+        .map((s) => `DESK ${s.desk} (${deskLabel(s.desk)})\n${s.points.map((p, n) => `${pointId(s.desk, n)} · ${p.headline}`).join('\n')}`)
+        .join('\n\n');
+      const answer = await callJson({
+        model: MODELS.report, effort: EFFORT.report, system: loadPrompt(PROMPTS.reportSummary), user: listing,
+        schema: SummaryAnswer, schemaName: 'report_summary', onUsage: onUsage(MODELS.report),
+      });
+      summary = clip(answer.summary.trim(), 2000);
+      const asked = [...new Set(answer.section_order.filter((d) => known.has(d)))];
+      order = [...asked, ...order.filter((d) => !asked.includes(d))];
+      const topAsked = [...new Set(answer.top.filter(validPoint))].slice(0, 6);
+      if (topAsked.length) top = topAsked;
+    } catch (e) {
+      if (!isAnswerError(e)) throw e;
+      log(`summary: unusable answer, report without it (${(e as Error).message})`);
+    }
+
+    // Build the report and check it before anything is written.
+    const window = reportWindow(now);
+    const used = new Set(sections.flatMap((s) => s.points.flatMap((p) => p.items)));
+    const content = ReportContent.parse({
+      version: 1,
+      date: window.date,
+      window: { start: window.start.toISOString(), end: window.end.toISOString() },
+      generatedAt: now.toISOString(),
+      summary,
+      top,
+      sections: order.map((desk) => ({
+        desk,
+        label: deskLabel(desk),
+        points: sections.find((s) => s.desk === desk)!.points.map((p, n) => ({ id: pointId(desk, n), headline: p.headline, text: p.text, items: p.items.map(String) })),
+      })),
+      items: Object.fromEntries([...used].map((id) => {
+        const { id: _id, ...item } = byId.get(id)!;
+        return [String(id), item];
+      })),
+      counts: { items: used.size, points: sections.reduce((n, s) => n + s.points.length, 0), sections: sections.length },
+    });
+
+    // One transaction: the run, the report, the items.
+    const digestId = await sql.begin(async (tx) => {
+      const [run] = await tx<{ id: number }[]>`
+        INSERT INTO runs (pipeline, window_start, window_end, models, prompt_versions, status, cost_usd, counts, finished_at)
+        VALUES ('report', ${window.start.toISOString()}::timestamptz, ${window.end.toISOString()}::timestamptz, ${[MODELS.report]},
+                ${[PROMPTS.reportSection, PROMPTS.reportSummary]}, 'done', ${cost.toFixed(4)}, ${JSON.stringify(content.counts)}::jsonb, now())
+        RETURNING id::int`;
+      const [digest] = await tx<{ id: number }[]>`
+        INSERT INTO digests (date, run_id, content) VALUES (${content.date}::date, ${run!.id}, ${JSON.stringify(content)}::jsonb) RETURNING id::int`;
+      const marked = await tx`
+        UPDATE analyzable_items SET state = 'reported', report_id = ${digest!.id}, updated_at = now()
+        WHERE id = ANY(${[...used]}::bigint[]) AND state = 'ready' RETURNING id`;
+      if (marked.length !== used.size) throw new Error(`report: ${used.size} items in the report but ${marked.length} could be marked`);
+      return digest!.id;
+    });
+    log(`report ${content.date}: ${used.size} items, ${content.counts.points} points, ${content.counts.sections} sections, $${cost.toFixed(3)}`);
+    return { status: 'done', digestId, items: used.size, points: content.counts.points, costUsd: cost };
+  } catch (e) {
+    return { status: 'failed', error: (e as Error).message };
+  } finally {
+    await dropLease(LEASE_NAME, owner);
+  }
+}

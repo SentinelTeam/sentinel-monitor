@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { assignDesks, cleanPoints, reportWindow } from '../steps/report';
+
+describe('reportWindow', () => {
+  it('after the report hour, the day that ended today', () => {
+    const w = reportWindow(new Date('2026-10-08T07:30:00Z'), 6);
+    expect(w.end.toISOString()).toBe('2026-10-08T06:00:00.000Z');
+    expect(w.start.toISOString()).toBe('2026-10-07T06:00:00.000Z');
+    expect(w.date).toBe('2026-10-08');
+  });
+  it('before the report hour, the day that ended yesterday', () => {
+    const w = reportWindow(new Date('2026-10-08T05:59:00Z'), 6);
+    expect(w.date).toBe('2026-10-07');
+    expect(w.end.toISOString()).toBe('2026-10-07T06:00:00.000Z');
+  });
+  it('exactly at the hour counts as after it', () => {
+    expect(reportWindow(new Date('2026-10-08T06:00:00Z'), 6).date).toBe('2026-10-08');
+  });
+  it('crosses month and year boundaries', () => {
+    expect(reportWindow(new Date('2027-01-01T03:00:00Z'), 6).date).toBe('2026-12-31');
+  });
+});
+
+describe('assignDesks', () => {
+  it('puts each item in the biggest of its desks, and those without desks in "other"', () => {
+    const desks = assignDesks([
+      { id: 1, scopes: ['military', 'country:TWN'] },
+      { id: 2, scopes: ['military'] },
+      { id: 3, scopes: ['country:TWN', 'military'] },
+      { id: 4, scopes: ['ai'] },
+      { id: 5, scopes: [] },
+    ]);
+    expect(Object.fromEntries(desks)).toEqual({ military: [1, 2, 3], ai: [4], other: [5] });
+  });
+  it('breaks ties alphabetically', () => {
+    expect(Object.fromEntries(assignDesks([{ id: 1, scopes: ['b', 'a'] }]))).toEqual({ a: [1] });
+  });
+});
+
+describe('cleanPoints', () => {
+  const item = (id: number) => ({ id, kind: 'news_article' as const, source: 's', title: `Title ${id}`, url: null, publishedAt: '2026-10-08T00:00:00.000Z', summary: `Summary ${id}`, importance: 7, scopes: [] });
+  const chunk = [item(1), item(2), item(3)];
+
+  it('keeps valid points and ignores refs it was not given', () => {
+    const points = cleanPoints({ points: [{ headline: 'H', text: 'T', items: ['i1', 'i99', 'i2'] }] }, chunk);
+    expect(points[0]).toEqual({ headline: 'H', text: 'T', items: [1, 2] });
+  });
+  it('puts an item in one point only, the first that claims it', () => {
+    const points = cleanPoints({ points: [{ headline: 'A', text: 'a', items: ['i1'] }, { headline: 'B', text: 'b', items: ['i1', 'i2'] }] }, chunk);
+    expect(points.map((p) => p.items)).toEqual([[1], [2], [3]]); // i3 was left out and gets its own point
+  });
+  it('drops a point with no valid items, and adds every item the model left out', () => {
+    const points = cleanPoints({ points: [{ headline: 'Ghost', text: 't', items: ['i42'] }] }, chunk);
+    expect(points.map((p) => p.headline)).toEqual(['Title 1', 'Title 2', 'Title 3']);
+    expect(points[0]!.text).toBe('Summary 1');
+  });
+});

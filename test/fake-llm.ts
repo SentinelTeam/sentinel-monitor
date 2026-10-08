@@ -5,6 +5,7 @@ import type { LlmError } from '../analyze/lib/llm-error';
 
 export const spend = { usd: 0, calls: 0, inputTokens: 0, outputTokens: 0 };
 export const calls: Record<string, number> = {};
+export const last = { user: '', system: '' }; // the prompt of the most recent call
 
 // Behaviour tests can change: how the fake assigns items to stories.
 export const fake = {
@@ -13,8 +14,10 @@ export const fake = {
   score: 8, // stage 1
   importance: 8, // stage 2
   cost: 0.001, // reported to onUsage for each call
-  // Errors to throw, one per call, before answering: a scripted provider outage or bad answer.
-  failures: [] as LlmError[],
+  // One entry per call, in order: an error to throw (a scripted provider outage or bad answer), or null to answer normally.
+  failures: [] as (LlmError | null)[],
+  // report_section: build the points from the item refs the model was given (default: one point with all of them).
+  sectionPoints: null as null | ((refs: string[]) => { headline: string; text: string; items: string[] }[]),
   // story_assignments: return a story ref ("S12" or "NEW-1") for each item key, given the desk and the cards.
   assign: (_desk: string, _cards: string[], _key: string, _index: number): string => 'NEW-1',
 };
@@ -32,20 +35,33 @@ export function resetFake() {
   fake.importance = 8;
   fake.cost = 0.001;
   fake.failures = [];
+  fake.sectionPoints = null;
   fake.assign = () => 'NEW-1';
 }
 
 export async function callJson(opts: CallOptions<never>): Promise<unknown> {
   calls[opts.schemaName] = (calls[opts.schemaName] ?? 0) + 1;
   spend.calls++;
+  last.user = opts.user;
+  last.system = opts.system;
   const failure = fake.failures.shift();
   if (failure) throw failure;
   await opts.onUsage?.({ costUsd: fake.cost, inputTokens: 100, outputTokens: 20 });
   if (opts.schemaName === 'triage_labels') {
     return { labels: keysIn(opts.user).map((id) => ({ id, relevant: fake.relevant, score: fake.score, scopes: fake.relevant ? fake.scopes : [], reason: 'test' })) };
   }
+  if (opts.schemaName === 'report_section') {
+    // one point per desk chunk, holding every item, unless a test says otherwise
+    const refs = [...opts.user.matchAll(/^\[(i\d+)\]/gm)].map((m) => m[1]!);
+    return { points: fake.sectionPoints ? fake.sectionPoints(refs) : [{ headline: 'A development', text: 'What the items say.', items: refs }] };
+  }
+  if (opts.schemaName === 'report_summary') {
+    const desks = [...opts.user.matchAll(/^DESK (\S+)/gm)].map((m) => m[1]!);
+    const points = [...opts.user.matchAll(/^(\S+\.\d+) · /gm)].map((m) => m[1]!);
+    return { summary: 'The day in brief.', section_order: [...desks].reverse(), top: points.slice(0, 2) };
+  }
   if (opts.schemaName === 'item_review') {
-    return { summary: 'A short summary of the article.', importance: fake.importance, reason: 'test' };
+    return { reviews: keysIn(opts.user).map((id) => ({ id, summary: 'A short summary of the article.', importance: fake.importance, reason: 'test' })) };
   }
   if (opts.schemaName === 'story_assignments') {
     const desk = /for the "([^"]+)" desk/.exec(opts.system)?.[1] ?? '';
