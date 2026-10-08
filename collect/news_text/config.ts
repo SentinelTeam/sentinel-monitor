@@ -9,12 +9,23 @@ export const TEXT_CONFIG = {
 
   // A body at least this long (characters) is already an article: the row is kept as it is. Feed snippets are shorter.
   keepIfBodyAtLeast: 1500,
-  // Extracted text shorter than this is a cookie wall, an error page or a paywall stub: the row is marked failed.
+  // Readability output shorter than this is not an article, and lynx is tried (eye-of-sauron uses 200 too).
+  readabilityMinChars: 200,
+  // The final text, from either source, must reach this or the row is marked failed. eye-of-sauron accepts 50 characters
+  // of lynx output, which is usually a menu or a cookie banner; triage does better on the snippet than on that.
   minTextChars: 400,
   // Longer text is cut here. The analysis clips what it reads anyway (analyze/config.ts).
   maxTextChars: 20_000,
 
   requestTimeoutMs: 15_000,
   maxPageBytes: 3_000_000,
-  userAgent: 'Mozilla/5.0 (compatible; SentinelMonitor/1.0; +news text reader)',
+  lynxTimeoutMs: 25_000,
+  // A browser's, as eye-of-sauron sends for its title requests. A bot name is blocked (403) by far more sites.
+  userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+
+  // Open-source frontends that serve the same article without the blocking (eye-of-sauron's ReplaceWithOSFrontend).
+  frontends: { 'www.reuters.com': 'neuters.de', 'x.com': 'nitter.net' } as Record<string, string>,
+  // Pages that are a video or a social post, never an article: not requested, the row keeps its snippet.
+  // (Not in eye-of-sauron, which sends them to lynx; on 2026-10-08 they were 7 of 11 failures we looked at.)
+  skipHosts: ['youtube.com', 'youtu.be', 'facebook.com', 'instagram.com', 'tiktok.com', 'dailymotion.com', 'twitter.com', 'vimeo.com'],
 };

@@ -1,6 +1,30 @@
 // Download one page. Throws with a short reason when it can't be read.
 import { TEXT_CONFIG } from './config';
 
+// The address to request: reuters.com and x.com are read through open-source frontends.
+export function withFrontend(raw: string): string {
+  try {
+    const url = new URL(raw);
+    const replacement = TEXT_CONFIG.frontends[url.hostname.toLowerCase()];
+    if (!replacement) return raw;
+    url.hostname = replacement;
+    return url.toString();
+  } catch {
+    return raw;
+  }
+}
+
+// True for a video or social page, which has no article to read. Subdomains count (m.facebook.com).
+// Checked on the original address, before the frontend rewrite.
+export function isSkippedHost(raw: string): boolean {
+  try {
+    const host = new URL(raw).hostname.toLowerCase();
+    return TEXT_CONFIG.skipHosts.some((h) => host === h || host.endsWith(`.${h}`));
+  } catch {
+    return false;
+  }
+}
+
 // Only public web pages: the urls come from feeds we don't control, so a feed must not be able to point
 // this service at the machine it runs on or at the private network.
 export function isPublicHttpUrl(raw: string): boolean {

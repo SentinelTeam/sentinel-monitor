@@ -5,8 +5,7 @@ import { newsArticles } from '../../store/schema';
 import { mapLimited } from '../_shared/util';
 import { TEXT_CONFIG } from './config';
 import { decide, type Row } from './decide';
-import { extractText } from './extract';
-import { fetchHtml } from './fetch';
+import { getArticleText } from './article';
 
 const FIELDS = { id: newsArticles.id, origin: newsArticles.origin, url: newsArticles.url, body: newsArticles.body };
 
@@ -26,12 +25,9 @@ export async function runOnce(): Promise<number> {
     let why = '';
     const needsPage = (row.body?.length ?? 0) < TEXT_CONFIG.keepIfBodyAtLeast;
     if (needsPage && row.url) {
-      try {
-        extracted = extractText(await fetchHtml(row.url), row.url, TEXT_CONFIG.maxTextChars);
-        if (!extracted) why = 'no article found in the page';
-      } catch (e) {
-        why = (e as Error).message;
-      }
+      const result = await getArticleText(row.url);
+      if ('text' in result) extracted = result.text;
+      else why = result.why;
     } else if (needsPage) why = 'no url';
 
     const outcome = decide(row, extracted);
