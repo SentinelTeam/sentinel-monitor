@@ -1,7 +1,8 @@
 // Import the old worker's tweets of the past days into ours. READS the old database (read only), WRITES to the one in .env.
 // Run: LEGACY_DATABASE_URL='postgresql://…' pnpm collect:twitter:backfill [-- --days 7 | --from 2026-10-03 --to 2026-10-10]
-// The old connection string is read from the environment only, never from a file. Safe to run again: tweets are keyed by
-// their Twitter id, so the second run inserts nothing new.
+// The old connection string comes from the environment: type it for this run (`read -rs LEGACY_DATABASE_URL; export
+// LEGACY_DATABASE_URL`) or, on your own machine only, keep it in .env (loaded automatically; never in the server's .env).
+// Safe to run again: tweets are keyed by their Twitter id, so the second run inserts nothing new.
 import { client } from '../../store/db';
 import { runLegacyImport } from './legacy';
 import { legacyPostgres } from './legacy-source';
@@ -13,7 +14,7 @@ const arg = (name: string) => {
 const isDate = (s: string | undefined): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
 
 const legacyUrl = process.env.LEGACY_DATABASE_URL;
-if (!legacyUrl) throw new Error('LEGACY_DATABASE_URL is not set (the old worker\'s pooler URL; pass it on the command line, do not put it in .env)');
+if (!legacyUrl) throw new Error("LEGACY_DATABASE_URL is not set: the old worker's pooler URL. Type it for this run: read -rs LEGACY_DATABASE_URL; export LEGACY_DATABASE_URL");
 
 let from: Date;
 let to: Date;

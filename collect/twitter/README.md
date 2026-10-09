@@ -59,6 +59,7 @@ The old Go worker's table (`tweets0x001`, on the prospector cluster) still holds
 
 ```bash
 read -rs LEGACY_DATABASE_URL; export LEGACY_DATABASE_URL     # paste the old pooler URL; nothing is echoed or kept in history
+                                                             # (or put LEGACY_DATABASE_URL in your own machine's .env; never the server's)
 pnpm collect:twitter:backfill -- --from 2026-10-03 --to 2026-10-10    # UTC dates, `to` not included
 pnpm collect:twitter:backfill -- --days 7                            # or the last 7 days, up to now
 ```
