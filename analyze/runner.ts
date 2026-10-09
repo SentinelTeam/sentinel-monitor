@@ -6,7 +6,7 @@ import { client as sql } from '../store/db';
 import { PIPELINE } from './config';
 import { workerName } from './lib/queue';
 import { enqueue } from './steps/enqueue';
-import { reportDue, reportOnce } from './steps/report';
+import { reportDue, reportOnce, reportWindow } from './steps/report';
 import { stage1Once } from './steps/stage1';
 import { stage2Once } from './steps/stage2';
 
@@ -83,7 +83,9 @@ export function startPipeline(opts: PipelineOptions = {}): { stop: () => Promise
   loops.push(
     loop('report', reportCheckMs, async () => {
       if (!(await reportDue(now()))) return 0;
-      const out = await reportOnce(reportOwner, { now: now(), dailyCapUsd: opts.dailyCapUsd, log });
+      // The report of the day that just ended: the items PUBLISHED in it, not everything that happens to be ready. (Backfilled
+      // days and a backlog make "ready" hold items from many days; each day gets its own report, `analyze:report --date`.)
+      const out = await reportOnce(reportOwner, { now: now(), window: reportWindow(now()), dailyCapUsd: opts.dailyCapUsd, log });
       if (out.status === 'failed') log(`[report] failed, will try again: ${out.error}`);
       return out.status === 'done' ? 1 : 0;
     }, 60), // a big day is many LLM calls, one after another

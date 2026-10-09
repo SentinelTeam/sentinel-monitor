@@ -37,7 +37,7 @@ start: ## start a stopped service:  make start s=analyze
 down: ## stop everything of ours (not usul, portainer or the other tools)
 	$(C) down
 
-report: ## make a report now, from what is ready
+report: ## make the report of the day that last ended, now
 	$(C) exec analyze pnpm -s analyze:report
 
 report-date: ## make the report of a past day:  make report-date d=2026-10-08

@@ -1,5 +1,5 @@
 // Make a report by hand.
-//   pnpm analyze:report                          the report of what is ready now (what the daily job does, without waiting)
+//   pnpm analyze:report                          the report of the day that last ended (what the daily job makes, without waiting)
 //   pnpm analyze:report -- --date 2026-10-08     the report of that day (06:00 UTC the day before -> 06:00 UTC that date),
 //                                                made from the items published in it that passed stage 2
 //   pnpm analyze:report -- --from 2026-10-03 --to 2026-10-08     one report for each day in the range
@@ -8,7 +8,7 @@
 // report is made at a time (a lease), and one that is busy says so.
 import { client as sql } from '../store/db';
 import { workerName } from './lib/queue';
-import { reportOnce, windowOfDate } from './steps/report';
+import { reportOnce, reportWindow, windowOfDate } from './steps/report';
 
 const arg = (name: string) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -18,7 +18,7 @@ const isDate = (s: string | undefined): s is string => !!s && /^\d{4}-\d{2}-\d{2
 const raw = process.env.ANALYSIS_DAILY_CAP_USD;
 const dailyCapUsd = raw === 'none' ? undefined : Number(raw ?? 20);
 
-function datesToMake(): (string | null)[] {
+function datesToMake(): string[] {
   const date = arg('date');
   const from = arg('from');
   const to = arg('to');
@@ -32,7 +32,7 @@ function datesToMake(): (string | null)[] {
     for (let d = new Date(`${from}T00:00:00Z`); d <= new Date(`${to}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 1)) out.push(d.toISOString().slice(0, 10));
     return out;
   }
-  return [null];
+  return [reportWindow(new Date()).date]; // the day that last ended
 }
 
 const owner = workerName('report-cli');
@@ -41,10 +41,10 @@ try {
   for (const date of datesToMake()) {
     const out = await reportOnce(owner, {
       dailyCapUsd,
-      window: date ? windowOfDate(date) : undefined,
+      window: windowOfDate(date),
       log: (m) => console.log(m),
     });
-    console.log(`${date ?? 'now'}: ${JSON.stringify(out)}`);
+    console.log(`${date}: ${JSON.stringify(out)}`);
     if (out.status === 'failed' || out.status === 'busy' || out.status === 'over-budget') failed = true;
   }
 } finally {

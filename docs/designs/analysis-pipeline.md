@@ -72,6 +72,8 @@ items → [enqueue] → stage 1 → stage 2 → report
 
 ## Decided while building (2026-10-08)
 
+**Changed 2026-10-09 (evening):** the daily report takes the items *published* in its window, not every item that is `ready`. After the GDELT and tweet backfills `ready` held items from a week of days, and a state-based report would have called all of them "10 Oct". The state-based version of the design (rule 8: take every ready item and mark them in one transaction) still holds inside a window: the ready ones in the window are marked `reported`; `ready` items of other days wait for their own day's report.
+
 **Changed 2026-10-09:** workers took the kind with the biggest backlog, which was always Reddit comments (93% of the volume, 0.6% of the yield), so news and tweets were starved and the first full digest was 62 comments out of 67 items. They now take kinds in order of value.
 
 Defaults chosen to get it running; all in `PIPELINE` in `analyze/config.ts` and to be replaced by measurements.

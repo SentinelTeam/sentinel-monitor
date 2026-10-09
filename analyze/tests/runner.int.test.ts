@@ -23,9 +23,14 @@ describe('the pipeline, all loops together', () => {
   });
 
   it('takes collected items to a stored report, with several workers at once', async () => {
+    // The report below is for the day ending 2035-10-08 06:00 UTC: 70 items published in it, and 5 published a week earlier.
     for (let i = 0; i < 70; i++) {
       await sql`INSERT INTO news_articles (external_id, origin, title, body, published_at, collected_at, text_status)
-                VALUES (${'e' + i}, 'rss:test', ${'Troop movements reported near the border, report ' + i}, 'Details of the movement.', now(), now(), 'kept')`;
+                VALUES (${'e' + i}, 'rss:test', ${'Troop movements reported near the border, report ' + i}, 'Details of the movement.', '2035-10-07T12:00:00Z', now(), 'kept')`;
+    }
+    for (let i = 0; i < 5; i++) {
+      await sql`INSERT INTO news_articles (external_id, origin, title, body, published_at, collected_at, text_status)
+                VALUES (${'old' + i}, 'rss:test', ${'Earlier troop movements near the border, report ' + i}, 'Details of the movement.', '2035-09-30T12:00:00Z', now(), 'kept')`;
     }
     // one article the text service has not finished with: analysis must leave it alone
     await sql`INSERT INTO news_articles (external_id, origin, title, body, published_at, collected_at, text_status)
@@ -41,9 +46,11 @@ describe('the pipeline, all loops together', () => {
     await pipeline.stop();
 
     const states = (await sql`SELECT state, count(*)::int AS n FROM analyzable_items GROUP BY state`).reduce<Record<string, number>>((m, r) => ((m[r.state as string] = r.n as number), m), {});
-    expect(states).toEqual({ reported: 70 }); // the pending article was never enqueued
-    expect(calls.triage_labels).toBe(3); // 70 items in batches of 25
-    expect(calls.item_review).toBe(70);
+    // the 70 published in the day are reported; the 5 from a week earlier went through both stages but wait for their own day's
+    // report; the article still waiting for its text was never enqueued
+    expect(states).toEqual({ reported: 70, ready: 5 });
+    expect(calls.triage_labels).toBe(3); // 75 items in batches of 25
+    expect(calls.item_review).toBe(75);
     const content = ReportContent.parse((await sql`SELECT content FROM digests`)[0]!.content);
     expect(content.counts.items).toBe(70);
     expect(content.sections[0]!.desk).toBe('country:UKR'); // both desks tie at 70 items: the alphabetical one
