@@ -32,11 +32,11 @@ describe('ruleOut', () => {
     expect(ruleOut(tweet('t3', '200'), seen)).toBeNull();
   });
 
-  it('skips items published more than 3 days ago, whatever their collected_at', () => {
+  it('skips items published more than 7 days ago, whatever their collected_at', () => {
     const now = new Date('2026-10-09T12:00:00Z');
     expect(ruleOut(item({ publishedAt: new Date('2026-07-14T00:00:00Z'), collectedAt: now }), new Set(), now)).toBe('stale');
-    expect(ruleOut(item({ publishedAt: new Date('2026-10-05T00:00:00Z') }), new Set(), now)).toBe('stale');
-    expect(ruleOut(item({ publishedAt: new Date('2026-10-07T00:00:00Z') }), new Set(), now)).toBeNull();
+    expect(ruleOut(item({ publishedAt: new Date('2026-10-01T00:00:00Z') }), new Set(), now)).toBe('stale'); // 8 days
+    expect(ruleOut(item({ publishedAt: new Date('2026-10-03T00:00:00Z') }), new Set(), now)).toBeNull(); // 6.5 days
   });
   it('a stale tweet does not count as the original of later retweets', () => {
     const now = new Date('2026-10-09T12:00:00Z');

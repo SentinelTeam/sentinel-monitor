@@ -229,7 +229,7 @@ export function ruleOut(item: Item, seenOriginals: Set<string> = new Set(), now:
   const length = (item.title ?? '').length + (GONE.has(body) ? 0 : body.length);
   if (length < MIN_CHARS) return 'too short';
   // The Reddit collector re-collects old posts, so collected_at says nothing about age (two thirds of the posts analyzed
-  // on the first day were more than 3 days old, some from April). The report is about the last day.
+  // on the first day were more than 3 days old, some from April). Older than a week is not news.
   if (now.getTime() - item.publishedAt.getTime() > PIPELINE.maxItemAgeDays * 86_400_000) return 'stale';
   if (item.original) {
     if (seenOriginals.has(item.original)) return 'duplicate retweet';
