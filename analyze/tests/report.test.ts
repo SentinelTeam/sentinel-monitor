@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assignDesks, cleanPoints, itemLinks, reportWindow } from '../steps/report';
+import { assignDesks, cleanPoints, itemLinks, reportWindow, windowOfDate } from '../steps/report';
 
 describe('reportWindow', () => {
   it('after the report hour, the day that ended today', () => {
@@ -18,6 +18,15 @@ describe('reportWindow', () => {
   });
   it('crosses month and year boundaries', () => {
     expect(reportWindow(new Date('2027-01-01T03:00:00Z'), 6).date).toBe('2026-12-31');
+  });
+});
+
+describe('windowOfDate', () => {
+  it('is the day that ends on that date at the report hour', () => {
+    const w = windowOfDate('2026-10-07', 6);
+    expect(w.date).toBe('2026-10-07');
+    expect(w.start.toISOString()).toBe('2026-10-06T06:00:00.000Z');
+    expect(w.end.toISOString()).toBe('2026-10-07T06:00:00.000Z');
   });
 });
 

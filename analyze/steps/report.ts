@@ -26,6 +26,10 @@ export function reportWindow(now: Date, hourUtc = PIPELINE.reportHourUtc): { sta
   return { start, end, date: end.toISOString().slice(0, 10) };
 }
 
+// The window of the report named `date`: the day that ends on that date at the report hour.
+export const windowOfDate = (date: string, hourUtc = PIPELINE.reportHourUtc) =>
+  reportWindow(new Date(Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10), hourUtc)), hourUtc);
+
 // True when the report for the day that last ended should be made now:
 //  - no report exists for that day yet, and
 //  - no item enqueued before the day's end is still waiting for stage 1 or 2 (they would miss the report and wait a whole
@@ -58,10 +62,13 @@ export function itemLinks(kind: string, url: string | null, permalink: string | 
   return { url: link, discussionUrl: own && own !== link ? own : null };
 }
 
-async function readReady(limit: number): Promise<Ready[]> {
-  const rows = await sql<(Omit<Ready, 'publishedAt' | 'url' | 'discussionUrl'> & { published_at: string; url: string | null; permalink: string | null })[]>`
+// Without a window: every item that is 'ready'. With one (a report made for a past day): the items published in it that
+// passed stage 2, whether or not an earlier report already has them.
+async function readReady(limit: number, window?: { start: Date; end: Date }): Promise<(Ready & { state: string })[]> {
+  const published = sql`coalesce(n.published_at, p.published_at, c.published_at, t.published_at)`;
+  const rows = await sql<(Omit<Ready, 'publishedAt' | 'url' | 'discussionUrl'> & { published_at: string; url: string | null; permalink: string | null; state: string })[]>`
     SELECT * FROM (
-      SELECT q.id::int AS id, q.kind, q.summary, q.importance, q.scopes,
+      SELECT q.id::int AS id, q.kind, q.state, q.summary, q.importance, q.reason_2 AS reason, q.scopes,
              CASE q.kind WHEN 'news_article' THEN n.origin WHEN 'reddit_post' THEN 'r/' || ps.name
                          WHEN 'reddit_comment' THEN 'r/' || cs.name ELSE '@' || t.author END AS source,
              CASE q.kind WHEN 'news_article' THEN n.title WHEN 'reddit_post' THEN p.title WHEN 'reddit_comment' THEN cp.title END AS title,
@@ -73,7 +80,7 @@ async function readReady(limit: number): Promise<Ready[]> {
       LEFT JOIN reddit_comments c ON c.id = q.reddit_comment_id LEFT JOIN reddit_posts cp ON cp.id = c.post_id
         LEFT JOIN reddit_subreddits cs ON cs.id = cp.subreddit_id
       LEFT JOIN tweets t ON t.id = q.tweet_id
-      WHERE q.state = 'ready') ready
+      WHERE ${window ? sql`q.state IN ('ready', 'reported') AND ${published} >= ${window.start.toISOString()}::timestamptz AND ${published} < ${window.end.toISOString()}::timestamptz` : sql`q.state = 'ready'`}) ready
     ORDER BY importance DESC, published_at DESC
     LIMIT ${limit}`;
   return rows.map(({ published_at, url, permalink, ...r }) => ({
@@ -81,6 +88,7 @@ async function readReady(limit: number): Promise<Ready[]> {
     ...itemLinks(r.kind, url, permalink),
     publishedAt: new Date(published_at).toISOString(),
     summary: r.summary ?? '',
+    reason: r.reason ?? undefined,
   }));
 }
 
@@ -148,15 +156,21 @@ export type ReportOutcome =
   | { status: 'over-budget' }
   | { status: 'failed'; error: string };
 
-export async function reportOnce(owner: string, opts: { now?: Date; dailyCapUsd?: number; log?: (m: string) => void } = {}): Promise<ReportOutcome> {
+// `window`: make the report of a past day from the items published in it (see readReady) instead of from what is ready now.
+// The report is stored as one more row for that date; the reading API shows the newest.
+export async function reportOnce(
+  owner: string,
+  opts: { now?: Date; dailyCapUsd?: number; window?: { start: Date; end: Date; date: string }; log?: (m: string) => void } = {},
+): Promise<ReportOutcome> {
   const log = opts.log ?? (() => {});
   const now = opts.now ?? new Date();
   if (await overBudget(opts.dailyCapUsd)) return { status: 'over-budget' };
   if (!(await takeLease(LEASE_NAME, owner, LEASE_SECONDS))) return { status: 'busy' };
   try {
-    const items = await readReady(PIPELINE.reportMaxItems);
+    const items = await readReady(PIPELINE.reportMaxItems, opts.window);
     if (!items.length) return { status: 'nothing' };
     const byId = new Map(items.map((i) => [i.id, i]));
+    const stateOf = new Map(items.map((i) => [i.id, i.state]));
     let cost = 0;
     const onUsage = (model: string) => {
       const record = recordSpend('report', model);
@@ -217,7 +231,7 @@ export async function reportOnce(owner: string, opts: { now?: Date; dailyCapUsd?
     }
 
     // Build the report and check it before anything is written.
-    const window = reportWindow(now);
+    const window = opts.window ?? reportWindow(now);
     const used = new Set(sections.flatMap((s) => s.points.flatMap((p) => p.items)));
     const content = ReportContent.parse({
       version: 1,
@@ -232,7 +246,7 @@ export async function reportOnce(owner: string, opts: { now?: Date; dailyCapUsd?
         points: sections.find((s) => s.desk === desk)!.points.map((p, n) => ({ id: pointId(desk, n), headline: p.headline, text: p.text, items: p.items.map(String) })),
       })),
       items: Object.fromEntries([...used].map((id) => {
-        const { id: _id, ...item } = byId.get(id)!;
+        const { id: _id, state: _state, ...item } = byId.get(id)! as Ready & { state: string };
         return [String(id), item];
       })),
       counts: { items: used.size, points: sections.reduce((n, s) => n + s.points.length, 0), sections: sections.length },
@@ -247,10 +261,12 @@ export async function reportOnce(owner: string, opts: { now?: Date; dailyCapUsd?
         RETURNING id::int`;
       const [digest] = await tx<{ id: number }[]>`
         INSERT INTO digests (date, run_id, content) VALUES (${content.date}::date, ${run!.id}, ${JSON.stringify(content)}::jsonb) RETURNING id::int`;
+      // Only items that were 'ready' move on; one already in an earlier report (a report made for a past day) keeps its report_id.
+      const toMark = [...used].filter((id) => stateOf.get(id) === 'ready');
       const marked = await tx`
         UPDATE analyzable_items SET state = 'reported', report_id = ${digest!.id}, updated_at = now()
-        WHERE id = ANY(${[...used]}::bigint[]) AND state = 'ready' RETURNING id`;
-      if (marked.length !== used.size) throw new Error(`report: ${used.size} items in the report but ${marked.length} could be marked`);
+        WHERE id = ANY(${toMark}::bigint[]) AND state = 'ready' RETURNING id`;
+      if (marked.length !== toMark.length) throw new Error(`report: ${toMark.length} ready items in the report but ${marked.length} could be marked`);
       return digest!.id;
     });
     log(`report ${content.date}: ${used.size} items, ${content.counts.points} points, ${content.counts.sections} sections, $${cost.toFixed(3)}`);

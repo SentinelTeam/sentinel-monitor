@@ -6,7 +6,7 @@ import { fake, resetFake } from '../../test/fake-llm';
 import { LlmError } from '../lib/llm-error';
 import { takeLease } from '../lib/queue';
 import { ReportContent } from '../steps/report-schema';
-import { reportDue, reportOnce } from '../steps/report';
+import { reportDue, reportOnce, windowOfDate } from '../steps/report';
 
 vi.mock('../lib/openrouter', () => import('../../test/fake-llm'));
 
@@ -137,6 +137,43 @@ describe('report', () => {
     await ready(2);
     await sql`INSERT INTO llm_spend (stage, model, cost_usd) VALUES ('stage1', 'm', 20)`;
     expect(await reportOnce('r1', { now: NOW, dailyCapUsd: 20 })).toEqual({ status: 'over-budget' });
+  });
+
+  it('a report for a past day: the items published in its window, including ones an earlier report has', async () => {
+    const first = await ready(2);
+    await reportOnce('r1', { now: NOW }); // the two items are now in digest 1
+    const [firstDigest] = await digests();
+    const late = await ready(1); // ready, published inside the window below
+    const outside = await ready(1); // ready, but published a week earlier: not in that day
+    const publish = async (ids: number[], when: string) =>
+      sql`UPDATE news_articles SET published_at = ${when}::timestamptz WHERE id IN (SELECT news_article_id FROM analyzable_items WHERE id = ANY(${ids}::bigint[]))`;
+    await publish(first, '2026-10-06T12:00:00Z');
+    await publish(late, '2026-10-06T20:00:00Z');
+    await publish(outside, '2026-09-30T12:00:00Z');
+
+    const window = windowOfDate('2026-10-07'); // 2026-10-06 06:00 -> 2026-10-07 06:00 UTC
+    expect(window.date).toBe('2026-10-07');
+    const out = await reportOnce('r1', { now: NOW, window });
+    expect(out).toMatchObject({ status: 'done', items: 3 });
+
+    const rows = await digests();
+    expect(rows).toHaveLength(2);
+    const made = ReportContent.parse(rows.find((d) => d.date === '2026-10-07')!.content);
+    expect(made.date).toBe('2026-10-07');
+    expect(made.window.start).toBe('2026-10-06T06:00:00.000Z');
+    expect(Object.keys(made.items)).toHaveLength(3);
+    // the two already reported keep their first report; the late one moved on to the new one; the outside one is untouched
+    const reportIds = (ids: number[]) => sql`SELECT state, report_id::int AS report_id FROM analyzable_items WHERE id = ANY(${ids}::bigint[]) ORDER BY id`;
+    expect((await reportIds(first)).every((r) => r.state === 'reported' && r.report_id === firstDigest!.id)).toBe(true);
+    expect((await reportIds(late))[0]).toMatchObject({ state: 'reported' });
+    expect((await reportIds(late))[0]!.report_id).not.toBe(firstDigest!.id);
+    expect((await reportIds(outside))[0]).toMatchObject({ state: 'ready', report_id: null });
+  });
+
+  it('a past day with no items makes no report', async () => {
+    await ready(2); // published now
+    expect(await reportOnce('r1', { now: NOW, window: windowOfDate('2026-08-01') })).toEqual({ status: 'nothing' });
+    expect(await digests()).toHaveLength(0);
   });
 
   it('items that are not ready are left alone', async () => {

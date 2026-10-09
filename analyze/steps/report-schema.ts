@@ -8,10 +8,11 @@ export const ReportItem = z.strictObject({
   source: z.string(),
   title: z.string().nullable(),
   url: z.string().nullable(), // where the item is: the article a Reddit post links to, the tweet, the news article
-  discussionUrl: z.string().nullable(), // a Reddit post's own page, when `url` is something else; otherwise null
+  discussionUrl: z.string().nullable().optional(), // a Reddit post's own page, when `url` is something else; otherwise null (absent in the first report)
   publishedAt: z.iso.datetime(),
   summary: z.string(),
   importance: z.number().int().min(1).max(10),
+  reason: z.string().optional(), // why stage 2 gave that importance (absent in the first report)
   scopes: z.array(z.string()),
 });
 

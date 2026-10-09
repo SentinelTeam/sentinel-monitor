@@ -22,6 +22,7 @@
     "collect:twitter:seed": "tsx collect/twitter/seed.ts",
     "collect:twitter": "tsx collect/twitter/main.ts",
     "analyze": "tsx analyze/run.ts",
+    "analyze:report": "tsx analyze/report-cli.ts",
     "frontend:dev": "pnpm --filter frontend dev",
     "frontend:build": "pnpm --filter frontend build",
     "frontend:start": "pnpm --filter frontend start",

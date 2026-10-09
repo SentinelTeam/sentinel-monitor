@@ -52,7 +52,18 @@ WHERE state = 'failed';   -- or 'pending_2', if it failed in stage 2: check scor
 
 ## The report
 
-Runs once per day, after 06:00 UTC, over every item that is `ready` (not a window of time). It waits for items enqueued before the day's end to finish stages 1 and 2, for up to two hours. A provider failure saves nothing: the items stay `ready` and the next attempt (a minute later) makes the report. If the model gives an unusable answer for a desk, that desk lists one point per item; for the summary, the report has none. Every item the model leaves out still gets its own point.
+Runs once per day, after 06:00 UTC (`PIPELINE.reportHourUtc`), over every item that is `ready` (not a window of time). It waits for items enqueued before the day's end to finish stages 1 and 2, for up to two hours. A provider failure saves nothing: the items stay `ready` and the next attempt (a minute later) makes the report. If the model gives an unusable answer for a desk, that desk lists one point per item; for the summary, the report has none. Every item the model leaves out still gets its own point.
+
+### Making a report by hand, or for a past day
+
+```bash
+pnpm analyze:report                                   # a report of what is ready now, without waiting for the hour or the backlog
+pnpm analyze:report -- --date 2026-10-08              # the report of that day: items published from 06:00 UTC the day before to 06:00 UTC that date
+pnpm analyze:report -- --from 2026-10-03 --to 2026-10-08   # one for each day
+# on the server: docker compose -f deploy/docker-compose.yml exec analyze pnpm -s analyze:report -- --date 2026-10-08
+```
+
+A report for a past day is made from the items **published** in its window that passed stage 2, so it is only as full as the analysis of that day: the oldest part of the backlog is analyzed last, and anything published more than 7 days ago is skipped as stale. It is stored as one more row for that date (the reading pages show the newest), and items an earlier report already has keep their first report. It costs a few cents. The daily budget applies.
 
 ## Looking at it
 
