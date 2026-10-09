@@ -30,16 +30,15 @@ export function candidateUrls(url: string): { label: string; url: string }[] {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export async function fetchGkg(): Promise<string> {
-  const index = await fetch(GDELT_CONFIG.lastUpdateUrl, { signal: AbortSignal.timeout(30_000) });
-  if (!index.ok) throw new Error(`lastupdate.txt: HTTP ${index.status}`);
-  const url = gkgUrlFrom(await index.text());
+// Every address answered "not found": the file is not there (a gap in GDELT's own files, or one not published yet).
+export class GkgNotFound extends Error {}
 
-  // A file is listed a little before it can be read everywhere; asking at once can get a "not found" that stays cached.
-  await sleep(GDELT_CONFIG.waitAfterListingSeconds * 1000);
-
+// Download and unzip one GKG file, trying the candidate addresses in order.
+export async function downloadGkg(url: string): Promise<string> {
   const failures: string[] = [];
-  for (const candidate of candidateUrls(url)) {
+  let notFound = 0;
+  const candidates = candidateUrls(url);
+  for (const candidate of candidates) {
     try {
       const res = await fetch(candidate.url, { signal: AbortSignal.timeout(180_000) });
       if (res.ok) {
@@ -49,10 +48,23 @@ export async function fetchGkg(): Promise<string> {
         return entry.getData().toString('utf8');
       }
       failures.push(`${candidate.label} HTTP ${res.status}`);
+      if (res.status === 404) notFound++;
     } catch (e) {
       if ((e as Error).message === 'GKG zip is empty') throw e;
       failures.push(`${candidate.label} ${(e as Error).message}`);
     }
   }
-  throw new Error(`GKG file: ${failures.join(', ')}`);
+  const message = `GKG file: ${failures.join(', ')}`;
+  throw notFound === candidates.length ? new GkgNotFound(message) : new Error(message);
+}
+
+// The newest file, as the live collector reads it.
+export async function fetchGkg(): Promise<string> {
+  const index = await fetch(GDELT_CONFIG.lastUpdateUrl, { signal: AbortSignal.timeout(30_000) });
+  if (!index.ok) throw new Error(`lastupdate.txt: HTTP ${index.status}`);
+  const url = gkgUrlFrom(await index.text());
+
+  // A file is listed a little before it can be read everywhere; asking at once can get a "not found" that stays cached.
+  await sleep(GDELT_CONFIG.waitAfterListingSeconds * 1000);
+  return downloadGkg(url);
 }

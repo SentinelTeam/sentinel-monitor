@@ -24,7 +24,7 @@ To run things locally again in the meantime: `pnpm collect:reddit -- --workers 1
 
 | Layer | Done | Not done |
 |---|---|---|
-| Collect: news | article text service (`collect/news_text`); 44 RSS feeds (`collect/news/rss`, every 30 min; 18 of them Google Alerts), its own compose service; GDELT (`gdelt/`, own compose service, every 15 min) | Hacker News, arXiv, Wikipedia current events, GMW; Anthropic scraper (rsshub returns 403); check whether DSCA's feed moved |
+| Collect: news | article text service (`collect/news_text`); 44 RSS feeds (`collect/news/rss`, every 30 min; 18 of them Google Alerts), its own compose service; GDELT (`gdelt/`, own compose service, every 15 min; a 7-day backfill command exists, built 2026-10-09, run once it is run on the real database) | Hacker News, arXiv, Wikipedia current events, GMW; Anthropic scraper (rsshub returns 403); check whether DSCA's feed moved |
 | Collect: news text | `collect/news_text`: fetches the article page for news rows with only a snippet (built 2026-10-08, untested on the real database) | retry for timeouts, per-site politeness |
 | Collect: Reddit | Queue-based collector, 2 keys in a pool, 1,146 active subreddits ([reddit-collector.md](designs/reddit-collector.md)) | Score refresh, subreddit info, discovery; country codes for ~150 `country` subreddits; fewer database round trips per job (uses ~116 of 200 requests/min) |
 | Collect: Twitter | Queue-based collector, 2,803 accounts ([twitter-collector.html](designs/twitter-collector.html)) | A bigger RapidAPI plan (item 4); `not_found` accounts are never retried (add a monthly re-check); a week of side-by-side comparison with the old worker |

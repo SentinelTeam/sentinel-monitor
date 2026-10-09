@@ -82,3 +82,19 @@ The count should grow every 15 minutes (the file I checked gave 26 articles), an
 - Some articles have no page title, and get a placeholder.
 - The thresholds and the list of hosts to skip came from the older tool (usul) and have not been tuned.
 - **There is no article text.** GDELT publishes metadata about articles, not the articles, so `body` is only the counts line and `analyze/` triages these items on the title alone. eye-of-sauron downloads each article (a readability service, then `lynx`) and has an LLM summarize it before saving. A service that fetches the text for every news row that lacks it is an open, urgent item: see [status.md](../../../docs/status.md).
+
+## Backfill
+
+The live collector reads only the newest file. GDELT publishes one GKG file every 15 minutes (96 a day) and keeps them for years, so the past days can be loaded with the same filter and the same store:
+
+```bash
+pnpm collect:gdelt:backfill                                   # the last 7 days
+pnpm collect:gdelt:backfill -- --from 2026-10-08 --to 2026-10-09   # one day (UTC dates, `to` not included)
+pnpm collect:gdelt:backfill -- --days 7 --concurrency 4       # files downloaded at once (default 4, up to 16)
+```
+
+It writes to the database in `.env` and prints which one first. It refuses `defaultdb`. It only inserts, and rows have the same unique key as the live ones, so running it twice (or over days the live collector already covered) adds nothing new. A file that is not on GDELT's servers is counted as missing, not as an error; a file that fails is retried twice and then listed ("failed": run it again). The rows start as `text_status = 'pending'`, so [the text service](../../news_text/README.md) fetches their article text and analysis waits for it.
+
+**Measured on 2026-10-09** (from a laptop): a file is about 4.5 MB and takes 1.5 s to download, 0.2 s to unzip and 0.04 s to parse; about 14 articles per file pass the casualty cut. One day (96 files, 4 at a time) took 0.8 minutes and gave 1,271 articles; 7 days should take about 6 minutes and give about 9,000. Anything published more than 7 days before it is analyzed is skipped as stale ([analyze/README.md](../../../analyze/README.md)), so more than 7 days is not useful unless that limit changes.
+
+**Quality:** the casualty cut lets in false hits (a flu-shot story with "200 killed", a number read from a year). The backfill inherits that; analysis throws those out, but each one costs a page fetch and a stage 1 call.
