@@ -53,3 +53,24 @@ export function plainText(html: string): string {
     .replace(/\s+/g, ' ')
     .trim();
 }
+
+// An error as one line, with what caused it. Drizzle wraps a failed query as "Failed query: select …" and keeps the real
+// reason (a dropped connection, a timeout, a constraint) in `cause`, which a plain `.message` hides.
+export function errorText(e: unknown): string {
+  const parts: string[] = [];
+  for (let cur: unknown = e, depth = 0; cur instanceof Error && depth < 4; cur = cur.cause, depth++) {
+    parts.push(cur.message.split('\n')[0]!.slice(0, 200));
+  }
+  return parts.join(' ← ') || String(e);
+}
+
+// A watchdog for one step of a long-running loop: if it is not disarmed within `minutes`, the process exits so that Docker
+// (restart: unless-stopped) starts it again. A step stuck on a dead connection otherwise leaves the service "running" and
+// doing nothing. Call the returned function when the step ends.
+export function exitIfHung(label: string, minutes: number): () => void {
+  const timer = setTimeout(() => {
+    console.error(`${new Date().toISOString()} ${label} has not finished in ${minutes} min: exiting so Docker restarts it`);
+    process.exit(1);
+  }, minutes * 60_000);
+  return () => clearTimeout(timer);
+}

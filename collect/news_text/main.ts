@@ -3,6 +3,7 @@
 // Long-running; a pass in progress finishes before the container stops.
 // Run: pnpm collect:text
 import { client } from '../../store/db';
+import { errorText, exitIfHung } from '../_shared/util';
 import { TEXT_CONFIG } from './config';
 import { runOnce } from './run';
 
@@ -33,11 +34,14 @@ let idlePasses = 0;
 try {
   while (!stopping) {
     let handled = 0;
+    const disarm = exitIfHung('A text pass', 10); // a pass is 40 pages, 8 at once: minutes at the very most
     try {
       handled = await runOnce();
     } catch (e) {
-      console.error('Pass failed:', (e as Error).message);
+      console.error('Pass failed:', errorText(e));
       lastLine = Date.now(); // the error is the sign of life; "idle" would be wrong
+    } finally {
+      disarm();
     }
     if (handled > 0) {
       lastLine = Date.now();

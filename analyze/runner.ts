@@ -1,6 +1,7 @@
 // The pipeline's loops (docs/designs/analysis-pipeline.md): enqueue, stage 1 workers, stage 2 workers, the report.
 // Each loop works until it finds nothing to do, then waits. A loop that fails logs and tries again; one loop failing
 // never stops the others. stop() lets every loop finish the batch it holds.
+import { errorText, exitIfHung } from '../collect/_shared/util';
 import { client as sql } from '../store/db';
 import { PIPELINE } from './config';
 import { workerName } from './lib/queue';
@@ -43,13 +44,17 @@ export function startPipeline(opts: PipelineOptions = {}): { stop: () => Promise
     });
 
   // step() returns how much work it did; 0 = nothing, so wait.
-  async function loop(name: string, waitMs: number, step: () => Promise<number>) {
+  async function loop(name: string, waitMs: number, step: () => Promise<number>, hungAfterMinutes = 20) {
     while (!stopping) {
       let did = 0;
+      // A step is a few LLM calls (each up to 3 minutes, 3 tries) and some queries; longer than this it is stuck.
+      const disarm = exitIfHung(`[${name}]`, hungAfterMinutes);
       try {
         did = await step();
+        disarm();
       } catch (e) {
-        log(`[${name}] failed: ${(e as Error).message}`);
+        disarm();
+        log(`[${name}] failed: ${errorText(e)}`);
         if (!stopping) await sleep(errorMs);
         continue;
       }
@@ -81,7 +86,7 @@ export function startPipeline(opts: PipelineOptions = {}): { stop: () => Promise
       const out = await reportOnce(reportOwner, { now: now(), dailyCapUsd: opts.dailyCapUsd, log });
       if (out.status === 'failed') log(`[report] failed, will try again: ${out.error}`);
       return out.status === 'done' ? 1 : 0;
-    }),
+    }, 60), // a big day is many LLM calls, one after another
   );
   loops.push(
     loop('status', statusEveryMs, async () => {

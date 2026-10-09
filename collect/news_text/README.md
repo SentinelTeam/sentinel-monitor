@@ -37,3 +37,4 @@ Run: `pnpm collect:text` (compose service `text`). Settings: [config.ts](config.
 - Only public http(s) addresses are fetched (a feed must not point the service at our own network).
 - Not done: one request at a time per site (8 pages at once rarely hit the same site), `robots.txt`, a retry for timeouts, JavaScript-only pages, PDFs.
 - Rows collected before this existed (migration `0001`) are marked `kept` and never fetched.
+- A pass that takes more than 10 minutes makes the service exit so Docker restarts it (`exitIfHung`). It exists because on 2026-10-09 the service logged one failed query and then never did anything again: a database connection had died without the client noticing, and the next query waited for ever. The shared database client now also has timeouts (`store/db.ts`) so a dead connection is replaced.
