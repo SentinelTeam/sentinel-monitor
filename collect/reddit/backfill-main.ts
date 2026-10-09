@@ -10,7 +10,7 @@
 // never changes the live scheduling of a subreddit.
 import { client } from '../../store/db';
 import { loadKeys } from './client';
-import { MAX_PAGES, runRedditBackfill } from './backfill';
+import { describeCut, MAX_PAGES, runRedditBackfill } from './backfill';
 import { KeyPool } from './pool';
 
 const arg = (name: string) => {
@@ -61,7 +61,9 @@ try {
   console.log(`  requests           ${r.requests}`);
   console.log(`  posts read         ${r.seen}  (newer than the cutoff)`);
   console.log(`  new posts saved    ${r.saved}  (the rest were already there)`);
-  console.log(`  hit the 1,000 cap  ${r.truncated.length}${r.truncated.length ? `  (${r.truncated.slice(0, 6).map((t) => t.name).join(', ')}${r.truncated.length > 6 ? ', …' : ''}): older posts of these cannot be reached` : ''}`);
+  console.log(`  hit the 1,000 cap  ${r.truncated.length}${r.truncated.length ? '  (Reddit gives about 1,000 posts per subreddit; how far each got, the furthest from the cutoff first):' : ''}`);
+  for (const t of r.truncated.slice(0, 15)) console.log(`      ${describeCut(t, cutoff)}`);
+  if (r.truncated.length > 15) console.log(`      … and ${r.truncated.length - 15} more`);
   console.log(`  private or gone    ${r.skipped.length}`);
   console.log(`  failed             ${r.failed.length}${r.failed.length ? `  (${r.failed.slice(0, 5).map((f) => f.name).join(', ')}): run again with --subs` : ''}`);
   if (r.failed.length) process.exitCode = 1;

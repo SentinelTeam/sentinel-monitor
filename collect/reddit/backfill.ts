@@ -23,6 +23,7 @@ export interface SubResult {
   seen: number; // posts read that are newer than the cutoff
   saved: number; // of them, new to us
   truncated: boolean; // 10 pages were not enough to reach the cutoff
+  oldest?: string; // ISO time of the oldest post read: how far back it got (only useful when truncated)
   skipped?: string; // private, banned or gone (403, 404): about the subreddit, not a failure
   error?: string;
 }
@@ -65,9 +66,19 @@ export async function backfillSubreddit(
   }
   // Even after an error the pages already read are worth keeping: they are real posts.
   result.seen = keep.length;
+  if (keep.length) result.oldest = new Date(Math.min(...keep.map((p) => p.created_utc)) * 1000).toISOString();
   if (keep.length) result.saved = (await savePosts(keep, sub.id, opts.now ?? new Date())).inserted;
   result.truncated = !result.skipped && !result.error && !reachedCutoff && !endOfListing;
   return result;
+}
+
+// "claudeai: reached 2026-10-02 01:34 UTC, 1.6 h short of 2026-10-02": how far a subreddit that hit the ceiling got.
+export function describeCut(r: SubResult, cutoff: Date): string {
+  if (!r.oldest) return `${r.name}: nothing read`;
+  const short = (new Date(r.oldest).getTime() - cutoff.getTime()) / 3_600_000;
+  const when = r.oldest.slice(0, 16).replace('T', ' ');
+  const how = short < 48 ? `${short.toFixed(1)} h short` : `${(short / 24).toFixed(1)} days short`;
+  return `${r.name}: reached ${when} UTC, ${how} of ${cutoff.toISOString().slice(0, 10)}`;
 }
 
 // At most `rpm` requests a minute across all workers: each caller waits for the next free slot.
@@ -97,7 +108,7 @@ export interface BackfillResult {
   requests: number;
   seen: number;
   saved: number;
-  truncated: SubResult[]; // hit the 1,000-post ceiling before the cutoff
+  truncated: SubResult[]; // hit the 1,000-post ceiling before the cutoff, the ones furthest from it first
   skipped: SubResult[];
   failed: SubResult[];
 }
@@ -131,5 +142,6 @@ export async function runRedditBackfill(opts: BackfillOptions): Promise<Backfill
     }
   };
   await Promise.all(Array.from({ length: opts.workers ?? 4 }, worker));
+  result.truncated.sort((a, b) => (b.oldest ?? '').localeCompare(a.oldest ?? '')); // newest "oldest post" = furthest from the cutoff
   return result;
 }

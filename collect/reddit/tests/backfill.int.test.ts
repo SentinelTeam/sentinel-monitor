@@ -72,6 +72,7 @@ describe('backfillSubreddit', () => {
     const sub = await subreddit('s');
     const r = await backfillSubreddit(fakePool({ s: feedOf(3000) }, { ceiling: true }), sub, cutoffHoursAgo(5000), { now: NOW });
     expect(r).toMatchObject({ pages: 10, seen: 995, truncated: true });
+    expect(r.oldest).toBe(new Date(NOW.getTime() - 995 * HOUR).toISOString()); // the 995th post, one an hour: how far it got
   });
 
   it('is safe to run again: nothing new the second time', async () => {
@@ -122,6 +123,7 @@ describe('runRedditBackfill', () => {
     const r = await runRedditBackfill({ pool, subs: [a, b, c, d], cutoff: cutoffHoursAgo(5000), workers: 2, maxRpm: 6000, maxPages: 2 });
     expect(r).toMatchObject({ subreddits: 4, saved: 30 + 200 });
     expect(r.truncated.map((t) => t.name)).toEqual(['busy']);
+    expect(r.truncated[0]!.oldest).toBeDefined();
     expect(r.skipped.map((t) => t.name)).toEqual(['gone']);
     expect(r.failed.map((t) => t.name)).toEqual(['broken']);
     expect(await sql`SELECT * FROM reddit_subreddits ORDER BY id`).toEqual(before); // intervals, due times, failure counters: unchanged
