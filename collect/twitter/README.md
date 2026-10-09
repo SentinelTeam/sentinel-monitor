@@ -52,3 +52,30 @@ UPDATE twitter_accounts SET status = 'active', next_poll_at = now(), consecutive
 - The old Go worker still runs on Nuño's host. Plan: compare tweets per account against `tweets0x001` for a week, then stop it.
 - `analyze/items.ts` doesn't read `tweets` yet, so tweets are stored but not triaged.
 - Engagement over time (likes, views), refreshing account info (renames, suspensions), and finding new accounts.
+
+## Backfill from the old worker
+
+The old Go worker's table (`tweets0x001`, on the prospector cluster) still holds the tweets of the past weeks: about 6,000 to 10,700 a day in early October, from about 1,000 accounts a day, which is more than our collector had stored for those days (its first poll of an account reads only one page). `pnpm collect:twitter:backfill` copies them:
+
+```bash
+read -rs LEGACY_DATABASE_URL; export LEGACY_DATABASE_URL     # paste the old pooler URL; nothing is echoed or kept in history
+pnpm collect:twitter:backfill -- --from 2026-10-03 --to 2026-10-10    # UTC dates, `to` not included
+pnpm collect:twitter:backfill -- --days 7                            # or the last 7 days, up to now
+```
+
+It reads the old database **read only** (every query runs in `BEGIN READ ONLY` with a 30 s timeout, in pages of 5,000 ids with a pause between them) and writes to the database in `.env`. It prints both hosts first and refuses `defaultdb`. Tweets are keyed by their Twitter id, so a second run inserts nothing and a tweet the live collector already stored is never overwritten.
+
+The old table has five columns (`id`, `tweet_id`, `tweet_text`, `created_at`, `username`), so an imported tweet differs from a live one:
+
+| | live collector | imported from the old table |
+|---|---|---|
+| language, reply id | stored | empty |
+| links in the text | expanded from the t.co links | still `https://t.co/…` |
+| retweet text | the original's full text | cut at about 140 characters, with `RT @author: ` removed |
+| retweet's original id | stored | none: `retweeted_external_id` is `legacy-rt:` plus a hash of the original author and the cut text, so the same tweet retweeted by ten accounts counts once in analysis |
+| url | the original tweet's page | the account's own status page (X redirects a retweet to the original) |
+
+Tweets from an account that is not in `twitter_accounts` are skipped and counted. `created_at` in the old table is UTC (checked against Twitter's snowflake ids for recent tweets; rows from 2025 are 3 hours off, which does not matter here). The old table's `id` is not a row count: about 100 ids are used per stored tweet, so the importer finds its starting point by binary search on the id index.
+
+**Measured on 2026-10-09:** one day (8 Oct) was 24,000 old rows read and 10,318 imported, in 0.6 minutes, with no unknown accounts; 3,301 of them retweets, which collapse to 2,867 distinct originals.
+

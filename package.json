@@ -22,6 +22,7 @@
     "collect:twitter:probe": "tsx collect/twitter/probe.ts",
     "collect:twitter:seed": "tsx collect/twitter/seed.ts",
     "collect:twitter": "tsx collect/twitter/main.ts",
+    "collect:twitter:backfill": "tsx collect/twitter/legacy-main.ts",
     "analyze": "tsx analyze/run.ts",
     "analyze:report": "tsx analyze/report-cli.ts",
     "analyze:status": "tsx analyze/status.ts",
