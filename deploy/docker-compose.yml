@@ -2,12 +2,12 @@
 # Deploy: git pull, then docker compose -f deploy/docker-compose.yml up -d --build   ·   Logs: docker compose -f deploy/docker-compose.yml logs -f <service>
 name: sentinel
 
-# Every service is built from the same Dockerfile and only picks its command. There is no shared `image:` name on
+# Every service is built from the same Dockerfile and only picks its command (`report` builds one stage more: the reading pages). There is no shared `image:` name on
 # purpose: when several services were built in one command and all tried to save the same name, the build failed with
 # "image already exists". Each service now gets its own image (sentinel-<service>); the layers are built once and shared.
 # Each can be built and started alone: `docker compose -f deploy/docker-compose.yml up -d --build <service>`.
 x-app: &app
-  build: { context: .., dockerfile: deploy/Dockerfile }
+  build: { context: .., dockerfile: deploy/Dockerfile, target: app }
   env_file: ../.env
   restart: unless-stopped
   logging:
@@ -67,6 +67,7 @@ services:
   # deploy/README.md) adds HTTPS and the login.
   report:
     <<: *app
+    build: { context: .., dockerfile: deploy/Dockerfile, target: report } # the only image with the Next.js build
     command: ['pnpm', '-s', 'frontend:start']
     environment: { API_URL: 'http://api:3006' }
     ports: ['127.0.0.1:3005:3005']
