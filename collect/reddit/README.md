@@ -33,7 +33,10 @@ The live collector's first poll of a subreddit reads one page (100 posts) as a b
 pnpm collect:reddit:backfill -- --subs claudeai,delhi,ebola --days 7   # a trial on a few subreddits
 pnpm collect:reddit:backfill -- --days 7                               # every active subreddit, tier 0 first
 pnpm collect:reddit:backfill -- --until 2026-10-02 --rpm 40            # to a date, at 40 requests a minute
+pnpm collect:reddit:backfill -- --days 7 --resume                      # continue an unfinished run
 ```
+
+**Stopping and resuming.** A run over every subreddit takes about 45 to 65 minutes at 60 requests a minute (about 2,800 requests: most subreddits need 1 to 3 pages, the busiest 10). Ctrl-C once stops cleanly: the subreddits in flight finish, nothing is lost, and the progress is kept in `.reddit-backfill-state.json` (git-ignored). `--resume` then skips the subreddits already done and sends no request for them. Ctrl-C twice quits at once; the posts of the subreddits that were in flight are then not saved (their pages are read before they are stored), and they are done again next time. A subreddit that failed is not recorded as done, so a resumed run tries it again. The progress file is for one cutoff date: a run with a different `--days` or `--until` starts again. When a run finishes with nothing failed, the file is removed.
 
 - **Posts only.** Comments cannot be backfilled this way (their listing has the same ceiling, and a busy subreddit's 1,000 comments are hours, not days).
 - **It shares the two Reddit keys with the live collector,** which uses about 116 of the 200 requests a minute the keys allow. So the backfill has its own limit (`--rpm`, default 60) across all its workers.

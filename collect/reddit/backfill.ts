@@ -100,10 +100,15 @@ export interface BackfillOptions {
   workers?: number;
   maxRpm?: number;
   maxPages?: number;
+  skip?: Set<string>; // lowercase names already done in an earlier run (--resume)
+  onDone?: (result: SubResult) => void | Promise<void>; // after each subreddit, so the caller can record its progress
+  shouldStop?: () => boolean; // checked before each subreddit: stop taking new ones, finish the ones in flight
   log?: (message: string) => void;
 }
 
 export interface BackfillResult {
+  alreadyDone: number; // skipped because an earlier run did them
+  notStarted: number; // left over because shouldStop turned true
   subreddits: number;
   requests: number;
   seen: number;
@@ -116,13 +121,14 @@ export interface BackfillResult {
 export async function runRedditBackfill(opts: BackfillOptions): Promise<BackfillResult> {
   const log = opts.log ?? (() => {});
   const wait = rateLimiter(opts.maxRpm ?? 60);
-  const result: BackfillResult = { subreddits: opts.subs.length, requests: 0, seen: 0, saved: 0, truncated: [], skipped: [], failed: [] };
-  const queue = [...opts.subs];
+  const todo = opts.subs.filter((s) => !opts.skip?.has(s.name.toLowerCase()));
+  const result: BackfillResult = { alreadyDone: opts.subs.length - todo.length, notStarted: 0, subreddits: todo.length, requests: 0, seen: 0, saved: 0, truncated: [], skipped: [], failed: [] };
+  const queue = [...todo];
   const started = Date.now();
   let done = 0;
 
   const worker = async () => {
-    for (let sub = queue.shift(); sub; sub = queue.shift()) {
+    for (let sub = queue.shift(); sub; sub = opts.shouldStop?.() ? undefined : queue.shift()) {
       const r = await backfillSubreddit(opts.pool, sub, opts.cutoff, { maxPages: opts.maxPages, wait });
       result.requests += r.pages;
       result.seen += r.seen;
@@ -133,15 +139,17 @@ export async function runRedditBackfill(opts: BackfillOptions): Promise<Backfill
         result.failed.push(r);
         log(`r/${r.name}: FAILED ${r.error}`);
       }
+      if (!r.error) await opts.onDone?.(r); // a failed subreddit is not recorded as done: the next run tries it again
       done++;
-      if (done % 25 === 0 || done === opts.subs.length) {
+      if (done % 25 === 0 || done === todo.length) {
         const mins = (Date.now() - started) / 60_000;
-        const eta = done < opts.subs.length ? ` · about ${Math.ceil((mins / done) * (opts.subs.length - done))} min left` : '';
-        log(`${done}/${opts.subs.length} subreddits · ${result.requests} requests · ${result.seen} posts read · ${result.saved} new saved${eta}`);
+        const eta = done < todo.length ? ` · about ${Math.ceil((mins / done) * (todo.length - done))} min left` : '';
+        log(`${done}/${todo.length} subreddits · ${result.requests} requests · ${result.seen} posts read · ${result.saved} new saved${eta}`);
       }
     }
   };
   await Promise.all(Array.from({ length: opts.workers ?? 4 }, worker));
+  result.notStarted = queue.length;
   result.truncated.sort((a, b) => (b.oldest ?? '').localeCompare(a.oldest ?? '')); // newest "oldest post" = furthest from the cutoff
   return result;
 }

@@ -7,3 +7,6 @@ logs/
 .next/
 *.tsbuildinfo
 next-env.d.ts
+
+# progress of an unfinished `pnpm collect:reddit:backfill`
+.reddit-backfill-state.json

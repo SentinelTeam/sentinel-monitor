@@ -129,3 +129,33 @@ describe('runRedditBackfill', () => {
     expect(await sql`SELECT * FROM reddit_subreddits ORDER BY id`).toEqual(before); // intervals, due times, failure counters: unchanged
   });
 });
+
+describe('resuming and stopping', () => {
+  beforeEach(resetData);
+
+  it('skips the subreddits an earlier run finished, and reports each one as it completes', async () => {
+    const subs = [await subreddit('one'), await subreddit('two'), await subreddit('three')];
+    const pool = fakePool({ one: feedOf(10, 'one'), two: feedOf(10, 'two'), three: feedOf(10, 'three') });
+    const finished: string[] = [];
+    const r = await runRedditBackfill({ pool, subs, cutoff: cutoffHoursAgo(1000), workers: 1, maxRpm: 6000, skip: new Set(['one', 'two']), onDone: (x) => void finished.push(x.name) });
+    expect(r).toMatchObject({ alreadyDone: 2, subreddits: 1, saved: 10 });
+    expect(finished).toEqual(['three']);
+    expect(pool.requests).toEqual(['/r/three/new']); // the skipped ones cost no request
+  });
+
+  it('stops taking new subreddits when asked, finishes the one in flight, and says how many were left', async () => {
+    const subs = [await subreddit('a'), await subreddit('b'), await subreddit('c')];
+    const pool = fakePool({ a: feedOf(5, 'a'), b: feedOf(5, 'b'), c: feedOf(5, 'c') });
+    let stop = false;
+    const r = await runRedditBackfill({ pool, subs, cutoff: cutoffHoursAgo(1000), workers: 1, maxRpm: 6000, onDone: () => void (stop = true), shouldStop: () => stop });
+    expect(r).toMatchObject({ subreddits: 3, notStarted: 2, saved: 5 });
+    expect(await count()).toBe(5); // the first one is complete and stored
+  });
+
+  it('does not record a failed subreddit as done, so a resumed run tries it again', async () => {
+    const subs = [await subreddit('ok'), await subreddit('bad')];
+    const finished: string[] = [];
+    await runRedditBackfill({ pool: fakePool({ ok: feedOf(3, 'ok'), bad: new Error('Reddit 500') }), subs, cutoff: cutoffHoursAgo(1000), workers: 1, maxRpm: 6000, onDone: (x) => void finished.push(x.name) });
+    expect(finished).toEqual(['ok']);
+  });
+});
