@@ -43,6 +43,7 @@ export const LIMITS = {
 // The item-by-item pipeline. Every number here is a first guess to be replaced by a measurement
 // (docs/designs/analysis-pipeline.md, "Open questions").
 export const PIPELINE = {
+  maxItemAgeDays: 3, // an item published longer ago than this is skipped by the rules ('stale'): the reports are about the last day
   enqueueLookbackDays: 3, // items collected longer ago than this are never enqueued
   enqueueBatch: 2000, // items enqueued per kind per pass
 

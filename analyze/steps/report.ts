@@ -47,14 +47,25 @@ interface Ready extends ReportItem {
   id: number;
 }
 
+// Links a reader can click. A Reddit post's `url` is what it links to (usually an article, sometimes a relative path for a
+// crosspost: "/r/x/comments/…"); its `permalink` is its own page. The link to the source is the first, the discussion the second.
+const absolute = (u: string | null | undefined): string | null => (!u ? null : u.startsWith('/') ? `https://www.reddit.com${u}` : /^https?:\/\//.test(u) ? u : null);
+
+export function itemLinks(kind: string, url: string | null, permalink: string | null): { url: string | null; discussionUrl: string | null } {
+  if (kind !== 'reddit_post') return { url: absolute(url), discussionUrl: null };
+  const link = absolute(url) ?? absolute(permalink);
+  const own = absolute(permalink);
+  return { url: link, discussionUrl: own && own !== link ? own : null };
+}
+
 async function readReady(limit: number): Promise<Ready[]> {
-  const rows = await sql<(Omit<Ready, 'publishedAt'> & { published_at: string })[]>`
+  const rows = await sql<(Omit<Ready, 'publishedAt' | 'url' | 'discussionUrl'> & { published_at: string; url: string | null; permalink: string | null })[]>`
     SELECT * FROM (
       SELECT q.id::int AS id, q.kind, q.summary, q.importance, q.scopes,
              CASE q.kind WHEN 'news_article' THEN n.origin WHEN 'reddit_post' THEN 'r/' || ps.name
                          WHEN 'reddit_comment' THEN 'r/' || cs.name ELSE '@' || t.author END AS source,
              CASE q.kind WHEN 'news_article' THEN n.title WHEN 'reddit_post' THEN p.title WHEN 'reddit_comment' THEN cp.title END AS title,
-             coalesce(n.url, p.url, c.url, t.url) AS url,
+             coalesce(n.url, p.url, c.url, t.url) AS url, p.permalink,
              coalesce(n.published_at, p.published_at, c.published_at, t.published_at)::text AS published_at
       FROM analyzable_items q
       LEFT JOIN news_articles n ON n.id = q.news_article_id
@@ -65,7 +76,12 @@ async function readReady(limit: number): Promise<Ready[]> {
       WHERE q.state = 'ready') ready
     ORDER BY importance DESC, published_at DESC
     LIMIT ${limit}`;
-  return rows.map(({ published_at, ...r }) => ({ ...r, publishedAt: new Date(published_at).toISOString(), summary: r.summary ?? '' }));
+  return rows.map(({ published_at, url, permalink, ...r }) => ({
+    ...r,
+    ...itemLinks(r.kind, url, permalink),
+    publishedAt: new Date(published_at).toISOString(),
+    summary: r.summary ?? '',
+  }));
 }
 
 // Each item sits in one desk: the biggest of its scopes today (ties: alphabetical), or "other" when it has none.

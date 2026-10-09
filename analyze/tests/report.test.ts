@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assignDesks, cleanPoints, reportWindow } from '../steps/report';
+import { assignDesks, cleanPoints, itemLinks, reportWindow } from '../steps/report';
 
 describe('reportWindow', () => {
   it('after the report hour, the day that ended today', () => {
@@ -38,7 +38,7 @@ describe('assignDesks', () => {
 });
 
 describe('cleanPoints', () => {
-  const item = (id: number) => ({ id, kind: 'news_article' as const, source: 's', title: `Title ${id}`, url: null, publishedAt: '2026-10-08T00:00:00.000Z', summary: `Summary ${id}`, importance: 7, scopes: [] });
+  const item = (id: number) => ({ id, kind: 'news_article' as const, source: 's', title: `Title ${id}`, url: null, discussionUrl: null, publishedAt: '2026-10-08T00:00:00.000Z', summary: `Summary ${id}`, importance: 7, scopes: [] });
   const chunk = [item(1), item(2), item(3)];
 
   it('keeps valid points and ignores refs it was not given', () => {
@@ -53,5 +53,27 @@ describe('cleanPoints', () => {
     const points = cleanPoints({ points: [{ headline: 'Ghost', text: 't', items: ['i42'] }] }, chunk);
     expect(points.map((p) => p.headline)).toEqual(['Title 1', 'Title 2', 'Title 3']);
     expect(points[0]!.text).toBe('Summary 1');
+  });
+});
+
+describe('itemLinks', () => {
+  const permalink = 'https://www.reddit.com/r/netsec/comments/abc/title/';
+  it('a Reddit post that links to an article: the article is the source, its own page the discussion', () => {
+    expect(itemLinks('reddit_post', 'https://lava.security/research/x', permalink)).toEqual({ url: 'https://lava.security/research/x', discussionUrl: permalink });
+  });
+  it('a self post (url is its own page): no separate discussion link', () => {
+    expect(itemLinks('reddit_post', permalink, permalink)).toEqual({ url: permalink, discussionUrl: null });
+  });
+  it('a crosspost with a relative path gets a working link', () => {
+    expect(itemLinks('reddit_post', '/r/GPT3/comments/1wxkp0h/benchmark/', permalink)).toEqual({ url: 'https://www.reddit.com/r/GPT3/comments/1wxkp0h/benchmark/', discussionUrl: permalink });
+  });
+  it('falls back to the post page when the link is not usable', () => {
+    expect(itemLinks('reddit_post', 'self', permalink)).toEqual({ url: permalink, discussionUrl: null });
+    expect(itemLinks('reddit_post', null, permalink)).toEqual({ url: permalink, discussionUrl: null });
+  });
+  it('other kinds keep their own url and have no discussion link', () => {
+    expect(itemLinks('news_article', 'https://bbc.com/a', null)).toEqual({ url: 'https://bbc.com/a', discussionUrl: null });
+    expect(itemLinks('tweet', 'https://x.com/u/status/1', null)).toEqual({ url: 'https://x.com/u/status/1', discussionUrl: null });
+    expect(itemLinks('news_article', null, null)).toEqual({ url: null, discussionUrl: null });
   });
 });

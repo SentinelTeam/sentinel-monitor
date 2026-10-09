@@ -7,7 +7,8 @@ export const ReportItem = z.strictObject({
   kind: z.enum(['news_article', 'reddit_post', 'reddit_comment', 'tweet']),
   source: z.string(),
   title: z.string().nullable(),
-  url: z.string().nullable(),
+  url: z.string().nullable(), // where the item is: the article a Reddit post links to, the tweet, the news article
+  discussionUrl: z.string().nullable(), // a Reddit post's own page, when `url` is something else; otherwise null
   publishedAt: z.iso.datetime(),
   summary: z.string(),
   importance: z.number().int().min(1).max(10),

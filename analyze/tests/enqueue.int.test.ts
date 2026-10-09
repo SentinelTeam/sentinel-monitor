@@ -76,6 +76,17 @@ describe('enqueue', () => {
     expect(await queued()).toHaveLength(5);
   });
 
+  it('skips an item published long ago even though it was collected just now', async () => {
+    const [r] = await sql<{ id: number }[]>`
+      INSERT INTO news_articles (external_id, origin, title, body, published_at, collected_at, text_status)
+      VALUES ('old', 'rss:test', 'A convoy crossed the border, an old report', 'Details of the report.', now() - interval '90 days', now(), 'kept') RETURNING id::int`;
+    expect(r!.id).toBeGreaterThan(0);
+    await news('A fresh report about the convoy');
+    expect(await enqueue()).toMatchObject({ queued: 1, skipped: 1 });
+    const rows = await sql`SELECT n.title, q.state, q.skip_reason FROM analyzable_items q JOIN news_articles n ON n.id = q.news_article_id WHERE q.state = 'skipped'`;
+    expect(rows).toEqual([{ title: 'A convoy crossed the border, an old report', state: 'skipped', skip_reason: 'stale' }]);
+  });
+
   it('ignores items collected before the lookback', async () => {
     await news('Old report about a convoy', { collectedAgo: '10 days' });
     expect((await enqueue()).queued).toBe(0);

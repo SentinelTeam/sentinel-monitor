@@ -1,7 +1,7 @@
 // Reading new items for a run, and the rules stage (no LLM).
 import { readFileSync } from 'node:fs';
 import { client as sql } from '../store/db';
-import { LIMITS } from './config';
+import { LIMITS, PIPELINE } from './config';
 
 export type ItemKind = 'news_article' | 'reddit_post' | 'reddit_comment' | 'tweet';
 
@@ -222,12 +222,15 @@ const MIN_CHARS = 25;
 // Why an item is skipped before any LLM sees it, or null to keep it.
 // `seenOriginals` collects the original tweet of every tweet kept so far in this run: several accounts
 // retweeting one tweet would otherwise be triaged and attached once per retweet.
-export function ruleOut(item: Item, seenOriginals: Set<string> = new Set()): string | null {
+export function ruleOut(item: Item, seenOriginals: Set<string> = new Set(), now: Date = new Date()): string | null {
   if (item.author && SKIP_AUTHORS.has(item.author)) return 'bot author';
   const body = item.text.trim();
   if (!item.title && GONE.has(body)) return 'deleted';
   const length = (item.title ?? '').length + (GONE.has(body) ? 0 : body.length);
   if (length < MIN_CHARS) return 'too short';
+  // The Reddit collector re-collects old posts, so collected_at says nothing about age (two thirds of the posts analyzed
+  // on the first day were more than 3 days old, some from April). The report is about the last day.
+  if (now.getTime() - item.publishedAt.getTime() > PIPELINE.maxItemAgeDays * 86_400_000) return 'stale';
   if (item.original) {
     if (seenOriginals.has(item.original)) return 'duplicate retweet';
     seenOriginals.add(item.original);
