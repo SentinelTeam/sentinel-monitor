@@ -51,8 +51,10 @@ export const PIPELINE = {
   stage2Chars: 6000, // text of one item sent to stage 2
   stage2Batch: 1, // items per stage 2 call
 
-  stage1Workers: 2, // loops of each stage in this process
-  stage2Workers: 2,
+  // Loops of each stage in this process. Each is one LLM call at a time, so these set how fast items drain and how
+  // fast money is spent. Set ANALYSIS_STAGE1_WORKERS / ANALYSIS_STAGE2_WORKERS in .env and recreate the service.
+  stage1Workers: Number(process.env.ANALYSIS_STAGE1_WORKERS ?? 2),
+  stage2Workers: Number(process.env.ANALYSIS_STAGE2_WORKERS ?? 2),
   idleSeconds: 20, // wait of a worker that found nothing to do
 
   reportHourUtc: 6, // the report runs after this hour (UTC); the day it covers ends here

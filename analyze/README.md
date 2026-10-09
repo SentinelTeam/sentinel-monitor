@@ -20,6 +20,7 @@ It starts the loops and runs until stopped (`Ctrl-C` or `docker stop`): each loo
 | Setting | Meaning | Default |
 |---|---|---|
 | `ANALYSIS_DAILY_CAP_USD` | USD spent per UTC day across all LLM calls; workers stop claiming when it is spent. `none` lifts it | 20 |
+| `ANALYSIS_STAGE1_WORKERS`, `ANALYSIS_STAGE2_WORKERS` | parallel workers per stage; more drain the queue faster and spend faster | 2 and 2 |
 | `MODEL_TRIAGE`, `MODEL_REVIEW`, `MODEL_REPORT` | models for stage 1, stage 2 and the report | see [config.ts](config.ts) |
 | `OPENROUTER_API_KEY` | the key | none: required |
 
