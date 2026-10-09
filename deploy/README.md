@@ -54,6 +54,8 @@ Don't point any of this at a database that other tools use. Migrations create ta
 
 ## Commands
 
+`make` (no arguments), run from the repo folder, lists shortcuts for everything below: `make deploy s=analyze`, `make logs s=analyze`, `make status` (how analysis is going: the queue, the spend, the latest digests), `make errors`, `make load`, `make report`. It needs `make` (`sudo apt install make`). The raw commands are in this table.
+
 | To… | Run |
 |---|---|
 | deploy a new version | `git pull`, then `docker compose -f deploy/docker-compose.yml up -d --build` |

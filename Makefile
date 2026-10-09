@@ -1,0 +1,49 @@
+# Shortcuts for running Sentinel on the server. `make` (no arguments) lists them.
+# Run from the repo folder. Needs `make` (sudo apt install make) and docker compose.
+C = docker compose -f deploy/docker-compose.yml
+.DEFAULT_GOAL := help
+.PHONY: help ps status logs errors deploy restart stop start down report report-date load
+
+help: ## this list
+	@echo 'Sentinel. Usage: make <command>   (s=<service> picks one; services: reddit twitter rss gdelt text analyze api report)'
+	@echo
+	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
+
+ps: ## what is running
+	$(C) ps
+
+status: ## how analysis is going: the queue, the spend, the latest digests, what failed
+	$(C) exec analyze pnpm -s analyze:status
+
+logs: ## follow a service's logs:  make logs s=analyze
+	$(C) logs -f --tail 50 $(s)
+
+errors: ## the problems in a service's logs:  make errors s=analyze
+	$(C) logs --tail 2000 $(s) | grep -iE 'fail|error|429|released|bad answer' | tail -40
+
+deploy: ## git pull, then rebuild and restart:  make deploy s=analyze  (no s = everything)
+	git pull
+	$(C) up -d --build $(s)
+
+restart: ## restart a service:  make restart s=rss
+	$(C) restart $(s)
+
+stop: ## stop a service:  make stop s=analyze
+	$(C) stop $(s)
+
+start: ## start a stopped service:  make start s=analyze
+	$(C) start $(s)
+
+down: ## stop everything of ours (not usul, portainer or the other tools)
+	$(C) down
+
+report: ## make a report now, from what is ready
+	$(C) exec analyze pnpm -s analyze:report
+
+report-date: ## make the report of a past day:  make report-date d=2026-10-08
+	$(C) exec analyze pnpm -s analyze:report -- --date $(d)
+
+load: ## is the server busy? load, memory, per-container CPU
+	uptime
+	free -h
+	docker stats --no-stream

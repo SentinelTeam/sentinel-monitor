@@ -67,6 +67,8 @@ A report for a past day is made from the items **published** in its window that 
 
 ## Looking at it
 
+`make status` on the server (or `pnpm analyze:status`) prints the queue by state, what is waiting by kind, the spend, the latest digests and what failed. For more:
+
 ```sql
 SELECT state, count(*) FROM analyzable_items GROUP BY 1 ORDER BY 1;      -- where the items are
 SELECT stage, sum(cost_usd) FROM llm_spend WHERE at > now() - interval '1 day' GROUP BY 1;   -- today's cost
