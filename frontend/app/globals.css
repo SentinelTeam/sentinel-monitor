@@ -243,3 +243,38 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .explore .planned p { font-size: 13px; color: var(--ink2); }
 .explore-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
 .explore-head .muted { font-size: 12px; }
+
+/* ── digest ────────────────────────────────────────────────────────────── */
+
+.dg-meta { display: flex; gap: 6px 18px; align-items: center; flex-wrap: wrap; margin-top: 8px; font-size: 12px; }
+.dg-meta .mono { color: var(--ink2); }
+.dg-off { padding: 3px 11px; font-size: 13px; color: var(--rule); }
+.dg-main { min-width: 0; max-width: 860px; padding-top: 6px; }
+.dg-top ol { margin: 10px 0 0; padding-left: 22px; font: 16px/1.5 var(--serif); }
+.dg-top li { padding: 2px 0; }
+.dg-top li a { border-bottom: 1px solid var(--rule); }
+.dg-top li a:hover { border-color: var(--accent); }
+.dg-top li .muted { font: 12px var(--sans); }
+.dg-section-head { display: flex; gap: 12px; align-items: baseline; padding-bottom: 7px; border-bottom: 1.5px solid var(--ink); }
+.dg-point { padding: 18px 0 16px; border-bottom: 1px solid var(--rule2); scroll-margin-top: 16px; }
+.dg-point .story-title { margin: 0; font-size: 19px; }
+.dg-point .story-summary { font-size: 15px; line-height: 1.55; }
+.dg-sources { margin-top: 12px; display: flex; flex-direction: column; gap: 9px; }
+.dg-source { font-size: 13px; padding-left: 12px; border-left: 2px solid var(--rule2); min-width: 0; }
+.dg-source-line { display: flex; gap: 4px 10px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--ink3); }
+.dg-source-line .src { color: var(--ink2); font-weight: 500; }
+.dg-link { color: var(--accent); }
+.dg-link:hover { text-decoration: underline; }
+.dg-source-title { margin-top: 2px; overflow-wrap: anywhere; }
+.dg-source-title a { color: var(--ink); }
+.dg-source-title a:hover { color: var(--accent); }
+.dg-arrow { color: var(--ink3); font-size: 12px; }
+.dg-more, .dg-why { margin-top: 3px; }
+.dg-more { display: flex; flex-direction: column; gap: 9px; }
+.dg-more > summary, .dg-why > summary { cursor: pointer; font-size: 12px; color: var(--ink3); list-style: none; width: fit-content; }
+.dg-more > summary:hover, .dg-why > summary:hover { color: var(--accent); }
+.dg-more > summary::before, .dg-why > summary::before { content: '▸ '; font-size: 10px; }
+.dg-more[open] > summary::before, .dg-why[open] > summary::before { content: '▾ '; }
+.dg-more[open] > summary { margin-bottom: 6px; }
+.dg-why p { margin: 4px 0 0; font-size: 13px; color: var(--ink2); max-width: 72ch; text-wrap: pretty; }
+.dg-why p.muted { color: var(--ink3); font-size: 12px; }

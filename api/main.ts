@@ -1,7 +1,9 @@
 // Start the reading API. Run: pnpm api:dev (restarts on changes) or pnpm api:start.
-// Serves mock data for now (api/mock/source.ts); nothing here touches the database.
+// Stories and the Daily/Weekly reports are mock data for now (api/mock/source.ts). The digests (/digests) are real:
+// they are read from the digests table.
 import 'dotenv/config';
 import { createApp } from './app';
+import { dbDigests } from './digests';
 import { mockSource } from './mock/source';
 
 const port = Number(process.env.API_PORT ?? 3006);
@@ -9,6 +11,6 @@ const port = Number(process.env.API_PORT ?? 3006);
 // container can reach it; compose doesn't publish its port, so it stays off the host's network.
 const host = process.env.API_HOST ?? '127.0.0.1';
 
-createApp(mockSource).listen(port, host, () => {
-  console.log(`reading API (source: ${mockSource.name}) on http://${host}:${port}`);
+createApp(mockSource, dbDigests).listen(port, host, () => {
+  console.log(`reading API (stories: ${mockSource.name}, digests: database) on http://${host}:${port}`);
 });

@@ -1,6 +1,6 @@
 // The reading pages get everything from the reading API (api/, `pnpm api:dev`), never from the database.
 // Shapes come from api/contract.ts; the API checks its responses against it before sending them.
-import type { Period, Report, StoryDetail } from '../../api/contract';
+import type { Digest, DigestSummary, Period, Report, StoryDetail } from '../../api/contract';
 
 const API_URL = process.env.API_URL ?? 'http://127.0.0.1:3006';
 
@@ -22,6 +22,21 @@ export async function getReport(period: Period, q: ReportQuery): Promise<Report>
 
 export async function getStory(id: number): Promise<StoryDetail | null> {
   const res = await call(`/stories/${id}`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
+  return res.json();
+}
+
+// The daily reports of items: one entry per date, newest first.
+export async function getDigestList(): Promise<DigestSummary[]> {
+  const res = await call('/digests');
+  if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
+  return (await res.json()).digests;
+}
+
+// One report: a date (YYYY-MM-DD) or "latest". Null when there is none.
+export async function getDigest(date: string): Promise<Digest | null> {
+  const res = await call(`/digests/${date}`);
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
   return res.json();

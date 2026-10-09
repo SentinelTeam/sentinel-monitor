@@ -3,10 +3,13 @@
 //   GET /reports/daily?date=2026-10-05&tag=ai&weak=1     date: the day the period ends (default: latest with data)
 //   GET /reports/weekly?date=2026-10-05&tag=ai&weak=1    tag: a tag id; weak=1 adds single-source stories
 //   GET /stories/60
+//   GET /digests                  the daily reports of items, newest first (one per date)
+//   GET /digests/2026-10-09       one report; /digests/latest is the newest
 // Every response is checked against api/contract.ts before it's sent.
 import express, { type ErrorRequestHandler, type Response } from 'express';
 import { z } from 'zod';
-import { Period, Report, StoryDetail } from './contract';
+import { Digest, DigestList, Period, Report, StoryDetail } from './contract';
+import { noDigests, type DigestStore } from './digests';
 import { buildReport, storyDetail, windowFor } from './reports';
 import type { Source } from './source';
 
@@ -16,7 +19,7 @@ const ReportQuery = z.object({
   weak: z.enum(['0', '1', 'true', 'false']).optional(),
 });
 
-export function createApp(source: Source) {
+export function createApp(source: Source, digests: DigestStore = noDigests) {
   const app = express();
   app.disable('x-powered-by');
 
@@ -41,6 +44,18 @@ export function createApp(source: Source) {
     const found = await source.story(id);
     if (!found) return void res.status(404).json({ error: `no story ${id}` });
     res.json(StoryDetail.parse(storyDetail(found.story, found.items)));
+  });
+
+  app.get('/digests', async (_req, res) => {
+    res.json(DigestList.parse({ digests: await digests.list() }));
+  });
+
+  app.get('/digests/:date', async (req, res) => {
+    const date = req.params.date;
+    if (date !== 'latest' && !z.iso.date().safeParse(date).success) return badRequest(res, `bad date "${date}": use YYYY-MM-DD or latest`);
+    const found = await digests.get(date);
+    if (!found) return void res.status(404).json({ error: date === 'latest' ? 'no digest yet' : `no digest for ${date}` });
+    res.json(Digest.parse(found));
   });
 
   app.use((_req, res) => {

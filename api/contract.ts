@@ -2,6 +2,7 @@
 // The server checks every response against these before sending it (api/app.ts),
 // so a mock and the real data source can't drift apart without failing loudly.
 import { z } from 'zod';
+import { ReportContent } from '../analyze/steps/report-schema';
 
 const Time = z.iso.datetime(); // ISO 8601 in UTC, e.g. 2026-10-04T20:39:05.000Z
 const Day = z.iso.date(); // YYYY-MM-DD
@@ -149,3 +150,23 @@ export type OutsideItem = z.infer<typeof OutsideItem>;
 export type Report = z.infer<typeof Report>;
 export type StoryItem = z.infer<typeof StoryItem>;
 export type StoryDetail = z.infer<typeof StoryDetail>;
+
+// ── digests: the daily report of items (analyze/steps/report.ts), GET /digests and GET /digests/:date ──
+
+export const DigestSummary = z.strictObject({
+  id: z.number().int(),
+  date: Day, // the day the report's window ends on
+  createdAt: Time,
+  items: Count,
+  points: Count,
+  sections: Count,
+  summary: z.string(), // the day in brief; empty when the model could not write it
+});
+
+// One entry per date, newest first: the newest report of each date.
+export const DigestList = z.strictObject({ digests: z.array(DigestSummary) });
+
+export const Digest = z.strictObject({ id: z.number().int(), date: Day, createdAt: Time, report: ReportContent });
+
+export type DigestSummary = z.infer<typeof DigestSummary>;
+export type Digest = z.infer<typeof Digest>;
