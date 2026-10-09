@@ -53,6 +53,9 @@ export const PIPELINE = {
   kindPriority: ['news_article', 'tweet', 'reddit_post', 'reddit_comment'] as const,
 
   stage1Pass: 5, // stage 1: a relevant item needs at least this score to go to stage 2
+  // A comment is 93% of the volume and 0.6% of what stage 2 passes (2026-10-09: ~$120 of $168 spent on comments for 4% of the
+  // ready items). So a comment scoring below this goes to stage 2 only if its post passed stage 1 (or is further on).
+  commentOwnScore: 8,
   stage2Pass: 6, // stage 2: an item needs at least this importance to be in the report
   stage2Chars: 6000, // text of one item sent to stage 2
   stage2Batch: 1, // items per stage 2 call

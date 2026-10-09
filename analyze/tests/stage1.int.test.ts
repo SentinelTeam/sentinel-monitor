@@ -80,4 +80,41 @@ describe('stage 1', () => {
     expect(calls.triage_labels).toBe(3);
     expect(await states()).toEqual({ pending_2: 75 });
   });
+
+  describe('comments', () => {
+    // A subreddit, a post (in `postState`) and `n` comments on it, all pending_1.
+    async function seedThread(postState: string, n: number) {
+      const [sub] = await sql<{ id: number }[]>`INSERT INTO reddit_subreddits (name, discovered_via) VALUES (${`s${Math.random()}`}, 'test') RETURNING id::int`;
+      const [post] = await sql<{ id: number }[]>`
+        INSERT INTO reddit_posts (external_id, title, permalink, content_hash, published_at, subreddit_id)
+        VALUES (${`p${Math.random()}`}, 'Convoy seen crossing the border', '/r/x/1', 'h', now(), ${sub!.id}) RETURNING id::int`;
+      await sql`INSERT INTO analyzable_items (kind, reddit_post_id, state) VALUES ('reddit_post', ${post!.id}, ${postState})`;
+      for (let i = 0; i < n; i++) {
+        const [c] = await sql<{ id: number }[]>`
+          INSERT INTO reddit_comments (external_id, post_id, parent_external_id, body, content_hash, published_at)
+          VALUES (${`c${Math.random()}`}, ${post!.id}, 't3_x', ${`Eyewitness: about forty trucks passed ${i}`}, 'h', now()) RETURNING id::int`;
+        await sql`INSERT INTO analyzable_items (kind, reddit_comment_id, state) VALUES ('reddit_comment', ${c!.id}, 'pending_1')`;
+      }
+    }
+    const commentStates = async () =>
+      (await sql`SELECT state, count(*)::int AS n FROM analyzable_items WHERE kind = 'reddit_comment' GROUP BY state`).reduce<Record<string, number>>((m, r) => ((m[r.state as string] = r.n as number), m), {});
+
+    it('a middling comment goes on to stage 2 only when its post is in play', async () => {
+      fake.score = 6;
+      await seedThread('pending_2', 3);
+      await stage1Once('w1');
+      expect(await commentStates()).toEqual({ pending_2: 3 });
+    });
+
+    it('a middling comment under a post that did not pass is rejected, a score of its own passes', async () => {
+      await seedThread('rejected_1', 3);
+      fake.score = 6;
+      await stage1Once('w1');
+      expect(await commentStates()).toEqual({ rejected_1: 3 });
+      await sql`UPDATE analyzable_items SET state = 'pending_1' WHERE kind = 'reddit_comment'`;
+      fake.score = 8;
+      await stage1Once('w1');
+      expect(await commentStates()).toEqual({ pending_2: 3 });
+    });
+  });
 });

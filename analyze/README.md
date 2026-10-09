@@ -31,7 +31,7 @@ Thresholds, batch sizes and the number of workers are in `PIPELINE` in [config.t
 | Loop | Does | Code |
 |---|---|---|
 | enqueue | a row for every new item; the rules (deleted, bot, too short, duplicate retweet) mark items `skipped`; news waits for its text ([collect/news_text](../collect/news_text/README.md)) | [steps/enqueue.ts](steps/enqueue.ts) |
-| stage 1 (2 workers) | the cheap model: relevant or not, score, desks. Relevant and score ≥ 5 → `pending_2`, else `rejected_1` | [steps/stage1.ts](steps/stage1.ts) |
+| stage 1 (2 workers) | the cheap model: relevant or not, score, desks. Relevant and score ≥ 5 → `pending_2`, else `rejected_1`. **A comment needs score ≥ 8 of its own**, unless its post is in `pending_2`/`ready`/`reported` (`PIPELINE.commentOwnScore`) | [steps/stage1.ts](steps/stage1.ts) |
 | stage 2 (2 workers) | a stronger model reads the full text: summary and importance. Importance ≥ 6 → `ready`, else `rejected_2` | [steps/stage2.ts](steps/stage2.ts) |
 | report | one report a day: groups the `ready` items by desk, writes the sections and the top, stores it in `digests` and marks the items `reported`, in one transaction | [steps/report.ts](steps/report.ts) |
 | status | logs how many items are in each state every 5 minutes | |
