@@ -47,6 +47,11 @@ export const PIPELINE = {
   enqueueLookbackDays: 3, // items collected longer ago than this are never enqueued
   enqueueBatch: 2000, // items enqueued per kind per pass
 
+  // Which kind of item a worker takes next: the first kind in this list that has something waiting. By value, not by size:
+  // on 2026-10-09 workers took "the kind with the biggest backlog", which was always Reddit comments (93% of the volume,
+  // 0.6% of the yield), so 8,000 news items and 10,000 tweets waited and the digest was 62 comments out of 67 items.
+  kindPriority: ['news_article', 'tweet', 'reddit_post', 'reddit_comment'] as const,
+
   stage1Pass: 5, // stage 1: a relevant item needs at least this score to go to stage 2
   stage2Pass: 6, // stage 2: an item needs at least this importance to be in the report
   stage2Chars: 6000, // text of one item sent to stage 2

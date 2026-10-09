@@ -5,6 +5,7 @@
 //   provider failing: release the item, wait, count nothing. A bad answer counts an attempt; the last one marks it failed.
 // No session-level locks: the server connects through PgBouncer in transaction mode, where they do not work.
 import { client as sql } from '../../store/db';
+import { PIPELINE } from '../config';
 import type { ItemKind } from '../items';
 
 export type WorkState = 'pending_1' | 'pending_2' | 'ready';
@@ -33,13 +34,16 @@ interface ClaimRow {
 // A worker's name in lease_owner: unique per worker loop, so two loops of one process are two workers.
 export const workerName = (loop: string) => `${loop}:${process.pid}:${Math.random().toString(36).slice(2, 8)}`;
 
-// The kind with the most items waiting in a state (a lease that has not expired does not count as waiting).
-export async function biggestBacklog(state: WorkState): Promise<ItemKind | null> {
-  const [row] = await sql<{ kind: ItemKind }[]>`
-    SELECT kind FROM analyzable_items
-    WHERE state = ${state} AND (lease_expires_at IS NULL OR lease_expires_at < now())
-    GROUP BY kind ORDER BY count(*) DESC, kind LIMIT 1`;
-  return row?.kind ?? null;
+// The kind a worker should take next: the first in PIPELINE.kindPriority that has an item waiting in the state (an item
+// whose lease has not expired is not waiting). One cheap index lookup per kind, in order of value.
+export async function nextKind(state: WorkState): Promise<ItemKind | null> {
+  for (const kind of PIPELINE.kindPriority) {
+    const [row] = await sql`
+      SELECT 1 FROM analyzable_items
+      WHERE state = ${state} AND kind = ${kind} AND (lease_expires_at IS NULL OR lease_expires_at < now()) LIMIT 1`;
+    if (row) return kind;
+  }
+  return null;
 }
 
 // Take up to `limit` waiting items of one kind, newest first (a backlog should not delay what just happened).

@@ -1,10 +1,10 @@
 // Stage 2: a stronger model reads each item that stage 1 let through, with its full text, and writes a summary and
-// an importance score. One pass = one batch (PIPELINE.stage2Batch items) of the kind with the biggest backlog.
+// an importance score. One pass = one batch (PIPELINE.stage2Batch items) of the most valuable kind that has something waiting.
 import { z } from 'zod';
 import { EFFORT, MODELS, PIPELINE, PROMPTS } from '../config';
 import { clip, loadItems, loadPrompt, type Item } from '../items';
 import { callJson } from '../lib/openrouter';
-import { badAnswer, biggestBacklog, claim, finishStage2 } from '../lib/queue';
+import { badAnswer, nextKind, claim, finishStage2 } from '../lib/queue';
 import { overBudget, recordSpend } from '../lib/spend';
 import { failBatch } from '../lib/work';
 
@@ -38,7 +38,7 @@ export function render(items: Item[]): string {
 // Returns how many items it handled (0 = nothing to do or over budget: the caller waits).
 export async function stage2Once(owner: string, dailyCapUsd?: number): Promise<number> {
   if (await overBudget(dailyCapUsd)) return 0;
-  const kind = await biggestBacklog('pending_2');
+  const kind = await nextKind('pending_2');
   if (!kind) return 0;
   const claimed = await claim('pending_2', kind, PIPELINE.stage2Batch, owner);
   if (!claimed.length) return 0;

@@ -40,7 +40,7 @@ Prompts: [prompts/](prompts/). Queue and failure rules: [lib/queue.ts](lib/queue
 
 ## The queue
 
-- **Claim:** a worker takes a batch with `FOR UPDATE SKIP LOCKED` and a lease (5 minutes), newest first, one kind of item at a time (the kind with the biggest backlog). No session locks: the server's connection pooler does not support them.
+- **Claim:** a worker takes a batch with `FOR UPDATE SKIP LOCKED` and a lease (5 minutes), newest first, one kind of item at a time, by value: news, then tweets, then Reddit posts, then comments (`PIPELINE.kindPriority`). No session locks: the server's connection pooler does not support them.
 - **Write:** only if the worker still owns the item, so a worker that was too slow cannot overwrite.
 - **A crash** costs nothing: the lease expires and another worker takes the item.
 - **The provider failing** (429, 5xx, timeout, no credit): the items are given back and wait 30 s; nothing is counted. **A bad answer** (not JSON, wrong shape, an item skipped) counts an attempt; the third marks the item `failed` with `last_error`. A `failed` item stays failed until someone resets it:

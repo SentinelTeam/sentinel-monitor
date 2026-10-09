@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { client as sql } from '../../store/db';
 import { resetData } from '../../test/db';
 import { seedQueue } from '../../test/analysis';
-import { badAnswer, biggestBacklog, claim, finishStage1, finishStage2, QUEUE, release, takeLease } from '../lib/queue';
+import { badAnswer, nextKind, claim, finishStage1, finishStage2, QUEUE, release, takeLease } from '../lib/queue';
 
 const row = async (id: number) => (await sql`SELECT * FROM analyzable_items WHERE id = ${id!}`)[0]!;
 
@@ -97,12 +97,21 @@ describe('queue', () => {
     expect(await claim('pending_1', 'news_article', 1, 'w')).toHaveLength(0); // failed items are not claimed
   });
 
-  it('biggestBacklog picks the kind with most waiting items', async () => {
-    await seedQueue(2);
-    const more = await seedQueue(3);
-    await sql`UPDATE analyzable_items SET kind = 'tweet' WHERE id = ANY(${more}::bigint[])`; // the queue only reads `kind`
-    expect(await biggestBacklog('pending_1')).toBe('tweet');
-    expect(await biggestBacklog('ready')).toBeNull();
+  it('nextKind picks by value, not by size: news before tweets before comments, however big the backlog', async () => {
+    const news = await seedQueue(1);
+    const tweets = await seedQueue(3);
+    const comments = await seedQueue(5);
+    await sql`UPDATE analyzable_items SET kind = 'tweet' WHERE id = ANY(${tweets}::bigint[])`; // the queue only reads `kind`
+    await sql`UPDATE analyzable_items SET kind = 'reddit_comment' WHERE id = ANY(${comments}::bigint[])`;
+    expect(await nextKind('pending_1')).toBe('news_article'); // 1 item, but the most valuable
+    await claim('pending_1', 'news_article', 10, 'w'); // the news is taken: not waiting any more
+    expect(news).toHaveLength(1);
+    expect(await nextKind('pending_1')).toBe('tweet');
+    await claim('pending_1', 'tweet', 10, 'w');
+    expect(await nextKind('pending_1')).toBe('reddit_comment');
+    await claim('pending_1', 'reddit_comment', 10, 'w');
+    expect(await nextKind('pending_1')).toBeNull();
+    expect(await nextKind('ready')).toBeNull();
   });
 
   it('a named lease has one holder at a time', async () => {

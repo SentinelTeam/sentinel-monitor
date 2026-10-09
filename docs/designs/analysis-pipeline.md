@@ -58,7 +58,7 @@ items → [enqueue] → stage 1 → stage 2 → report
 
 ## Workers
 
-- Stage 1 and stage 2 workers are generic: each loop picks the kind of item with the biggest backlog, claims a batch of that kind (comments with their post), and works it. That balances tweets, Reddit and news without a process per source.
+- Stage 1 and stage 2 workers are generic: each loop picks the most valuable kind that has something waiting (news, then tweets, then Reddit posts, then comments: `PIPELINE.kindPriority`), claims a batch of that kind, and works it. That balances tweets, Reddit and news without a process per source.
 - Items are claimed **newest first** in a backlog, so the report stays fresh (to confirm, below).
 - Cost is recorded per LLM call in a ledger table, and the daily cap is its sum for the day. A worker checks it before claiming.
 
@@ -71,6 +71,8 @@ items → [enqueue] → stage 1 → stage 2 → report
 - The reading API and pages are built on stories (`api/contract.ts`: `ReportStory`, sections of stories, the story page). A report of items needs a new response shape and a new page.
 
 ## Decided while building (2026-10-08)
+
+**Changed 2026-10-09:** workers took the kind with the biggest backlog, which was always Reddit comments (93% of the volume, 0.6% of the yield), so news and tweets were starved and the first full digest was 62 comments out of 67 items. They now take kinds in order of value.
 
 Defaults chosen to get it running; all in `PIPELINE` in `analyze/config.ts` and to be replaced by measurements.
 

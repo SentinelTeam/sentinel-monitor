@@ -1,9 +1,9 @@
 // Stage 1: the cheap model reads the title and the start of each item and says relevant or not, with a score and the desks.
-// One pass = one batch: claim items of the kind with the biggest backlog, ask, write each item's result.
+// One pass = one batch: claim items of the most valuable kind that has something waiting, ask, write each item's result.
 import { PIPELINE, EFFORT, isValidScope, LIMITS, MODELS, PROMPTS } from '../config';
 import { loadItems } from '../items';
 import { callJson } from '../lib/openrouter';
-import { biggestBacklog, claim, finishStage1, badAnswer } from '../lib/queue';
+import { nextKind, claim, finishStage1, badAnswer } from '../lib/queue';
 import { overBudget, recordSpend } from '../lib/spend';
 import { failBatch } from '../lib/work';
 import { Answer, batchGroups, groupItems, render, triageSystem } from '../stages/triage';
@@ -11,7 +11,7 @@ import { Answer, batchGroups, groupItems, render, triageSystem } from '../stages
 // Returns how many items it handled (0 = nothing to do or over budget: the caller waits).
 export async function stage1Once(owner: string, dailyCapUsd?: number): Promise<number> {
   if (await overBudget(dailyCapUsd)) return 0;
-  const kind = await biggestBacklog('pending_1');
+  const kind = await nextKind('pending_1');
   if (!kind) return 0;
   const claimed = await claim('pending_1', kind, LIMITS.triageBatch, owner);
   if (!claimed.length) return 0;
