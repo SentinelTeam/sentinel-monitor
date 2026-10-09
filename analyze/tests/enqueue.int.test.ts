@@ -43,6 +43,39 @@ describe('enqueue', () => {
     expect((await queued())[0]!.state).toBe('ready');
   });
 
+  it('finds a news article that was waiting for its text even after a newer one was queued', async () => {
+    const early = await news('Early article still waiting for its text', { status: 'pending' }); // lower id
+    await news('Later article, text already there'); // higher id: queued first, so the watermark moves above `early`
+    expect((await enqueue()).queued).toBe(1);
+    await sql`UPDATE news_articles SET text_status = 'fetched', text_ready_at = now() WHERE id = ${early}`;
+    expect((await enqueue()).queued).toBe(1); // found below the watermark, by the straggler scan
+    expect(await queued()).toHaveLength(2);
+  });
+
+  it('after the first pass only looks above what is already queued', async () => {
+    await news('First article about a convoy');
+    await enqueue();
+    await news('Second article about a convoy');
+    expect(await enqueue()).toMatchObject({ queued: 1, skipped: 0 });
+    expect(await enqueue()).toMatchObject({ queued: 0, skipped: 0 });
+  });
+
+  it('works through a backlog in batches, oldest first, without missing or repeating', async () => {
+    for (let i = 0; i < 5; i++) await news(`Article number ${i} about a convoy`);
+    const { PIPELINE } = await import('../config');
+    const was = PIPELINE.enqueueBatch;
+    PIPELINE.enqueueBatch = 2;
+    try {
+      expect(await enqueue()).toMatchObject({ queued: 2, more: true });
+      expect(await enqueue()).toMatchObject({ queued: 2, more: true });
+      expect(await enqueue()).toMatchObject({ queued: 1, more: false });
+      expect(await enqueue()).toMatchObject({ queued: 0 });
+    } finally {
+      PIPELINE.enqueueBatch = was;
+    }
+    expect(await queued()).toHaveLength(5);
+  });
+
   it('ignores items collected before the lookback', async () => {
     await news('Old report about a convoy', { collectedAgo: '10 days' });
     expect((await enqueue()).queued).toBe(0);
