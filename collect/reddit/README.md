@@ -24,3 +24,23 @@ Paths are relative to `../reddit`.
 ## Writes
 
 Directly to `reddit_subreddits`, `reddit_posts`, `reddit_comments` and the two snapshot tables.
+
+## Backfill (posts)
+
+The live collector's first poll of a subreddit reads one page (100 posts) as a baseline, so a subreddit we started watching late has thin older days. `pnpm collect:reddit:backfill` does the deep read the old reddit tool called `--backfill-until`: it pages `/r/<sub>/new` with `after` cursors, 100 per page, until a post older than the cutoff or 10 pages (Reddit allows about 1,000 items per listing).
+
+```bash
+pnpm collect:reddit:backfill -- --subs claudeai,delhi,ebola --days 7   # a trial on a few subreddits
+pnpm collect:reddit:backfill -- --days 7                               # every active subreddit, tier 0 first
+pnpm collect:reddit:backfill -- --until 2026-10-02 --rpm 40            # to a date, at 40 requests a minute
+```
+
+- **Posts only.** Comments cannot be backfilled this way (their listing has the same ceiling, and a busy subreddit's 1,000 comments are hours, not days).
+- **It shares the two Reddit keys with the live collector,** which uses about 116 of the 200 requests a minute the keys allow. So the backfill has its own limit (`--rpm`, default 60) across all its workers.
+- **It writes with the live collector's own functions** (`savePosts`: the post, and a snapshot), so rows are identical and a second run adds nothing. It never changes a subreddit's polling interval or failure counters.
+- **A subreddit that hits the ceiling** before the cutoff is listed at the end ("hit the 1,000 cap"): its older posts cannot be reached. Reddit's own ceiling ends with a slightly short last page (995 items seen), which counts as a cut, not as the end of the subreddit.
+- A private or banned subreddit (403, 404) is counted as "private or gone", not as a failure. Other errors are listed: run again with `--subs`.
+- It writes to the database in `.env` and refuses `defaultdb`.
+
+**Measured on 2026-10-09** (a trial of three subreddits against the real API, into a local database): 21 requests, 0.7 minutes at 30 requests a minute, 1,991 posts. claudeai and delhi hit the ceiling (995 posts each) but still reached 2 Oct 23:05 and 20:44, almost the whole week; ebola, a quiet subreddit, needed one page.
+

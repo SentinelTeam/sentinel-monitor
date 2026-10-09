@@ -19,6 +19,7 @@
     "collect:reddit:seed": "tsx collect/reddit/seed.ts",
     "collect:reddit:check": "tsx collect/reddit/check.ts",
     "collect:reddit": "tsx collect/reddit/main.ts",
+    "collect:reddit:backfill": "tsx collect/reddit/backfill-main.ts",
     "collect:twitter:probe": "tsx collect/twitter/probe.ts",
     "collect:twitter:seed": "tsx collect/twitter/seed.ts",
     "collect:twitter": "tsx collect/twitter/main.ts",
