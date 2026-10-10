@@ -88,10 +88,11 @@ function Body({ weekly, list }: { weekly: WeeklyDigest; list: WeeklyDigestSummar
           {r.top.length > 0 && (
             <section className="dg-top">
               <div className="block-head summary-head"><h2>Don’t miss</h2></div>
+              <div className="wk-grid wk-top-grid">
               {r.top.map((id) => {
                 const hit = storylines.get(id);
                 return hit && (
-                  <article key={id} className="dg-point" id={`top-${id}`}>
+                  <article key={id} className="wk-card" id={`top-${id}`}>
                     <h3 className="story-title">
                       <Severity value={hit.storyline.severity} /> {hit.storyline.headline}
                     </h3>
@@ -100,11 +101,13 @@ function Body({ weekly, list }: { weekly: WeeklyDigest; list: WeeklyDigestSummar
                   </article>
                 );
               })}
+              </div>
             </section>
           )}
 
+          <div className="wk-grid">
           {r.sections.map((s) => (
-            <section key={s.desk} className="section">
+            <section key={s.desk} className="section wk-desk">
               <div className="section-head dg-section-head">
                 <h2 className="section-title label-caps">{s.label}</h2>
                 <span className="section-count">{f.plural(s.storylines.length, 'storyline')}</span>
@@ -121,6 +124,7 @@ function Body({ weekly, list }: { weekly: WeeklyDigest; list: WeeklyDigestSummar
               ))}
             </section>
           ))}
+          </div>
         </main>
       </div>
     </>

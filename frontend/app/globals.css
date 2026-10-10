@@ -295,3 +295,11 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 /* The weekly digest uses the whole width; its paragraphs keep a readable line length. */
 .wk-main { max-width: none; }
 .wk-main .story-summary, .wk-main .summary-body { max-width: 110ch; }
+
+/* Grid: the "Don't miss" cards and the desks sit side by side, as many columns as fit. */
+.wk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: 20px 28px; align-items: start; margin-top: 14px; }
+.wk-top-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); }
+.wk-card { border: 1px solid var(--rule); border-radius: 3px; padding: 14px 16px; background: var(--bg); min-width: 0; }
+.wk-card .story-title { margin: 0; font-size: 17px; }
+.wk-desk { min-width: 0; margin-top: 0; }
+.wk-main .summary-head + .wk-grid { margin-top: 10px; }
