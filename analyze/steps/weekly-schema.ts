@@ -7,10 +7,22 @@ export const WeeklyPointRef = z.strictObject({
   pointId: z.string(), // the point's id in that report, e.g. "military.2"
 });
 
+// Where a storyline's evidence comes from, counted over the distinct items behind its daily points.
+export const WeeklySources = z.strictObject({
+  news: z.number().int().nonnegative(),
+  tweets: z.number().int().nonnegative(),
+  reddit: z.number().int().nonnegative(), // posts and comments
+  names: z.array(z.string()).max(6), // the most frequent sources: "rss:ndtv", "r/worldnews", "@acct"
+});
+
 export const WeeklyStoryline = z.strictObject({
-  id: z.string(), // "<desk>.<n>"
+  id: z.string(), // "<desk>.<n>", in the order shown: highest severity first
   headline: z.string(),
   text: z.string(),
+  // Computed from the items behind it, not written by the model. Absent in the first weekly report ever made.
+  severity: z.number().int().min(1).max(10).optional(), // the highest importance among its items
+  regions: z.array(z.string()).optional(), // countries its items are about, most frequent first (names, e.g. "Iran")
+  sources: WeeklySources.optional(),
   dates: z.array(z.iso.date()).min(1), // the days of the daily reports it comes from, oldest first
   points: z.array(WeeklyPointRef).min(1),
 });

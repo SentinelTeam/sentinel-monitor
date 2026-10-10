@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanStorylines, weekEndingOn, weeklyWindow } from '../steps/weekly';
+import { cleanGroups, cleanStorylines, factsOf, weekEndingOn, weeklyWindow } from '../steps/weekly';
 
 describe('weeklyWindow', () => {
   it('is the week ending on the last Friday at 23:00 UTC', () => {
@@ -14,7 +14,7 @@ describe('weeklyWindow', () => {
 });
 
 describe('cleanStorylines', () => {
-  const p = (n: number) => ({ ref: `w${n}`, digestId: 1, date: '2026-10-07', desk: 'military', label: 'Military', pointId: `military.${n}`, headline: `Point ${n}`, text: `Text ${n}` });
+  const p = (n: number) => ({ ref: `w${n}`, digestId: 1, date: '2026-10-07', desk: 'military', label: 'Military', pointId: `military.${n}`, headline: `Point ${n}`, text: `Text ${n}`, items: [] });
   const chunk = [p(1), p(2), p(3)];
   it('keeps what refers to points it was given, each point once', () => {
     const out = cleanStorylines({ storylines: [{ headline: 'A', text: 'a', points: ['w1', 'w2', 'w9'] }, { headline: 'B', text: 'b', points: ['w2'] }] }, chunk);
@@ -25,4 +25,29 @@ describe('cleanStorylines', () => {
     const out = cleanStorylines({ storylines: [{ headline: 'A', text: ' ', points: ['w1'] }] }, [p(1)]);
     expect(out).toEqual([{ headline: 'Point 1', text: 'Text 1', points: [p(1)] }]);
   });
+});
+
+describe('cleanGroups', () => {
+  const p = (n: number) => ({ ref: `w${n}`, digestId: 1, date: '2026-10-07', desk: 'military', label: 'Military', pointId: `military.${n}`, headline: `Point ${n}`, text: `Text ${n}`, items: [] });
+  it('keeps each point once, drops unknown ids, and makes a group of any point left out', () => {
+    const out = cleanGroups({ groups: [{ headline: 'A', points: ['w1', 'w2', 'w9'] }, { headline: 'B', points: ['w2'] }] }, [p(1), p(2), p(3)]);
+    expect(out.map((g) => [g.headline, g.points.map((x) => x.ref)])).toEqual([['A', ['w1', 'w2']], ['Point 3', ['w3']]]);
+  });
+});
+
+describe('factsOf', () => {
+  const item = (key: string, over: Record<string, unknown> = {}) => ({ key, kind: 'news_article', source: 'rss:a', importance: 5, scopes: ['military'], ...over });
+  const point = (items: ReturnType<typeof item>[]) => ({ ref: 'w1', digestId: 1, date: '2026-10-07', desk: 'military', label: 'Military', pointId: 'military.1', headline: 'H', text: 'T', items });
+  it('takes the highest importance, counts distinct items by kind, and lists countries and sources by frequency', () => {
+    const shared = item('1/1', { importance: 9, scopes: ['country:IRN', 'country:USA'] });
+    const facts = factsOf([
+      point([shared, item('1/2', { kind: 'tweet', source: '@acct', scopes: ['country:IRN'] })]),
+      point([shared, item('1/3', { kind: 'reddit_post', source: 'r/worldnews', importance: 4 })]), // the shared item counts once
+    ]);
+    expect(facts.severity).toBe(9);
+    expect(facts.regions).toEqual(['Iran', 'United States']);
+    expect(facts.sources).toMatchObject({ news: 1, tweets: 1, reddit: 1 });
+    expect(facts.sources.names).toHaveLength(3);
+  });
+  it('has no severity without items', () => expect(factsOf([point([])]).severity).toBeUndefined());
 });

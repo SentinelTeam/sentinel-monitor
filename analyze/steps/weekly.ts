@@ -1,8 +1,11 @@
 // The weekly report: one job behind one lease, once a week. It reads the newest daily digest of each of the seven days that end
-// on the week's last one, has the model group each desk's points across the days into storylines (map) and write the top of the
-// report (reduce), checks every reference, and stores the report in weekly_digests. It reads no items: a storyline refers to
-// daily points, and those refer to items. If anything fails before the insert, nothing is saved.
+// on the week's last one, groups each desk's points across the days into storylines with the model (map), works out each
+// storyline's severity, regions and sources from the items behind it (plain code), has the model write the top of the report
+// (reduce), checks every reference, and stores the report in weekly_digests. It reads no items from the database: a storyline
+// refers to daily points, and those refer to items. If anything fails before the insert, nothing is saved.
 import { z } from 'zod';
+import { tagLabel } from '../../api/tags';
+import { mapLimited } from '../../collect/_shared/util';
 import { client as sql } from '../../store/db';
 import { EFFORT, MODELS, PIPELINE, PROMPTS } from '../config';
 import { clip, loadPrompt } from '../items';
@@ -15,7 +18,7 @@ import { windowOfDate } from './report';
 import { WeeklyContent } from './weekly-schema';
 
 const LEASE_NAME = 'weekly';
-const LEASE_SECONDS = 30 * 60;
+const LEASE_SECONDS = 45 * 60;
 
 // ── when a weekly report is due ─────────────────────────────────────────
 
@@ -44,6 +47,15 @@ export async function weeklyDue(now = new Date()): Promise<boolean> {
 
 // ── reading the daily reports ───────────────────────────────────────────
 
+// An item behind a daily point, as the daily report keeps it.
+interface DailyItem {
+  key: string; // "<digestId>/<item key>": distinct across the week's reports
+  kind: string;
+  source: string;
+  importance: number;
+  scopes: string[];
+}
+
 interface DailyPoint {
   ref: string; // what the model sees: w1, w2…
   digestId: number;
@@ -53,6 +65,7 @@ interface DailyPoint {
   pointId: string;
   headline: string;
   text: string;
+  items: DailyItem[];
 }
 
 interface Week {
@@ -73,19 +86,60 @@ async function readWeek(dates: string[], log: (m: string) => void): Promise<Week
       log(`weekly: the daily report of ${row.date} (id ${row.id}) does not match the report schema, left out`);
       continue;
     }
+    const report = parsed.data;
     days.push({ date: row.date, digestId: row.id });
-    for (const section of parsed.data.sections)
-      for (const p of section.points)
-        points.push({ ref: `w${points.length + 1}`, digestId: row.id, date: row.date, desk: section.desk, label: section.label, pointId: p.id, headline: p.headline, text: p.text });
+    for (const section of report.sections)
+      for (const p of section.points) {
+        const items = p.items.flatMap((id) => {
+          const it = report.items[id];
+          return it ? [{ key: `${row.id}/${id}`, kind: it.kind, source: it.source, importance: it.importance, scopes: it.scopes }] : [];
+        });
+        points.push({ ref: `w${points.length + 1}`, digestId: row.id, date: row.date, desk: section.desk, label: section.label, pointId: p.id, headline: p.headline, text: p.text, items });
+      }
   }
   return { days, points };
 }
 
-// ── the model's two steps ───────────────────────────────────────────────
+// ── what the items say about a storyline (plain code, no model) ─────────
+
+interface Facts {
+  severity?: number;
+  regions: string[];
+  sources: { news: number; tweets: number; reddit: number; names: string[] };
+}
+
+export function factsOf(points: DailyPoint[]): Facts {
+  const items = new Map<string, DailyItem>();
+  for (const p of points) for (const it of p.items) items.set(it.key, it);
+  const all = [...items.values()];
+
+  const countries = new Map<string, number>();
+  const names = new Map<string, number>();
+  const sources = { news: 0, tweets: 0, reddit: 0 };
+  for (const it of all) {
+    for (const s of new Set(it.scopes)) if (s.startsWith('country:')) countries.set(s, (countries.get(s) ?? 0) + 1);
+    names.set(it.source, (names.get(it.source) ?? 0) + 1);
+    if (it.kind === 'news_article') sources.news++;
+    else if (it.kind === 'tweet') sources.tweets++;
+    else sources.reddit++;
+  }
+  const top = (m: Map<string, number>, n: number) => [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, n).map(([k]) => k);
+  return {
+    severity: all.length ? Math.max(...all.map((i) => i.importance)) : undefined,
+    regions: top(countries, 3).map(tagLabel),
+    sources: { ...sources, names: top(names, 4) },
+  };
+}
+
+// ── the model's steps ───────────────────────────────────────────────────
 
 const SectionAnswer = z.strictObject({
   storylines: z.array(z.strictObject({ headline: z.string(), text: z.string(), points: z.array(z.string()) })),
 });
+const GroupingAnswer = z.strictObject({
+  groups: z.array(z.strictObject({ headline: z.string(), points: z.array(z.string()) })),
+});
+const StorylineAnswer = z.strictObject({ headline: z.string(), text: z.string() });
 const SummaryAnswer = z.strictObject({ summary: z.string(), section_order: z.array(z.string()), top: z.array(z.string()) });
 
 interface Storyline {
@@ -100,8 +154,17 @@ function renderPoints(points: DailyPoint[]): string {
   return points.map((p) => `[${p.ref}] ${short(p.date)} · ${p.headline}\n${clip(p.text, 400)}`).join('\n\n');
 }
 
+const renderHeadlines = (points: DailyPoint[]) => points.map((p) => `[${p.ref}] ${short(p.date)} · ${p.headline}`).join('\n');
+
 // A point the model left out, or a whole chunk it could not answer: one storyline per point, with the point's own text.
 const mechanical = (p: DailyPoint): Storyline => ({ headline: p.headline, text: p.text, points: [p] });
+
+// What the model returned, kept to points we sent, each once (the first group that names it wins).
+function resolve(refs: string[], chunk: Map<string, DailyPoint>, used: Set<string>): DailyPoint[] {
+  const points = [...new Set(refs)].flatMap((ref) => (chunk.has(ref) && !used.has(ref) ? [chunk.get(ref)!] : []));
+  points.forEach((p) => used.add(p.ref));
+  return points;
+}
 
 // Keep only what refers to points we sent, each point once; whatever the model left out becomes its own storyline.
 export function cleanStorylines(answer: z.infer<typeof SectionAnswer>, chunk: DailyPoint[]): Storyline[] {
@@ -109,12 +172,25 @@ export function cleanStorylines(answer: z.infer<typeof SectionAnswer>, chunk: Da
   const used = new Set<string>();
   const out: Storyline[] = [];
   for (const s of answer.storylines) {
-    const points = [...new Set(s.points)].flatMap((ref) => (byRef.has(ref) && !used.has(ref) ? [byRef.get(ref)!] : []));
-    if (!points.length || !s.headline.trim() || !s.text.trim()) continue;
-    points.forEach((p) => used.add(p.ref));
-    out.push({ headline: clip(s.headline.trim(), 200), text: clip(s.text.trim(), 2000), points });
+    if (!s.headline.trim() || !s.text.trim()) continue;
+    const points = resolve(s.points, byRef, used);
+    if (points.length) out.push({ headline: clip(s.headline.trim(), 200), text: clip(s.text.trim(), 2000), points });
   }
   for (const p of chunk) if (!used.has(p.ref)) out.push(mechanical(p));
+  return out;
+}
+
+// The same for the grouping call of a big desk: groups of points with a headline, not yet a text.
+export function cleanGroups(answer: z.infer<typeof GroupingAnswer>, all: DailyPoint[]): { headline: string; points: DailyPoint[] }[] {
+  const byRef = new Map(all.map((p) => [p.ref, p]));
+  const used = new Set<string>();
+  const out: { headline: string; points: DailyPoint[] }[] = [];
+  for (const g of answer.groups) {
+    if (!g.headline.trim()) continue;
+    const points = resolve(g.points, byRef, used);
+    if (points.length) out.push({ headline: clip(g.headline.trim(), 200), points });
+  }
+  for (const p of all) if (!used.has(p.ref)) out.push({ headline: p.headline, points: [p] });
   return out;
 }
 
@@ -148,53 +224,81 @@ export async function weeklyOnce(
         await record(u);
       };
     };
+    const ask = <T extends z.ZodType>(system: string, user: string, schema: T, schemaName: string) =>
+      callJson({ model: MODELS.report, effort: EFFORT.report, system, user, schema, schemaName, onUsage: onUsage(MODELS.report) });
 
-    // Map: each desk's points of the whole week, in chunks. A provider failure stops the job (nothing is saved); an answer we
-    // cannot use for a chunk falls back to one storyline per point.
+    // One storyline written from a group of points. An unusable answer falls back to the group's headline and its first point's text.
+    const write = async (desk: string, group: { headline: string; points: DailyPoint[] }): Promise<Storyline> => {
+      if (group.points.length === 1) return mechanical(group.points[0]!);
+      const shown = group.points.slice(0, PIPELINE.weeklyTextPoints);
+      try {
+        const a = await ask(loadPrompt(PROMPTS.weeklyStoryline), renderPoints(shown), StorylineAnswer, 'weekly_storyline');
+        if (a.headline.trim() && a.text.trim()) return { headline: clip(a.headline.trim(), 200), text: clip(a.text.trim(), 2000), points: group.points };
+      } catch (e) {
+        if (!isAnswerError(e)) throw e;
+        log(`weekly ${desk}: unusable storyline answer for "${group.headline}", using the first point's text (${(e as Error).message})`);
+      }
+      return { headline: group.headline, text: group.points[0]!.text, points: group.points };
+    };
+
+    // Map, per desk. A desk that fits in one call is grouped and written together; a bigger one is grouped from the headlines of
+    // all its points first (so the same development is not split between calls) and then each group is written. A provider
+    // failure stops the job (nothing is saved); an answer we cannot use falls back to one storyline per point.
     const labels = new Map(points.map((p) => [p.desk, p.label]));
     const byDesk = new Map<string, DailyPoint[]>();
     for (const p of points) byDesk.set(p.desk, [...(byDesk.get(p.desk) ?? []), p]);
-    const sections: { desk: string; storylines: Storyline[] }[] = [];
-    for (const [desk, deskPoints] of byDesk) {
-      const system = loadPrompt(PROMPTS.weeklySection, { DESK: labels.get(desk)! });
-      const storylines: Storyline[] = [];
-      for (let from = 0; from < deskPoints.length; from += PIPELINE.weeklyPointsPerCall) {
-        const chunk = deskPoints.slice(from, from + PIPELINE.weeklyPointsPerCall);
+
+    const doDesk = async ([desk, deskPoints]: [string, DailyPoint[]]): Promise<{ desk: string; storylines: Storyline[] }> => {
+      if (deskPoints.length <= PIPELINE.weeklyPointsPerCall) {
         try {
-          const answer = await callJson({
-            model: MODELS.report, effort: EFFORT.report, system, user: renderPoints(chunk),
-            schema: SectionAnswer, schemaName: 'weekly_section', onUsage: onUsage(MODELS.report),
-          });
-          storylines.push(...cleanStorylines(answer, chunk));
+          const a = await ask(loadPrompt(PROMPTS.weeklySection, { DESK: labels.get(desk)! }), renderPoints(deskPoints), SectionAnswer, 'weekly_section');
+          return { desk, storylines: cleanStorylines(a, deskPoints) };
         } catch (e) {
           if (!isAnswerError(e)) throw e;
           log(`weekly desk ${desk}: unusable answer, one storyline per point (${(e as Error).message})`);
-          storylines.push(...chunk.map(mechanical));
+          return { desk, storylines: deskPoints.map(mechanical) };
         }
       }
-      sections.push({ desk, storylines });
-    }
+      let groups: { headline: string; points: DailyPoint[] }[];
+      try {
+        const a = await ask(loadPrompt(PROMPTS.weeklyGrouping, { DESK: labels.get(desk)! }), renderHeadlines(deskPoints), GroupingAnswer, 'weekly_grouping');
+        groups = cleanGroups(a, deskPoints);
+      } catch (e) {
+        if (!isAnswerError(e)) throw e;
+        log(`weekly desk ${desk}: unusable grouping, one storyline per point (${(e as Error).message})`);
+        groups = deskPoints.map((p) => ({ headline: p.headline, points: [p] }));
+      }
+      log(`weekly desk ${desk}: ${deskPoints.length} points in ${groups.length} groups`);
+      return { desk, storylines: await mapLimited(groups, PIPELINE.weeklyConcurrency, (g) => write(desk, g)) };
+    };
+    const mapped = await mapLimited([...byDesk], Math.min(3, PIPELINE.weeklyConcurrency), doDesk);
 
-    const id = (desk: string, n: number) => `${desk}.${n + 1}`;
-    const known = new Map(sections.map((s) => [s.desk, s.storylines.length]));
-    const validStoryline = (sid: string) => sections.some((s) => s.storylines.some((_, n) => id(s.desk, n) === sid));
+    // The facts, the order (highest severity first, then the most points) and the ids.
+    const sections = mapped.map(({ desk, storylines }) => {
+      const withFacts = storylines.map((l) => ({ l, facts: factsOf(l.points) }));
+      withFacts.sort((a, b) => (b.facts.severity ?? 0) - (a.facts.severity ?? 0) || b.l.points.length - a.l.points.length);
+      return { desk, items: withFacts.map((x, n) => ({ ...x, id: `${desk}.${n + 1}` })) };
+    });
+    const maxSeverity = (s: (typeof sections)[number]) => Math.max(0, ...s.items.map((x) => x.facts.severity ?? 0));
 
-    // Reduce: the top of the report and the order of the sections.
+    // Reduce: the top of the report and the order of the sections, from the main storylines of each desk.
+    const listed = new Set<string>();
+    const listing = sections
+      .map((s) => {
+        const main = s.items.slice(0, PIPELINE.weeklyListedPerDesk);
+        main.forEach((x) => listed.add(x.id));
+        return `DESK ${s.desk} (${labels.get(s.desk)})\n${main.map((x) => `${x.id} · [${x.facts.severity ?? '?'}] ${x.l.headline} (${[...new Set(x.l.points.map((p) => short(p.date)))].join(', ')})`).join('\n')}`;
+      })
+      .join('\n\n');
     let summary = '';
-    let order = sections.map((s) => s.desk).sort((a, b) => known.get(b)! - known.get(a)!);
-    let top: string[] = sections.flatMap((s) => s.storylines.slice(0, 1).map((_, n) => id(s.desk, n))).slice(0, 3);
+    let order = [...sections].sort((a, b) => maxSeverity(b) - maxSeverity(a) || b.items.length - a.items.length).map((s) => s.desk);
+    let top: string[] = sections.flatMap((s) => s.items.slice(0, 1).map((x) => x.id)).slice(0, 5);
     try {
-      const listing = sections
-        .map((s) => `DESK ${s.desk} (${labels.get(s.desk)})\n${s.storylines.map((l, n) => `${id(s.desk, n)} · ${l.headline} (${[...new Set(l.points.map((p) => short(p.date)))].join(', ')})`).join('\n')}`)
-        .join('\n\n');
-      const answer = await callJson({
-        model: MODELS.report, effort: EFFORT.report, system: loadPrompt(PROMPTS.weeklySummary), user: listing,
-        schema: SummaryAnswer, schemaName: 'weekly_summary', onUsage: onUsage(MODELS.report),
-      });
-      summary = clip(answer.summary.trim(), 3000);
-      const asked = [...new Set(answer.section_order.filter((d) => known.has(d)))];
+      const a = await ask(loadPrompt(PROMPTS.weeklySummary), listing, SummaryAnswer, 'weekly_summary');
+      summary = clip(a.summary.trim(), 3000);
+      const asked = [...new Set(a.section_order.filter((d) => byDesk.has(d)))];
       order = [...asked, ...order.filter((d) => !asked.includes(d))];
-      const topAsked = [...new Set(answer.top.filter(validStoryline))].slice(0, 6);
+      const topAsked = [...new Set(a.top.filter((id) => listed.has(id)))].slice(0, 10);
       if (topAsked.length) top = topAsked;
     } catch (e) {
       if (!isAnswerError(e)) throw e;
@@ -211,15 +315,18 @@ export async function weeklyOnce(
       sections: order.map((desk) => ({
         desk,
         label: labels.get(desk)!,
-        storylines: sections.find((s) => s.desk === desk)!.storylines.map((l, n) => ({
-          id: id(desk, n),
+        storylines: sections.find((s) => s.desk === desk)!.items.map(({ id, l, facts }) => ({
+          id,
           headline: l.headline,
           text: l.text,
+          ...(facts.severity ? { severity: facts.severity } : {}),
+          regions: facts.regions,
+          sources: facts.sources,
           dates: [...new Set(l.points.map((p) => p.date))].sort(),
           points: l.points.map((p) => ({ digestId: p.digestId, pointId: p.pointId })),
         })),
       })),
-      counts: { days: days.length, points: points.length, storylines: sections.reduce((n, s) => n + s.storylines.length, 0), sections: sections.length },
+      counts: { days: days.length, points: points.length, storylines: sections.reduce((n, s) => n + s.items.length, 0), sections: sections.length },
     });
 
     const start = windowOfDate(week.dates[0]!).start;
@@ -228,7 +335,7 @@ export async function weeklyOnce(
       const [run] = await tx<{ id: number }[]>`
         INSERT INTO runs (pipeline, window_start, window_end, models, prompt_versions, status, cost_usd, counts, finished_at)
         VALUES ('weekly', ${start.toISOString()}::timestamptz, ${end.toISOString()}::timestamptz, ${[MODELS.report]},
-                ${[PROMPTS.weeklySection, PROMPTS.weeklySummary]}, 'done', ${cost.toFixed(4)}, ${JSON.stringify(content.counts)}::jsonb, now())
+                ${[PROMPTS.weeklySection, PROMPTS.weeklyGrouping, PROMPTS.weeklyStoryline, PROMPTS.weeklySummary]}, 'done', ${cost.toFixed(4)}, ${JSON.stringify(content.counts)}::jsonb, now())
         RETURNING id::int`;
       const [w] = await tx<{ id: number }[]>`
         INSERT INTO weekly_digests (week_end, run_id, content) VALUES (${content.weekEnd}::date, ${run!.id}, ${JSON.stringify(content)}::jsonb) RETURNING id::int`;

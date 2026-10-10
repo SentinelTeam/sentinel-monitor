@@ -64,6 +64,12 @@ export async function callJson(opts: CallOptions<never>): Promise<unknown> {
     const refs = [...opts.user.matchAll(/^\[(w\d+)\]/gm)].map((m) => m[1]!);
     return { storylines: [{ headline: 'A development over the week', text: 'How it went.', points: refs }] };
   }
+  if (opts.schemaName === 'weekly_grouping') {
+    // groups of two points, in the order given
+    const refs = [...opts.user.matchAll(/^\[(w\d+)\]/gm)].map((m) => m[1]!);
+    return { groups: Array.from({ length: Math.ceil(refs.length / 2) }, (_, i) => ({ headline: `Group ${i + 1}`, points: refs.slice(i * 2, i * 2 + 2) })) };
+  }
+  if (opts.schemaName === 'weekly_storyline') return { headline: 'A written storyline', text: 'How it went, written from its points.' };
   if (opts.schemaName === 'weekly_summary') {
     const desks = [...opts.user.matchAll(/^DESK (\S+)/gm)].map((m) => m[1]!);
     const storylines = [...opts.user.matchAll(/^(\S+\.\d+) · /gm)].map((m) => m[1]!);

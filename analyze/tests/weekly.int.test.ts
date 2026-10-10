@@ -4,6 +4,7 @@ import { resetData } from '../../test/db';
 import { fake, resetFake } from '../../test/fake-llm';
 import { LlmError } from '../lib/llm-error';
 import { takeLease } from '../lib/queue';
+import { PIPELINE } from '../config';
 import { weeklyDue, weeklyOnce } from '../steps/weekly';
 import { WeeklyContent } from '../steps/weekly-schema';
 
@@ -12,10 +13,10 @@ vi.mock('../lib/openrouter', () => import('../../test/fake-llm'));
 const NOW = new Date('2026-10-10T08:00:00Z'); // the Saturday after the week ending 2026-10-09
 
 // A daily digest for `date` with the given desks, one or two points each.
-async function daily(date: string, desks: Record<string, number> = { military: 2 }): Promise<number> {
+async function daily(date: string, desks: Record<string, number> = { military: 2 }, importance = 8): Promise<number> {
   const [run] = await sql<{ id: number }[]>`
     INSERT INTO runs (pipeline, window_start, window_end, status) VALUES ('report', now(), now(), 'done') RETURNING id::int`;
-  const item = { kind: 'news_article', source: 'rss:x', title: 'T', url: null, publishedAt: `${date}T01:00:00.000Z`, summary: 's', importance: 8, scopes: [] };
+  const item = { kind: 'news_article', source: 'rss:x', title: 'T', url: null, publishedAt: `${date}T01:00:00.000Z`, summary: 's', importance, scopes: ['country:IRN'] };
   const sections = Object.entries(desks).map(([desk, n]) => ({
     desk,
     label: desk[0]!.toUpperCase() + desk.slice(1),
@@ -80,5 +81,32 @@ describe('weekly report', () => {
     await daily('2026-10-09');
     await takeLease('weekly', 'someone-else', 60);
     expect(await weeklyOnce('w1', { now: NOW })).toEqual({ status: 'busy' });
+  });
+
+  it('puts the facts from the items on each storyline, and the highest severity first', async () => {
+    await daily('2026-10-08', { military: 1 }, 6);
+    await daily('2026-10-09', { military: 1, ai: 1 }, 9);
+    await weeklyOnce('w1', { now: NOW });
+    const content = WeeklyContent.parse((await weeklies())[0]!.content);
+    const military = content.sections.find((s) => s.desk === 'military')!.storylines[0]!;
+    expect(military).toMatchObject({ severity: 9, regions: ['Iran'], sources: { news: 2, tweets: 0, reddit: 0, names: ['rss:x'] } });
+    expect(content.sections[0]!.storylines[0]!.severity).toBe(9);
+  });
+
+  it('groups a desk bigger than one call by headline first, then writes each group', async () => {
+    const saved = PIPELINE.weeklyPointsPerCall;
+    PIPELINE.weeklyPointsPerCall = 3;
+    try {
+      await daily('2026-10-08', { military: 3 });
+      await daily('2026-10-09', { military: 3 });
+      const out = await weeklyOnce('w1', { now: NOW });
+      expect(out).toMatchObject({ status: 'done', points: 6, storylines: 3 }); // the fake groups pairs of points
+      const content = WeeklyContent.parse((await weeklies())[0]!.content);
+      const storylines = content.sections[0]!.storylines;
+      expect(storylines.map((s) => s.points.length)).toEqual([2, 2, 2]);
+      expect(storylines[0]!.headline).toBe('A written storyline');
+    } finally {
+      PIPELINE.weeklyPointsPerCall = saved;
+    }
   });
 });

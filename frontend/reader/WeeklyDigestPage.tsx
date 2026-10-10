@@ -70,7 +70,8 @@ function Body({ weekly, list }: { weekly: WeeklyDigest; list: WeeklyDigestSummar
           <span>made {f.dayMonthTime(weekly.createdAt)}</span>
           <Info>
             Made once a week from the seven daily digests, not from the items. Each storyline groups the daily points about one
-            development over the week. Open its daily points to see the sources behind them.
+            development over the week. The number is its severity: the highest importance among the items behind it. Open its
+            daily points to see the sources.
           </Info>
         </div>
       </div>
@@ -87,17 +88,18 @@ function Body({ weekly, list }: { weekly: WeeklyDigest; list: WeeklyDigestSummar
           {r.top.length > 0 && (
             <section className="dg-top">
               <div className="block-head summary-head"><h2>Don’t miss</h2></div>
-              <ol>
-                {r.top.map((id) => {
-                  const hit = storylines.get(id);
-                  return hit && (
-                    <li key={id}>
-                      <a href={`#${id}`}>{hit.storyline.headline}</a>
-                      <span className="muted"> · {hit.desk}</span>
-                    </li>
-                  );
-                })}
-              </ol>
+              {r.top.map((id) => {
+                const hit = storylines.get(id);
+                return hit && (
+                  <article key={id} className="dg-point" id={`top-${id}`}>
+                    <h3 className="story-title">
+                      <Severity value={hit.storyline.severity} /> {hit.storyline.headline}
+                    </h3>
+                    <div className="dg-source-line"><span>{hit.desk}</span></div>
+                    <StorylineBody storyline={hit.storyline} points={weekly.points} />
+                  </article>
+                );
+              })}
             </section>
           )}
 
@@ -107,7 +109,16 @@ function Body({ weekly, list }: { weekly: WeeklyDigest; list: WeeklyDigestSummar
                 <h2 className="section-title label-caps">{s.label}</h2>
                 <span className="section-count">{f.plural(s.storylines.length, 'storyline')}</span>
               </div>
-              {s.storylines.map((l) => <StorylineView key={l.id} storyline={l} points={weekly.points} />)}
+              {s.storylines.map((l) => (
+                <details key={l.id} className="wk-row" id={l.id}>
+                  <summary>
+                    <Severity value={l.severity} />
+                    <span className="wk-title">{l.headline}</span>
+                    <span className="muted wk-days">{l.dates.length === 1 ? f.dayMonth(l.dates[0]!) : `${l.dates.length} days`}</span>
+                  </summary>
+                  <div className="wk-body"><StorylineBody storyline={l} points={weekly.points} /></div>
+                </details>
+              ))}
             </section>
           ))}
         </main>
@@ -116,13 +127,22 @@ function Body({ weekly, list }: { weekly: WeeklyDigest; list: WeeklyDigestSummar
   );
 }
 
-function StorylineView({ storyline: l, points }: { storyline: Storyline; points: WeeklyDigest['points'] }) {
+// The importance of the strongest item behind a storyline (1 to 10); nothing for a weekly made before it was computed.
+function Severity({ value }: { value?: number }) {
+  return value ? <span className="score" title="Severity: the highest importance among the items behind it, 1 to 10">{value}</span> : null;
+}
+
+// The text of a storyline, where its evidence comes from, and the daily points behind it.
+function StorylineBody({ storyline: l, points }: { storyline: Storyline; points: WeeklyDigest['points'] }) {
+  const src = l.sources;
+  const mix = src && [src.news && `${f.num(src.news)} news`, src.tweets && `${f.num(src.tweets)} ${src.tweets === 1 ? 'tweet' : 'tweets'}`, src.reddit && `${f.num(src.reddit)} Reddit`].filter(Boolean).join(' · ');
   return (
-    <article className="dg-point" id={l.id}>
-      <h3 className="story-title">{l.headline}</h3>
+    <>
       <p className="story-summary">{l.text}</p>
       <div className="dg-source-line">
         <span>{l.dates.map(f.dayMonth).join(' · ')}</span>
+        {l.regions && l.regions.length > 0 && <span>{l.regions.join(', ')}</span>}
+        {mix && <span title={src!.names.map(f.sourceName).join(', ')}>{mix}</span>}
       </div>
       <details className="dg-more">
         <summary>{f.plural(l.points.length, 'daily point')}</summary>
@@ -138,7 +158,7 @@ function StorylineView({ storyline: l, points }: { storyline: Storyline; points:
           ) : null;
         })}
       </details>
-    </article>
+    </>
   );
 }
 

@@ -278,3 +278,13 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .dg-more[open] > summary { margin-bottom: 6px; }
 .dg-why p { margin: 4px 0 0; font-size: 13px; color: var(--ink2); max-width: 72ch; text-wrap: pretty; }
 .dg-why p.muted { color: var(--ink3); font-size: 12px; }
+
+/* ── weekly digest: one line per storyline, opened on demand ───────────── */
+.wk-row { border-bottom: 1px solid var(--rule2); }
+.wk-row > summary { display: flex; gap: 10px; align-items: baseline; padding: 9px 0; cursor: pointer; list-style: none; }
+.wk-row > summary::-webkit-details-marker { display: none; }
+.wk-row > summary:hover .wk-title { color: var(--accent); }
+.wk-title { flex: 1; min-width: 0; font-weight: 500; }
+.wk-days { font-size: 12px; white-space: nowrap; }
+.wk-body { padding: 0 0 16px 34px; }
+.wk-body .story-summary { margin-top: 0; }
