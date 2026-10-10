@@ -127,6 +127,20 @@ function Body({ weekly, list }: { weekly: WeeklyDigest; list: WeeklyDigestSummar
   );
 }
 
+// What kinds of items stand behind a point: [news 3] [X 1] [Reddit 2]. Each tag says what it is on hover.
+function SourceTags({ sources }: { sources: { news: number; tweets: number; reddit: number } }) {
+  const tags = [
+    { n: sources.news, label: 'news', title: 'news articles' },
+    { n: sources.tweets, label: 'X', title: 'tweets' },
+    { n: sources.reddit, label: 'Reddit', title: 'Reddit posts and comments' },
+  ].filter((t) => t.n > 0);
+  return (
+    <span className="wk-tags">
+      {tags.map((t) => <span key={t.label} className="wk-tag" title={`${t.n} ${t.title}`}>{t.label} <b>{t.n}</b></span>)}
+    </span>
+  );
+}
+
 // The importance of the strongest item behind a storyline (1 to 10); nothing for a weekly made before it was computed.
 function Severity({ value }: { value?: number }) {
   return value ? <span className="score" title="Severity: the highest importance among the items behind it, 1 to 10">{value}</span> : null;
@@ -153,6 +167,7 @@ function StorylineBody({ storyline: l, points }: { storyline: Storyline; points:
               <div className="dg-source-title">
                 <Link href={`/digest/${info.date}#${p.pointId}`}>{info.headline} <span className="dg-arrow">→</span></Link>
                 <span className="muted"> · {f.dayMonth(info.date)}</span>
+                <SourceTags sources={info.sources} />
               </div>
             </div>
           ) : null;

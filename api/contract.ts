@@ -195,7 +195,8 @@ export const WeeklyDigest = z.strictObject({
   weekEnd: Day,
   createdAt: Time,
   report: WeeklyContent,
-  points: z.record(z.string(), z.strictObject({ date: Day, headline: z.string() })),
+  // sources: the distinct items behind the daily point, by kind (Reddit counts posts and comments).
+  points: z.record(z.string(), z.strictObject({ date: Day, headline: z.string(), sources: z.strictObject({ news: Count, tweets: Count, reddit: Count }) })),
 });
 
 export type WeeklyDigestSummary = z.infer<typeof WeeklyDigestSummary>;

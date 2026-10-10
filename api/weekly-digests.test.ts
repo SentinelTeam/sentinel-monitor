@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './app';
 import { WeeklyDigest, WeeklyDigestList, type WeeklyDigest as WeeklyType } from './contract';
 import { mockSource } from './mock/source';
-import { toWeeklySummary, withFacts, type WeeklyDigestStore } from './weekly-digests';
+import { pointSources, toWeeklySummary, withFacts, type WeeklyDigestStore } from './weekly-digests';
 
 const weekly = (id: number, weekEnd: string): WeeklyType => ({
   id,
@@ -20,7 +20,7 @@ const weekly = (id: number, weekEnd: string): WeeklyType => ({
     sections: [{ desk: 'military', label: 'Military', storylines: [{ id: 'military.1', headline: 'H', text: 'T', dates: [weekEnd], points: [{ digestId: 7, pointId: 'military.1' }] }] }],
     counts: { days: 1, points: 1, storylines: 1, sections: 1 },
   },
-  points: { '7/military.1': { date: weekEnd, headline: 'A daily point' } },
+  points: { '7/military.1': { date: weekEnd, headline: 'A daily point', sources: { news: 1, tweets: 0, reddit: 0 } } },
 });
 const stored = [weekly(2, '2026-10-09'), weekly(1, '2026-10-02')];
 const store: WeeklyDigestStore = {
@@ -83,5 +83,15 @@ describe('withFacts', () => {
     const base = weekly(1, '2026-10-09').report;
     const has = { ...base, sections: [{ ...base.sections[0]!, storylines: [{ ...base.sections[0]!.storylines[0]!, severity: 3 }] }] };
     expect(withFacts(has, new Map())).toEqual(has);
+  });
+});
+
+describe('pointSources', () => {
+  it('counts the distinct items by kind, in the shape the contract accepts', () => {
+    const mk = (key: string, kind: string) => ({ key, kind, source: 's', importance: 7, scopes: [] });
+    const sources = pointSources([mk('1/1', 'news_article'), mk('1/2', 'tweet'), mk('1/3', 'reddit_comment'), mk('1/4', 'reddit_post'), mk('1/1', 'news_article')]);
+    expect(sources).toEqual({ news: 1, tweets: 1, reddit: 2 });
+    const point = { date: '2026-10-07', headline: 'H', sources };
+    expect(WeeklyDigest.shape.points.parse({ '7/a': point })).toEqual({ '7/a': point });
   });
 });

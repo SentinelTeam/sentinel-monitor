@@ -32,6 +32,12 @@ export const toWeeklySummary = (d: Pick<WeeklyDigest, 'id' | 'weekEnd' | 'create
   summary: d.report.summary,
 });
 
+// The kinds of the distinct items behind a daily point. Only the three counts: the contract is strict.
+export function pointSources(items: DailyItem[]): { news: number; tweets: number; reddit: number } {
+  const { news, tweets, reddit } = factsOf([{ items }]).sources;
+  return { news, tweets, reddit };
+}
+
 // What the daily digests a week was built from say: each daily point's day and headline, and the items behind it.
 // Keyed "<digestId>/<pointId>".
 async function readDailies(report: WeeklyDigest['report']): Promise<{ points: WeeklyDigest['points']; items: Map<string, DailyItem[]> }> {
@@ -45,11 +51,12 @@ async function readDailies(report: WeeklyDigest['report']): Promise<{ points: We
     for (const s of parsed.data.sections)
       for (const p of s.points) {
         const key = `${row.id}/${p.id}`;
-        points[key] = { date: row.date, headline: p.headline };
-        items.set(key, p.items.flatMap((id) => {
+        const behind = p.items.flatMap((id) => {
           const it = parsed.data.items[id];
           return it ? [{ key: `${row.id}/${id}`, kind: it.kind, source: it.source, importance: it.importance, scopes: it.scopes }] : [];
-        }));
+        });
+        items.set(key, behind);
+        points[key] = { date: row.date, headline: p.headline, sources: pointSources(behind) };
       }
   }
   return { points, items };
