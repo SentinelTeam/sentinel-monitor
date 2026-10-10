@@ -19,6 +19,8 @@ export interface JobResult {
   newestTweetId: string | null;
   userId: string | null;
   detail: string;
+  entries?: number; // timeline entries the API returned
+  skipped?: number; // of those, left out because their author could not be told (nothing stored for them)
 }
 
 // The API returned nothing for this username twice in a row.

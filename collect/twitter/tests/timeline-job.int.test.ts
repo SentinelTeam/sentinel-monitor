@@ -38,6 +38,8 @@ describe('a timeline poll when the API sends no screen names', () => {
     };
     const out = await pollTimeline(apiReturning(page), await account(), NOW);
     expect(out.newItems).toBe(2);
+    expect(out).toMatchObject({ entries: 3, skipped: 1 });
+    expect(out.detail).toContain('1/3 skipped (author unknown)'); // what is dropped is said, not silent
     const rows = await sql`SELECT external_id, author, is_retweet, url FROM tweets ORDER BY external_id DESC`;
     expect(rows).toEqual([
       { external_id: '2108733800637489365', author: 'JDVance', is_retweet: true, url: 'https://x.com/JDVance/status/2108712224298811580' },

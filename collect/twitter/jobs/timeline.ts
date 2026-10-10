@@ -21,6 +21,8 @@ export async function pollTimeline(api: TwitterClient, account: Claimed, now: Da
   let cursor: string | undefined;
   let pages = 0;
   let reachedKnown = false;
+  let returned = 0; // entries the API gave us
+  let skipped = 0; // of those, the ones fillAuthors could not attribute
   while (pages < maxPages) {
     const page = await api.timeline(account.username, cursor);
     pages++;
@@ -29,10 +31,13 @@ export async function pollTimeline(api: TwitterClient, account: Claimed, now: Da
     // Some entries come back with no id (placeholders for unavailable tweets): nothing to store. The API no longer sends screen names:
     // fillAuthors puts them back from the timeline's own account and from "RT @name:", and an entry whose author can't be told is skipped.
     const own = { restId: page.user?.rest_id ?? null, username: account.username };
-    const entries = (page.timeline ?? []).flatMap((t) => {
+    const raw = page.timeline ?? [];
+    const entries = raw.flatMap((t) => {
       const filled = fillAuthors(t, own);
       return filled ? [filled] : [];
     });
+    returned += raw.length;
+    skipped += raw.length - entries.length;
     seen.push(...entries);
     if (known !== null && entries.some((t) => idOf(t) <= known)) {
       reachedKnown = true;
@@ -52,7 +57,10 @@ export async function pollTimeline(api: TwitterClient, account: Claimed, now: Da
     baseline: known === null,
     newestTweetId: newest === null ? null : newest.toString(),
     userId,
-    detail: `${pages} page${pages === 1 ? '' : 's'}`,
+    // Say what was left out: a silent drop (the API stopped sending author names on 2026-10-09) went unseen for 17 hours.
+    detail: `${pages} page${pages === 1 ? '' : 's'}${skipped ? ` · ${skipped}/${returned} skipped (author unknown)` : ''}`,
+    entries: returned,
+    skipped,
   };
 }
 

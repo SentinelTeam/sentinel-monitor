@@ -14,7 +14,7 @@ const WORKERS = arg('workers') ?? 4;
 const RUN_MINUTES = arg('minutes'); // stop after this long; for test runs
 
 const api = TwitterClient.fromEnv();
-const stats = { jobs: 0, failed: 0, requests: 0, tweets: 0 };
+const stats = { jobs: 0, failed: 0, requests: 0, tweets: 0, entries: 0, skipped: 0 };
 let running = true;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -29,6 +29,8 @@ async function runJob(job: Claimed): Promise<void> {
     stats.jobs++;
     stats.requests += result.requests;
     stats.tweets += result.newItems;
+    stats.entries += result.entries ?? 0;
+    stats.skipped += result.skipped ?? 0;
     const change = next === job.intervalSeconds ? '' : ` (was ${fmt(job.intervalSeconds)})`;
     console.log(`${tag} ${String(result.newItems).padStart(3)} new · ${result.detail}${result.truncated ? ' · TRUNCATED' : ''} · next in ${fmt(next)}${change}`);
   } catch (e) {
@@ -60,7 +62,9 @@ console.log(`Twitter collector: ${WORKERS} workers${RUN_MINUTES ? `, stopping af
 const started = Date.now();
 const summary = setInterval(() => {
   const mins = (Date.now() - started) / 60_000;
-  console.log(`── ${mins.toFixed(1)} min · ${stats.jobs} polls (${stats.failed} failed) · ${stats.requests} requests · +${stats.tweets} tweets · ${api.status()}`);
+  // A quarter or more of the entries skipped is not normal (a stranger's reply now and then is): say it loudly.
+  const skippedNote = stats.skipped ? ` · ${stats.skipped} of ${stats.entries} entries skipped${stats.entries >= 20 && stats.skipped / stats.entries >= 0.25 ? ' !!! CHECK: the API may have changed what it sends' : ''}` : '';
+  console.log(`── ${mins.toFixed(1)} min · ${stats.jobs} polls (${stats.failed} failed) · ${stats.requests} requests · +${stats.tweets} tweets${skippedNote} · ${api.status()}`);
 }, 60_000);
 
 const stop = () => {
