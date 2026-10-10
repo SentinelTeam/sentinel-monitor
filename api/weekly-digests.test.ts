@@ -23,9 +23,12 @@ const weekly = (id: number, weekEnd: string): WeeklyType => ({
   points: { '7/military.1': { date: weekEnd, headline: 'A daily point', sources: { news: 1, tweets: 0, reddit: 0 }, items: [{ key: '7/1', kind: 'news_article', source: 'rss:bbc', title: 'Title', url: 'https://bbc.com/a', discussionUrl: null, publishedAt: `${weekEnd}T01:00:00.000Z`, importance: 7 }] } },
 });
 const stored = [weekly(2, '2026-10-09'), weekly(1, '2026-10-02')];
+const aiWeek = { ...weekly(3, '2026-10-09'), report: { ...weekly(3, '2026-10-09').report, topic: 'ai' } };
+// Like the real store: a topic weekly is only returned when its topic is asked for.
+const pick = (topic?: string) => (topic === 'ai' ? [aiWeek] : stored);
 const store: WeeklyDigestStore = {
-  list: async () => stored.map(toWeeklySummary),
-  get: async (date) => (date === 'latest' ? stored[0]! : stored.find((d) => d.weekEnd === date)) ?? null,
+  list: async (topic) => pick(topic).map(toWeeklySummary),
+  get: async (date, topic) => (date === 'latest' ? pick(topic)[0]! : pick(topic).find((d) => d.weekEnd === date)) ?? null,
 };
 
 let server: ReturnType<ReturnType<typeof createApp>['listen']>;
@@ -56,6 +59,12 @@ describe('weekly digest routes', () => {
   it('404s a week with no report and 400s a bad date', async () => {
     expect((await get('/weekly-digests/2026-01-01')).status).toBe(404);
     expect((await get('/weekly-digests/yesterday')).status).toBe(400);
+  });
+  it('returns a topic weekly only when its topic is asked for, and rejects an unknown topic', async () => {
+    expect(WeeklyDigest.parse((await get('/weekly-digests/latest')).body).id).toBe(2); // the general one
+    expect(WeeklyDigest.parse((await get('/weekly-digests/latest?topic=ai')).body)).toMatchObject({ id: 3 });
+    expect((await get('/weekly-digests?topic=ai')).body.digests.map((d: { id: number }) => d.id)).toEqual([3]);
+    expect((await get('/weekly-digests?topic=cats')).status).toBe(400);
   });
   it('is empty without a store', async () => {
     const bare = createApp(mockSource).listen(0, '127.0.0.1');

@@ -43,15 +43,15 @@ export async function getDigest(date: string): Promise<Digest | null> {
 }
 
 // The weekly reports (made from the daily ones): one entry per week, newest first.
-export async function getWeeklyList(): Promise<WeeklyDigestSummary[]> {
-  const res = await call('/weekly-digests');
+export async function getWeeklyList(topic?: string): Promise<WeeklyDigestSummary[]> {
+  const res = await call(`/weekly-digests${topic ? `?topic=${topic}` : ''}`);
   if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
   return (await res.json()).digests;
 }
 
-// One weekly report: the date of the week's last day (YYYY-MM-DD) or "latest". Null when there is none.
-export async function getWeekly(date: string): Promise<WeeklyDigest | null> {
-  const res = await call(`/weekly-digests/${date}`);
+// One weekly report: the date of the week's last day (YYYY-MM-DD) or "latest"; `topic` for the weekly about a topic ("ai"). Null when there is none.
+export async function getWeekly(date: string, topic?: string): Promise<WeeklyDigest | null> {
+  const res = await call(`/weekly-digests/${date}${topic ? `?topic=${topic}` : ''}`);
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
   return res.json();

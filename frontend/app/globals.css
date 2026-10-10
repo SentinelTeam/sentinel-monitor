@@ -355,3 +355,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .wk-cite { display: inline-block; margin-left: 3px; min-width: 15px; padding: 0 4px; font: 500 10px/15px var(--mono); text-align: center;
   vertical-align: 2px; color: var(--kind-ink, var(--ink3)); border: 1px solid var(--kind, var(--rule)); border-radius: 2px; }
 a.wk-cite:hover { background: var(--kind, var(--rule)); color: var(--bg); }
+
+/* Key themes of a topic weekly: a plain list of one sentence each. */
+.wk-themes { margin: 10px 0 0; padding-left: 20px; font: 15px/1.5 var(--serif); }
+.wk-themes li { padding: 3px 0; }

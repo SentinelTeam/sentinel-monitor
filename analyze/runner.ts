@@ -94,10 +94,15 @@ export function startPipeline(opts: PipelineOptions = {}): { stop: () => Promise
   const weeklyOwner = workerName('weekly');
   loops.push(
     loop('weekly', reportCheckMs, async () => {
-      if (!(await weeklyDue(now()))) return 0;
-      const out = await weeklyOnce(weeklyOwner, { now: now(), dailyCapUsd: opts.dailyCapUsd, log });
-      if (out.status === 'failed') log(`[weekly] failed, will try again: ${out.error}`);
-      return out.status === 'done' ? 1 : 0;
+      // The general weekly first, then the weeklies about a topic. Each is due on its own; a failed one is tried again a minute later.
+      let did = 0;
+      for (const topic of [undefined, ...PIPELINE.weeklyTopics]) {
+        if (!(await weeklyDue(now(), topic))) continue;
+        const out = await weeklyOnce(weeklyOwner, { now: now(), dailyCapUsd: opts.dailyCapUsd, topic, log });
+        if (out.status === 'failed') log(`[weekly${topic ? ` ${topic}` : ''}] failed, will try again: ${out.error}`);
+        if (out.status === 'done') did = 1;
+      }
+      return did;
     }, 60),
   );
   loops.push(

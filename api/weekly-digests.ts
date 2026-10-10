@@ -2,14 +2,16 @@
 // A week can have several rows (made again); the newest is the one shown. Each storyline refers to daily points, so the
 // response also says what those points are (their day and headline), read from the daily digests the week was built from.
 import { client as sql } from '../store/db';
+import { topicFilter } from '../store/weekly-topic';
 import { ReportContent } from '../analyze/steps/report-schema';
 import { factsOf, type DailyItem } from '../analyze/steps/weekly';
 import type { WeeklyDigest, WeeklyDigestSummary } from './contract';
 
 export interface WeeklyDigestStore {
-  list(limit?: number): Promise<WeeklyDigestSummary[]>;
+  // `topic`: a weekly about one topic ("ai"); without it, the general weekly only. A topic weekly is never returned as a general one.
+  list(topic?: string, limit?: number): Promise<WeeklyDigestSummary[]>;
   // `date` is YYYY-MM-DD (the date of the week's last daily report), or "latest". Null when there is none.
-  get(date: string): Promise<WeeklyDigest | null>;
+  get(date: string, topic?: string): Promise<WeeklyDigest | null>;
 }
 
 interface Row {
@@ -83,17 +85,17 @@ export function withFacts(report: WeeklyDigest['report'], items: Map<string, Dai
 }
 
 export const dbWeeklyDigests: WeeklyDigestStore = {
-  async list(limit = 60) {
+  async list(topic, limit = 60) {
     const rows = await sql<Row[]>`
       SELECT DISTINCT ON (week_end) id::int, week_end::text, created_at::text, content
-      FROM weekly_digests ORDER BY week_end DESC, id DESC LIMIT ${limit}`;
+      FROM weekly_digests WHERE true ${(await topicFilter(topic)).where} ORDER BY week_end DESC, id DESC LIMIT ${limit}`;
     return rows.map((r) => toWeeklySummary({ id: r.id, weekEnd: r.week_end, createdAt: iso(r.created_at), report: r.content }));
   },
-  async get(date) {
+  async get(date, topic) {
     const [row] =
       date === 'latest'
-        ? await sql<Row[]>`SELECT id::int, week_end::text, created_at::text, content FROM weekly_digests ORDER BY week_end DESC, id DESC LIMIT 1`
-        : await sql<Row[]>`SELECT id::int, week_end::text, created_at::text, content FROM weekly_digests WHERE week_end = ${date}::date ORDER BY id DESC LIMIT 1`;
+        ? await sql<Row[]>`SELECT id::int, week_end::text, created_at::text, content FROM weekly_digests WHERE true ${(await topicFilter(topic)).where} ORDER BY week_end DESC, id DESC LIMIT 1`
+        : await sql<Row[]>`SELECT id::int, week_end::text, created_at::text, content FROM weekly_digests WHERE week_end = ${date}::date ${(await topicFilter(topic)).where} ORDER BY id DESC LIMIT 1`;
     if (!row) return null;
     const { points, items } = await readDailies(row.content);
     return { id: row.id, weekEnd: row.week_end, createdAt: iso(row.created_at), report: withFacts(row.content, items), points };

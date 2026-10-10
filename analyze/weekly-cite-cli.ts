@@ -3,6 +3,7 @@
 //   pnpm analyze:cite                          the newest weekly there is
 //   pnpm analyze:cite -- --date 2026-10-09     the newest weekly of the week whose last daily report is that date
 //   pnpm analyze:cite -- --id 2                one stored weekly (weekly_digests.id)
+//   pnpm analyze:cite -- --topic ai            the topic weeklies ("ai") instead of the general ones; without --topic a topic weekly is never touched
 //   pnpm analyze:cite -- --dry-run             make it and print it, store nothing (it still costs the model calls, about $0.30)
 // Safe to run while `analyze` is running: only one weekly job at a time (a lease).
 import { client as sql } from '../store/db';
@@ -15,6 +16,7 @@ const arg = (name: string) => {
 };
 const id = arg('id');
 const date = arg('date');
+const topic = arg('topic');
 if ((id !== undefined && !/^\d+$/.test(id)) || (date !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(date))) {
   console.error('--id wants a number, --date wants YYYY-MM-DD');
   process.exit(2);
@@ -26,6 +28,7 @@ try {
   const out = await citeWeekly(workerName('weekly-cite-cli'), {
     weeklyId: id !== undefined ? Number(id) : undefined,
     weekEnd: date,
+    topic,
     dryRun: process.argv.includes('--dry-run'),
     dailyCapUsd,
     log: (m) => console.log(m),

@@ -7,12 +7,14 @@
 //   GET /digests/2026-10-09       one report; /digests/latest is the newest
 //   GET /weekly-digests           the weekly reports (made from the daily ones), newest first (one per week)
 //   GET /weekly-digests/2026-10-09   the week whose last daily report is that date; /weekly-digests/latest is the newest
+//   both take ?topic=ai for the weekly about a topic; without it, only the general weekly
 // Every response is checked against api/contract.ts before it's sent.
 import express, { type ErrorRequestHandler, type Response } from 'express';
 import { z } from 'zod';
 import { Digest, DigestList, Period, Report, StoryDetail, WeeklyDigest, WeeklyDigestList } from './contract';
 import { noDigests, type DigestStore } from './digests';
 import { buildReport, storyDetail, windowFor } from './reports';
+import { WEEKLY_TOPICS } from '../analyze/config';
 import { noWeeklyDigests, type WeeklyDigestStore } from './weekly-digests';
 import type { Source } from './source';
 
@@ -61,14 +63,24 @@ export function createApp(source: Source, digests: DigestStore = noDigests, week
     res.json(Digest.parse(found));
   });
 
-  app.get('/weekly-digests', async (_req, res) => {
-    res.json(WeeklyDigestList.parse({ digests: await weekly.list() }));
+  // ?topic=ai asks for the weeklies about a topic; without it only the general weekly is returned, never a topic one.
+  const topicOf = (q: unknown): string | undefined | 'bad' => {
+    const t = typeof q === 'string' ? q : undefined;
+    return t === undefined ? undefined : t in WEEKLY_TOPICS ? t : 'bad';
+  };
+
+  app.get('/weekly-digests', async (req, res) => {
+    const topic = topicOf(req.query.topic);
+    if (topic === 'bad') return badRequest(res, `unknown topic "${String(req.query.topic)}"`);
+    res.json(WeeklyDigestList.parse({ digests: await weekly.list(topic) }));
   });
 
   app.get('/weekly-digests/:date', async (req, res) => {
     const date = req.params.date;
     if (date !== 'latest' && !z.iso.date().safeParse(date).success) return badRequest(res, `bad date "${date}": use YYYY-MM-DD or latest`);
-    const found = await weekly.get(date);
+    const topic = topicOf(req.query.topic);
+    if (topic === 'bad') return badRequest(res, `unknown topic "${String(req.query.topic)}"`);
+    const found = await weekly.get(date, topic);
     if (!found) return void res.status(404).json({ error: date === 'latest' ? 'no weekly digest yet' : `no weekly digest for the week ending ${date}` });
     res.json(WeeklyDigest.parse(found));
   });

@@ -1,4 +1,4 @@
-import { bigint, date, index, jsonb, pgTable, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+import { bigint, date, index, jsonb, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 import { runs } from './runs';
 
 // ── digests ─────────────────────────────────────────────────────────────
@@ -23,9 +23,10 @@ export const weeklyDigests = pgTable(
   {
     id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
     weekEnd: date('week_end', { mode: 'string' }).notNull(),
+    topic: text('topic'), // null = the general weekly; otherwise the topic it is about ("ai"): see WEEKLY_TOPICS in analyze/config.ts
     runId: bigint('run_id', { mode: 'number' }).references(() => runs.id).notNull(),
     content: jsonb('content').notNull(), // validated against analyze/steps/weekly-schema.ts before insert
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex('weekly_digests_run_key').on(t.runId), index('weekly_digests_week_end_idx').on(t.weekEnd)],
+  (t) => [uniqueIndex('weekly_digests_run_key').on(t.runId), index('weekly_digests_week_end_idx').on(t.topic, t.weekEnd)],
 );

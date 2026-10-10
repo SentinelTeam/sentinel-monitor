@@ -13,7 +13,7 @@ export const MODELS = {
 
 export const EFFORT: Record<keyof typeof MODELS, Effort> = { triage: 'low', attach: 'low', update: 'low', review: 'low', report: 'medium' };
 
-export const PROMPTS = { triage: 'triage.v1', attach: 'attach.v1', update: 'update.v2', review: 'review.v1', reportSection: 'report-section.v1', reportSummary: 'report-summary.v1', weeklySection: 'weekly-section.v1', weeklyGrouping: 'weekly-grouping.v1', weeklyStoryline: 'weekly-storyline.v1', weeklySummary: 'weekly-summary.v2', weeklyCited: 'weekly-cited-storyline.v1', weeklyBrief: 'weekly-brief.v1' };
+export const PROMPTS = { triage: 'triage.v1', attach: 'attach.v1', update: 'update.v2', review: 'review.v1', reportSection: 'report-section.v1', reportSummary: 'report-summary.v1', weeklySection: 'weekly-section.v1', weeklyGrouping: 'weekly-grouping.v1', weeklyStoryline: 'weekly-storyline.v1', weeklySummary: 'weekly-summary.v2', weeklyCited: 'weekly-cited-storyline.v1', weeklyBrief: 'weekly-brief.v1', weeklyTopicGrouping: 'weekly-topic-grouping.v1', weeklyTopicSummary: 'weekly-topic-summary.v1', weeklyTopicBrief: 'weekly-topic-brief.v1' };
 
 // Desks. Every relevant item is tagged with one or more of these; each desk groups its own stories.
 export const TOPIC_SCOPES: Record<string, string> = {
@@ -27,6 +27,24 @@ export const TOPIC_SCOPES: Record<string, string> = {
   extremism: 'terrorism, violent extremism, political violence',
   disinfo: 'state influence operations and coordinated disinformation',
 };
+// Topic weeklies: the weekly report about one topic, made from the same daily reports. A daily point belongs to it when an item
+// behind it has the topic's scope (whatever desk the daily put the point in); its storylines are sorted into the topic's own
+// subcategories instead of desks. Add a topic here and it gets its own weekly (analyze:weekly -- --topic <key>).
+export const WEEKLY_TOPICS: Record<string, { label: string; scope: string; subcategories: Record<string, { label: string; about: string }> }> = {
+  ai: {
+    label: 'AI',
+    scope: 'ai',
+    subcategories: {
+      capability: { label: 'Capability', about: 'new models and releases, benchmarks and research results, compute and chips, products, funding and deals' },
+      safety: { label: 'Safety', about: 'alignment, incidents and failures, agents escaping control, evaluations, containment, the security of AI systems' },
+      governance: { label: 'Governance', about: 'regulation, laws, lawsuits, standards, export controls, treaties, company policy' },
+      misuse: { label: 'Misuse', about: 'attacks and fraud that use AI, deepfakes, disinformation, cyber and biological misuse' },
+      labor: { label: 'Labor', about: 'jobs, layoffs, wages and the economic effects of AI' },
+      sentiment: { label: 'Sentiment', about: 'public opinion, backlash, trust and culture around AI' },
+    },
+  },
+};
+
 export const COUNTRY_SCOPE = /^country:[A-Z]{3}$/; // ISO 3166-1 alpha-3, e.g. country:CHN
 
 export const isValidScope = (s: string) => s in TOPIC_SCOPES || COUNTRY_SCOPE.test(s);
@@ -79,6 +97,7 @@ export const PIPELINE = {
   weeklyPointsPerCall: 150, // a desk with up to this many daily points is grouped and written in one call; a bigger one is grouped by headline first
   weeklyConcurrency: 4, // calls in flight inside the weekly job (storylines of a desk, and desks)
   weeklyTextPoints: 80, // points of one storyline whose text the writer sees (the rest are still linked)
+  weeklyTopics: ['ai'] as string[], // topics that get a weekly of their own, made after the general one
   weeklyCitedItemsPerPoint: 4, // sources of each daily point shown to the call that writes a top storyline with citations
   weeklyBriefItemsPerStoryline: 3, // sources of each top storyline shown to the call that writes the week in brief
   weeklyListedPerDesk: 30, // storylines of a desk (the highest severity) shown to the call that writes the top

@@ -44,11 +44,14 @@ export const WeeklySection = z.strictObject({
 export const WeeklyContent = z
   .strictObject({
     version: z.literal(1),
+    topic: z.string().optional(), // set on a topic weekly ("ai"); absent on the general one
     weekEnd: z.iso.date(), // the date of the last daily report in it
     days: z.array(z.strictObject({ date: z.iso.date(), digestId: z.number().int() })).min(1), // the daily reports it was built from
     generatedAt: z.iso.datetime(),
     summary: z.string(), // the week in brief; empty when the model could not write it
   summaryClaims: z.array(WeeklyClaim).optional(), // the summary sentence by sentence, with sources
+  themes: z.array(WeeklyClaim).optional(), // topic weeklies: the week's key themes, one sentence each, with sources
+  bottomLine: z.array(WeeklyClaim).optional(), // topic weeklies: the closing paragraph, sentence by sentence, with sources
     top: z.array(z.string()), // storyline ids
     sections: z.array(WeeklySection).min(1),
     counts: z.strictObject({ days: z.number().int(), points: z.number().int(), storylines: z.number().int(), sections: z.number().int() }),

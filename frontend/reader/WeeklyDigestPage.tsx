@@ -15,30 +15,38 @@ const ROWS_SHOWN = 15; // storylines of a desk listed before "Show all" (they co
 
 type Storyline = WeeklyDigest['report']['sections'][number]['storylines'][number];
 
-export async function WeeklyDigestPage({ date }: { date?: string }) {
+// What differs between the weeklies: the general one and the ones about a topic.
+const KINDS = {
+  general: { title: 'Weekly digest', base: '/digest/week', toggle: 'week' as const, top: 'Top threats', brief: 'The week in brief' },
+  ai: { title: 'AI weekly digest', base: '/digest/ai/week', toggle: 'ai' as const, top: 'Top developments', brief: 'The week in AI' },
+};
+type Kind = { title: string; base: string; toggle: 'week' | 'ai'; top: string; brief: string };
+
+export async function WeeklyDigestPage({ date, topic }: { date?: string; topic?: 'ai' }) {
   await connection(); // per request: the data comes from the reading API, which does not exist while the image is built
-  const [list, weekly] = await Promise.all([getWeeklyList(), getWeekly(date ?? 'latest')]);
+  const [list, weekly] = await Promise.all([getWeeklyList(topic), getWeekly(date ?? 'latest', topic)]);
+  const kind: Kind = topic ? KINDS[topic] : KINDS.general;
   return (
     <>
       <Header place={{ section: 'digest' }} reportLinks={reportLinks({})} />
-      {weekly ? <Body weekly={weekly} list={list} /> : <Empty date={date} list={list} />}
+      {weekly ? <Body weekly={weekly} list={list} kind={kind} /> : <Empty date={date} list={list} kind={kind} />}
     </>
   );
 }
 
-function Empty({ date, list }: { date?: string; list: WeeklyDigestSummary[] }) {
+function Empty({ date, list, kind }: { date?: string; list: WeeklyDigestSummary[]; kind: Kind }) {
   return (
     <>
       <div className="head">
-        <div className="head-title"><h1>Weekly digest</h1><DigestToggle current="week" /></div>
+        <div className="head-title"><h1>{kind.title}</h1><DigestToggle current={kind.toggle} /></div>
       </div>
       <div className="page">
         <div className="empty">
-          {date ? `There is no weekly digest for the week ending ${f.dayMonth(date)}.` : 'No weekly digest yet.'}{' '}
+          {date ? `There is no ${kind.title.toLowerCase()} for the week ending ${f.dayMonth(date)}.` : `No ${kind.title.toLowerCase()} yet.`}{' '}
           It is made once a week, on Friday night, from the seven daily digests.
           {list.length > 0 && (
             <p>Weeks with a digest, by their last day: {list.map((d, i) => (
-              <span key={d.weekEnd}>{i > 0 && ', '}<Link href={`/digest/week/${d.weekEnd}`} className="accent">{f.dayMonth(d.weekEnd)}</Link></span>
+              <span key={d.weekEnd}>{i > 0 && ', '}<Link href={`${kind.base}/${d.weekEnd}`} className="accent">{f.dayMonth(d.weekEnd)}</Link></span>
             ))}</p>
           )}
         </div>
@@ -47,7 +55,7 @@ function Empty({ date, list }: { date?: string; list: WeeklyDigestSummary[] }) {
   );
 }
 
-function Body({ weekly, list }: { weekly: WeeklyDigest; list: WeeklyDigestSummary[] }) {
+function Body({ weekly, list, kind }: { weekly: WeeklyDigest; list: WeeklyDigestSummary[]; kind: Kind }) {
   const r = weekly.report;
   const storylines = new Map<string, { storyline: Storyline; desk: string }>();
   for (const s of r.sections) for (const l of s.storylines) storylines.set(l.id, { storyline: l, desk: s.label });
@@ -66,12 +74,12 @@ function Body({ weekly, list }: { weekly: WeeklyDigest; list: WeeklyDigestSummar
     <>
       <div className="head">
         <div className="head-title">
-          <h1>Weekly digest</h1>
+          <h1>{kind.title}</h1>
           <span className="period">{f.dayMonth(first)} → {f.dayMonth(r.weekEnd)}</span>
-          <DigestToggle current="week" />
+          <DigestToggle current={kind.toggle} />
           <div className="segmented" role="group" aria-label="Other weeks">
-            {older ? <Link href={`/digest/week/${older.weekEnd}`}>← {f.dayMonth(older.weekEnd)}</Link> : <span className="dg-off">←</span>}
-            {newer ? <Link href={`/digest/week/${newer.weekEnd}`}>{f.dayMonth(newer.weekEnd)} →</Link> : <span className="dg-off">→</span>}
+            {older ? <Link href={`${kind.base}/${older.weekEnd}`}>← {f.dayMonth(older.weekEnd)}</Link> : <span className="dg-off">←</span>}
+            {newer ? <Link href={`${kind.base}/${newer.weekEnd}`}>{f.dayMonth(newer.weekEnd)} →</Link> : <span className="dg-off">→</span>}
           </div>
         </div>
         <div className="dg-meta muted">
@@ -90,14 +98,14 @@ function Body({ weekly, list }: { weekly: WeeklyDigest; list: WeeklyDigestSummar
         <main className="dg-main wk-main">
           {r.summary && (
             <section>
-              <div className="block-head summary-head"><h2>The week in brief</h2></div>
+              <div className="block-head summary-head"><h2>{kind.brief}</h2></div>
               <p className="summary-body wk-brief">{r.summaryClaims ? <Claims claims={r.summaryClaims} items={items} /> : r.summary}</p>
             </section>
           )}
 
           {r.top.length > 0 && (
             <section className="dg-top">
-              <div className="block-head summary-head"><h2>Top threats</h2></div>
+              <div className="block-head summary-head"><h2>{kind.top}</h2></div>
               <div className="wk-grid wk-top-grid">
               {r.top.map((id) => {
                 const hit = storylines.get(id);
@@ -115,9 +123,19 @@ function Body({ weekly, list }: { weekly: WeeklyDigest; list: WeeklyDigestSummar
             </section>
           )}
 
+          {r.themes && r.themes.length > 0 && (
+            <section className="dg-top">
+              <div className="block-head summary-head"><h2>Key themes</h2></div>
+              <ul className="wk-themes">
+                {r.themes.map((t, i) => <li key={i}><Claims claims={[t]} items={items} /></li>)}
+              </ul>
+            </section>
+          )}
+
           {[
-            { title: 'General topics', list: topics },
-            { title: 'Countries', list: countries },
+            ...(r.topic
+              ? [{ title: 'By subcategory', list: r.sections }]
+              : [{ title: 'General topics', list: topics }, { title: 'Countries', list: countries }]),
           ].filter((g) => g.list.length > 0).map(({ title, list }) => (
             <div key={title} className="wk-group">
               <div className="wk-divider"><span>{title}</span></div>
@@ -143,6 +161,13 @@ function Body({ weekly, list }: { weekly: WeeklyDigest; list: WeeklyDigestSummar
               </div>
             </div>
           ))}
+
+          {r.bottomLine && r.bottomLine.length > 0 && (
+            <section>
+              <div className="block-head summary-head"><h2>Bottom line</h2></div>
+              <p className="summary-body wk-brief"><Claims claims={r.bottomLine} items={items} /></p>
+            </section>
+          )}
         </main>
       </div>
     </>

@@ -79,6 +79,14 @@ Built from the **daily reports**, not from items ([steps/weekly.ts](steps/weekly
 
 A provider failure saves nothing and is tried again a minute later. By hand: `make weekly` (the week that last ended) or `make weekly-date d=2026-10-09` (the 7 daily reports ending on that date); `pnpm analyze:weekly [-- --date D]`. It costs a few cents. Limits of this first version: it inherits the daily report's desks (biggest desk), its cap of 600 items a day and its text quality; a desk with more than 150 points in a week is split in chunks, so a storyline can appear once in each chunk; no reading page yet.
 
+### The AI weekly (a weekly about one topic)
+
+`PIPELINE.weeklyTopics` (`['ai']`) and `WEEKLY_TOPICS` in [config.ts](config.ts) define the topics that get a weekly of their own, made right after the general one on Friday night, or by hand: `pnpm analyze:weekly -- --topic ai` (on the server: `docker compose -f deploy/docker-compose.yml exec analyze pnpm -s analyze:weekly -- --topic ai`). It reads the same seven daily digests, keeps the daily points that have at least one item tagged `ai` (whatever desk the daily put them in), keeps only those items, files the storylines under AI subcategories (Capability, Safety, Governance, Misuse, Labor, Sentiment, Other) instead of desks, and writes the top developments, the summary, the **key themes** and the **bottom line**, each sentence with its sources. About $0.50–1. Stored in `weekly_digests` with `topic = 'ai'`; the page is `/digest/ai/week`; the API takes `?topic=ai`. To add a topic, add it to `WEEKLY_TOPICS` and `weeklyTopics`.
+
+**It never touches the general weekly:** it only adds rows, every query for the general weekly ignores topic rows (and the other way round), and `analyze:cite` looks only at general weeklies unless given `--topic`.
+
+**Deploy order:** run `pnpm db:migrate` (migration `0004`, adds `weekly_digests.topic`) before or together with the deploy. If the code runs first, the general weekly keeps working (it detects the missing column), and a topic weekly fails with a message saying to migrate.
+
 ## Looking at it
 
 `make status` on the server (or `pnpm analyze:status`) prints the queue by state, what is waiting by kind, the spend, the latest digests and what failed. For more:

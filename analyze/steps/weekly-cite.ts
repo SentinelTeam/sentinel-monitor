@@ -4,7 +4,8 @@
 // It needs the daily digests the weekly was built from: they are read by id, so they are the exact ones it refers to.
 import { clip } from '../items';
 import { client as sql } from '../../store/db';
-import { MODELS, PROMPTS } from '../config';
+import { insertWeekly, topicFilter } from '../../store/weekly-topic';
+import { MODELS, PROMPTS, WEEKLY_TOPICS } from '../config';
 import { dropLease, takeLease } from '../lib/queue';
 import { overBudget } from '../lib/spend';
 import { windowOfDate } from './report';
@@ -18,9 +19,10 @@ export type CiteOutcome =
   | { status: 'failed'; error: string };
 
 // `weeklyId`: a row of weekly_digests; or `weekEnd`: the newest row of that week; or neither: the newest weekly there is.
+// `topic` picks among the topic weeklies ("ai"); without it only general weeklies are looked at, never a topic one.
 export async function citeWeekly(
   owner: string,
-  opts: { weeklyId?: number; weekEnd?: string; dryRun?: boolean; dailyCapUsd?: number; log?: (m: string) => void } = {},
+  opts: { weeklyId?: number; weekEnd?: string; topic?: string; dryRun?: boolean; dailyCapUsd?: number; log?: (m: string) => void } = {},
 ): Promise<CiteOutcome> {
   const log = opts.log ?? (() => {});
   if (await overBudget(opts.dailyCapUsd)) return { status: 'over-budget' };
@@ -30,10 +32,11 @@ export async function citeWeekly(
       opts.weeklyId !== undefined
         ? await sql<{ id: number; content: unknown }[]>`SELECT id::int, content FROM weekly_digests WHERE id = ${opts.weeklyId}`
         : opts.weekEnd
-          ? await sql<{ id: number; content: unknown }[]>`SELECT id::int, content FROM weekly_digests WHERE week_end = ${opts.weekEnd}::date ORDER BY id DESC LIMIT 1`
-          : await sql<{ id: number; content: unknown }[]>`SELECT id::int, content FROM weekly_digests ORDER BY week_end DESC, id DESC LIMIT 1`;
+          ? await sql<{ id: number; content: unknown }[]>`SELECT id::int, content FROM weekly_digests WHERE week_end = ${opts.weekEnd}::date ${(await topicFilter(opts.topic)).where} ORDER BY id DESC LIMIT 1`
+          : await sql<{ id: number; content: unknown }[]>`SELECT id::int, content FROM weekly_digests WHERE true ${(await topicFilter(opts.topic)).where} ORDER BY week_end DESC, id DESC LIMIT 1`;
     if (!row) return { status: 'not-found' };
     const weekly = WeeklyContent.parse(row.content);
+    const topic = weekly.topic ? WEEKLY_TOPICS[weekly.topic] : undefined;
 
     // The daily points the weekly refers to, by "<digest id>/<point id>".
     const dailies = await readDigests(weekly.days.map((d) => d.digestId), log);
@@ -45,12 +48,14 @@ export async function citeWeekly(
     });
 
     const { ask, cost } = modelCalls();
-    const { claimsOf, summaryClaims } = await citeTop(top, ask, log);
+    const { claimsOf, summaryClaims, themes, bottomLine } = await citeTop(top, ask, log, topic);
 
     const content = WeeklyContent.parse({
       ...weekly,
       generatedAt: new Date().toISOString(),
       ...(summaryClaims ? { summary: clip(summaryClaims.map((c) => c.text).join(' '), 3000), summaryClaims } : {}),
+      ...(themes ? { themes } : {}),
+      ...(bottomLine ? { bottomLine } : {}),
       sections: weekly.sections.map((s) => ({
         ...s,
         storylines: s.storylines.map((l) => {
@@ -70,11 +75,9 @@ export async function citeWeekly(
       const [run] = await tx<{ id: number }[]>`
         INSERT INTO runs (pipeline, window_start, window_end, models, prompt_versions, status, cost_usd, counts, finished_at)
         VALUES ('weekly', ${start.toISOString()}::timestamptz, ${end.toISOString()}::timestamptz, ${[MODELS.report]},
-                ${[PROMPTS.weeklyCited, PROMPTS.weeklyBrief]}, 'done', ${cost().toFixed(4)}, ${JSON.stringify(content.counts)}::jsonb, now())
+                ${[PROMPTS.weeklyCited, weekly.topic ? PROMPTS.weeklyTopicBrief : PROMPTS.weeklyBrief]}, 'done', ${cost().toFixed(4)}, ${JSON.stringify(content.counts)}::jsonb, now())
         RETURNING id::int`;
-      const [w] = await tx<{ id: number }[]>`
-        INSERT INTO weekly_digests (week_end, run_id, content) VALUES (${content.weekEnd}::date, ${run!.id}, ${JSON.stringify(content)}::jsonb) RETURNING id::int`;
-      return w!.id;
+      return insertWeekly(tx as unknown as typeof sql, { weekEnd: content.weekEnd, topic: weekly.topic, runId: run!.id, content });
     });
     return { status: 'done', weeklyId, storylines: claimsOf.size, brief: !!summaryClaims, costUsd: cost() };
   } catch (e) {
