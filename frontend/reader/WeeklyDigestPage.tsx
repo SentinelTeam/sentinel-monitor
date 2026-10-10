@@ -77,7 +77,7 @@ function Body({ weekly, list }: { weekly: WeeklyDigest; list: WeeklyDigestSummar
       </div>
 
       <div className="page">
-        <main className="dg-main">
+        <main className="dg-main wk-main">
           {r.summary && (
             <section>
               <div className="block-head summary-head"><h2>The week in brief</h2></div>

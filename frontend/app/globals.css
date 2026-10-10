@@ -291,3 +291,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .wk-tags { display: inline-flex; gap: 5px; margin-left: 10px; vertical-align: baseline; }
 .wk-tag { font-size: 11px; color: var(--ink3); border: 1px solid var(--rule); border-radius: 2px; padding: 0 5px; white-space: nowrap; }
 .wk-tag b { font-family: var(--mono); font-weight: 500; color: var(--ink2); }
+
+/* The weekly digest uses the whole width; its paragraphs keep a readable line length. */
+.wk-main { max-width: none; }
+.wk-main .story-summary, .wk-main .summary-body { max-width: 110ch; }
