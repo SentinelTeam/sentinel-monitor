@@ -9,6 +9,8 @@ import { reportLinks } from '../lib/urls';
 import { DigestToggle } from './DigestToggle';
 import { Header } from './Header';
 
+const ROWS_SHOWN = 15; // storylines of a desk listed before "Show all" (they come highest severity first)
+
 type Storyline = WeeklyDigest['report']['sections'][number]['storylines'][number];
 
 export async function WeeklyDigestPage({ date }: { date?: string }) {
@@ -81,7 +83,7 @@ function Body({ weekly, list }: { weekly: WeeklyDigest; list: WeeklyDigestSummar
           {r.summary && (
             <section>
               <div className="block-head summary-head"><h2>The week in brief</h2></div>
-              <p className="summary-body">{r.summary}</p>
+              <p className="summary-body wk-brief">{r.summary}</p>
             </section>
           )}
 
@@ -112,16 +114,16 @@ function Body({ weekly, list }: { weekly: WeeklyDigest; list: WeeklyDigestSummar
                 <h2 className="section-title label-caps">{s.label}</h2>
                 <span className="section-count">{f.plural(s.storylines.length, 'storyline')}</span>
               </div>
-              {s.storylines.map((l) => (
-                <details key={l.id} className="wk-row" id={l.id}>
+              {s.storylines.slice(0, ROWS_SHOWN).map((l) => <Row key={l.id} storyline={l} points={weekly.points} />)}
+              {s.storylines.length > ROWS_SHOWN && (
+                <details className="wk-rest">
                   <summary>
-                    <Severity value={l.severity} />
-                    <span className="wk-title">{l.headline}</span>
-                    <span className="muted wk-days">{l.dates.length === 1 ? f.dayMonth(l.dates[0]!) : `${l.dates.length} days`}</span>
+                    <span className="wk-rest-show">Show all {f.num(s.storylines.length)}</span>
+                    <span className="wk-rest-hide">Show fewer</span>
                   </summary>
-                  <div className="wk-body"><StorylineBody storyline={l} points={weekly.points} /></div>
+                  {s.storylines.slice(ROWS_SHOWN).map((l) => <Row key={l.id} storyline={l} points={weekly.points} />)}
                 </details>
-              ))}
+              )}
             </section>
           ))}
           </div>
@@ -142,6 +144,20 @@ function SourceTags({ sources }: { sources: { news: number; tweets: number; redd
     <span className="wk-tags">
       {tags.map((t) => <span key={t.label} className="wk-tag" title={`${t.n} ${t.title}`}>{t.label} <b>{t.n}</b></span>)}
     </span>
+  );
+}
+
+// One storyline as a line: severity, headline, days. It opens to its text and the daily points behind it.
+function Row({ storyline: l, points }: { storyline: Storyline; points: WeeklyDigest['points'] }) {
+  return (
+    <details className="wk-row" id={l.id}>
+      <summary>
+        <Severity value={l.severity} />
+        <span className="wk-title">{l.headline}</span>
+        <span className="muted wk-days">{l.dates.length === 1 ? f.dayMonth(l.dates[0]!) : `${l.dates.length} days`}</span>
+      </summary>
+      <div className="wk-body"><StorylineBody storyline={l} points={points} /></div>
+    </details>
   );
 }
 
