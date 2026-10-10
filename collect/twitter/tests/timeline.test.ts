@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { publishedAtOf, toTweetRow, type ApiTweet } from '../timeline';
+import { fillAuthors, publishedAtOf, toTweetRow, type ApiTweet } from '../timeline';
 
 const now = new Date('2026-10-05T00:00:00Z');
 const account = { id: 7, username: 'osint_tw' };
@@ -59,5 +59,40 @@ describe('publishedAtOf', () => {
     const expected = new Date(Number((1975000000000000000n >> 22n) + 1288834974657n));
     expect(publishedAtOf(tweet({ created_at: '' }))).toEqual(expected);
     expect(publishedAtOf(tweet({ created_at: 'Thu Jan 01 00:00:00 +0000 1970' }))).toEqual(expected);
+  });
+});
+
+// What the API sends since about 2026-10-09 10:00 UTC (seen on Reuters and WhiteHouse): the author has only a rest_id.
+describe('fillAuthors', () => {
+  const own = { restId: '1879644163769335808', username: 'WhiteHouse' };
+  const noName = (rest_id: string) => ({ rest_id, screen_name: null });
+
+  it("gives the timeline's own tweets the account's name", () => {
+    const out = fillAuthors(tweet({ author: noName('1879644163769335808') }), own)!;
+    expect(out.author.screen_name).toBe('WhiteHouse');
+    expect(toTweetRow(out, { id: 1, username: 'WhiteHouse' }, now).url).toBe('https://x.com/WhiteHouse/status/1975000000000000000');
+  });
+
+  it("takes a retweet's original author from the RT prefix when the API gives no name", () => {
+    const original = tweet({ tweet_id: '1974000000000000000', text: 'Congratulations and welcome to the team', author: noName('1542228578') });
+    const out = fillAuthors(tweet({ text: 'RT @JDVance: Congratulations and welcome to the te…', author: noName('1879644163769335808'), retweeted_tweet: original }), own)!;
+    expect(out.author.screen_name).toBe('WhiteHouse');
+    expect(out.retweeted_tweet!.author.screen_name).toBe('JDVance');
+    expect(toTweetRow(out, { id: 1, username: 'WhiteHouse' }, now)).toMatchObject({ isRetweet: true, author: 'JDVance', url: 'https://x.com/JDVance/status/1974000000000000000' });
+  });
+
+  it('keeps a name the API does give, and does not change its input', () => {
+    const input = tweet({ author: { rest_id: '5', screen_name: 'someone' } });
+    expect(fillAuthors(input, own)!.author.screen_name).toBe('someone');
+    const nameless = tweet({ author: noName('1879644163769335808') });
+    fillAuthors(nameless, own);
+    expect(nameless.author.screen_name).toBeNull();
+  });
+
+  it('skips what it cannot attribute: a stranger with no name, a retweet whose original is unknown, an entry with no author', () => {
+    expect(fillAuthors(tweet({ author: noName('999') }), own)).toBeNull(); // a reply by someone else in the thread
+    expect(fillAuthors(tweet({ text: 'no prefix here', author: noName('1879644163769335808'), retweeted_tweet: tweet({ author: noName('2') }) }), own)).toBeNull();
+    expect(fillAuthors({ ...tweet(), author: undefined as never }, own)).toBeNull();
+    expect(fillAuthors(tweet({ author: noName('1879644163769335808') }), { restId: null, username: 'WhiteHouse' })).toBeNull(); // own id unknown: cannot tell
   });
 });

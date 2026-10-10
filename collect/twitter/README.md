@@ -80,3 +80,7 @@ Tweets from an account that is not in `twitter_accounts` are skipped and counted
 
 **Measured on 2026-10-09:** one day (8 Oct) was 24,000 old rows read and 10,318 imported, in 0.6 minutes, with no unknown accounts; 3,301 of them retweets, which collapse to 2,867 distinct originals.
 
+
+## The API stopped sending screen names (2026-10-09)
+
+Around 10:00 UTC on 2026-10-09 twitter-api45 started answering with `author: { rest_id, screen_name: null, name: null }` on every tweet (the author's numeric id only). The collector skipped every entry without a screen name, so it polled normally, spent quota, and stored nothing (`+0 tweets` in every line of its log) until this was found, about 17 hours later. `fillAuthors` ([timeline.ts](timeline.ts)) puts the names back: the timeline's own tweets get the account's username (matched by `rest_id`), a retweet's original takes the name from the `RT @name:` the retweet's text starts with, and an entry whose author cannot be told (a stranger's reply sitting in the timeline) is skipped. If the API sends names again, they are used as they come.

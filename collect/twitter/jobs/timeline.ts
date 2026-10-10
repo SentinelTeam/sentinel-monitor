@@ -4,7 +4,7 @@ import { tweets } from '../../../store/schema';
 import { chunk } from '../../_shared/util';
 import type { TwitterClient } from '../client';
 import { AccountNotFound, type Claimed, type JobResult } from '../scheduler';
-import { idOf, toTweetRow, type ApiTweet } from '../timeline';
+import { fillAuthors, idOf, toTweetRow, type ApiTweet } from '../timeline';
 
 const MAX_PAGES = 5;
 // Older tweets are outside the window we collect (collect/README.md, "Adding a collector"). They show up on the
@@ -26,11 +26,13 @@ export async function pollTimeline(api: TwitterClient, account: Claimed, now: Da
     pages++;
     if (!page) throw new AccountNotFound(`no timeline for @${account.username}`);
     userId ??= page.user?.rest_id ?? null;
-    // Some entries come back with no id (placeholders for unavailable tweets): nothing to store.
-    // A retweet is only usable if its original has an author too (toTweetRow reads it).
-    const entries = (page.timeline ?? []).filter(
-      (t) => t.tweet_id && t.created_at && t.author?.screen_name && (!t.retweeted_tweet || t.retweeted_tweet.author?.screen_name),
-    );
+    // Some entries come back with no id (placeholders for unavailable tweets): nothing to store. The API no longer sends screen names:
+    // fillAuthors puts them back from the timeline's own account and from "RT @name:", and an entry whose author can't be told is skipped.
+    const own = { restId: page.user?.rest_id ?? null, username: account.username };
+    const entries = (page.timeline ?? []).flatMap((t) => {
+      const filled = fillAuthors(t, own);
+      return filled ? [filled] : [];
+    });
     seen.push(...entries);
     if (known !== null && entries.some((t) => idOf(t) <= known)) {
       reachedKnown = true;

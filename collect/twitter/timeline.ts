@@ -9,8 +9,25 @@ export interface ApiTweet {
   reply_to?: string; // id of the tweet this replies to
   conversation_id?: string;
   entities?: { urls?: { url: string; expanded_url: string }[] };
-  author: { rest_id: string; screen_name: string };
+  // Since about 2026-10-09 10:00 UTC the API sends only rest_id: screen_name (and name) are null. fillAuthors puts the name back.
+  author: { rest_id: string; screen_name: string | null };
   retweeted_tweet?: ApiTweet; // the original, with its full text and real author
+}
+
+// What an entry's authors are, when the API no longer says. `own` is the account whose timeline this is.
+//  - the entry's own author: its screen_name, or the account's name when its rest_id is the timeline's own;
+//  - a retweet's original: its screen_name, or the "RT @name:" the retweet's text starts with.
+// An entry whose author cannot be told (a reply by someone else sitting in the timeline) comes back as null: it is skipped, as an
+// entry with no author always was. Returns a copy with the names filled in; the input is not changed.
+export function fillAuthors(t: ApiTweet, own: { restId: string | null; username: string }): ApiTweet | null {
+  const name = (a: ApiTweet['author'] | undefined) => a?.screen_name ?? (a && own.restId !== null && a.rest_id === own.restId ? own.username : null);
+  const author = name(t.author);
+  if (!t.tweet_id || !t.created_at || !t.author || !author) return null;
+  if (!t.retweeted_tweet) return { ...t, author: { ...t.author, screen_name: author } };
+  const orig = t.retweeted_tweet;
+  const origName = orig.author?.screen_name ?? /^RT @(\w+):/.exec(t.text ?? '')?.[1] ?? (orig.author ? name(orig.author) : null);
+  if (!orig.author || !origName) return null;
+  return { ...t, author: { ...t.author, screen_name: author }, retweeted_tweet: { ...orig, author: { ...orig.author, screen_name: origName } } };
 }
 
 export interface Timeline {
