@@ -1,13 +1,13 @@
 // The attach stage's database writes, with the LLM faked (test/fake-llm.ts).
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fake, resetFake } from '../../test/fake-llm';
-import { resetData } from '../../test/db';
-import { client as sql } from '../../store/db';
-import type { Item } from '../items';
-import { attach } from '../stages/attach';
-import type { Label } from '../stages/triage';
+import { fake, resetFake } from '../../../test/fake-llm';
+import { resetData } from '../../../test/db';
+import { client as sql } from '../../../store/db';
+import type { Item } from '../../items';
+import { attach } from '../attach';
+import type { Label } from '../../lib/triage';
 
-vi.mock('../lib/openrouter', () => import('../../test/fake-llm'));
+vi.mock('../../lib/openrouter', () => import('../../../test/fake-llm'));
 
 describe('attach', () => {
   beforeEach(async () => {

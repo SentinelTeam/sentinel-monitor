@@ -1,12 +1,12 @@
 // One analysis run as a function: everything collected since the last run → labels → stories → summaries.
 // analyze/run.ts is the command-line wrapper; tests call runAnalysis() directly.
-import { client as sql } from '../store/db';
-import { MODELS, PROMPTS } from './config';
-import { attachedKeys, priorLabels, readItems, ruleOut } from './items';
-import { spend } from './lib/openrouter';
-import { attach } from './stages/attach';
-import { triage } from './stages/triage';
-import { updateStories } from './stages/update';
+import { client as sql } from '../../store/db';
+import { MODELS, PROMPTS } from '../config';
+import { attachedKeys, priorLabels, readItems, ruleOut } from '../items';
+import { spend } from '../lib/openrouter';
+import { attach } from './attach';
+import { triage } from '../lib/triage';
+import { updateStories } from './update';
 
 export interface RunOptions {
   sinceMinutes: number; // look-back when there is no previous run

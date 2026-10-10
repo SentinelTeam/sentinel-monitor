@@ -5,7 +5,7 @@ import { itemLabels } from '../../store/schema';
 import { chunk, mapLimited } from '../../collect/_shared/util';
 import { EFFORT, isValidScope, LIMITS, MODELS, PROMPTS, TOPIC_SCOPES } from '../config';
 import { clip, loadPrompt, type Item } from '../items';
-import { callJson, spend } from '../lib/openrouter';
+import { callJson, spend } from './openrouter';
 
 export interface Label {
   relevant: boolean;

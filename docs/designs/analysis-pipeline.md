@@ -99,7 +99,7 @@ Defaults chosen to get it running; all in `PIPELINE` in `analyze/config.ts` and 
 
 ## The built version
 
-Rules → triage (`analyze/stages/triage.ts`) → attach to stories per desk (`attach.ts`) → story update (`update.ts`), in runs of 15 minutes over a window of time, with a per-run and a daily cost cap and catch-up mode. The built code is described by itself in `analyze/` and by [analyze/README.md](../../analyze/README.md). Known problems: items lost on a failed LLM call (status.md item 9), duplicate stories, discussion threads becoming stories (`triage.v2`).
+Rules → triage (`analyze/lib/triage.ts`) → attach to stories per desk (`stories/attach.ts`) → story update (`stories/update.ts`), in runs of 15 minutes over a window of time, with a per-run and a daily cost cap and catch-up mode. The built code is described by itself in `analyze/` and by [analyze/README.md](../../analyze/README.md). Known problems: items lost on a failed LLM call (status.md item 9), duplicate stories, discussion threads becoming stories (`triage.v2`).
 
 ## Needs
 

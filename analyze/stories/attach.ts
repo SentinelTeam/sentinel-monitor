@@ -8,8 +8,8 @@ import { chunk, mapLimited } from '../../collect/_shared/util';
 import { EFFORT, LIMITS, MODELS, PROMPTS } from '../config';
 import { ARC_COLUMN, clip, loadPrompt, type Item } from '../items';
 import { callJson, spend } from '../lib/openrouter';
-import { serialQueue } from '../lib/serial';
-import type { Label } from './triage';
+import { serialQueue } from './serial';
+import type { Label } from '../lib/triage';
 
 const Answer = z.strictObject({
   assignments: z.array(z.strictObject({ item: z.string(), story: z.string() })),

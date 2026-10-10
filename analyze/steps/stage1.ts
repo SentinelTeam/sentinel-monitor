@@ -7,7 +7,7 @@ import { callJson } from '../lib/openrouter';
 import { nextKind, claim, finishStage1, badAnswer } from '../lib/queue';
 import { overBudget, recordSpend } from '../lib/spend';
 import { failBatch } from '../lib/work';
-import { Answer, batchGroups, groupItems, render, triageSystem } from '../stages/triage';
+import { Answer, batchGroups, groupItems, render, triageSystem } from '../lib/triage';
 
 // The posts, among these ids, that passed stage 1 and are still in the report's path (not rejected). A comment under one of
 // them goes to stage 2 even with a middling score: it may carry evidence for something that matters.

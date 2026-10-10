@@ -78,7 +78,7 @@ SELECT last_error, count(*) FROM analyzable_items WHERE state = 'failed' GROUP B
 
 ## The stories pipeline (built earlier, not run)
 
-`pipeline.ts`, `stages/` (triage, attach, update) and the `stories` tables are the earlier design ([docs/designs/analysis-stories.md](../docs/designs/analysis-stories.md)), expected to come back as the end state. Nothing starts them now. Their tests still run. `stages/triage.ts` is shared with stage 1 (its prompt, batching and rendering).
+Everything in [stories/](stories/) (`pipeline.ts`, `attach.ts`, `update.ts`, their tests) and the `stories` tables is the earlier design ([docs/designs/analysis-stories.md](../docs/designs/analysis-stories.md)), expected to come back as the end state between stage 2 and the report. Nothing starts it now. Its tests still run. Not inside the folder, because other code uses them: the prompts (`prompts/attach.*`, `prompts/update.*`), `priorLabels`/`attachedKeys` in `items.ts` and the `LIMITS`/`MODELS.attach`/`MODELS.update` settings in `config.ts`. `lib/triage.ts` is shared with stage 1 (its prompt, batching and rendering).
 
 ## Tests
 

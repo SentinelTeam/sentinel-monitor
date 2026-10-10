@@ -1,11 +1,11 @@
 // Whole runs, with the LLM faked (test/fake-llm.ts).
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { calls, resetFake } from '../../test/fake-llm';
-import { resetData } from '../../test/db';
-import { client as sql } from '../../store/db';
+import { calls, resetFake } from '../../../test/fake-llm';
+import { resetData } from '../../../test/db';
+import { client as sql } from '../../../store/db';
 import { runAnalysis, type RunOptions } from '../pipeline';
 
-vi.mock('../lib/openrouter', () => import('../../test/fake-llm'));
+vi.mock('../../lib/openrouter', () => import('../../../test/fake-llm'));
 
 const opts: RunOptions = { sinceMinutes: 10, maxItems: 100, maxCostUsd: 5, dailyCapUsd: 100 };
 
