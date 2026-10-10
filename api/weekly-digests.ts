@@ -3,6 +3,7 @@
 // response also says what those points are (their day and headline), read from the daily digests the week was built from.
 import { client as sql } from '../store/db';
 import { ReportContent } from '../analyze/steps/report-schema';
+import { factsOf, type DailyItem } from '../analyze/steps/weekly';
 import type { WeeklyDigest, WeeklyDigestSummary } from './contract';
 
 export interface WeeklyDigestStore {
@@ -31,17 +32,43 @@ export const toWeeklySummary = (d: Pick<WeeklyDigest, 'id' | 'weekEnd' | 'create
   summary: d.report.summary,
 });
 
-// "<digestId>/<pointId>" → its day and headline, from the daily digests the week refers to.
-async function pointInfo(report: WeeklyDigest['report']): Promise<WeeklyDigest['points']> {
+// What the daily digests a week was built from say: each daily point's day and headline, and the items behind it.
+// Keyed "<digestId>/<pointId>".
+async function readDailies(report: WeeklyDigest['report']): Promise<{ points: WeeklyDigest['points']; items: Map<string, DailyItem[]> }> {
   const ids = report.days.map((d) => d.digestId);
   const rows = await sql<{ id: number; date: string; content: unknown }[]>`SELECT id::int, date::text, content FROM digests WHERE id = ANY(${ids}::bigint[])`;
-  const out: WeeklyDigest['points'] = {};
+  const points: WeeklyDigest['points'] = {};
+  const items = new Map<string, DailyItem[]>();
   for (const row of rows) {
     const parsed = ReportContent.safeParse(row.content);
     if (!parsed.success) continue;
-    for (const s of parsed.data.sections) for (const p of s.points) out[`${row.id}/${p.id}`] = { date: row.date, headline: p.headline };
+    for (const s of parsed.data.sections)
+      for (const p of s.points) {
+        const key = `${row.id}/${p.id}`;
+        points[key] = { date: row.date, headline: p.headline };
+        items.set(key, p.items.flatMap((id) => {
+          const it = parsed.data.items[id];
+          return it ? [{ key: `${row.id}/${id}`, kind: it.kind, source: it.source, importance: it.importance, scopes: it.scopes }] : [];
+        }));
+      }
   }
-  return out;
+  return { points, items };
+}
+
+// A weekly made before severity, regions and sources were computed (the first one ever) gets them here, from the same items,
+// and its storylines are put in order of severity. Nothing is written back. A weekly that has them is returned as it is.
+export function withFacts(report: WeeklyDigest['report'], items: Map<string, DailyItem[]>): WeeklyDigest['report'] {
+  return {
+    ...report,
+    sections: report.sections.map((s) => {
+      if (s.storylines.every((l) => l.severity !== undefined || l.sources !== undefined)) return s;
+      const enriched = s.storylines.map((l) => {
+        const f = factsOf(l.points.map((p) => ({ items: items.get(`${p.digestId}/${p.pointId}`) ?? [] })));
+        return { ...l, ...(f.severity ? { severity: f.severity } : {}), regions: f.regions, sources: f.sources };
+      });
+      return { ...s, storylines: enriched.sort((a, b) => (b.severity ?? 0) - (a.severity ?? 0) || b.points.length - a.points.length) };
+    }),
+  };
 }
 
 export const dbWeeklyDigests: WeeklyDigestStore = {
@@ -57,7 +84,8 @@ export const dbWeeklyDigests: WeeklyDigestStore = {
         ? await sql<Row[]>`SELECT id::int, week_end::text, created_at::text, content FROM weekly_digests ORDER BY week_end DESC, id DESC LIMIT 1`
         : await sql<Row[]>`SELECT id::int, week_end::text, created_at::text, content FROM weekly_digests WHERE week_end = ${date}::date ORDER BY id DESC LIMIT 1`;
     if (!row) return null;
-    return { id: row.id, weekEnd: row.week_end, createdAt: iso(row.created_at), report: row.content, points: await pointInfo(row.content) };
+    const { points, items } = await readDailies(row.content);
+    return { id: row.id, weekEnd: row.week_end, createdAt: iso(row.created_at), report: withFacts(row.content, items), points };
   },
 };
 

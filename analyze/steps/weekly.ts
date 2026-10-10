@@ -48,7 +48,7 @@ export async function weeklyDue(now = new Date()): Promise<boolean> {
 // ── reading the daily reports ───────────────────────────────────────────
 
 // An item behind a daily point, as the daily report keeps it.
-interface DailyItem {
+export interface DailyItem {
   key: string; // "<digestId>/<item key>": distinct across the week's reports
   kind: string;
   source: string;
@@ -102,13 +102,13 @@ async function readWeek(dates: string[], log: (m: string) => void): Promise<Week
 
 // ── what the items say about a storyline (plain code, no model) ─────────
 
-interface Facts {
+export interface Facts {
   severity?: number;
   regions: string[];
   sources: { news: number; tweets: number; reddit: number; names: string[] };
 }
 
-export function factsOf(points: DailyPoint[]): Facts {
+export function factsOf(points: { items: DailyItem[] }[]): Facts {
   const items = new Map<string, DailyItem>();
   for (const p of points) for (const it of p.items) items.set(it.key, it);
   const all = [...items.values()];

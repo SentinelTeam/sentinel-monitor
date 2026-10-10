@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './app';
 import { WeeklyDigest, WeeklyDigestList, type WeeklyDigest as WeeklyType } from './contract';
 import { mockSource } from './mock/source';
-import { toWeeklySummary, type WeeklyDigestStore } from './weekly-digests';
+import { toWeeklySummary, withFacts, type WeeklyDigestStore } from './weekly-digests';
 
 const weekly = (id: number, weekEnd: string): WeeklyType => ({
   id,
@@ -64,5 +64,24 @@ describe('weekly digest routes', () => {
     expect(await (await fetch(`${url}/weekly-digests`)).json()).toEqual({ digests: [] });
     expect((await fetch(`${url}/weekly-digests/latest`)).status).toBe(404);
     await new Promise((resolve) => bare.close(resolve));
+  });
+});
+
+describe('withFacts', () => {
+  const item = (importance: number) => ({ key: '7/1', kind: 'news_article', source: 'rss:bbc', importance, scopes: ['country:IRN'] });
+  it('adds severity, regions and sources to a weekly that lacks them, and orders storylines by severity', () => {
+    const base = weekly(1, '2026-10-09').report;
+    const lacking = { ...base, sections: [{ ...base.sections[0]!, storylines: [
+      { id: 'military.1', headline: 'Low', text: 't', dates: ['2026-10-09'], points: [{ digestId: 7, pointId: 'a' }] },
+      { id: 'military.2', headline: 'High', text: 't', dates: ['2026-10-09'], points: [{ digestId: 7, pointId: 'b' }] },
+    ] }] };
+    const out = withFacts(lacking, new Map([['7/a', [item(5)]], ['7/b', [item(9)]]]));
+    expect(out.sections[0]!.storylines.map((l) => [l.headline, l.severity])).toEqual([['High', 9], ['Low', 5]]);
+    expect(out.sections[0]!.storylines[0]).toMatchObject({ regions: ['Iran'], sources: { news: 1, tweets: 0, reddit: 0 } });
+  });
+  it('leaves a weekly that has them as it is', () => {
+    const base = weekly(1, '2026-10-09').report;
+    const has = { ...base, sections: [{ ...base.sections[0]!, storylines: [{ ...base.sections[0]!.storylines[0]!, severity: 3 }] }] };
+    expect(withFacts(has, new Map())).toEqual(has);
   });
 });
