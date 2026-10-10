@@ -8,6 +8,7 @@ import * as f from '../lib/format';
 import { reportLinks } from '../lib/urls';
 import { DigestToggle } from './DigestToggle';
 import { Header } from './Header';
+import { Sources } from './Sources';
 
 const ROWS_SHOWN = 15; // storylines of a desk listed before "Show all" (they come highest severity first)
 
@@ -53,6 +54,9 @@ function Body({ weekly, list }: { weekly: WeeklyDigest; list: WeeklyDigestSummar
   const newer = at > 0 ? list[at - 1] : undefined;
   const older = at >= 0 ? list[at + 1] : undefined;
   const first = r.days[0]!.date;
+  // Desks come in two kinds: the general topics (and "Other"), then the countries, which only get a desk when an item has no topic.
+  const countries = r.sections.filter((s) => s.desk.startsWith('country:'));
+  const topics = r.sections.filter((s) => !s.desk.startsWith('country:'));
 
   return (
     <>
@@ -89,7 +93,7 @@ function Body({ weekly, list }: { weekly: WeeklyDigest; list: WeeklyDigestSummar
 
           {r.top.length > 0 && (
             <section className="dg-top">
-              <div className="block-head summary-head"><h2>Don’t miss</h2></div>
+              <div className="block-head summary-head"><h2>Top threats</h2></div>
               <div className="wk-grid wk-top-grid">
               {r.top.map((id) => {
                 const hit = storylines.get(id);
@@ -107,47 +111,41 @@ function Body({ weekly, list }: { weekly: WeeklyDigest; list: WeeklyDigestSummar
             </section>
           )}
 
-          <div className="wk-grid">
-          {r.sections.map((s) => (
-            <section key={s.desk} className="section wk-desk">
-              <div className="section-head dg-section-head">
-                <h2 className="section-title label-caps">{s.label}</h2>
-                <span className="section-count">{f.plural(s.storylines.length, 'storyline')}</span>
+          {[
+            { title: 'General topics', list: topics },
+            { title: 'Countries', list: countries },
+          ].filter((g) => g.list.length > 0).map(({ title, list }) => (
+            <div key={title} className="wk-group">
+              <div className="wk-divider"><span>{title}</span></div>
+              <div className="wk-grid">
+                {list.map((s) => (
+                  <section key={s.desk} className="section wk-desk">
+                    <div className="section-head dg-section-head">
+                      <h2 className="section-title label-caps">{s.label}</h2>
+                      <span className="section-count">{f.plural(s.storylines.length, 'storyline')}</span>
+                    </div>
+                    {s.storylines.slice(0, ROWS_SHOWN).map((l) => <Row key={l.id} storyline={l} points={weekly.points} />)}
+                    {s.storylines.length > ROWS_SHOWN && (
+                      <details className="wk-rest">
+                        <summary>
+                          <span className="wk-rest-show">Show all {f.num(s.storylines.length)}</span>
+                          <span className="wk-rest-hide">Show fewer</span>
+                        </summary>
+                        {s.storylines.slice(ROWS_SHOWN).map((l) => <Row key={l.id} storyline={l} points={weekly.points} />)}
+                      </details>
+                    )}
+                  </section>
+                ))}
               </div>
-              {s.storylines.slice(0, ROWS_SHOWN).map((l) => <Row key={l.id} storyline={l} points={weekly.points} />)}
-              {s.storylines.length > ROWS_SHOWN && (
-                <details className="wk-rest">
-                  <summary>
-                    <span className="wk-rest-show">Show all {f.num(s.storylines.length)}</span>
-                    <span className="wk-rest-hide">Show fewer</span>
-                  </summary>
-                  {s.storylines.slice(ROWS_SHOWN).map((l) => <Row key={l.id} storyline={l} points={weekly.points} />)}
-                </details>
-              )}
-            </section>
+            </div>
           ))}
-          </div>
         </main>
       </div>
     </>
   );
 }
 
-// What kinds of items stand behind a point: [news 3] [X 1] [Reddit 2]. Each tag says what it is on hover.
-function SourceTags({ sources }: { sources: { news: number; tweets: number; reddit: number } }) {
-  const tags = [
-    { n: sources.news, label: 'news', title: 'news articles' },
-    { n: sources.tweets, label: 'X', title: 'tweets' },
-    { n: sources.reddit, label: 'Reddit', title: 'Reddit posts and comments' },
-  ].filter((t) => t.n > 0);
-  return (
-    <span className="wk-tags">
-      {tags.map((t) => <span key={t.label} className="wk-tag" title={`${t.n} ${t.title}`}>{t.label} <b>{t.n}</b></span>)}
-    </span>
-  );
-}
-
-// One storyline as a line: severity, headline, days. It opens to its text and the daily points behind it.
+// One storyline as a line: severity, headline, days. It opens to its text and the sources behind it.
 function Row({ storyline: l, points }: { storyline: Storyline; points: WeeklyDigest['points'] }) {
   return (
     <details className="wk-row" id={l.id}>
@@ -169,6 +167,10 @@ function Severity({ value }: { value?: number }) {
 // The text of a storyline, where its evidence comes from, and the daily points behind it.
 function StorylineBody({ storyline: l, points }: { storyline: Storyline; points: WeeklyDigest['points'] }) {
   const src = l.sources;
+  const behind = l.points.flatMap((p) => {
+    const info = points[`${p.digestId}/${p.pointId}`];
+    return info ? [info] : [];
+  });
   const mix = src && [src.news && `${f.num(src.news)} news`, src.tweets && `${f.num(src.tweets)} ${src.tweets === 1 ? 'tweet' : 'tweets'}`, src.reddit && `${f.num(src.reddit)} Reddit`].filter(Boolean).join(' · ');
   return (
     <>
@@ -178,21 +180,7 @@ function StorylineBody({ storyline: l, points }: { storyline: Storyline; points:
         {l.regions && l.regions.length > 0 && <span>{l.regions.join(', ')}</span>}
         {mix && <span title={src!.names.map(f.sourceName).join(', ')}>{mix}</span>}
       </div>
-      <details className="dg-more">
-        <summary>{f.plural(l.points.length, 'daily point')}</summary>
-        {l.points.map((p) => {
-          const info = points[`${p.digestId}/${p.pointId}`];
-          return info ? (
-            <div key={`${p.digestId}/${p.pointId}`} className="dg-source">
-              <div className="dg-source-title">
-                <Link href={`/digest/${info.date}#${p.pointId}`}>{info.headline} <span className="dg-arrow">→</span></Link>
-                <span className="muted"> · {f.dayMonth(info.date)}</span>
-                <SourceTags sources={info.sources} />
-              </div>
-            </div>
-          ) : null;
-        })}
-      </details>
+      <Sources points={behind} />
     </>
   );
 }

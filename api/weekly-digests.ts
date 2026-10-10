@@ -56,7 +56,11 @@ async function readDailies(report: WeeklyDigest['report']): Promise<{ points: We
           return it ? [{ key: `${row.id}/${id}`, kind: it.kind, source: it.source, importance: it.importance, scopes: it.scopes }] : [];
         });
         items.set(key, behind);
-        points[key] = { date: row.date, headline: p.headline, sources: pointSources(behind) };
+        const links = p.items.flatMap((id) => {
+          const it = parsed.data.items[id];
+          return it ? [{ kind: it.kind, source: it.source, title: it.title || it.summary.slice(0, 120), url: it.url, discussionUrl: it.discussionUrl ?? null, publishedAt: it.publishedAt, importance: it.importance }] : [];
+        });
+        points[key] = { date: row.date, headline: p.headline, sources: pointSources(behind), items: links.sort((a, b) => b.importance - a.importance) };
       }
   }
   return { points, items };

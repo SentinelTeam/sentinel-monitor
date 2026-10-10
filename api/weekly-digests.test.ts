@@ -20,7 +20,7 @@ const weekly = (id: number, weekEnd: string): WeeklyType => ({
     sections: [{ desk: 'military', label: 'Military', storylines: [{ id: 'military.1', headline: 'H', text: 'T', dates: [weekEnd], points: [{ digestId: 7, pointId: 'military.1' }] }] }],
     counts: { days: 1, points: 1, storylines: 1, sections: 1 },
   },
-  points: { '7/military.1': { date: weekEnd, headline: 'A daily point', sources: { news: 1, tweets: 0, reddit: 0 } } },
+  points: { '7/military.1': { date: weekEnd, headline: 'A daily point', sources: { news: 1, tweets: 0, reddit: 0 }, items: [{ kind: 'news_article', source: 'rss:bbc', title: 'Title', url: 'https://bbc.com/a', discussionUrl: null, publishedAt: `${weekEnd}T01:00:00.000Z`, importance: 7 }] } },
 });
 const stored = [weekly(2, '2026-10-09'), weekly(1, '2026-10-02')];
 const store: WeeklyDigestStore = {
@@ -91,7 +91,7 @@ describe('pointSources', () => {
     const mk = (key: string, kind: string) => ({ key, kind, source: 's', importance: 7, scopes: [] });
     const sources = pointSources([mk('1/1', 'news_article'), mk('1/2', 'tweet'), mk('1/3', 'reddit_comment'), mk('1/4', 'reddit_post'), mk('1/1', 'news_article')]);
     expect(sources).toEqual({ news: 1, tweets: 1, reddit: 2 });
-    const point = { date: '2026-10-07', headline: 'H', sources };
+    const point = { date: '2026-10-07', headline: 'H', sources, items: [] };
     expect(WeeklyDigest.shape.points.parse({ '7/a': point })).toEqual({ '7/a': point });
   });
 });

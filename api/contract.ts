@@ -196,7 +196,21 @@ export const WeeklyDigest = z.strictObject({
   createdAt: Time,
   report: WeeklyContent,
   // sources: the distinct items behind the daily point, by kind (Reddit counts posts and comments).
-  points: z.record(z.string(), z.strictObject({ date: Day, headline: z.string(), sources: z.strictObject({ news: Count, tweets: Count, reddit: Count }) })),
+  // items: those items, to link straight to each source (most important first).
+  points: z.record(z.string(), z.strictObject({
+    date: Day,
+    headline: z.string(),
+    sources: z.strictObject({ news: Count, tweets: Count, reddit: Count }),
+    items: z.array(z.strictObject({
+      kind: z.enum(['news_article', 'reddit_post', 'reddit_comment', 'tweet']),
+      source: z.string(),
+      title: z.string(), // the item's title, or the start of its summary when it has none (tweets, comments)
+      url: z.string().nullable(),
+      discussionUrl: z.string().nullable(),
+      publishedAt: Time,
+      importance: z.number().int().min(1).max(10),
+    })),
+  })),
 });
 
 export type WeeklyDigestSummary = z.infer<typeof WeeklyDigestSummary>;

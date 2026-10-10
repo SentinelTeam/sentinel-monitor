@@ -10,6 +10,10 @@
   --rule2: oklch(0.925 0.004 90);
   --accent: oklch(0.48 0.12 250);
   --warn: oklch(0.5 0.12 55);
+  /* What an item is: Reddit orange, X blue, news green. The plain colour is for lines and fills, the -ink one for text on the page. */
+  --kind-reddit: oklch(0.68 0.17 45);  --kind-reddit-ink: oklch(0.5 0.15 45);
+  --kind-x: oklch(0.66 0.14 235);      --kind-x-ink: oklch(0.48 0.13 240);
+  --kind-news: oklch(0.62 0.1 165);    --kind-news-ink: oklch(0.45 0.09 165);
   --serif: var(--font-serif), 'Source Serif 4', Georgia, serif;
   --sans: var(--font-sans), 'IBM Plex Sans', system-ui, sans-serif;
   --mono: var(--font-mono), 'IBM Plex Mono', ui-monospace, monospace;
@@ -294,7 +298,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 
 /* The weekly digest uses the whole width; its paragraphs keep a readable line length. */
 .wk-main { max-width: none; }
-.wk-main .story-summary, .wk-main .summary-body { max-width: 110ch; }
+.wk-main .story-summary { max-width: 110ch; }
+.wk-main .summary-body { max-width: none; }
 
 /* Grid: the "Don't miss" cards and the desks sit side by side, as many columns as fit. */
 .wk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: 20px 28px; align-items: start; margin-top: 14px; }
@@ -315,3 +320,33 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .wk-rest .wk-rest-hide { display: none; }
 .wk-rest[open] .wk-rest-show { display: none; }
 .wk-rest[open] .wk-rest-hide { display: inline; }
+
+/* Under "N sources": the daily point's headline, then its sources linked directly. */
+.wk-point { margin-top: 10px; }
+.wk-point-head { font-size: 13px; font-weight: 500; color: var(--ink2); margin-bottom: 4px; }
+.wk-point .dg-source { margin-top: 6px; }
+
+/* Sources under a weekly storyline: bigger, and coloured by kind (Reddit orange, X blue, news green). */
+.wk-point-head { font-size: 15px; }
+.wk-point .dg-source { font-size: 15px; padding-left: 12px; border-left-width: 3px; border-left-color: var(--kind, var(--rule2)); }
+.wk-point .dg-source-line { font-size: 13px; }
+.wk-point .dg-source-title { margin-top: 3px; line-height: 1.4; }
+.wk-point .kind-label { color: var(--kind-ink, var(--ink3)); font-weight: 500; }
+.kind-news { --kind: var(--kind-news); --kind-ink: var(--kind-news-ink); }
+.kind-tweet { --kind: var(--kind-x); --kind-ink: var(--kind-x-ink); }
+.kind-reddit_post, .kind-reddit_comment { --kind: var(--kind-reddit); --kind-ink: var(--kind-reddit-ink); }
+.wk-tag { border-color: var(--kind, var(--rule)); }
+.wk-tag.kind-news, .wk-tag.kind-tweet, .wk-tag.kind-reddit_post { color: var(--kind-ink); }
+.wk-tag.kind-news b, .wk-tag.kind-tweet b, .wk-tag.kind-reddit_post b { color: var(--kind-ink); }
+
+/* A line before each group of desks: "General topics", then "Countries". */
+.wk-group { margin-top: 26px; }
+.wk-divider { display: flex; align-items: center; gap: 14px; }
+.wk-divider::after { content: ''; flex: 1; border-top: 1.5px solid var(--ink); }
+.wk-divider span { font-size: 12px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink2); }
+
+/* Desks: three to a row (two on a narrower window, one on a phone), each in a box. */
+.wk-group .wk-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.wk-desk { border: 1px solid var(--rule); border-radius: 3px; padding: 14px 16px 6px; background: var(--bg); }
+@media (max-width: 1100px) { .wk-group .wk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .wk-group .wk-grid { grid-template-columns: minmax(0, 1fr); } }
