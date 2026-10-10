@@ -13,7 +13,7 @@ export const MODELS = {
 
 export const EFFORT: Record<keyof typeof MODELS, Effort> = { triage: 'low', attach: 'low', update: 'low', review: 'low', report: 'medium' };
 
-export const PROMPTS = { triage: 'triage.v1', attach: 'attach.v1', update: 'update.v2', review: 'review.v1', reportSection: 'report-section.v1', reportSummary: 'report-summary.v1' };
+export const PROMPTS = { triage: 'triage.v1', attach: 'attach.v1', update: 'update.v2', review: 'review.v1', reportSection: 'report-section.v1', reportSummary: 'report-summary.v1', weeklySection: 'weekly-section.v1', weeklySummary: 'weekly-summary.v1' };
 
 // Desks. Every relevant item is tagged with one or more of these; each desk groups its own stories.
 export const TOPIC_SCOPES: Record<string, string> = {
@@ -70,4 +70,11 @@ export const PIPELINE = {
   reportMaxWaitMinutes: 120, // the report waits this long after the day ends for items still in stage 1 or 2
   reportItemsPerCall: 60, // items of one desk in one call of the report's map step
   reportMaxItems: 600, // items in one report; the rest waits for the next
+
+  // The weekly report is made from the daily digests (docs/designs/analysis-pipeline.md, "The weekly report"): once a week,
+  // on this weekday (0 = Sunday) after this hour (UTC). It covers the 7 daily reports that end on the last one made.
+  weeklyDayUtc: 5, // Friday
+  weeklyHourUtc: 23,
+  weeklyDays: 7,
+  weeklyPointsPerCall: 150, // daily points of one desk in one call of the weekly's map step
 };

@@ -34,6 +34,7 @@ Thresholds, batch sizes and the number of workers are in `PIPELINE` in [config.t
 | stage 1 (2 workers) | the cheap model: relevant or not, score, desks. Relevant and score ≥ 5 → `pending_2`, else `rejected_1`. **A comment needs score ≥ 8 of its own**, unless its post is in `pending_2`/`ready`/`reported` (`PIPELINE.commentOwnScore`) | [steps/stage1.ts](steps/stage1.ts) |
 | stage 2 (2 workers) | a stronger model reads the full text: summary and importance. Importance ≥ 6 → `ready`, else `rejected_2` | [steps/stage2.ts](steps/stage2.ts) |
 | report | one report a day: groups the `ready` items by desk, writes the sections and the top, stores it in `digests` and marks the items `reported`, in one transaction | [steps/report.ts](steps/report.ts) |
+| weekly | once a week (Friday after 23:00 UTC): groups the points of the 7 daily reports that end on that Friday's report into storylines per desk and writes the top; stores it in `weekly_digests`. Reads digests, not items | [steps/weekly.ts](steps/weekly.ts) |
 | status | logs how many items are in each state every 5 minutes | |
 
 Prompts: [prompts/](prompts/). Queue and failure rules: [lib/queue.ts](lib/queue.ts).
@@ -64,6 +65,16 @@ pnpm analyze:report -- --from 2026-10-03 --to 2026-10-08   # one for each day
 ```
 
 A report for a past day is made from the items **published** in its window that passed stage 2, so it is only as full as the analysis of that day: the oldest part of the backlog is analyzed last, and anything published more than 7 days ago is skipped as stale. It is stored as one more row for that date (the reading pages show the newest), and items an earlier report already has keep their first report. It costs a few cents. The daily budget applies.
+
+## The weekly report
+
+Built from the **daily reports**, not from items ([steps/weekly.ts](steps/weekly.ts), table `weekly_digests`, migration `0003`). Once a week, after Friday 23:00 UTC (`PIPELINE.weeklyDayUtc`, `weeklyHourUtc`), when the daily report of that Friday exists. It takes the newest daily digest of each of the 7 dates ending on that Friday (Saturday's to Friday's daily reports, which cover items up to 06:00 UTC on Friday), then:
+
+1. **Map:** for each desk, the model gets that desk's points from all the days (headline and the start of the text) and groups the ones about the same development into storylines. A point it leaves out becomes its own storyline.
+2. **Reduce:** one call writes the week's summary, the order of the sections and the top storylines.
+3. Every reference is checked (`weekly-schema.ts`), and the report is stored in one insert. A storyline holds no items: it refers to daily digests and their points, which refer to the items.
+
+A provider failure saves nothing and is tried again a minute later. By hand: `make weekly` (the week that last ended) or `make weekly-date d=2026-10-09` (the 7 daily reports ending on that date); `pnpm analyze:weekly [-- --date D]`. It costs a few cents. Limits of this first version: it inherits the daily report's desks (biggest desk), its cap of 600 items a day and its text quality; a desk with more than 150 points in a week is split in chunks, so a storyline can appear once in each chunk; no reading page yet.
 
 ## Looking at it
 

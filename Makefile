@@ -2,7 +2,7 @@
 # Run from the repo folder. Needs `make` (sudo apt install make) and docker compose.
 C = docker compose -f deploy/docker-compose.yml
 .DEFAULT_GOAL := help
-.PHONY: help ps status logs errors deploy restart stop start down report report-date load
+.PHONY: help ps status logs errors deploy restart stop start down report report-date weekly weekly-date load
 
 help: ## this list
 	@echo 'Sentinel. Usage: make <command>   (s=<service> picks one; services: reddit twitter rss gdelt text analyze api report)'
@@ -42,6 +42,12 @@ report: ## make the report of the day that last ended, now
 
 report-date: ## make the report of a past day:  make report-date d=2026-10-08
 	$(C) exec analyze pnpm -s analyze:report -- --date $(d)
+
+weekly: ## make the weekly report of the week that last ended, now
+	$(C) exec analyze pnpm -s analyze:weekly
+
+weekly-date: ## make the weekly report of the 7 days ending on a date:  make weekly-date d=2026-10-09
+	$(C) exec analyze pnpm -s analyze:weekly -- --date $(d)
 
 load: ## is the server busy? load, memory, per-container CPU
 	uptime

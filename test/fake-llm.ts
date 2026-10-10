@@ -60,6 +60,15 @@ export async function callJson(opts: CallOptions<never>): Promise<unknown> {
     const points = [...opts.user.matchAll(/^(\S+\.\d+) · /gm)].map((m) => m[1]!);
     return { summary: 'The day in brief.', section_order: [...desks].reverse(), top: points.slice(0, 2) };
   }
+  if (opts.schemaName === 'weekly_section') {
+    const refs = [...opts.user.matchAll(/^\[(w\d+)\]/gm)].map((m) => m[1]!);
+    return { storylines: [{ headline: 'A development over the week', text: 'How it went.', points: refs }] };
+  }
+  if (opts.schemaName === 'weekly_summary') {
+    const desks = [...opts.user.matchAll(/^DESK (\S+)/gm)].map((m) => m[1]!);
+    const storylines = [...opts.user.matchAll(/^(\S+\.\d+) · /gm)].map((m) => m[1]!);
+    return { summary: 'The week in brief.', section_order: [...desks].reverse(), top: storylines.slice(0, 2) };
+  }
   if (opts.schemaName === 'item_review') {
     return { reviews: keysIn(opts.user).map((id) => ({ id, summary: 'A short summary of the article.', importance: fake.importance, reason: 'test' })) };
   }

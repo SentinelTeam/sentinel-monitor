@@ -9,6 +9,7 @@ import { enqueue } from './steps/enqueue';
 import { reportDue, reportOnce, reportWindow } from './steps/report';
 import { stage1Once } from './steps/stage1';
 import { stage2Once } from './steps/stage2';
+import { weeklyDue, weeklyOnce } from './steps/weekly';
 
 export interface PipelineOptions {
   dailyCapUsd?: number; // no value = no cap
@@ -89,6 +90,15 @@ export function startPipeline(opts: PipelineOptions = {}): { stop: () => Promise
       if (out.status === 'failed') log(`[report] failed, will try again: ${out.error}`);
       return out.status === 'done' ? 1 : 0;
     }, 60), // a big day is many LLM calls, one after another
+  );
+  const weeklyOwner = workerName('weekly');
+  loops.push(
+    loop('weekly', reportCheckMs, async () => {
+      if (!(await weeklyDue(now()))) return 0;
+      const out = await weeklyOnce(weeklyOwner, { now: now(), dailyCapUsd: opts.dailyCapUsd, log });
+      if (out.status === 'failed') log(`[weekly] failed, will try again: ${out.error}`);
+      return out.status === 'done' ? 1 : 0;
+    }, 60),
   );
   loops.push(
     loop('status', statusEveryMs, async () => {

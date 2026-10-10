@@ -1,0 +1,26 @@
+// Make a weekly report by hand.
+//   pnpm analyze:weekly                       the week that last ended (what the weekly job makes, without waiting for the hour)
+//   pnpm analyze:weekly -- --date 2026-10-09  the week of the 7 daily reports ending on that date (the date of the last one)
+// A week that already has a report is stored as one more row; the newest counts. It reads the daily reports, so make those first.
+// The daily budget (ANALYSIS_DAILY_CAP_USD, "none" lifts it) applies. Safe to run while `analyze` is running: only one weekly is made
+// at a time (a lease).
+import { client as sql } from '../store/db';
+import { workerName } from './lib/queue';
+import { weeklyOnce } from './steps/weekly';
+
+const i = process.argv.indexOf('--date');
+const date = i > 0 ? process.argv[i + 1] : undefined;
+if (i > 0 && !(date && /^\d{4}-\d{2}-\d{2}$/.test(date))) {
+  console.error(`--date wants YYYY-MM-DD, got "${date}"`);
+  process.exit(2);
+}
+const raw = process.env.ANALYSIS_DAILY_CAP_USD;
+const dailyCapUsd = raw === 'none' ? undefined : Number(raw ?? 20);
+
+try {
+  const out = await weeklyOnce(workerName('weekly-cli'), { dailyCapUsd, weekEnd: date, log: (m) => console.log(m) });
+  console.log(JSON.stringify(out));
+  process.exitCode = out.status === 'done' ? 0 : 1;
+} finally {
+  await sql.end();
+}

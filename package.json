@@ -26,6 +26,7 @@
     "collect:twitter:backfill": "tsx collect/twitter/legacy-main.ts",
     "analyze": "tsx analyze/run.ts",
     "analyze:report": "tsx analyze/report-cli.ts",
+    "analyze:weekly": "tsx analyze/weekly-cli.ts",
     "analyze:status": "tsx analyze/status.ts",
     "frontend:dev": "pnpm --filter frontend dev",
     "frontend:build": "pnpm --filter frontend build",

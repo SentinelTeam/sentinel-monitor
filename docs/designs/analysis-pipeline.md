@@ -85,6 +85,10 @@ Defaults chosen to get it running; all in `PIPELINE` in `analyze/config.ts` and 
 - A post's comments are no longer guaranteed to travel in one stage 1 call: batches are claimed by kind, and a comment whose post is not in the batch gets the post's title as context.
 - Stage 1 and 2 count a model that skips an item as a bad answer for that item.
 
+## The weekly report (built 2026-10-10, first version)
+
+**Decided with the user:** built from the daily reports, not from items; once a week, Friday night; stored apart from `digests` so the daily list stays daily. **Chosen while building:** the week is the 7 daily reports ending on that Friday's report (Saturday to Friday dates); a new table `weekly_digests`; storylines refer to daily points and keep no items; the model groups a desk's points across the days (map), then writes the top (reduce). **Open:** whether to also feed it the items no daily report has (the daily's cap of 600 drops the least important of a busy day); desks (it inherits the daily's biggest-desk rule); the reading page and API; a calendar week instead of "Saturday to Friday". Why from the dailies: seven digests are about 1,100 points, one or two calls and a few cents; going back to the 5-7k items of a week would repeat the daily grouping. Code: `analyze/steps/weekly.ts`, how to run it: [analyze/README.md](../../analyze/README.md).
+
 ## Open questions
 
 

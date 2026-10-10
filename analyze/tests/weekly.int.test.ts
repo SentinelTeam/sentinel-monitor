@@ -1,0 +1,84 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { client as sql } from '../../store/db';
+import { resetData } from '../../test/db';
+import { fake, resetFake } from '../../test/fake-llm';
+import { LlmError } from '../lib/llm-error';
+import { takeLease } from '../lib/queue';
+import { weeklyDue, weeklyOnce } from '../steps/weekly';
+import { WeeklyContent } from '../steps/weekly-schema';
+
+vi.mock('../lib/openrouter', () => import('../../test/fake-llm'));
+
+const NOW = new Date('2026-10-10T08:00:00Z'); // the Saturday after the week ending 2026-10-09
+
+// A daily digest for `date` with the given desks, one or two points each.
+async function daily(date: string, desks: Record<string, number> = { military: 2 }): Promise<number> {
+  const [run] = await sql<{ id: number }[]>`
+    INSERT INTO runs (pipeline, window_start, window_end, status) VALUES ('report', now(), now(), 'done') RETURNING id::int`;
+  const item = { kind: 'news_article', source: 'rss:x', title: 'T', url: null, publishedAt: `${date}T01:00:00.000Z`, summary: 's', importance: 8, scopes: [] };
+  const sections = Object.entries(desks).map(([desk, n]) => ({
+    desk,
+    label: desk[0]!.toUpperCase() + desk.slice(1),
+    points: Array.from({ length: n }, (_, i) => ({ id: `${desk}.${i + 1}`, headline: `${desk} ${date} ${i + 1}`, text: 'What happened.', items: ['1'] })),
+  }));
+  const content = {
+    version: 1, date, window: { start: `${date}T00:00:00.000Z`, end: `${date}T06:00:00.000Z` }, generatedAt: `${date}T07:00:00.000Z`,
+    summary: 'd', top: [], sections, items: { '1': item }, counts: { items: 1, points: 1, sections: sections.length },
+  };
+  const [d] = await sql<{ id: number }[]>`INSERT INTO digests (date, run_id, content) VALUES (${date}::date, ${run!.id}, ${JSON.stringify(content)}::jsonb) RETURNING id::int`;
+  return d!.id;
+}
+const weeklies = async () => sql`SELECT id::int, week_end::text, content FROM weekly_digests`;
+
+describe('weekly report', () => {
+  beforeEach(async () => {
+    await resetData();
+    resetFake();
+  });
+
+  it('stores one valid report from the newest daily report of each day', async () => {
+    const a = await daily('2026-10-07', { military: 2, ai: 1 });
+    await daily('2026-10-08');
+    const newest = await daily('2026-10-08'); // regenerated: only this one counts
+    const out = await weeklyOnce('w1', { now: NOW });
+    expect(out).toMatchObject({ status: 'done', days: 2, points: 5 }); // 3 from the 7th, 2 from the newest 8th
+    const [w] = await weeklies();
+    expect(w!.week_end).toBe('2026-10-09');
+    const content = WeeklyContent.parse(w!.content); // validates every reference
+    expect(content.days).toEqual([{ date: '2026-10-07', digestId: a }, { date: '2026-10-08', digestId: newest }]);
+    expect(content.summary).toBe('The week in brief.');
+    const military = content.sections.find((s) => s.desk === 'military')!;
+    expect(military.storylines).toHaveLength(1); // the fake groups a desk's points into one storyline
+    expect(military.storylines[0]!.dates).toEqual(['2026-10-07', '2026-10-08']);
+    expect(military.storylines[0]!.points.map((p) => p.digestId)).toEqual([a, a, newest, newest]);
+    expect((await sql`SELECT pipeline, status FROM runs WHERE pipeline = 'weekly'`)[0]).toMatchObject({ pipeline: 'weekly', status: 'done' });
+    expect(Number((await sql`SELECT sum(cost_usd)::float AS c FROM llm_spend WHERE stage = 'report'`)[0]!.c)).toBeGreaterThan(0);
+  });
+
+  it('is due once the last day has a daily report, and not again once the week has one', async () => {
+    expect(await weeklyDue(NOW)).toBe(false); // no daily report for the 9th yet
+    await daily('2026-10-09');
+    expect(await weeklyDue(NOW)).toBe(true);
+    await weeklyOnce('w1', { now: NOW });
+    expect(await weeklyDue(NOW)).toBe(false);
+  });
+
+  it('has nothing to do without daily reports', async () => {
+    expect(await weeklyOnce('w1', { now: NOW })).toEqual({ status: 'nothing' });
+  });
+
+  it('a provider failure saves nothing; a bad answer falls back to one storyline per point', async () => {
+    await daily('2026-10-09', { military: 2 });
+    fake.failures = [new LlmError('OpenRouter 503', 'provider')];
+    expect(await weeklyOnce('w1', { now: NOW })).toMatchObject({ status: 'failed' });
+    expect(await weeklies()).toHaveLength(0);
+    fake.failures = [new LlmError('Answer did not match weekly_section', 'answer')];
+    expect(await weeklyOnce('w1', { now: NOW })).toMatchObject({ status: 'done', storylines: 2 });
+  });
+
+  it('says busy while another worker holds the lease', async () => {
+    await daily('2026-10-09');
+    await takeLease('weekly', 'someone-else', 60);
+    expect(await weeklyOnce('w1', { now: NOW })).toEqual({ status: 'busy' });
+  });
+});
