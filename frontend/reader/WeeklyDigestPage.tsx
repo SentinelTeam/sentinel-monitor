@@ -7,6 +7,7 @@ import { getWeekly, getWeeklyList } from '../lib/api';
 import * as f from '../lib/format';
 import { reportLinks } from '../lib/urls';
 import { DigestToggle } from './DigestToggle';
+import { Claims, type SourceItem } from './Claims';
 import { Header } from './Header';
 import { Sources } from './Sources';
 
@@ -54,6 +55,9 @@ function Body({ weekly, list }: { weekly: WeeklyDigest; list: WeeklyDigestSummar
   const newer = at > 0 ? list[at - 1] : undefined;
   const older = at >= 0 ? list[at + 1] : undefined;
   const first = r.days[0]!.date;
+  // Every source the weekly knows, by key, for the citations.
+  const items = new Map<string, SourceItem>();
+  for (const p of Object.values(weekly.points)) for (const it of p.items) items.set(it.key, it);
   // Desks come in two kinds: the general topics (and "Other"), then the countries, which only get a desk when an item has no topic.
   const countries = r.sections.filter((s) => s.desk.startsWith('country:'));
   const topics = r.sections.filter((s) => !s.desk.startsWith('country:'));
@@ -87,7 +91,7 @@ function Body({ weekly, list }: { weekly: WeeklyDigest; list: WeeklyDigestSummar
           {r.summary && (
             <section>
               <div className="block-head summary-head"><h2>The week in brief</h2></div>
-              <p className="summary-body wk-brief">{r.summary}</p>
+              <p className="summary-body wk-brief">{r.summaryClaims ? <Claims claims={r.summaryClaims} items={items} /> : r.summary}</p>
             </section>
           )}
 
@@ -103,7 +107,7 @@ function Body({ weekly, list }: { weekly: WeeklyDigest; list: WeeklyDigestSummar
                       <Severity value={hit.storyline.severity} /> {hit.storyline.headline}
                     </h3>
                     <div className="dg-source-line"><span>{hit.desk}</span></div>
-                    <StorylineBody storyline={hit.storyline} points={weekly.points} />
+                    <StorylineBody storyline={hit.storyline} points={weekly.points} items={items} />
                   </article>
                 );
               })}
@@ -124,14 +128,14 @@ function Body({ weekly, list }: { weekly: WeeklyDigest; list: WeeklyDigestSummar
                       <h2 className="section-title label-caps">{s.label}</h2>
                       <span className="section-count">{f.plural(s.storylines.length, 'storyline')}</span>
                     </div>
-                    {s.storylines.slice(0, ROWS_SHOWN).map((l) => <Row key={l.id} storyline={l} points={weekly.points} />)}
+                    {s.storylines.slice(0, ROWS_SHOWN).map((l) => <Row key={l.id} storyline={l} points={weekly.points} items={items} />)}
                     {s.storylines.length > ROWS_SHOWN && (
                       <details className="wk-rest">
                         <summary>
                           <span className="wk-rest-show">Show all {f.num(s.storylines.length)}</span>
                           <span className="wk-rest-hide">Show fewer</span>
                         </summary>
-                        {s.storylines.slice(ROWS_SHOWN).map((l) => <Row key={l.id} storyline={l} points={weekly.points} />)}
+                        {s.storylines.slice(ROWS_SHOWN).map((l) => <Row key={l.id} storyline={l} points={weekly.points} items={items} />)}
                       </details>
                     )}
                   </section>
@@ -146,7 +150,7 @@ function Body({ weekly, list }: { weekly: WeeklyDigest; list: WeeklyDigestSummar
 }
 
 // One storyline as a line: severity, headline, days. It opens to its text and the sources behind it.
-function Row({ storyline: l, points }: { storyline: Storyline; points: WeeklyDigest['points'] }) {
+function Row({ storyline: l, points, items }: { storyline: Storyline; points: WeeklyDigest['points']; items: Map<string, SourceItem> }) {
   return (
     <details className="wk-row" id={l.id}>
       <summary>
@@ -154,7 +158,7 @@ function Row({ storyline: l, points }: { storyline: Storyline; points: WeeklyDig
         <span className="wk-title">{l.headline}</span>
         <span className="muted wk-days">{l.dates.length === 1 ? f.dayMonth(l.dates[0]!) : `${l.dates.length} days`}</span>
       </summary>
-      <div className="wk-body"><StorylineBody storyline={l} points={points} /></div>
+      <div className="wk-body"><StorylineBody storyline={l} points={points} items={items} /></div>
     </details>
   );
 }
@@ -165,7 +169,7 @@ function Severity({ value }: { value?: number }) {
 }
 
 // The text of a storyline, where its evidence comes from, and the daily points behind it.
-function StorylineBody({ storyline: l, points }: { storyline: Storyline; points: WeeklyDigest['points'] }) {
+function StorylineBody({ storyline: l, points, items }: { storyline: Storyline; points: WeeklyDigest['points']; items: Map<string, SourceItem> }) {
   const src = l.sources;
   const behind = l.points.flatMap((p) => {
     const info = points[`${p.digestId}/${p.pointId}`];
@@ -174,7 +178,7 @@ function StorylineBody({ storyline: l, points }: { storyline: Storyline; points:
   const mix = src && [src.news && `${f.num(src.news)} news`, src.tweets && `${f.num(src.tweets)} ${src.tweets === 1 ? 'tweet' : 'tweets'}`, src.reddit && `${f.num(src.reddit)} Reddit`].filter(Boolean).join(' · ');
   return (
     <>
-      <p className="story-summary">{l.text}</p>
+      <p className="story-summary">{l.claims ? <Claims claims={l.claims} items={items} /> : l.text}</p>
       <div className="dg-source-line">
         <span>{l.dates.map(f.dayMonth).join(' · ')}</span>
         {l.regions && l.regions.length > 0 && <span>{l.regions.join(', ')}</span>}

@@ -350,3 +350,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .wk-desk { border: 1px solid var(--rule); border-radius: 3px; padding: 14px 16px 6px; background: var(--bg); }
 @media (max-width: 1100px) { .wk-group .wk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 700px) { .wk-group .wk-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Citation markers after a sentence: a small numbered box in the colour of the source's kind, linking straight to it. */
+.wk-cite { display: inline-block; margin-left: 3px; min-width: 15px; padding: 0 4px; font: 500 10px/15px var(--mono); text-align: center;
+  vertical-align: 2px; color: var(--kind-ink, var(--ink3)); border: 1px solid var(--kind, var(--rule)); border-radius: 2px; }
+a.wk-cite:hover { background: var(--kind, var(--rule)); color: var(--bg); }

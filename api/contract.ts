@@ -202,6 +202,7 @@ export const WeeklyDigest = z.strictObject({
     headline: z.string(),
     sources: z.strictObject({ news: Count, tweets: Count, reddit: Count }),
     items: z.array(z.strictObject({
+      key: z.string(), // "<daily digest id>/<item key>": what a citation in the weekly refers to
       kind: z.enum(['news_article', 'reddit_post', 'reddit_comment', 'tweet']),
       source: z.string(),
       title: z.string(), // the item's title, or the start of its summary when it has none (tweets, comments)

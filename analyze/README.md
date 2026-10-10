@@ -72,7 +72,8 @@ Built from the **daily reports**, not from items ([steps/weekly.ts](steps/weekly
 
 1. **Map:** for each desk, the model gets that desk's points from all the days (headline and the start of the text) and groups the ones about the same development into storylines. A point it leaves out becomes its own storyline.
 2. **Reduce:** one call writes the week's summary, the order of the sections and the top storylines.
-3. Every reference is checked (`weekly-schema.ts`), and the report is stored in one insert. A storyline holds no items: it refers to daily digests and their points, which refer to the items.
+3. **Citations, for the top storylines and the week in brief only:** a last step rewrites each top storyline, and the brief, sentence by sentence, each sentence with up to 3 sources (item keys) the model says support it. The model is shown each point's 4 best sources (3 per storyline for the brief) under short ids and can cite only those; ids it was not shown are dropped. The code cannot check that a source says what the sentence says. An unusable answer leaves that text as it was (no citations). About 11 more calls, around $0.30.
+4. Every reference is checked (`weekly-schema.ts`), and the report is stored in one insert. A storyline holds no items: it refers to daily digests and their points, which refer to the items.
 
 A provider failure saves nothing and is tried again a minute later. By hand: `make weekly` (the week that last ended) or `make weekly-date d=2026-10-09` (the 7 daily reports ending on that date); `pnpm analyze:weekly [-- --date D]`. It costs a few cents. Limits of this first version: it inherits the daily report's desks (biggest desk), its cap of 600 items a day and its text quality; a desk with more than 150 points in a week is split in chunks, so a storyline can appear once in each chunk; no reading page yet.
 

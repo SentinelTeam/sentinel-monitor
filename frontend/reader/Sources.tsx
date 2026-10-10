@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import type { WeeklyDigest } from '../../api/contract';
 import * as f from '../lib/format';
+import { KIND_CLASS } from './kinds';
 
 type Point = WeeklyDigest['points'][string];
 
@@ -23,9 +24,6 @@ export function Sources({ points }: { points: Point[] }) {
     </details>
   );
 }
-
-// The colour class of each kind of item (styles in globals.css): comments and posts are both Reddit.
-const KIND_CLASS = { news_article: 'news', tweet: 'tweet', reddit_post: 'reddit_post', reddit_comment: 'reddit_post' } as const;
 
 function SourceLine({ item }: { item: Point['items'][number] }) {
   return (

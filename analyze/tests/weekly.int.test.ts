@@ -47,7 +47,7 @@ describe('weekly report', () => {
     expect(w!.week_end).toBe('2026-10-09');
     const content = WeeklyContent.parse(w!.content); // validates every reference
     expect(content.days).toEqual([{ date: '2026-10-07', digestId: a }, { date: '2026-10-08', digestId: newest }]);
-    expect(content.summary).toBe('The week in brief.');
+    expect(content.summary).toBe('First sentence, with a source. Second sentence, with none.'); // the brief is rewritten with citations
     const military = content.sections.find((s) => s.desk === 'military')!;
     expect(military.storylines).toHaveLength(1); // the fake groups a desk's points into one storyline
     expect(military.storylines[0]!.dates).toEqual(['2026-10-07', '2026-10-08']);
@@ -108,5 +108,30 @@ describe('weekly report', () => {
     } finally {
       PIPELINE.weeklyPointsPerCall = saved;
     }
+  });
+
+  it('writes the top storylines and the week in brief with a source for each sentence, and drops sources it was not offered', async () => {
+    const id = await daily('2026-10-09', { military: 2 });
+    await weeklyOnce('w1', { now: NOW });
+    const content = WeeklyContent.parse((await weeklies())[0]!.content);
+    const top = content.sections.flatMap((s) => s.storylines).find((l) => content.top.includes(l.id))!;
+    expect(top.claims).toEqual([
+      { text: 'First sentence, with a source.', sources: [`${id}/1`] }, // the unknown id s999 is gone
+      { text: 'Second sentence, with none.', sources: [] },
+    ]);
+    expect(top.text).toBe('First sentence, with a source. Second sentence, with none.'); // the plain text stays in step with the claims
+    expect(content.summaryClaims?.[0]).toEqual({ text: 'First sentence, with a source.', sources: [`${id}/1`] });
+    expect(content.summary).toBe(content.summaryClaims!.map((c) => c.text).join(' '));
+  });
+
+  it('keeps the plain text when the cited answer is unusable', async () => {
+    await daily('2026-10-09', { military: 2 });
+    // calls in order: map (1 desk), summary, one cited storyline, brief. The cited call fails with a bad answer.
+    fake.failures = [null, null, new LlmError('Answer did not match weekly_cited_storyline', 'answer')];
+    expect(await weeklyOnce('w1', { now: NOW })).toMatchObject({ status: 'done' });
+    const content = WeeklyContent.parse((await weeklies())[0]!.content);
+    const top = content.sections.flatMap((s) => s.storylines).find((l) => content.top.includes(l.id))!;
+    expect(top.claims).toBeUndefined();
+    expect(top.text).toBe('How it went.');
   });
 });

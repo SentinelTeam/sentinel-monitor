@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanGroups, cleanStorylines, factsOf, weekEndingOn, weeklyWindow } from '../steps/weekly';
+import { cleanClaims, cleanGroups, cleanStorylines, factsOf, offerSources, weekEndingOn, weeklyWindow } from '../steps/weekly';
 
 describe('weeklyWindow', () => {
   it('is the week ending on the last Friday at 23:00 UTC', () => {
@@ -50,4 +50,27 @@ describe('factsOf', () => {
     expect(facts.sources.names).toHaveLength(3);
   });
   it('has no severity without items', () => expect(factsOf([point([])]).severity).toBeUndefined());
+});
+
+describe('citations', () => {
+  const src = (key: string, importance: number) => ({ key, kind: 'news_article', source: 'rss:a', importance, scopes: [], title: `Title ${key}`, summary: `About ${key}` });
+  const point = (ref: string, items: ReturnType<typeof src>[]) => ({ ref, digestId: 1, date: '2026-10-07', desk: 'military', label: 'Military', pointId: 'military.1', headline: `H ${ref}`, text: 'T', items });
+
+  it('offerSources shows the best sources of each point under short ids, an item behind two points once', () => {
+    const shared = src('1/1', 9);
+    const { user, byId } = offerSources([point('w1', [src('1/2', 5), shared, src('1/3', 7)]), point('w2', [shared, src('1/4', 6)])], 2);
+    expect([...byId].map(([id, x]) => [id, x.key])).toEqual([['s1', '1/1'], ['s2', '1/3'], ['s3', '1/4']]); // best two of the first point, then the new one
+    expect(user).toContain('s1 · news · rss:a · importance 9 · Title 1/1 — About 1/1');
+    expect(user).not.toContain('1/2');
+  });
+
+  it('cleanClaims keeps only offered ids, once each, at most three, as item keys, and drops empty sentences', () => {
+    const byId = new Map(['s1', 's2', 's3', 's4'].map((id, i) => [id, src(`1/${i + 1}`, 7)]));
+    const out = cleanClaims([
+      { text: ' A. ', sources: ['s1', 's1', 's9', 's2', 's3', 's4'] },
+      { text: '   ', sources: ['s1'] },
+      { text: 'B.', sources: [] },
+    ], byId);
+    expect(out).toEqual([{ text: 'A.', sources: ['1/1', '1/2', '1/3'] }, { text: 'B.', sources: [] }]);
+  });
 });

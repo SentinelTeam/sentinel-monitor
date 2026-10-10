@@ -15,10 +15,18 @@ export const WeeklySources = z.strictObject({
   names: z.array(z.string()).max(6), // the most frequent sources: "rss:ndtv", "r/worldnews", "@acct"
 });
 
+// A sentence and the sources that support it, best first. A source is the key of an item: "<daily digest id>/<item key>".
+// The model matched them; the job checks only that each was offered to it for this storyline.
+export const WeeklyClaim = z.strictObject({
+  text: z.string(),
+  sources: z.array(z.string()).max(3),
+});
+
 export const WeeklyStoryline = z.strictObject({
   id: z.string(), // "<desk>.<n>", in the order shown: highest severity first
   headline: z.string(),
-  text: z.string(),
+  text: z.string(), // with `claims`, the claims' sentences in a row
+  claims: z.array(WeeklyClaim).optional(), // the same text sentence by sentence, with sources: only for the top storylines
   // Computed from the items behind it, not written by the model. Absent in the first weekly report ever made.
   severity: z.number().int().min(1).max(10).optional(), // the highest importance among its items
   regions: z.array(z.string()).optional(), // countries its items are about, most frequent first (names, e.g. "Iran")
@@ -40,6 +48,7 @@ export const WeeklyContent = z
     days: z.array(z.strictObject({ date: z.iso.date(), digestId: z.number().int() })).min(1), // the daily reports it was built from
     generatedAt: z.iso.datetime(),
     summary: z.string(), // the week in brief; empty when the model could not write it
+  summaryClaims: z.array(WeeklyClaim).optional(), // the summary sentence by sentence, with sources
     top: z.array(z.string()), // storyline ids
     sections: z.array(WeeklySection).min(1),
     counts: z.strictObject({ days: z.number().int(), points: z.number().int(), storylines: z.number().int(), sections: z.number().int() }),

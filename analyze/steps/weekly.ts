@@ -54,6 +54,8 @@ export interface DailyItem {
   source: string;
   importance: number;
   scopes: string[];
+  title?: string; // the item's title, or the start of its summary (what a citation shows)
+  summary?: string; // a short summary of what the item says
 }
 
 interface DailyPoint {
@@ -92,7 +94,7 @@ async function readWeek(dates: string[], log: (m: string) => void): Promise<Week
       for (const p of section.points) {
         const items = p.items.flatMap((id) => {
           const it = report.items[id];
-          return it ? [{ key: `${row.id}/${id}`, kind: it.kind, source: it.source, importance: it.importance, scopes: it.scopes }] : [];
+          return it ? [{ key: `${row.id}/${id}`, kind: it.kind, source: it.source, importance: it.importance, scopes: it.scopes, title: it.title || clip(it.summary, 120), summary: clip(it.summary, 220) }] : [];
         });
         points.push({ ref: `w${points.length + 1}`, digestId: row.id, date: row.date, desk: section.desk, label: section.label, pointId: p.id, headline: p.headline, text: p.text, items });
       }
@@ -140,6 +142,9 @@ const GroupingAnswer = z.strictObject({
   groups: z.array(z.strictObject({ headline: z.string(), points: z.array(z.string()) })),
 });
 const StorylineAnswer = z.strictObject({ headline: z.string(), text: z.string() });
+const ClaimsAnswer = z.strictObject({
+  claims: z.array(z.strictObject({ text: z.string(), sources: z.array(z.string()) })),
+});
 const SummaryAnswer = z.strictObject({ summary: z.string(), section_order: z.array(z.string()), top: z.array(z.string()) });
 
 interface Storyline {
@@ -192,6 +197,42 @@ export function cleanGroups(answer: z.infer<typeof GroupingAnswer>, all: DailyPo
   }
   for (const p of all) if (!used.has(p.ref)) out.push({ headline: p.headline, points: [p] });
   return out;
+}
+
+// ── citations ───────────────────────────────────────────────────────────
+
+const KIND_NAME: Record<string, string> = { news_article: 'news', tweet: 'tweet', reddit_post: 'reddit post', reddit_comment: 'reddit comment' };
+
+// One source as the model reads it: "s3 · news · bbc · importance 8 · Title — what it says".
+const sourceLine = (id: string, it: DailyItem) =>
+  `${id} · ${KIND_NAME[it.kind] ?? it.kind} · ${it.source} · importance ${it.importance} · ${it.title ?? ''}${it.summary ? ` — ${it.summary}` : ''}`;
+
+// The points of a storyline, each followed by its `perPoint` most important sources (an item behind several points is shown once).
+// `byId` says which item each id (s1, s2…) is: the only ids a citation may use.
+export function offerSources(points: DailyPoint[], perPoint: number): { user: string; byId: Map<string, DailyItem> } {
+  const byId = new Map<string, DailyItem>();
+  const seen = new Set<string>();
+  const blocks = points.map((p) => {
+    const best = [...p.items].sort((a, b) => b.importance - a.importance).filter((it) => !seen.has(it.key)).slice(0, perPoint);
+    const lines = best.map((it) => {
+      seen.add(it.key);
+      const id = `s${byId.size + 1}`;
+      byId.set(id, it);
+      return sourceLine(id, it);
+    });
+    return [`${short(p.date)} · ${p.headline}`, clip(p.text, 400), ...lines].join('\n');
+  });
+  return { user: blocks.join('\n\n'), byId };
+}
+
+// What the model returned, kept to sentences with text and to sources it was offered (each once, at most 3), as item keys.
+export function cleanClaims(claims: { text: string; sources: string[] }[], byId: Map<string, DailyItem>): { text: string; sources: string[] }[] {
+  return claims.flatMap((c) => {
+    const text = c.text.trim();
+    if (!text) return [];
+    const sources = [...new Set(c.sources)].flatMap((id) => (byId.has(id) ? [byId.get(id)!.key] : [])).slice(0, 3);
+    return [{ text, sources }];
+  });
 }
 
 // ── the job ─────────────────────────────────────────────────────────────
@@ -305,12 +346,60 @@ export async function weeklyOnce(
       log(`weekly summary: unusable answer, report without it (${(e as Error).message})`);
     }
 
+    // Citations, for the top storylines and the week in brief only. A call that fails to give a usable answer leaves that
+    // storyline (or the brief) as plain text; a provider failure stops the job like any other call.
+    const topItems = top.flatMap((id) => sections.flatMap((s) => s.items).filter((x) => x.id === id));
+    const claimsOf = new Map<string, { text: string; sources: string[] }[]>();
+    await mapLimited(topItems, PIPELINE.weeklyConcurrency, async (x) => {
+      const offered = offerSources(x.l.points.slice(0, PIPELINE.weeklyTextPoints), PIPELINE.weeklyCitedItemsPerPoint);
+      try {
+        const a = await ask(loadPrompt(PROMPTS.weeklyCited), offered.user, ClaimsAnswer, 'weekly_cited_storyline');
+        const claims = cleanClaims(a.claims, offered.byId);
+        if (claims.length) {
+          claimsOf.set(x.id, claims);
+          x.l.text = clip(claims.map((c) => c.text).join(' '), 2500);
+        }
+      } catch (e) {
+        if (!isAnswerError(e)) throw e;
+        log(`weekly ${x.id}: unusable cited answer, plain text kept (${(e as Error).message})`);
+      }
+    });
+
+    let summaryClaims: { text: string; sources: string[] }[] | undefined;
+    {
+      const offered = { byId: new Map<string, DailyItem>(), blocks: [] as string[] };
+      for (const x of topItems) {
+        const best = new Map<string, DailyItem>();
+        for (const p of x.l.points) for (const it of p.items) best.set(it.key, it);
+        const lines = [...best.values()].sort((a, b) => b.importance - a.importance).slice(0, PIPELINE.weeklyBriefItemsPerStoryline).map((it) => {
+          const sid = `s${offered.byId.size + 1}`;
+          offered.byId.set(sid, it);
+          return sourceLine(sid, it);
+        });
+        offered.blocks.push([`${x.id} · [${x.facts.severity ?? '?'}] ${x.l.headline}`, ...lines].join('\n'));
+      }
+      if (offered.byId.size) {
+        try {
+          const a = await ask(loadPrompt(PROMPTS.weeklyBrief), offered.blocks.join('\n\n'), ClaimsAnswer, 'weekly_brief');
+          const claims = cleanClaims(a.claims, offered.byId);
+          if (claims.length) {
+            summaryClaims = claims;
+            summary = clip(claims.map((c) => c.text).join(' '), 3000);
+          }
+        } catch (e) {
+          if (!isAnswerError(e)) throw e;
+          log(`weekly brief: unusable cited answer, the plain summary is kept (${(e as Error).message})`);
+        }
+      }
+    }
+
     const content = WeeklyContent.parse({
       version: 1,
       weekEnd: week.weekEnd,
       days,
       generatedAt: now.toISOString(),
       summary,
+      ...(summaryClaims ? { summaryClaims } : {}),
       top,
       sections: order.map((desk) => ({
         desk,
@@ -319,6 +408,7 @@ export async function weeklyOnce(
           id,
           headline: l.headline,
           text: l.text,
+          ...(claimsOf.has(id) ? { claims: claimsOf.get(id) } : {}),
           ...(facts.severity ? { severity: facts.severity } : {}),
           regions: facts.regions,
           sources: facts.sources,
@@ -335,7 +425,7 @@ export async function weeklyOnce(
       const [run] = await tx<{ id: number }[]>`
         INSERT INTO runs (pipeline, window_start, window_end, models, prompt_versions, status, cost_usd, counts, finished_at)
         VALUES ('weekly', ${start.toISOString()}::timestamptz, ${end.toISOString()}::timestamptz, ${[MODELS.report]},
-                ${[PROMPTS.weeklySection, PROMPTS.weeklyGrouping, PROMPTS.weeklyStoryline, PROMPTS.weeklySummary]}, 'done', ${cost.toFixed(4)}, ${JSON.stringify(content.counts)}::jsonb, now())
+                ${[PROMPTS.weeklySection, PROMPTS.weeklyGrouping, PROMPTS.weeklyStoryline, PROMPTS.weeklySummary, PROMPTS.weeklyCited, PROMPTS.weeklyBrief]}, 'done', ${cost.toFixed(4)}, ${JSON.stringify(content.counts)}::jsonb, now())
         RETURNING id::int`;
       const [w] = await tx<{ id: number }[]>`
         INSERT INTO weekly_digests (week_end, run_id, content) VALUES (${content.weekEnd}::date, ${run!.id}, ${JSON.stringify(content)}::jsonb) RETURNING id::int`;

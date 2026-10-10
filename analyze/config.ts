@@ -13,7 +13,7 @@ export const MODELS = {
 
 export const EFFORT: Record<keyof typeof MODELS, Effort> = { triage: 'low', attach: 'low', update: 'low', review: 'low', report: 'medium' };
 
-export const PROMPTS = { triage: 'triage.v1', attach: 'attach.v1', update: 'update.v2', review: 'review.v1', reportSection: 'report-section.v1', reportSummary: 'report-summary.v1', weeklySection: 'weekly-section.v1', weeklyGrouping: 'weekly-grouping.v1', weeklyStoryline: 'weekly-storyline.v1', weeklySummary: 'weekly-summary.v2' };
+export const PROMPTS = { triage: 'triage.v1', attach: 'attach.v1', update: 'update.v2', review: 'review.v1', reportSection: 'report-section.v1', reportSummary: 'report-summary.v1', weeklySection: 'weekly-section.v1', weeklyGrouping: 'weekly-grouping.v1', weeklyStoryline: 'weekly-storyline.v1', weeklySummary: 'weekly-summary.v2', weeklyCited: 'weekly-cited-storyline.v1', weeklyBrief: 'weekly-brief.v1' };
 
 // Desks. Every relevant item is tagged with one or more of these; each desk groups its own stories.
 export const TOPIC_SCOPES: Record<string, string> = {
@@ -79,5 +79,7 @@ export const PIPELINE = {
   weeklyPointsPerCall: 150, // a desk with up to this many daily points is grouped and written in one call; a bigger one is grouped by headline first
   weeklyConcurrency: 4, // calls in flight inside the weekly job (storylines of a desk, and desks)
   weeklyTextPoints: 80, // points of one storyline whose text the writer sees (the rest are still linked)
+  weeklyCitedItemsPerPoint: 4, // sources of each daily point shown to the call that writes a top storyline with citations
+  weeklyBriefItemsPerStoryline: 3, // sources of each top storyline shown to the call that writes the week in brief
   weeklyListedPerDesk: 30, // storylines of a desk (the highest severity) shown to the call that writes the top
 };
