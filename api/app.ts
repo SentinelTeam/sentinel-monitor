@@ -5,12 +5,15 @@
 //   GET /stories/60
 //   GET /digests                  the daily reports of items, newest first (one per date)
 //   GET /digests/2026-10-09       one report; /digests/latest is the newest
+//   GET /weekly-digests           the weekly reports (made from the daily ones), newest first (one per week)
+//   GET /weekly-digests/2026-10-09   the week whose last daily report is that date; /weekly-digests/latest is the newest
 // Every response is checked against api/contract.ts before it's sent.
 import express, { type ErrorRequestHandler, type Response } from 'express';
 import { z } from 'zod';
-import { Digest, DigestList, Period, Report, StoryDetail } from './contract';
+import { Digest, DigestList, Period, Report, StoryDetail, WeeklyDigest, WeeklyDigestList } from './contract';
 import { noDigests, type DigestStore } from './digests';
 import { buildReport, storyDetail, windowFor } from './reports';
+import { noWeeklyDigests, type WeeklyDigestStore } from './weekly-digests';
 import type { Source } from './source';
 
 const ReportQuery = z.object({
@@ -19,7 +22,7 @@ const ReportQuery = z.object({
   weak: z.enum(['0', '1', 'true', 'false']).optional(),
 });
 
-export function createApp(source: Source, digests: DigestStore = noDigests) {
+export function createApp(source: Source, digests: DigestStore = noDigests, weekly: WeeklyDigestStore = noWeeklyDigests) {
   const app = express();
   app.disable('x-powered-by');
 
@@ -56,6 +59,18 @@ export function createApp(source: Source, digests: DigestStore = noDigests) {
     const found = await digests.get(date);
     if (!found) return void res.status(404).json({ error: date === 'latest' ? 'no digest yet' : `no digest for ${date}` });
     res.json(Digest.parse(found));
+  });
+
+  app.get('/weekly-digests', async (_req, res) => {
+    res.json(WeeklyDigestList.parse({ digests: await weekly.list() }));
+  });
+
+  app.get('/weekly-digests/:date', async (req, res) => {
+    const date = req.params.date;
+    if (date !== 'latest' && !z.iso.date().safeParse(date).success) return badRequest(res, `bad date "${date}": use YYYY-MM-DD or latest`);
+    const found = await weekly.get(date);
+    if (!found) return void res.status(404).json({ error: date === 'latest' ? 'no weekly digest yet' : `no weekly digest for the week ending ${date}` });
+    res.json(WeeklyDigest.parse(found));
   });
 
   app.use((_req, res) => {

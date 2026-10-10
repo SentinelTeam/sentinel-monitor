@@ -1,6 +1,6 @@
 // The reading pages get everything from the reading API (api/, `pnpm api:dev`), never from the database.
 // Shapes come from api/contract.ts; the API checks its responses against it before sending them.
-import type { Digest, DigestSummary, Period, Report, StoryDetail } from '../../api/contract';
+import type { Digest, DigestSummary, Period, Report, StoryDetail, WeeklyDigest, WeeklyDigestSummary } from '../../api/contract';
 
 const API_URL = process.env.API_URL ?? 'http://127.0.0.1:3006';
 
@@ -37,6 +37,21 @@ export async function getDigestList(): Promise<DigestSummary[]> {
 // One report: a date (YYYY-MM-DD) or "latest". Null when there is none.
 export async function getDigest(date: string): Promise<Digest | null> {
   const res = await call(`/digests/${date}`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
+  return res.json();
+}
+
+// The weekly reports (made from the daily ones): one entry per week, newest first.
+export async function getWeeklyList(): Promise<WeeklyDigestSummary[]> {
+  const res = await call('/weekly-digests');
+  if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
+  return (await res.json()).digests;
+}
+
+// One weekly report: the date of the week's last day (YYYY-MM-DD) or "latest". Null when there is none.
+export async function getWeekly(date: string): Promise<WeeklyDigest | null> {
+  const res = await call(`/weekly-digests/${date}`);
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
   return res.json();

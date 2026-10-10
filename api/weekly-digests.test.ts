@@ -1,0 +1,68 @@
+// The weekly digest routes, with a fake store: the shapes, the 404s and the bad dates.
+import type { AddressInfo } from 'node:net';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createApp } from './app';
+import { WeeklyDigest, WeeklyDigestList, type WeeklyDigest as WeeklyType } from './contract';
+import { mockSource } from './mock/source';
+import { toWeeklySummary, type WeeklyDigestStore } from './weekly-digests';
+
+const weekly = (id: number, weekEnd: string): WeeklyType => ({
+  id,
+  weekEnd,
+  createdAt: `${weekEnd}T23:30:00.000Z`,
+  report: {
+    version: 1,
+    weekEnd,
+    days: [{ date: weekEnd, digestId: 7 }],
+    generatedAt: `${weekEnd}T23:30:00.000Z`,
+    summary: 'The week in brief.',
+    top: ['military.1'],
+    sections: [{ desk: 'military', label: 'Military', storylines: [{ id: 'military.1', headline: 'H', text: 'T', dates: [weekEnd], points: [{ digestId: 7, pointId: 'military.1' }] }] }],
+    counts: { days: 1, points: 1, storylines: 1, sections: 1 },
+  },
+  points: { '7/military.1': { date: weekEnd, headline: 'A daily point' } },
+});
+const stored = [weekly(2, '2026-10-09'), weekly(1, '2026-10-02')];
+const store: WeeklyDigestStore = {
+  list: async () => stored.map(toWeeklySummary),
+  get: async (date) => (date === 'latest' ? stored[0]! : stored.find((d) => d.weekEnd === date)) ?? null,
+};
+
+let server: ReturnType<ReturnType<typeof createApp>['listen']>;
+let base = '';
+beforeAll(async () => {
+  server = createApp(mockSource, undefined, store).listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+afterAll(() => new Promise((resolve) => server.close(resolve)));
+const get = async (path: string) => {
+  const res = await fetch(base + path);
+  return { status: res.status, body: await res.json() };
+};
+
+describe('weekly digest routes', () => {
+  it('lists the weeks, newest first, in the contract', async () => {
+    const { status, body } = await get('/weekly-digests');
+    expect(status).toBe(200);
+    const list = WeeklyDigestList.parse(body);
+    expect(list.digests.map((d) => d.weekEnd)).toEqual(['2026-10-09', '2026-10-02']);
+    expect(list.digests[0]).toMatchObject({ days: 1, points: 1, storylines: 1, summary: 'The week in brief.' });
+  });
+  it('returns one week by the date of its last day, and the newest as latest', async () => {
+    expect(WeeklyDigest.parse((await get('/weekly-digests/2026-10-02')).body).id).toBe(1);
+    expect(WeeklyDigest.parse((await get('/weekly-digests/latest')).body).weekEnd).toBe('2026-10-09');
+  });
+  it('404s a week with no report and 400s a bad date', async () => {
+    expect((await get('/weekly-digests/2026-01-01')).status).toBe(404);
+    expect((await get('/weekly-digests/yesterday')).status).toBe(400);
+  });
+  it('is empty without a store', async () => {
+    const bare = createApp(mockSource).listen(0, '127.0.0.1');
+    await new Promise((resolve) => bare.once('listening', resolve));
+    const url = `http://127.0.0.1:${(bare.address() as AddressInfo).port}`;
+    expect(await (await fetch(`${url}/weekly-digests`)).json()).toEqual({ digests: [] });
+    expect((await fetch(`${url}/weekly-digests/latest`)).status).toBe(404);
+    await new Promise((resolve) => bare.close(resolve));
+  });
+});

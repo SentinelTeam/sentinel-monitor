@@ -3,6 +3,7 @@
 // so a mock and the real data source can't drift apart without failing loudly.
 import { z } from 'zod';
 import { ReportContent } from '../analyze/steps/report-schema';
+import { WeeklyContent } from '../analyze/steps/weekly-schema';
 
 const Time = z.iso.datetime(); // ISO 8601 in UTC, e.g. 2026-10-04T20:39:05.000Z
 const Day = z.iso.date(); // YYYY-MM-DD
@@ -170,3 +171,32 @@ export const Digest = z.strictObject({ id: z.number().int(), date: Day, createdA
 
 export type DigestSummary = z.infer<typeof DigestSummary>;
 export type Digest = z.infer<typeof Digest>;
+
+// ── weekly digests: the weekly report built from the daily ones (analyze/steps/weekly.ts), GET /weekly-digests and /weekly-digests/:date ──
+
+export const WeeklyDigestSummary = z.strictObject({
+  id: z.number().int(),
+  weekEnd: Day, // the date of the last daily report in the week
+  createdAt: Time,
+  days: Count,
+  points: Count, // daily points it was built from
+  storylines: Count,
+  sections: Count,
+  summary: z.string(),
+});
+
+// One entry per week, newest first: the newest report of each week.
+export const WeeklyDigestList = z.strictObject({ digests: z.array(WeeklyDigestSummary) });
+
+// A storyline refers to daily points by (digestId, pointId); `points` says what each one is, so a page can name and link it.
+// Keyed "<digestId>/<pointId>".
+export const WeeklyDigest = z.strictObject({
+  id: z.number().int(),
+  weekEnd: Day,
+  createdAt: Time,
+  report: WeeklyContent,
+  points: z.record(z.string(), z.strictObject({ date: Day, headline: z.string() })),
+});
+
+export type WeeklyDigestSummary = z.infer<typeof WeeklyDigestSummary>;
+export type WeeklyDigest = z.infer<typeof WeeklyDigest>;

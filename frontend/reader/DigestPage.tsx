@@ -6,6 +6,7 @@ import type { Digest, DigestSummary } from '../../api/contract';
 import { getDigest, getDigestList } from '../lib/api';
 import * as f from '../lib/format';
 import { reportLinks } from '../lib/urls';
+import { DigestToggle } from './DigestToggle';
 import { Header } from './Header';
 
 type Report = Digest['report'];
@@ -64,6 +65,7 @@ function Body({ digest, list }: { digest: Digest; list: DigestSummary[] }) {
         <div className="head-title">
           <h1>Digest</h1>
           <span className="period">{f.weekdayDayMonth(digest.date)}</span>
+          <DigestToggle current="day" />
           <div className="segmented" role="group" aria-label="Other days">
             {older ? <Link href={`/digest/${older.date}`}>← {f.dayMonth(older.date)}</Link> : <span className="dg-off">←</span>}
             {newer ? <Link href={`/digest/${newer.date}`}>{f.dayMonth(newer.date)} →</Link> : <span className="dg-off">→</span>}
