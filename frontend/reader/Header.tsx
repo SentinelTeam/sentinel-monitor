@@ -2,6 +2,10 @@ import Link from 'next/link';
 import { REPORTS, type ReportKey } from '../lib/urls';
 import { ReportsMenu } from './ReportsMenu';
 
+// The Reports menu (Daily, Weekly, AI daily, AI weekly) opens the stories-based pages, which still show mock data: stories are no
+// longer produced (analyze/stories/). Hidden so analysts only meet real pages; the pages and their addresses still work. Set to true to bring it back.
+const SHOW_REPORTS_MENU = false;
+
 // Where the reader is: a report (Reports menu), Explore, or neither (a story page).
 export type Place = { section: 'digest' } | { section: 'reports'; report: ReportKey } | { section: 'explore' } | null;
 
@@ -18,10 +22,12 @@ export function Header({ place, reportLinks, children }: {
           <Link href="/digest" className={`nav-item${place?.section === 'digest' ? ' active' : ''}`} aria-current={place?.section === 'digest' ? 'page' : undefined}>
             Digest
           </Link>
-          <ReportsMenu
-            items={REPORTS.map((r) => ({ key: r.key, label: r.label, href: reportLinks[r.key] }))}
-            current={place?.section === 'reports' ? place.report : null}
-          />
+          {SHOW_REPORTS_MENU && (
+            <ReportsMenu
+              items={REPORTS.map((r) => ({ key: r.key, label: r.label, href: reportLinks[r.key] }))}
+              current={place?.section === 'reports' ? place.report : null}
+            />
+          )}
           <Link href="/explore" className={`nav-item${place?.section === 'explore' ? ' active' : ''}`} aria-current={place?.section === 'explore' ? 'page' : undefined}>
             Explore
           </Link>
