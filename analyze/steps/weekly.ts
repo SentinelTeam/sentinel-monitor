@@ -75,11 +75,8 @@ interface Week {
   points: DailyPoint[];
 }
 
-// The newest daily digest of each date, oldest day first, and all their points.
-async function readWeek(dates: string[], log: (m: string) => void): Promise<Week> {
-  const rows = await sql<{ id: number; date: string; content: unknown }[]>`
-    SELECT DISTINCT ON (date) id::int, date::text, content FROM digests
-    WHERE date::text = ANY(${dates}::text[]) ORDER BY date, id DESC`;
+// The points of some daily digests (rows of the digests table), oldest day first.
+function pointsOf(rows: { id: number; date: string; content: unknown }[], log: (m: string) => void): Week {
   const days: Week['days'] = [];
   const points: DailyPoint[] = [];
   for (const row of rows) {
@@ -100,6 +97,21 @@ async function readWeek(dates: string[], log: (m: string) => void): Promise<Week
       }
   }
   return { days, points };
+}
+
+// The newest daily digest of each date, oldest day first, and all their points.
+async function readWeek(dates: string[], log: (m: string) => void): Promise<Week> {
+  const rows = await sql<{ id: number; date: string; content: unknown }[]>`
+    SELECT DISTINCT ON (date) id::int, date::text, content FROM digests
+    WHERE date::text = ANY(${dates}::text[]) ORDER BY date, id DESC`;
+  return pointsOf(rows, log);
+}
+
+// Those exact daily digests, by id: the ones a weekly that is already stored was built from.
+export async function readDigests(ids: number[], log: (m: string) => void = () => {}): Promise<Week> {
+  const rows = await sql<{ id: number; date: string; content: unknown }[]>`
+    SELECT id::int, date::text, content FROM digests WHERE id = ANY(${ids}::bigint[]) ORDER BY date, id`;
+  return pointsOf(rows, log);
 }
 
 // ── what the items say about a storyline (plain code, no model) ─────────
@@ -235,6 +247,76 @@ export function cleanClaims(claims: { text: string; sources: string[] }[], byId:
   });
 }
 
+export type Claim = { text: string; sources: string[] };
+type Ask = <T extends z.ZodType>(system: string, user: string, schema: T, schemaName: string) => Promise<z.infer<T>>;
+
+// The model calls of one job, and what they cost (each is also recorded in llm_spend).
+export function modelCalls(): { ask: Ask; cost: () => number } {
+  let cost = 0;
+  const record = recordSpend('report', MODELS.report);
+  const ask: Ask = (system, user, schema, schemaName) =>
+    callJson({
+      model: MODELS.report, effort: EFFORT.report, system, user, schema, schemaName,
+      onUsage: async (u) => {
+        cost += u.costUsd;
+        await record(u);
+      },
+    });
+  return { ask, cost: () => cost };
+}
+
+export interface TopStoryline {
+  id: string;
+  headline: string;
+  severity?: number;
+  points: DailyPoint[];
+}
+
+// Citations for the top storylines and the week in brief (the last step of the weekly, also run alone by weekly-cite.ts).
+//  - A top storyline: the model sees the storyline's daily points (the first PIPELINE.weeklyTextPoints, oldest day first), each
+//    with its weeklyCitedItemsPerPoint most important sources, and writes the storyline again, a source or more for each sentence.
+//  - The brief: the model sees each top storyline's headline and severity and its weeklyBriefItemsPerStoryline most important
+//    sources over all its points, not the points' texts, and writes the week in brief.
+// A call that gives no usable answer leaves its text out of the result (the caller keeps the plain text); a provider failure throws.
+export async function citeTop(top: TopStoryline[], ask: Ask, log: (m: string) => void): Promise<{ claimsOf: Map<string, Claim[]>; summaryClaims?: Claim[] }> {
+  const claimsOf = new Map<string, Claim[]>();
+  await mapLimited(top, PIPELINE.weeklyConcurrency, async (x) => {
+    const offered = offerSources(x.points.slice(0, PIPELINE.weeklyTextPoints), PIPELINE.weeklyCitedItemsPerPoint);
+    try {
+      const a = await ask(loadPrompt(PROMPTS.weeklyCited), offered.user, ClaimsAnswer, 'weekly_cited_storyline');
+      const claims = cleanClaims(a.claims, offered.byId);
+      if (claims.length) claimsOf.set(x.id, claims);
+    } catch (e) {
+      if (!isAnswerError(e)) throw e;
+      log(`weekly ${x.id}: unusable cited answer, plain text kept (${(e as Error).message})`);
+    }
+  });
+
+  const offered = { byId: new Map<string, DailyItem>(), blocks: [] as string[] };
+  for (const x of top) {
+    const best = new Map<string, DailyItem>();
+    for (const p of x.points) for (const it of p.items) best.set(it.key, it);
+    const lines = [...best.values()].sort((a, b) => b.importance - a.importance).slice(0, PIPELINE.weeklyBriefItemsPerStoryline).map((it) => {
+      const sid = `s${offered.byId.size + 1}`;
+      offered.byId.set(sid, it);
+      return sourceLine(sid, it);
+    });
+    offered.blocks.push([`${x.id} · [${x.severity ?? '?'}] ${x.headline}`, ...lines].join('\n'));
+  }
+  let summaryClaims: Claim[] | undefined;
+  if (offered.byId.size) {
+    try {
+      const a = await ask(loadPrompt(PROMPTS.weeklyBrief), offered.blocks.join('\n\n'), ClaimsAnswer, 'weekly_brief');
+      const claims = cleanClaims(a.claims, offered.byId);
+      if (claims.length) summaryClaims = claims;
+    } catch (e) {
+      if (!isAnswerError(e)) throw e;
+      log(`weekly brief: unusable cited answer, the plain summary is kept (${(e as Error).message})`);
+    }
+  }
+  return { claimsOf, summaryClaims };
+}
+
 // ── the job ─────────────────────────────────────────────────────────────
 
 export type WeeklyOutcome =
@@ -257,16 +339,7 @@ export async function weeklyOnce(
     const week = opts.weekEnd ? weekEndingOn(opts.weekEnd) : weeklyWindow(now);
     const { days, points } = await readWeek(week.dates, log);
     if (!points.length) return { status: 'nothing' };
-    let cost = 0;
-    const onUsage = (model: string) => {
-      const record = recordSpend('report', model);
-      return async (u: Parameters<typeof record>[0]) => {
-        cost += u.costUsd;
-        await record(u);
-      };
-    };
-    const ask = <T extends z.ZodType>(system: string, user: string, schema: T, schemaName: string) =>
-      callJson({ model: MODELS.report, effort: EFFORT.report, system, user, schema, schemaName, onUsage: onUsage(MODELS.report) });
+    const { ask, cost } = modelCalls();
 
     // One storyline written from a group of points. An unusable answer falls back to the group's headline and its first point's text.
     const write = async (desk: string, group: { headline: string; points: DailyPoint[] }): Promise<Storyline> => {
@@ -346,52 +419,13 @@ export async function weeklyOnce(
       log(`weekly summary: unusable answer, report without it (${(e as Error).message})`);
     }
 
-    // Citations, for the top storylines and the week in brief only. A call that fails to give a usable answer leaves that
-    // storyline (or the brief) as plain text; a provider failure stops the job like any other call.
+    // Citations, for the top storylines and the week in brief only (citeTop).
     const topItems = top.flatMap((id) => sections.flatMap((s) => s.items).filter((x) => x.id === id));
-    const claimsOf = new Map<string, { text: string; sources: string[] }[]>();
-    await mapLimited(topItems, PIPELINE.weeklyConcurrency, async (x) => {
-      const offered = offerSources(x.l.points.slice(0, PIPELINE.weeklyTextPoints), PIPELINE.weeklyCitedItemsPerPoint);
-      try {
-        const a = await ask(loadPrompt(PROMPTS.weeklyCited), offered.user, ClaimsAnswer, 'weekly_cited_storyline');
-        const claims = cleanClaims(a.claims, offered.byId);
-        if (claims.length) {
-          claimsOf.set(x.id, claims);
-          x.l.text = clip(claims.map((c) => c.text).join(' '), 2500);
-        }
-      } catch (e) {
-        if (!isAnswerError(e)) throw e;
-        log(`weekly ${x.id}: unusable cited answer, plain text kept (${(e as Error).message})`);
-      }
-    });
-
-    let summaryClaims: { text: string; sources: string[] }[] | undefined;
-    {
-      const offered = { byId: new Map<string, DailyItem>(), blocks: [] as string[] };
-      for (const x of topItems) {
-        const best = new Map<string, DailyItem>();
-        for (const p of x.l.points) for (const it of p.items) best.set(it.key, it);
-        const lines = [...best.values()].sort((a, b) => b.importance - a.importance).slice(0, PIPELINE.weeklyBriefItemsPerStoryline).map((it) => {
-          const sid = `s${offered.byId.size + 1}`;
-          offered.byId.set(sid, it);
-          return sourceLine(sid, it);
-        });
-        offered.blocks.push([`${x.id} · [${x.facts.severity ?? '?'}] ${x.l.headline}`, ...lines].join('\n'));
-      }
-      if (offered.byId.size) {
-        try {
-          const a = await ask(loadPrompt(PROMPTS.weeklyBrief), offered.blocks.join('\n\n'), ClaimsAnswer, 'weekly_brief');
-          const claims = cleanClaims(a.claims, offered.byId);
-          if (claims.length) {
-            summaryClaims = claims;
-            summary = clip(claims.map((c) => c.text).join(' '), 3000);
-          }
-        } catch (e) {
-          if (!isAnswerError(e)) throw e;
-          log(`weekly brief: unusable cited answer, the plain summary is kept (${(e as Error).message})`);
-        }
-      }
-    }
+    const cited = await citeTop(topItems.map((x) => ({ id: x.id, headline: x.l.headline, severity: x.facts.severity, points: x.l.points })), ask, log);
+    const claimsOf = cited.claimsOf;
+    for (const x of topItems) if (claimsOf.has(x.id)) x.l.text = clip(claimsOf.get(x.id)!.map((c) => c.text).join(' '), 2500);
+    const summaryClaims = cited.summaryClaims;
+    if (summaryClaims) summary = clip(summaryClaims.map((c) => c.text).join(' '), 3000);
 
     const content = WeeklyContent.parse({
       version: 1,
@@ -425,14 +459,14 @@ export async function weeklyOnce(
       const [run] = await tx<{ id: number }[]>`
         INSERT INTO runs (pipeline, window_start, window_end, models, prompt_versions, status, cost_usd, counts, finished_at)
         VALUES ('weekly', ${start.toISOString()}::timestamptz, ${end.toISOString()}::timestamptz, ${[MODELS.report]},
-                ${[PROMPTS.weeklySection, PROMPTS.weeklyGrouping, PROMPTS.weeklyStoryline, PROMPTS.weeklySummary, PROMPTS.weeklyCited, PROMPTS.weeklyBrief]}, 'done', ${cost.toFixed(4)}, ${JSON.stringify(content.counts)}::jsonb, now())
+                ${[PROMPTS.weeklySection, PROMPTS.weeklyGrouping, PROMPTS.weeklyStoryline, PROMPTS.weeklySummary, PROMPTS.weeklyCited, PROMPTS.weeklyBrief]}, 'done', ${cost().toFixed(4)}, ${JSON.stringify(content.counts)}::jsonb, now())
         RETURNING id::int`;
       const [w] = await tx<{ id: number }[]>`
         INSERT INTO weekly_digests (week_end, run_id, content) VALUES (${content.weekEnd}::date, ${run!.id}, ${JSON.stringify(content)}::jsonb) RETURNING id::int`;
       return w!.id;
     });
-    log(`weekly ${content.weekEnd}: ${days.length} days, ${points.length} points, ${content.counts.storylines} storylines, ${content.counts.sections} sections, $${cost.toFixed(3)}`);
-    return { status: 'done', weeklyId, days: days.length, points: points.length, storylines: content.counts.storylines, costUsd: cost };
+    log(`weekly ${content.weekEnd}: ${days.length} days, ${points.length} points, ${content.counts.storylines} storylines, ${content.counts.sections} sections, $${cost().toFixed(3)}`);
+    return { status: 'done', weeklyId, days: days.length, points: points.length, storylines: content.counts.storylines, costUsd: cost() };
   } catch (e) {
     return { status: 'failed', error: (e as Error).message };
   } finally {
