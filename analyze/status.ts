@@ -1,6 +1,7 @@
 // How analysis is going, in a few lines: the queue by state, what it spent, the latest digests, what failed.
 // Run: pnpm analyze:status   (on the server: make status)
 import { client as sql } from '../store/db';
+import { COLLECTORS, describe, lastCollected } from './lib/collect-health';
 
 const n = (x: number) => x.toLocaleString('en-US');
 const usd = (x: number | string | null) => `$${Number(x ?? 0).toFixed(2)}`;
@@ -27,6 +28,11 @@ try {
     console.log(`DIGEST  ${d.date} (id ${d.id}) ${c?.items ?? '?'} items, ${c?.points ?? '?'} points, ${c?.sections ?? '?'} sections · made ${new Date(d.created_at as string).toISOString().slice(0, 16).replace('T', ' ')} UTC`);
   }
   if (!digests.length) console.log('DIGEST  none yet');
+
+  const last = await lastCollected();
+  const health = COLLECTORS.map((c) => describe(last[c.name], new Date(), c.name));
+  console.log('COLLECT ' + health.map((h) => h.text).join(' · '));
+  if (health.some((h) => h.stale)) console.log('        !!! a collector has stored nothing for too long: look at its logs (make logs s=<service>)');
 
   const failed = await sql<{ error: string | null; n: number }[]>`SELECT left(last_error, 80) AS error, count(*)::int AS n FROM analyzable_items WHERE state = 'failed' GROUP BY 1 ORDER BY 2 DESC LIMIT 3`;
   if (failed.length) console.log('FAILED  ' + failed.map((f) => `${n(f.n)} × ${f.error ?? '(no error)'}`).join(' | '));

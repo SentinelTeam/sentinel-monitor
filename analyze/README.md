@@ -89,7 +89,7 @@ A provider failure saves nothing and is tried again a minute later. By hand: `ma
 
 ## Looking at it
 
-`make status` on the server (or `pnpm analyze:status`) prints the queue by state, what is waiting by kind, the spend, the latest digests and what failed. For more:
+`make status` on the server (or `pnpm analyze:status`) prints the queue by state, how long ago each collector stored its last row (a `STALE` flag and a warning when one has been silent too long: Reddit 30 min, news and tweets 3 h; thresholds in [lib/collect-health.ts](lib/collect-health.ts)), what is waiting by kind, the spend, the latest digests and what failed. For more:
 
 ```sql
 SELECT state, count(*) FROM analyzable_items GROUP BY 1 ORDER BY 1;      -- where the items are
