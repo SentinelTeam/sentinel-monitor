@@ -52,6 +52,7 @@ Test database for integration tests only: `pnpm test:db` to start, `docker compo
 6. **Tests: when the LLM provider fails.** The most common failure (timeouts, 429s, 5xx, an answer that doesn't match the schema). The item pipeline is designed so that provider failures don't count as attempts and bad answers do (three, then `failed`), but this is only tested against `test/fake-llm.ts`, which always answers. Tests to write, with the fake made to fail on demand: fails once then answers; always fails; a non-retryable 4xx; a bad answer; a cost cap hit mid-run. Then the other paths: the database dropping mid-run, a collector's API failing, a story update failing halfway.
 7. **Reader pages on real data:** Daily, Weekly (old) and story pages, then the Reports menu and Explore. They need a view of the item-based reports, or the stories layer.
 8. **Docs drift:** the root `README.md` and `collect/news/README.md` still describe the earlier plan (Go collectors, an `items` table). The current design is in `docs/`.
+9. **Rotate the database passwords.** Pasted in chat on 2026-10-03/04 and again later: `doadmin` on clusters `…66031` and `…46613`, `rsa_app` on `…94422`, the legacy prospector cluster, and the `doadmin` password committed in the old reddit repo's `migrations/migrate.sh` (cluster `…94422`). Later, but before anyone else gets access.
 
 ## Costs so far
 
