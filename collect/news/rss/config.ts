@@ -51,6 +51,13 @@ export const FEEDS: Feed[] = [
   },
 
 
+  // ── Cyber, disasters, UN ── (added 2026-10-13, from the eye-of-sauron roadmap; probed first)
+  { name: 'CISA advisories', url: 'https://www.cisa.gov/cybersecurity-advisories/all.xml', origin: 'rss:cisa', tags: ['cyber', 'us-gov'] },
+  { name: 'Check Point Research', url: 'https://research.checkpoint.com/feed/', origin: 'rss:checkpoint-research', tags: ['cyber'] },
+  { name: 'BBC cyber attacks', url: 'https://www.bbc.com/news/topics/cp3mvpdp1r2t/rss.xml', origin: 'rss:bbc-cyber', tags: ['news', 'cyber'] },
+  { name: 'Disaster Philanthropy', url: 'https://disasterphilanthropy.org/feed/', origin: 'rss:disaster-philanthropy', tags: ['disasters'] },
+  { name: 'UN News', url: 'https://news.un.org/feed/subscribe/en/news/all/rss.xml', origin: 'rss:un-news', tags: ['news', 'geopolitics'] },
+
   // ── Tech and AI press ─────────────────────────────────────────────────
   { name: 'TechCrunch AI', url: 'https://techcrunch.com/category/artificial-intelligence/feed/', origin: 'rss:techcrunch-ai', tags: ['tech', 'ai'] },
   { name: 'The Verge AI', url: 'https://www.theverge.com/rss/ai-artificial-intelligence/index.xml', origin: 'rss:theverge-ai', tags: ['tech', 'ai'] },

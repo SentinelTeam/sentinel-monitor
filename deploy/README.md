@@ -46,7 +46,7 @@ Don't point any of this at a database that other tools use. Migrations create ta
 |---|---|---|
 | `reddit` | Reddit collector | Reddit script-app keys `REDDIT_1_*`, `REDDIT_2_*` (client id and secret, username, password, user agent) |
 | `twitter` | Twitter collector (100k requests / 31 days; paces itself to last until the reset) | `RAPIDAPI_KEY`, subscribed to twitter-api45 |
-| `rss` | RSS collector (`collect/news/rss`): 44 enabled RSS/Atom feeds, 18 of them Google Alerts | no keys: the feeds are public |
+| `rss` | RSS collector (`collect/news/rss`): 49 enabled RSS/Atom feeds, 18 of them Google Alerts | no keys: the feeds are public |
 | `gdelt` | GDELT collector (`collect/news/gdelt`) | no keys: GDELT is public |
 | `analyze` | Analysis pipeline (`analyze/`). Calls the LLM, so it costs money | `OPENROUTER_API_KEY`; optional `ANALYSIS_DAILY_CAP_USD` (default 20) |
 | `api` | Reading API (`api/`): reports and story pages as JSON. **Mock data for now** (the week ending 2026-10-05, `api/mock/source.ts`) until it reads the database. Not published: only `report` reaches it, at `http://api:3006` | nothing; compose sets `API_HOST`. No database yet |

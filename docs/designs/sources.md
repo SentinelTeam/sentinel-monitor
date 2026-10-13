@@ -48,12 +48,12 @@ Nobody collects these; each is a decision, not a gap. Grouped as in the roadmap.
 | More Chinese military sites (GMW is "1 of maybe 4–5") | Geopolitics | `planned` |
 | [WHO IRIS publications](https://iris.who.int/handle/10665/1642/browse?type=dateissued&order=DESC), [WHO publications](https://www.who.int/publications/i) | Bio | `planned` |
 | [CDC bird flu spotlights](https://www.cdc.gov/bird-flu/spotlights/) | Bio | `planned` |
-| [Disaster Philanthropy weekly update](https://disasterphilanthropy.org/blog/) | Disasters | `planned` |
+| [Disaster Philanthropy weekly update](https://disasterphilanthropy.org/blog/) | Disasters | `done` 2026-10-13: in the RSS collector |
 | [NOAA space weather (SWPC)](https://www.swpc.noaa.gov/) | Disasters | `planned`; its X account @NWSSWPC is already collected |
-| [UN News](https://news.un.org/en/news) | Geopolitics | `planned` |
-| [Check Point threat intelligence reports](https://research.checkpoint.com/) | Cyber | `planned` |
-| [CISA cybersecurity advisories](https://www.cisa.gov/news-events/cybersecurity-advisories) | Cyber | `planned` |
-| [BBC cyber attacks topic](https://www.bbc.com/news/topics/cp3mvpdp1r2t) | Cyber | `planned` |
+| [UN News](https://news.un.org/en/news) | Geopolitics | `done` 2026-10-13: in the RSS collector |
+| [Check Point threat intelligence reports](https://research.checkpoint.com/) | Cyber | `done` 2026-10-13: in the RSS collector |
+| [CISA cybersecurity advisories](https://www.cisa.gov/news-events/cybersecurity-advisories) | Cyber | `done` 2026-10-13: in the RSS collector |
+| [BBC cyber attacks topic](https://www.bbc.com/news/topics/cp3mvpdp1r2t) | Cyber | `done` 2026-10-13: in the RSS collector |
 | [board-cybersecurity alerts](https://www.board-cybersecurity.com/alerts/) | Cyber | `planned` |
 | [Taiwan Ministry of National Defense news](https://www.mnd.gov.tw/English/PublishTable.aspx?types=Defense%20News&title=News%20Channel&SelectStyle=Defense%20News), and its X account @mna_roc (not collected) | Geopolitics | `planned` |
 | [GlobalSecurity.org](https://www.globalsecurity.org), including its copies of US military press releases | Geopolitics | `planned` |
