@@ -6,11 +6,11 @@ import type { Digest, DigestSummary } from '../../api/contract';
 import { getDigest, getDigestList } from '../lib/api';
 import * as f from '../lib/format';
 import { reportLinks } from '../lib/urls';
-import { CopyMarkdown } from './CopyMarkdown';
 import { DigestToggle } from './DigestToggle';
 import { Header } from './Header';
 import { KIND_CLASS } from './kinds';
-import { pointMarkdown } from './markdown';
+import { markdownFileName, pointMarkdown } from './markdown';
+import { MarkdownActions } from './MarkdownActions';
 
 type Report = Digest['report'];
 type Point = Report['sections'][number]['points'][number];
@@ -136,7 +136,7 @@ function PointView({ point, items, desk }: { point: Point; items: Report['items'
     <article className="dg-point" id={point.id}>
       <h3 className="story-title">{point.headline}</h3>
       <p className="story-summary">{point.text}</p>
-      <CopyMarkdown text={pointMarkdown(point, items, desk)} />
+      <MarkdownActions text={pointMarkdown(point, items, desk)} fileName={markdownFileName(point.headline)} />
       <div className="dg-sources">
         {shown.map((x) => <SourceView key={x.id} item={x.item} />)}
         {more.length > 0 && (

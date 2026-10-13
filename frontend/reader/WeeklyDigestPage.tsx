@@ -9,6 +9,8 @@ import { reportLinks } from '../lib/urls';
 import { DigestToggle } from './DigestToggle';
 import { Claims, type SourceItem } from './Claims';
 import { Header } from './Header';
+import { markdownFileName, storylineMarkdown } from './markdown';
+import { MarkdownActions } from './MarkdownActions';
 import { Sources } from './Sources';
 
 const ROWS_SHOWN = 15; // storylines of a desk listed before "Show all" (they come highest severity first)
@@ -115,7 +117,7 @@ function Body({ weekly, list, kind }: { weekly: WeeklyDigest; list: WeeklyDigest
                       <Severity value={hit.storyline.severity} /> {hit.storyline.headline}
                     </h3>
                     <div className="dg-source-line"><span>{hit.desk}</span></div>
-                    <StorylineBody storyline={hit.storyline} points={weekly.points} items={items} />
+                    <StorylineBody storyline={hit.storyline} points={weekly.points} items={items} desk={hit.desk} />
                   </article>
                 );
               })}
@@ -146,14 +148,14 @@ function Body({ weekly, list, kind }: { weekly: WeeklyDigest; list: WeeklyDigest
                       <h2 className="section-title label-caps">{s.label}</h2>
                       <span className="section-count">{f.plural(s.storylines.length, 'storyline')}</span>
                     </div>
-                    {s.storylines.slice(0, ROWS_SHOWN).map((l) => <Row key={l.id} storyline={l} points={weekly.points} items={items} />)}
+                    {s.storylines.slice(0, ROWS_SHOWN).map((l) => <Row key={l.id} storyline={l} points={weekly.points} items={items} desk={s.label} />)}
                     {s.storylines.length > ROWS_SHOWN && (
                       <details className="wk-rest">
                         <summary>
                           <span className="wk-rest-show">Show all {f.num(s.storylines.length)}</span>
                           <span className="wk-rest-hide">Show fewer</span>
                         </summary>
-                        {s.storylines.slice(ROWS_SHOWN).map((l) => <Row key={l.id} storyline={l} points={weekly.points} items={items} />)}
+                        {s.storylines.slice(ROWS_SHOWN).map((l) => <Row key={l.id} storyline={l} points={weekly.points} items={items} desk={s.label} />)}
                       </details>
                     )}
                   </section>
@@ -175,7 +177,7 @@ function Body({ weekly, list, kind }: { weekly: WeeklyDigest; list: WeeklyDigest
 }
 
 // One storyline as a line: severity, headline, days. It opens to its text and the sources behind it.
-function Row({ storyline: l, points, items }: { storyline: Storyline; points: WeeklyDigest['points']; items: Map<string, SourceItem> }) {
+function Row({ storyline: l, points, items, desk }: { storyline: Storyline; points: WeeklyDigest['points']; items: Map<string, SourceItem>; desk: string }) {
   return (
     <details className="wk-row" id={l.id}>
       <summary>
@@ -183,7 +185,7 @@ function Row({ storyline: l, points, items }: { storyline: Storyline; points: We
         <span className="wk-title">{l.headline}</span>
         <span className="muted wk-days">{l.dates.length === 1 ? f.dayMonth(l.dates[0]!) : `${l.dates.length} days`}</span>
       </summary>
-      <div className="wk-body"><StorylineBody storyline={l} points={points} items={items} /></div>
+      <div className="wk-body"><StorylineBody storyline={l} points={points} items={items} desk={desk} /></div>
     </details>
   );
 }
@@ -194,7 +196,7 @@ function Severity({ value }: { value?: number }) {
 }
 
 // The text of a storyline, where its evidence comes from, and the daily points behind it.
-function StorylineBody({ storyline: l, points, items }: { storyline: Storyline; points: WeeklyDigest['points']; items: Map<string, SourceItem> }) {
+function StorylineBody({ storyline: l, points, items, desk }: { storyline: Storyline; points: WeeklyDigest['points']; items: Map<string, SourceItem>; desk: string }) {
   const src = l.sources;
   const behind = l.points.flatMap((p) => {
     const info = points[`${p.digestId}/${p.pointId}`];
@@ -210,6 +212,7 @@ function StorylineBody({ storyline: l, points, items }: { storyline: Storyline; 
         {mix && <span title={src!.names.map(f.sourceName).join(', ')}>{mix}</span>}
       </div>
       <Sources points={behind} />
+      <MarkdownActions text={storylineMarkdown(l, points, desk)} fileName={markdownFileName(l.headline)} />
     </>
   );
 }
