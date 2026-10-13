@@ -1,0 +1,113 @@
+{
+ "hits": [
+  {
+   "_tags": [
+    "story",
+    "author_jawiggins",
+    "story_50078653"
+   ],
+   "author": "jawiggins",
+   "created_at": "2026-10-13T20:59:13Z",
+   "created_at_i": 1791925153,
+   "num_comments": 3,
+   "objectID": "50078653",
+   "points": 18,
+   "story_id": 50078653,
+   "title": "OpenAI employee arrested by FBI over hidden listening device, company says",
+   "updated_at": "2026-10-13T21:42:57Z",
+   "url": "https://www.reuters.com/world/us/fbi-arrests-former-openai-employee-planting-listening-device-2026-10-13/"
+  },
+  {
+   "_tags": [
+    "story",
+    "author_jbegley",
+    "story_50078423"
+   ],
+   "author": "jbegley",
+   "created_at": "2026-10-13T20:42:22Z",
+   "created_at_i": 1791924142,
+   "num_comments": 1,
+   "objectID": "50078423",
+   "points": 11,
+   "story_id": 50078423,
+   "title": "Trezor Wallets Also Compromised with Implants",
+   "updated_at": "2026-10-13T21:46:56Z",
+   "url": "https://www.zetter-zeroday.com/trezor-wallets-also-compromised-with-implants/"
+  },
+  {
+   "_tags": [
+    "story",
+    "author_forthwall",
+    "story_50078141",
+    "front_page"
+   ],
+   "author": "forthwall",
+   "created_at": "2026-10-13T20:23:55Z",
+   "created_at_i": 1791923035,
+   "num_comments": 85,
+   "objectID": "50078141",
+   "points": 51,
+   "story_id": 50078141,
+   "story_text": "<a href=\"https:&#x2F;&#x2F;x.com&#x2F;OpenAINewsroom&#x2F;status&#x2F;2110095403198849132\" rel=\"nofollow\">https:&#x2F;&#x2F;x.com&#x2F;OpenAINewsroom&#x2F;status&#x2F;2110095403198849132</a>",
+   "title": "OpenAI engineer arrested in bugging of executive conference room",
+   "updated_at": "2026-10-13T21:46:56Z",
+   "url": "https://sfstandard.com/2026/10/13/openai-engineer-arrested-alleged-bugging-executive-conference-room/"
+  },
+  {
+   "_tags": [
+    "story",
+    "author_ericmags",
+    "story_50073471",
+    "launch_hn",
+    "front_page"
+   ],
+   "author": "ericmags",
+   "created_at": "2026-10-13T15:41:00Z",
+   "created_at_i": 1791906060,
+   "num_comments": 16,
+   "objectID": "50073471",
+   "points": 31,
+   "story_id": 50073471,
+   "story_text": "Hey Hacker News! I&#x27;m Eric, the founder of Consus. We route all AI requests to ITAR restricted and controlled unclassified information (CUI) compliant infrastructure.\nConsus itself satisfies ITAR restrictions, and we recently completed our FedRAMP equivalency audit against the 410 FedRAMP High controls. FedRAMP High is the U.S. government’s strictest security baseline for cloud services handling sensitive unclassified data. A breach of this data could cause severe or catastrophic harm. Achieving FedRAMP equivalency, or authorization, is required before processing CUI information.<p>Demo: <a href=\"https:&#x2F;&#x2F;youtu.be&#x2F;6MYxJe6P4oY\" rel=\"nofollow\">https:&#x2F;&#x2F;youtu.be&#x2F;6MYxJe6P4oY</a><p>Aerospace and defense is experiencing rapid growth. Unfortunately, most companies are struggling to use AI because of necessary data protections &amp; compliance risk. These companies can move even faster if they could use the AI tools that most other industries take for granted.<p>I spent most of my career prior to Consus in aerospace &amp; defense. I launched national security payloads at SpaceX, and was an early employee at Castelion. I’ve watched first hand how compliance red-tape makes it difficult for companies to adopt new technologies and trust vendors that touch their sensitive data. For example, I worked with a satellite manufacturer that doesn’t allow any AI tools, even for non-sensitive work.<p>Even as AI has become extremely useful over the past 9-12 months, I was surprised by how many aerospace &amp; defense companies refused to touch it. They could see how it could be helpful, but they were scared about model providers training on their data, violating an ITAR rule, or risk losing new business because of a failed cyber assessment. These are all rational fears.<p>There were a lot of ways to solve some&#x2F;all of these problems, but we focused on building a compliant AI inference layer that can &quot;plug&quot; into any AI tool or workflow. Just as OpenRouter integrates with most tools, Consus can connect to tools like ChatGPT or Claude, open source tools including the Pi coding agent or Open WebUI, or integrate with applications built and maintained by individual organizations.<p>Almost no aerospace &amp; defense company lives in all three major GovClouds (AWS, Azure, Google). When I mapped where frontier models can legally run for ITAR and CUI work, each provider had some subset of models, and each model achieved varying levels of compliance. Our customers don’t think in terms of cloud providers. They think about the data controls they require, and the model they want to use.\nThat is why we built the compliance suffix. Under the hood, every request hits a single OpenAI-compatible endpoint, where keys are verified and policy is enforced before anything touches inference. Every model name must carry a compliance suffix, such as gpt-5.6-sol:fedramp-high or claude-opus-5-5:itar, and any bare model name is rejected. We never proxy to the standard commercial endpoints.<p>Our customers are also able to build an allowlist of models, and assign spend &amp; model restrictions to individual users in the organization. This is all handled through our Consus Portal where teams can manage spend, keys, and policies.<p>A typical question we hear is why not just use Bedrock in AWS GovCloud or Azure Government directly. For small teams, just getting access to these platforms is difficult. For larger organizations, GovCloud lets you inherit some but not all of the controls needed to handle sensitive data. Also, models are split across providers: GPT-5.6 Sol is only available in Azure Government, while Claude Opus 5.5 is served through Bedrock in AWS GovCloud. If you want both, you are standing up and securing two separate government cloud environments. We run all of them behind one endpoint so customers don’t have to pick a cloud, and we handle the compliance work for each one.<p>Given the data sensitivities, Consus does not store any customer data at rest. All prompts and completions stay in memory only for the length of the request and are never logged or written to disk. Zero data retention is strictly enforced both on ourselves and the infrastructure&#x2F;model providers. We do keep metadata on each request and response for billing and audit purposes.<p>Consus is not self-serve by design. ITAR requires us to know exactly who is on the other end of every key, so we verify every organization and put a contract in place before issuing API keys. We charge our customers a compliance fee starting at $40&#x2F;mo&#x2F;seat plus AI tokens at cost.<p>We are actively serving customers, and would love any feedback from security experts, or developers&#x2F;engineers working in highly regulated industries!<p>References:\nAPI Documentation: <a href=\"https:&#x2F;&#x2F;gateway.consus.io&#x2F;overview\">https:&#x2F;&#x2F;gateway.consus.io&#x2F;overview</a>\nSecurity &amp; Architecture: <a href=\"https:&#x2F;&#x2F;gateway.consus.io&#x2F;security\">https:&#x2F;&#x2F;gateway.consus.io&#x2F;security</a>\nCompliance Details: <a href=\"https:&#x2F;&#x2F;consus.io&#x2F;compliance\">https:&#x2F;&#x2F;consus.io&#x2F;compliance</a>",
+   "title": "Launch HN: Consus (YC F24) – LLM gateway for companies handling sensitive data",
+   "updated_at": "2026-10-13T21:46:56Z"
+  },
+  {
+   "_tags": [
+    "story",
+    "author_vishnukool",
+    "story_50059096",
+    "launch_hn"
+   ],
+   "author": "vishnukool",
+   "created_at": "2026-10-12T16:46:34Z",
+   "created_at_i": 1791823594,
+   "num_comments": 108,
+   "objectID": "50059096",
+   "points": 155,
+   "story_id": 50059096,
+   "story_text": "Hey HN, I’m Vishnu from Agent37 (<a href=\"https:&#x2F;&#x2F;agent37.com\">https:&#x2F;&#x2F;agent37.com</a>). We build sandboxes for running AI agents at under 10% of the cost of most sandbox providers. Our customers spend an average of $0.37&#x2F;month per sandbox.<p>You can view a video walkthrough of the product here: <a href=\"https:&#x2F;&#x2F;youtu.be&#x2F;DK5ISR2tbNo\" rel=\"nofollow\">https:&#x2F;&#x2F;youtu.be&#x2F;DK5ISR2tbNo</a><p>We started as one of those OpenClaw wrapper companies back in February (yup.. judge me). In time we added more and more harnesses.<p>One of the goals I had at the time was to offer a free plan to users, so as to gain more market share. But it was too cost prohibitive to do it right away. Especially since we were bootstrapped and servers were running on my savings.<p>Today we’re actually able to offer the free plan thanks to the optimizations we’ve made since. Over 90% of the new signups we have are just free plan users and they host their personal Hermes&#x2F;Openclaw&#x2F;Claude Code etc on our cloud. Our infrastructure cost for the free sandboxes averages around $0.05 to $0.10 per user per month.<p>Here are some techniques that have worked for lowering cost:<p>* When you look at agent harnesses, they have certain patterns in the way they consume CPU and RAM. They need CPU in bursts when they’re initializing or performing certain tasks, but beyond that, they’re often not peaking. They need more RAM for things like browser and computer-use tasks. Once the task is done, usage often comes back down. This is a key insight in lowering cost, so by efficiently managing the CPU&#x2F;RAM utilization we could lower the cost.<p>* Secondly, you have to skip the hyperscalers when renting the Hosts. I worked at Amazon before and they have 80-90% margins on VMs. So it was an obvious choice once I looked at the prices to go one layer down to vendors like Hetzner and OVH. This alone was probably one of the biggest cost levers in reducing the cost.<p>* Thirdly, you also want to pick a technology stack that lets you efficiently cache and share resources across the host. We use gVisor for better utilization and fast boot times. It lets us use available host memory across sandboxes without reserving a full VM’s memory for each one. There are tradeoffs: our gVisor sandboxes don’t support workloads like Docker-in-Docker or Android emulators.<p>* And finally the size and shape of the hosts you buy also makes a big difference. RAM is typically the bottleneck when it comes to cost and not the CPU. This is specifically true for agent harness workloads, so when buying servers, we optimize for packing more RAM into a given host.<p>We also host full VM sandboxes for workloads that need them, including running Docker at a slightly higher price, but they are still pretty low cost given the rest of the techniques.<p>Overall, my learning has been that just by focusing on a niche of sandbox usecases, and optimizing for it you can give a much better cost&#x2F;performance tradeoff.<p>I was previously a Senior Software Engineer at Amazon and an Engineering Manager at Quantcast. I built Amazon&#x27;s internal AI chatbot, Diya, and their internal coding harness, Ziya.<p>If you’re someone who’s looking to run agents on sandbox and are exploring a sandbox vendor, come check us out. We’re particularly looking for developers building messaging agents to try their workloads and challenge the limits and economics of our platform.<p>Thanks!<p><a href=\"https:&#x2F;&#x2F;agent37.com\">https:&#x2F;&#x2F;agent37.com</a>",
+   "title": "Launch HN: Agent37 (YC F26) – Low-cost agent sandboxes for running agents",
+   "updated_at": "2026-10-13T21:44:41Z"
+  },
+  {
+   "_tags": [
+    "story",
+    "author_mushstory",
+    "story_50065805"
+   ],
+   "author": "mushstory",
+   "created_at": "2026-10-13T02:25:00Z",
+   "created_at_i": 1791858300,
+   "num_comments": 148,
+   "objectID": "50065805",
+   "points": 152,
+   "story_id": 50065805,
+   "title": "China Overtakes U.S. For First Time as Top Spender on R&D in 2024",
+   "updated_at": "2026-10-13T21:18:14Z",
+   "url": "https://japannews.yomiuri.co.jp/science-nature/science/20260908-347742/"
+  }
+ ],
+ "nbPages": 1,
+ "page": 0
+}

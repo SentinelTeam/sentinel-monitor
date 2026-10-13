@@ -32,7 +32,7 @@ How it was checked: by reading the code of all three tools (usul's `fetch/src/`,
 | DSCA arms sales | ✓ | ✓, plus a page scraper | ✓ | `check`: newest item is 8 months old, the feed may have moved |
 | White House presidential actions | ✓ | ✓ | ✓ | `done` |
 | Global Biodefense | ✓ | ✓ | ✓ | `done` |
-| Hacker News | Algolia, ≥10 points, hourly | Same API, ≥2 points or comments | – | `todo` |
+| Hacker News | Algolia, ≥10 points, hourly | Same API, ≥2 points or comments | `collect/news/hackernews`, ≥10 points, hourly | `done` 2026-10-13 |
 | GDELT GKG | Every 15 min, >100 killed or >1,000 wounded | Same | `collect/news/gdelt`, same cut | `done` |
 | arXiv (cs.AI/LG/CL/CV, stat.ML) | Newest 50, every 30 min | – | – | `todo` |
 | Wikipedia current events | Through the to-rss.xyz proxy, every 12 h | Same | – | `todo`: read Wikipedia directly |

@@ -5,7 +5,7 @@ C = docker compose -f deploy/docker-compose.yml
 .PHONY: help ps status logs errors deploy restart stop start down report report-date weekly weekly-date load
 
 help: ## this list
-	@echo 'Sentinel. Usage: make <command>   (s=<service> picks one; services: reddit twitter rss gdelt text analyze api report)'
+	@echo 'Sentinel. Usage: make <command>   (s=<service> picks one; services: reddit twitter rss gdelt hn text analyze api report)'
 	@echo
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
 

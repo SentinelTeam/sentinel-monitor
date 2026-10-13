@@ -33,6 +33,15 @@ services:
     command: ['pnpm', '-s', 'collect:gdelt']
     stop_grace_period: 1m
 
+  # Hacker News collector: always on, one search an hour (collect/news/hackernews). It makes one small query and a few
+  # inserts per run, so its database pool is one connection (the cluster's limit is shared with other tools).
+  hn:
+    <<: *app
+    command: ['pnpm', '-s', 'collect:hn']
+    environment:
+      DB_POOL_MAX: '1'
+    stop_grace_period: 1m
+
   # RSS collector: always on, every 30 min (collect/news/rss), including the Google Alerts feeds. Stops cleanly: finishes the run in progress.
   rss:
     <<: *app

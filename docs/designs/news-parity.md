@@ -26,7 +26,7 @@ How it was checked: by reading the code of all three tools, and by querying our 
 | White House actions | ✓ | ✓ | ✓ | none |
 | Global Biodefense | ✓ | ✓ (Python) | ✓ | none |
 | CNN | – | disabled | – | all six feeds dead (checked 2026-10-03): not a gap |
-| **Hacker News** | ✓ Algolia, stories 1–2 h old with ≥10 points, hourly | ✓ same API, ≥2 points or ≥2 comments, hourly | – | **new source** |
+| **Hacker News** | ✓ Algolia, stories 1–2 h old with ≥10 points, hourly | ✓ same API, ≥2 points or ≥2 comments, hourly | `collect/news/hackernews` (2026-10-13): ≥10 points, hourly, last 48 h | `done` |
 | **GDELT GKG** | ✓ every 15 min, only >100 killed or >1,000 wounded | ✓ same | – | **new source**; see the decision below |
 | **arXiv** | ✓ newest 50 in cs.AI/LG/CL/CV and stat.ML, every 30 min | – | – | **new source** |
 | **Wikipedia current events** | ✓ external links on the page, via the to-rss.xyz proxy, every 12 h | ✓ same | – | **new source**: read Wikipedia directly, not through a third-party proxy |
@@ -66,7 +66,7 @@ Today: 6 unit tests on turning a feed item into a row. Missing:
 ## Decisions for later (one per new source)
 
 - **GDELT volume.** One GKG file holds tens of thousands of rows every 15 min, so storing them all is too much. Both old tools keep only rows with >100 killed or >1,000 wounded. That breaks "save everything", but it's the only practical choice. Recommendation: keep the same cut, and record it in the collector.
-- **Hacker News threshold.** Both old tools check points once, when a story is 1–2 hours old, so stories that take off later are missed. Options: save every story (roughly 1,000 a day; measure first), or re-check later.
+- **Hacker News threshold.** (Settled 2026-10-13: each hourly run looks back 48 hours, so a story that takes off later is still found.) Both old tools check points once, when a story is 1–2 hours old, so stories that take off later are missed. Options: save every story (roughly 1,000 a day; measure first), or re-check later.
 
 ## Suggested order of work
 

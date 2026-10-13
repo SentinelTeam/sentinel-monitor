@@ -8,7 +8,7 @@ This layer is fully separated from analysis or report. The only target of this s
 |---|---|---|
 | [reddit/](reddit/) | Reddit posts and comments | `reddit_subreddits`, `reddit_posts`, `reddit_comments`, and their snapshot tables |
 | [twitter/](twitter/) | Twitter/X timelines | `twitter_accounts`, `tweets` |
-| [news/](news/) | Outlets, wires, government, AI labs, papers (`rss/`, `gdelt/`) | `news_articles` |
+| [news/](news/) | Outlets, wires, government, AI labs, papers (`rss/`, `gdelt/`, `hackernews/`) | `news_articles` |
 
 ## How the folders are laid out
 
@@ -21,6 +21,7 @@ collect/
     _shared/        code only the news collectors use (the insert into news_articles)
     rss/            RSS/Atom feeds, listed in config.ts (including the Google Alerts)
     gdelt/          GDELT: a file of articles every 15 minutes
+    hackernews/     Hacker News: stories with 10+ points, from Algolia's search, every hour
 ```
 
 - **A top-level folder owns a family of tables.** `reddit/` fills the `reddit_*` tables, `twitter/` fills `tweets`, and `news/` fills `news_articles`. When you add a source, the first question is which table it writes to. That tells you the folder.
