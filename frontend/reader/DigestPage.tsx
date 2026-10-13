@@ -87,7 +87,7 @@ function Body({ digest, list }: { digest: Digest; list: DigestSummary[] }) {
       </div>
 
       <div className="page">
-        <main className="dg-main">
+        <main className="dg-main wk-main">
           {r.summary && (
             <section>
               <div className="block-head summary-head"><h2>The day in brief</h2></div>
