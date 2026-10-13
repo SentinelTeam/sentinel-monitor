@@ -6,7 +6,7 @@ Hand-drawn diagrams of the design, each as an **image** (shows on GitHub and in 
 
 | Diagram | What it shows |
 |---|---|
-| [image](img/analysis-pipeline.png) · [analysis-pipeline.html](designs/analysis-pipeline.html) | **Current work (proposed):** the item-by-item pipeline: one state table, stage 1, stage 2, a daily report; the states of an item; two workers and a crash; the report |
+| [image](img/analysis-pipeline.png) · [analysis-pipeline.html](designs/analysis-pipeline.html) | The item-by-item pipeline (built, live): one state table, stage 1, stage 2, a daily report; the states of an item; two workers and a crash; the report. Drawn on 2026-10-08, so it does not show the weekly report: the [.md](designs/analysis-pipeline.md) is the current version |
 | [image](img/analysis-stories.png) · [analysis-stories.html](designs/analysis-stories.html) | The stories design (built): how collected items become stories: rules, LLM triage on every item, LLM grouping into stories per desk, summaries; estimated daily volumes |
 | [image](img/store-sketch.png) · [store-sketch.html](designs/store-sketch.html) | How the data is organized: one table per source, the cross-source view, the story layer (stories, scopes, entities, events, claims); an example of one story on two desks |
 | [image](img/store-example.png) · [store-example.html](designs/store-example.html) | A worked example, row by row: two stories followed through every table, from raw posts to the daily digest |
@@ -20,10 +20,16 @@ Hand-drawn diagrams of the design, each as an **image** (shows on GitHub and in 
 | [status.md](status.md) | **Start here:** what runs where, the state of each part, open items by priority |
 | [next-work.md](next-work.md) | **What is asked next** (the manager's notes of 2026-10-12): reading shortcuts, markdown export, a CLI, source and date checks, Chinese sources and 4chan, the subdomain and the shutdown of the old infrastructure |
 | [deploy/README.md](../deploy/README.md) | How to set up and run the server |
-| [analysis-pipeline.md](designs/analysis-pipeline.md) | **Current work:** item-by-item analysis ending in a daily report (redesign, 2026-10-08) |
-| [analysis-stories.md](designs/analysis-stories.md) | Analysis with stories (built; expected end state): decisions, stages, cost estimates |
+| [analysis-pipeline.md](designs/analysis-pipeline.md) | Item-by-item analysis (built, live): stage 1, stage 2, the daily report, and the weekly report made from the daily ones |
+| [../analyze/README.md](../analyze/README.md) | Analysis: how to run it, the settings, the commands for reports by hand (`analyze:report`, `analyze:weekly`, `analyze:cite`, `analyze:status`) |
+| [analysis-stories.md](designs/analysis-stories.md) | Analysis with stories (built, no longer run; expected end state): decisions, stages, cost estimates |
+| [../store/README.md](../store/README.md) | The database: tables, migrations, how to set up a new one |
 | [reddit-collector.md](designs/reddit-collector.md) | Reddit collector design and decisions |
 | [../collect/twitter/README.md](../collect/twitter/README.md) | Twitter collector: how it works and how to run it |
+| [../collect/README.md](../collect/README.md) | The collect layer: what a collector is, and the layout of `collect/` |
+| [../collect/new-collector-checklist.md](../collect/new-collector-checklist.md) | Checklist for adding a collector |
+| [sources.md](designs/sources.md) | Every source usul and eye-of-sauron pull or planned to pull, and whether we have it (update the Status column as sources are added) |
+| [news-parity.md](designs/news-parity.md) | News collection compared with usul and eye-of-sauron, source by source (as of 2026-10-06) |
 
 To regenerate the images after changing a diagram (needs Google Chrome and ImageMagick):
 
