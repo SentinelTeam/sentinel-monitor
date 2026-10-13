@@ -305,6 +305,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 /* The weekly digest uses the whole width; its paragraphs keep a readable line length. */
 .wk-main { max-width: none; }
 .wk-main .story-summary { max-width: 110ch; }
+.wk-main .dg-point .story-summary { max-width: none; } /* the daily digest's points use the whole width */
 .wk-main .summary-body { max-width: none; }
 
 /* Grid: the "Don't miss" cards and the desks sit side by side, as many columns as fit. */
