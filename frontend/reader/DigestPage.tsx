@@ -6,9 +6,11 @@ import type { Digest, DigestSummary } from '../../api/contract';
 import { getDigest, getDigestList } from '../lib/api';
 import * as f from '../lib/format';
 import { reportLinks } from '../lib/urls';
+import { CopyMarkdown } from './CopyMarkdown';
 import { DigestToggle } from './DigestToggle';
 import { Header } from './Header';
 import { KIND_CLASS } from './kinds';
+import { pointMarkdown } from './markdown';
 
 type Report = Digest['report'];
 type Point = Report['sections'][number]['points'][number];
@@ -116,7 +118,7 @@ function Body({ digest, list }: { digest: Digest; list: DigestSummary[] }) {
                 <h2 className="section-title label-caps">{s.label}</h2>
                 <span className="section-count">{f.plural(s.points.length, 'point')}</span>
               </div>
-              {s.points.map((p) => <PointView key={p.id} point={p} items={r.items} />)}
+              {s.points.map((p) => <PointView key={p.id} point={p} items={r.items} desk={s.label} />)}
             </section>
           ))}
         </main>
@@ -125,7 +127,7 @@ function Body({ digest, list }: { digest: Digest; list: DigestSummary[] }) {
   );
 }
 
-function PointView({ point, items }: { point: Point; items: Report['items'] }) {
+function PointView({ point, items, desk }: { point: Point; items: Report['items']; desk: string }) {
   const sources = point.items.map((id) => ({ id, item: items[id]! })).filter((x) => x.item)
     .sort((a, b) => b.item.importance - a.item.importance);
   const shown = sources.slice(0, SOURCES_SHOWN);
@@ -134,6 +136,7 @@ function PointView({ point, items }: { point: Point; items: Report['items'] }) {
     <article className="dg-point" id={point.id}>
       <h3 className="story-title">{point.headline}</h3>
       <p className="story-summary">{point.text}</p>
+      <CopyMarkdown text={pointMarkdown(point, items, desk)} />
       <div className="dg-sources">
         {shown.map((x) => <SourceView key={x.id} item={x.item} />)}
         {more.length > 0 && (
