@@ -1,0 +1,50 @@
+# Next work
+
+From the manager's notes on a week of using the digest (2026-10-12). These are requests, not decisions: nothing here is designed yet. The state of what exists is in [status.md](status.md).
+
+Each item says what was asked, what already exists in the repo, and what is open. Items are grouped by theme, not ordered by priority; the order is for the owner to set.
+
+## 1. Reading faster
+
+The digest is read item by item, so the asks are about moving quickly and taking items out.
+
+| Ask | What exists | Open |
+|---|---|---|
+| Shortcuts to go quickly from one title to the next | The digest page `/digest` lists points by desk, each with its sources | Keyboard keys (next/previous item, open source); which page: `/digest`, `/digest/week`, or both |
+| Mark items, save each item and its description as markdown, later download all marked items | Nothing. The pages are read-only and there is no per-analyst state ("per-analyst access" is already open in status.md) | Where marks live (a table, per analyst, or the browser's local storage for a first version); what "download" is (one `.md` file, or a zip); needs a decision on whether marks need a login |
+| Shortcuts to copy an item as markdown | Nothing | One format for an item (title, description, source links, date); the same format as the saved markdown above, so build it once |
+| News titles in a different color than the item title (example: "India deploys about 20,000 federal personnel amid Delhi protests") | Weekly digest colors sources by kind (news, X, Reddit) | A small frontend change. First check what the example looked like on the page and which "title" the manager means: the item's own title or the source's headline |
+
+## 2. A CLI, or the endpoints to build one
+
+- **Asked:** a CLI, or endpoints that a CLI can call.
+- **Exists:** the reading API (`api/`, Express) with `/digests`, `/digests/:date`, `/weekly-digests` and `/weekly-digests/:date`. It is not published; compose runs it inside the server's network. `pnpm analyze:status` and the `make` targets are the only command-line tools today, and they run on the server.
+- **Open:** whether the API gets a published address (needs a login first, see item 4) and a CLI over it (`sentinel digest 2026-10-12`, `sentinel marked`), or whether the CLI is only a thin client over the same endpoints. The marking and markdown asks in item 1 are the first things such a CLI would need endpoints for.
+
+## 3. Item quality
+
+| Ask | What exists | Open |
+|---|---|---|
+| Look for the original source | Reddit link posts already carry the link in the post (the manager's example, an r/netsec post, has it). News rows carry the article's own URL | A pass for items that don't have it: search with a web search API (Brave, Google or Exa were named) for the original. Needs: a choice of provider and key, where the found link is stored, and a rule for when the pass runs (only for items that reach the report, to keep the cost small) |
+| Double check date | Items carry `published_at`; the report takes items published in its day; items published more than 7 days ago are skipped as stale | Find where wrong dates come from: a collector storing the fetch time instead of the publish time, a feed with no date, GDELT's date being the crawl's. Needs a sample of the dates the manager saw as wrong |
+| Are Chinese sources and 4chan incorporated? Incorporate the long tail of items | 4chan: deferred, not built. Chinese sources: not built (GMW and more Chinese military sites are `todo` and `planned` in [designs/sources.md](designs/sources.md); Red Note is on the roadmap). The long tail exists only as far as the 44 feeds and 1,146 subreddits reach | Answer the question first: **no, neither is incorporated.** Then decide the order: a Chinese military news scraper with translation, 4chan boards, and what "long tail" means (more subreddits, more feeds, smaller accounts). The decision on thresholds also matters here: the long tail is where a strict stage 1 would cut the most |
+
+## 4. Hosting and ownership
+
+| Ask | Open |
+|---|---|
+| Host it on a Sentinel subdomain, e.g. `monitor.sentinel-team.org` | A DNS record pointing at the droplet and HTTPS (the deploy guide already lists a DNS record and a login password hash as things it waits on). Login before anything is public: nothing in the pages is protected today. Who controls the `sentinel-team.org` DNS |
+| Coordinate to shut down the past infra | List what runs elsewhere that this replaces (the old Go Twitter worker on Nuño's host, the old reddit tool and its database, the old twitter DB on the `defaultdb` cluster that other tools still use). Shutting down needs the data worth keeping to be moved first: the old reddit `post_snapshots` are not imported yet (a decision pending in status.md), and `defaultdb` also serves usul and dredge4us, so it can't just be dropped |
+| Coordinate to post it on GitHub after a few weeks of usage | Before posting: rotate the database passwords (status.md item 9), scrub the git history of anything pasted in chat, check that no `.env` or key is committed, and write the root `README.md` for outsiders (status.md item 8). Who owns the GitHub organization and the license |
+
+## Where to start
+
+Suggested order, smallest first. This is a suggestion; the owner decides.
+
+1. Answer the manager's question about Chinese sources and 4chan (the answer is "no, planned"), and ask for an example of a wrong date.
+2. Copy an item as markdown, in one format. It is the base for saving and downloading marked items.
+3. Title colors (small, on the frontend).
+4. Marks and the download of marked items, with a decision on where marks live.
+5. Original-source search pass.
+6. Endpoints and the CLI.
+7. Subdomain, login, shutdown of the old infrastructure, then GitHub. These need people outside the repo.

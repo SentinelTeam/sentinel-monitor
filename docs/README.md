@@ -18,6 +18,7 @@ Hand-drawn diagrams of the design, each as an **image** (shows on GitHub and in 
 | Document | What it is |
 |---|---|
 | [status.md](status.md) | **Start here:** what runs where, the state of each part, open items by priority |
+| [next-work.md](next-work.md) | **What is asked next** (the manager's notes of 2026-10-12): reading shortcuts, markdown export, a CLI, source and date checks, Chinese sources and 4chan, the subdomain and the shutdown of the old infrastructure |
 | [deploy/README.md](../deploy/README.md) | How to set up and run the server |
 | [analysis-pipeline.md](designs/analysis-pipeline.md) | **Current work:** item-by-item analysis ending in a daily report (redesign, 2026-10-08) |
 | [analysis-stories.md](designs/analysis-stories.md) | Analysis with stories (built; expected end state): decisions, stages, cost estimates |

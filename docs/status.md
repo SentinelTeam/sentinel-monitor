@@ -44,6 +44,8 @@ Test database for integration tests only: `pnpm test:db` to start, `docker compo
 
 ## Open items, by priority
 
+What the manager asked for next (a CLI, markdown export, a subdomain, original-source search, the long tail) is in [next-work.md](next-work.md).
+
 1. **Analysis cost and throughput.** There is no cap. The last measured spend was about $17–22 an hour in the 2026-10-09 catch-up (about $165 in total by then), and stage 2 is the bottleneck. Levers: a stricter stage 1 threshold, comments last, a cap again. Measure the steady state, then decide.
 2. **Bigger RapidAPI plan for our Twitter collector.** Since 2026-10-04 it has its own key (twitter-api45) on a plan of **100,000 requests / 31 days**: about 3,200 a day, so each of the 2,803 accounts gets roughly one poll a day instead of the ~6,000 requests a day the design assumes. Waiting on the manager's OK for a plan of about 180k a month or more; then swap `RAPIDAPI_KEY` in the server's `.env` and `docker compose -f deploy/docker-compose.yml restart twitter`. The old Go worker on Nuño's host keeps the old key.
 3. **Clean up duplicate stories** from the failed runs 17 and 18 (about 140, created before the fix, in the old stories pipeline). It's a delete on the real database, so it needs an explicit OK. It may no longer matter if the stories tables are rebuilt.
