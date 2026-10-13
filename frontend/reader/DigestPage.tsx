@@ -8,6 +8,7 @@ import * as f from '../lib/format';
 import { reportLinks } from '../lib/urls';
 import { DigestToggle } from './DigestToggle';
 import { Header } from './Header';
+import { KIND_CLASS } from './kinds';
 
 type Report = Digest['report'];
 type Point = Report['sections'][number]['points'][number];
@@ -150,7 +151,7 @@ function SourceView({ item }: { item: Item }) {
   const name = f.sourceName(item.source);
   const title = item.title || item.summary.slice(0, 100);
   return (
-    <div className="dg-source">
+    <div className={`dg-source kind-${KIND_CLASS[item.kind]}`}>
       <div className="dg-source-line">
         <span className="score" title="Importance, 1 to 10">{item.importance}</span>
         <span className="src">{name}</span>

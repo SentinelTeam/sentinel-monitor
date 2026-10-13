@@ -272,6 +272,9 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .dg-source-title { margin-top: 2px; overflow-wrap: anywhere; }
 .dg-source-title a { color: var(--ink); }
 .dg-source-title a:hover { color: var(--accent); }
+/* A news headline is green, so it stands out from the point's own headline above it (X and Reddit titles stay plain). */
+.dg-source.kind-news .dg-source-title a { color: var(--kind-news-ink); }
+.dg-source.kind-news .dg-source-title a:hover { color: var(--accent); }
 .dg-arrow { color: var(--ink3); font-size: 12px; }
 .dg-more, .dg-why { margin-top: 3px; }
 .dg-more { display: flex; flex-direction: column; gap: 9px; }
