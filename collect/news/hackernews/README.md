@@ -39,5 +39,5 @@ Storing is done by `../_shared/save.ts`.
 ## Things to know
 
 - **The same link can appear twice.** Someone can submit a link that was already posted; each submission is its own HN story, so it is its own row. In a 48-hour sample, 242 rows had 239 distinct URLs.
-- **Some pages can't be fetched.** In a test of 40 stories, the text service got the page for 30 and failed on 9 (paywalls and sites that block bots with 401/403, and one video page). A story whose page fails is judged on its title alone.
+- **Some pages can't be fetched.** *Review note, 2026-10-13: delete once reviewed.* On the server (first day): of 245 stories, 173 were fetched, 5 kept and 67 (27%) failed. In the last 30 failures in the log, 20 were 401, 403 or 429 (paywalls and sites that block bots or our IP), 7 were pages with too little text, and the rest a video page, a 419 and a network error. A story whose page fails is judged on its title alone; we decided not to chase this (no retry or other route) until report quality shows it matters.
 - **Points and comments are not stored.** `news_articles` has no column for them.
