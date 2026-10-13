@@ -51,6 +51,15 @@ services:
       DB_POOL_MAX: '1'
     stop_grace_period: 1m
 
+  # Wikipedia current events collector: always on, every 3 h (collect/news/wikinews): the events of the last 3 day pages.
+  # About 15 events a day. One database connection, as for hn.
+  wikinews:
+    <<: *app
+    command: ['pnpm', '-s', 'collect:wikinews']
+    environment:
+      DB_POOL_MAX: '1'
+    stop_grace_period: 1m
+
   # RSS collector: always on, every 30 min (collect/news/rss), including the Google Alerts feeds. Stops cleanly: finishes the run in progress.
   rss:
     <<: *app

@@ -48,6 +48,7 @@ Don't point any of this at a database that other tools use. Migrations create ta
 | `twitter` | Twitter collector (100k requests / 31 days; paces itself to last until the reset) | `RAPIDAPI_KEY`, subscribed to twitter-api45 |
 | `rss` | RSS collector (`collect/news/rss`): 49 enabled RSS/Atom feeds, 18 of them Google Alerts | no keys: the feeds are public |
 | `gdelt` | GDELT collector (`collect/news/gdelt`) | no keys: GDELT is public |
+| `wikinews` | Wikipedia current events collector (`collect/news/wikinews`): the events of the last 3 day pages, every 3 hours | no keys: the MediaWiki API is public. Optional `WIKIPEDIA_USER_AGENT`: Wikimedia asks API clients to say who they are |
 | `arxiv` | arXiv collector (`collect/news/arxiv`): the newest ~200 papers of cs.AI, cs.LG, cs.CL, cs.CV and stat.ML, every 30 minutes | no keys: arXiv's API is public |
 | `hn` | Hacker News collector (`collect/news/hackernews`): stories with 10+ points, once an hour | no keys: Algolia's HN search is public |
 | `analyze` | Analysis pipeline (`analyze/`). Calls the LLM, so it costs money | `OPENROUTER_API_KEY`; optional `ANALYSIS_DAILY_CAP_USD` (default 20) |
@@ -63,7 +64,7 @@ Don't point any of this at a database that other tools use. Migrations create ta
 | deploy a new version | `git pull`, then `docker compose -f deploy/docker-compose.yml up -d --build` |
 | start only one service | `docker compose -f deploy/docker-compose.yml up -d --build gdelt` (any service name; `report` needs `api` too: `… up -d --build api report`) |
 | see what's running | `docker compose -f deploy/docker-compose.yml ps` |
-| follow logs | `docker compose -f deploy/docker-compose.yml logs -f reddit` (or `twitter`, `rss`, `gdelt`, `hn`, `arxiv`, `analyze`, `api`, `report`) |
+| follow logs | `docker compose -f deploy/docker-compose.yml logs -f reddit` (or `twitter`, `rss`, `gdelt`, `hn`, `arxiv`, `wikinews`, `analyze`, `api`, `report`) |
 | restart one service | `docker compose -f deploy/docker-compose.yml restart rss` |
 | stop one service | `docker compose -f deploy/docker-compose.yml stop analyze` |
 | stop everything | `docker compose -f deploy/docker-compose.yml down` (ours only: the compose project is `sentinel`) |

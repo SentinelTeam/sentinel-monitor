@@ -12,7 +12,8 @@ Everything runs on one droplet from [deploy/docker-compose.yml](../deploy/docker
 | `twitter` | Twitter collector. | live |
 | `rss` | 49 feeds, every 30 min (18 are Google Alerts) | live |
 | `hn` | Hacker News stories with 10+ points, every hour | live (since 2026-10-13) |
-| `arxiv` | newest ~200 papers of cs.AI/LG/CL/CV/stat.ML, every 30 min | built 2026-10-13, not deployed yet |
+| `arxiv` | newest ~200 papers of cs.AI/LG/CL/CV/stat.ML, every 30 min | live (since 2026-10-13); the API's newest paper was from Oct 9, check that it advances |
+| `wikinews` | Wikipedia current events, last 3 day pages, every 3 h | built 2026-10-13, not deployed yet |
 | `gdelt` | GDELT GKG, every 15 min | live  |
 | `text` | Article text service: fetches the page for news rows that have only a snippet | live |
 | `analyze` | Item-by-item pipeline: enqueue, stage 1, stage 2, daily report after 06:00 UTC, weekly report | live, **no daily cost cap** (`ANALYSIS_DAILY_CAP_USD=none`|
@@ -33,7 +34,7 @@ Test database for integration tests only: `pnpm test:db` to start, `docker compo
 
 | Layer | Done | Not done |
 |---|---|---|
-| Collect: news | `collect/news/rss` (49 feeds), `collect/news/gdelt` (with a backfill command), `collect/news/hackernews`, `collect/news/arxiv`, article text service | Wikipedia current events, GMW; Anthropic scraper (rsshub returns 403); check whether DSCA's feed moved; GDELT's own themes, people and locations as extra context |
+| Collect: news | `collect/news/rss` (49 feeds), `collect/news/gdelt` (with a backfill command), `collect/news/hackernews`, `collect/news/arxiv`, `collect/news/wikinews`, article text service | GMW; Anthropic scraper (rsshub returns 403); check whether DSCA's feed moved; GDELT's own themes, people and locations as extra context |
 | Collect: news text | `collect/news_text`: Readability, then lynx as a fallback | retry for timeouts, per-site politeness; news rows judged on a snippet before the service existed (`kept`, `failed`) need a re-fetch and a requeue (enqueue's text gate applies only once) |
 | Collect: Reddit | Queue-based collector, 2 keys in a pool, 1,146 active subreddits ([reddit-collector.md](designs/reddit-collector.md)); posts backfill | Score refresh, subreddit info, discovery; country codes for ~150 `country` subreddits; fewer database round trips per job (uses ~116 of 200 requests/min); the old reddit tool's `rsa_dev.post_snapshots` (~16k subreddits, ends 2026-10-03) is not imported: decide between the full history and only the slice analysis uses |
 | Collect: Twitter | Queue-based collector, 2,803 accounts ([twitter-collector.html](designs/twitter-collector.html)); backfill from the old worker's table; logs what a poll skips; `make status` warns when a collector has stored nothing for too long | A bigger RapidAPI plan (item 2); `not_found` accounts are never retried (add a monthly re-check) |

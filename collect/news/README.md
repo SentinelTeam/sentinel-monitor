@@ -16,10 +16,11 @@ news/
   gdelt/    config.ts, types.ts (the GKG file format), fetch.ts, transform.ts, main.ts, tests/ (a test and its sample data)  <- built
   hackernews/  config.ts, types.ts, fetch.ts, transform.ts, main.ts, tests/ (a test and real hits)  <- built
   arxiv/       config.ts, fetch.ts, transform.ts, main.ts, tests/ (a test and real Atom entries)  <- built
-  wikinews/ labs/ gmw/ ...                                                         <- not built yet
+  wikinews/    config.ts, types.ts, fetch.ts, transform.ts (the wikitext parser), main.ts, tests/ (two real day pages)  <- built
+  labs/ gmw/ ...                                                                   <- not built yet
 ```
 
-**Built so far:** `rss/`, `gdelt/`, `hackernews/` and `arxiv/`. `rss/` runs every 30 minutes over the RSS/Atom feeds in its `config.ts` (government, labs and the outlet feeds, plus the 18 Google Alerts from `google-alerts.ts`). The Google Alerts feeds are read slightly differently: every link is wrapped in a google.com redirect, and the guid identifies the alert entry, not the article, so a feed can set `identity: 'google-alerts'`. The other rows below get their own folder when they are built. Run it with `pnpm collect:rss`. `gdelt/` is the same kind of loop: every 15 minutes it downloads the newest GKG file and keeps the articles over the casualty cut (a failed run retries after 5 minutes). Run it with `pnpm collect:gdelt`. `hackernews/` asks Algolia once an hour for the stories of the last 48 hours with 10+ points (`pnpm collect:hn`), and `arxiv/` reads the newest 200 papers of cs.AI, cs.LG, cs.CL, cs.CV and stat.ML every 30 minutes (`pnpm collect:arxiv`); see each folder's README.
+**Built so far:** `rss/`, `gdelt/`, `hackernews/`, `arxiv/` and `wikinews/`. `rss/` runs every 30 minutes over the RSS/Atom feeds in its `config.ts` (government, labs and the outlet feeds, plus the 18 Google Alerts from `google-alerts.ts`). The Google Alerts feeds are read slightly differently: every link is wrapped in a google.com redirect, and the guid identifies the alert entry, not the article, so a feed can set `identity: 'google-alerts'`. The other rows below get their own folder when they are built. Run it with `pnpm collect:rss`. `gdelt/` is the same kind of loop: every 15 minutes it downloads the newest GKG file and keeps the articles over the casualty cut (a failed run retries after 5 minutes). Run it with `pnpm collect:gdelt`. `hackernews/` asks Algolia once an hour for the stories of the last 48 hours with 10+ points (`pnpm collect:hn`), and `arxiv/` reads the newest 200 papers of cs.AI, cs.LG, cs.CL, cs.CV and stat.ML every 30 minutes (`pnpm collect:arxiv`). `wikinews/` reads the last three day pages of Wikipedia's current events every 3 hours and stores one row per event (`pnpm collect:wikinews`). See each folder's README.
 
 ## Feeds
 
@@ -28,7 +29,7 @@ news/
 | `galerts` | 18 Google Alerts RSS feeds (war, nuclear, pandemic…) | usul (eye-of-sauron duplicate dropped). **Built**, inside `rss/` |
 | `gdelt` | GDELT GKG | usul (eye-of-sauron duplicate dropped). **Built** |
 | `hn` | Hacker News via Algolia | usul (eye-of-sauron duplicate dropped). **Built**, as `hackernews/` |
-| `wikinews` | Wikipedia current events | usul (eye-of-sauron duplicate dropped) |
+| `wikinews` | Wikipedia current events | usul (eye-of-sauron duplicate dropped). **Built** |
 | `labs` | OpenAI, Anthropic, DeepMind | usul (eye-of-sauron duplicate dropped) |
 | `gmw` | Guangming Daily military news (scraper) | usul (eye-of-sauron duplicate dropped) |
 | `dsca`, `whitehouse`, `globalbiodefense` | Government and biodefense feeds | usul (eye-of-sauron Go and Python duplicates dropped) |
