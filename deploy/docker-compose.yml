@@ -42,6 +42,15 @@ services:
       DB_POOL_MAX: '1'
     stop_grace_period: 1m
 
+  # arXiv collector: always on, every 30 min (collect/news/arxiv): the newest ~200 papers of cs.AI/LG/CL/CV and stat.ML.
+  # About 500 new papers a day. One database connection, as for hn.
+  arxiv:
+    <<: *app
+    command: ['pnpm', '-s', 'collect:arxiv']
+    environment:
+      DB_POOL_MAX: '1'
+    stop_grace_period: 1m
+
   # RSS collector: always on, every 30 min (collect/news/rss), including the Google Alerts feeds. Stops cleanly: finishes the run in progress.
   rss:
     <<: *app
