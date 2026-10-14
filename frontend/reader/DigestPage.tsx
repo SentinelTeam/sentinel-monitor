@@ -118,7 +118,7 @@ function Body({ digest, list }: { digest: Digest; list: DigestSummary[] }) {
                 <h2 className="section-title label-caps">{s.label}</h2>
                 <span className="section-count">{f.plural(s.points.length, 'point')}</span>
               </div>
-              {s.points.map((p) => <PointView key={p.id} point={p} items={r.items} desk={s.label} />)}
+              {s.points.map((p) => <PointView key={p.id} point={p} items={r.items} desk={s.label} date={digest.date} />)}
             </section>
           ))}
         </main>
@@ -127,7 +127,7 @@ function Body({ digest, list }: { digest: Digest; list: DigestSummary[] }) {
   );
 }
 
-function PointView({ point, items, desk }: { point: Point; items: Report['items']; desk: string }) {
+function PointView({ point, items, desk, date }: { point: Point; items: Report['items']; desk: string; date: string }) {
   const sources = point.items.map((id) => ({ id, item: items[id]! })).filter((x) => x.item)
     .sort((a, b) => b.item.importance - a.item.importance);
   const shown = sources.slice(0, SOURCES_SHOWN);
@@ -136,7 +136,7 @@ function PointView({ point, items, desk }: { point: Point; items: Report['items'
     <article className="dg-point" id={point.id}>
       <h3 className="story-title">{point.headline}</h3>
       <p className="story-summary">{point.text}</p>
-      <MarkdownActions text={pointMarkdown(point, items, desk)} fileName={markdownFileName(point.headline)} />
+      <MarkdownActions id={`day:${date}:${point.id}`} headline={point.headline} text={pointMarkdown(point, items, desk)} fileName={markdownFileName(point.headline)} />
       <div className="dg-sources">
         {shown.map((x) => <SourceView key={x.id} item={x.item} />)}
         {more.length > 0 && (

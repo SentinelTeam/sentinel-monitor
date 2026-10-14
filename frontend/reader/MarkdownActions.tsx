@@ -1,58 +1,32 @@
 'use client';
-// "copy" and "download .md" for one point or storyline. The markdown is built on the server and passed in; this only puts it on
-// the clipboard or into a file.
+// "mark", "copy as markdown" and "download .md" for one point or storyline. The markdown is built on the server and passed in.
+// Marked items are collected in the bar at the bottom of the page (MarkedBar).
 import { useState } from 'react';
+import { copyText, downloadMarkdown } from './files';
+import { toggle, useMarked } from './markedStore';
 
 type State = 'idle' | 'copied' | 'failed';
 
-export function MarkdownActions({ text, fileName }: { text: string; fileName: string }) {
+export function MarkdownActions({ id, headline, text, fileName }: { id: string; headline: string; text: string; fileName: string }) {
   const [state, setState] = useState<State>('idle');
+  const marked = useMarked().some((m) => m.id === id);
 
   async function copy() {
-    let ok = false;
-    try {
-      await navigator.clipboard.writeText(text);
-      ok = true;
-    } catch {
-      ok = copyWithSelection(text); // navigator.clipboard only exists on https and localhost
-    }
-    setState(ok ? 'copied' : 'failed');
+    setState((await copyText(text)) ? 'copied' : 'failed');
     setTimeout(() => setState('idle'), 1800);
-  }
-
-  function download() {
-    const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
   }
 
   return (
     <span className="dg-actions">
+      <label className="dg-copy dg-mark" title="Mark this to download it later with the other marked items">
+        <input type="checkbox" checked={marked} onChange={() => toggle({ id, headline, markdown: text })} /> mark
+      </label>
       <button type="button" className="link dg-copy" onClick={copy} title="Copy this and its sources as markdown">
         {state === 'copied' ? 'copied ✓' : state === 'failed' ? 'could not copy' : 'copy as markdown'}
       </button>
-      <button type="button" className="link dg-copy" onClick={download} title={`Save this and its sources as ${fileName}`}>
+      <button type="button" className="link dg-copy" onClick={() => downloadMarkdown(text, fileName)} title={`Save this and its sources as ${fileName}`}>
         download .md
       </button>
     </span>
   );
-}
-
-function copyWithSelection(text: string): boolean {
-  const box = document.createElement('textarea');
-  box.value = text;
-  box.style.position = 'fixed';
-  box.style.opacity = '0';
-  document.body.appendChild(box);
-  box.select();
-  try {
-    return document.execCommand('copy');
-  } finally {
-    box.remove();
-  }
 }
