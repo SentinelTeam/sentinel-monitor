@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { parseArchive, parseThread, postText, toRows } from '../transform';
+import { parseArchive, parseCatalog, parseThread, postText, toRows } from '../transform';
 
 // Six real threads archived on 2026-10-14/15, as 4chan's API returned them, unchanged: /g/, /biz/, /int/ (country flags and a
 // tripcode), /news/ (a dead quote link, a spoiler, a link split by <wbr>), /sci/ (a cross-thread quote) and /k/.
@@ -149,5 +149,42 @@ describe('toRows', () => {
   it('uses the fetch time for a post dated in the future', () => {
     const rows = toRows('g', [{ no: 5, resto: 0, time: Math.floor(fetchedAt.getTime() / 1000) + 3600 }], fetchedAt);
     expect(rows[0]!.publishedAt).toEqual(fetchedAt);
+  });
+});
+
+describe('parseCatalog', () => {
+  // A real /g/ catalog page of 2026-10-14, cut to five threads: the sticky, a thread with no replies, three busy ones (the
+  // first posts have names, flags and files, as in every catalog).
+  const catalog = JSON.parse(readFileSync(new URL('./catalog-g.json', import.meta.url), 'utf8'));
+  const threads = parseCatalog(catalog);
+
+  it('reads the five threads, with their number, replies, last activity and sticky flag', () => {
+    expect(threads).toHaveLength(5);
+    expect(threads[0]).toMatchObject({ no: 105076684, sticky: true });
+    expect(threads[2]).toMatchObject({ no: 110066383, replies: 143, sticky: false });
+    expect(threads[2]!.lastModified).toBe(1792016055);
+  });
+
+  it('takes the newest post of a thread from its last replies, or the thread’s own number when it has none', () => {
+    const raw = catalog[0].threads as { no: number; last_replies?: { no: number }[] }[];
+    for (const [i, t] of raw.entries()) {
+      const last = t.last_replies?.at(-1)?.no;
+      expect(threads[i]!.newestNo).toBe(last ?? t.no);
+    }
+    expect(threads[1]).toMatchObject({ no: 110066748, replies: 0, newestNo: 110066748 });
+    expect(threads[2]!.newestNo).toBe(110067338);
+    expect(threads.every((t) => t.newestNo >= t.no)).toBe(true);
+  });
+
+  it('keeps only those five fields: no name, tripcode, flag or file of the first post gets through', () => {
+    for (const t of threads) expect(Object.keys(t).sort()).toEqual(['lastModified', 'newestNo', 'no', 'replies', 'sticky']);
+    const text = JSON.stringify(threads);
+    expect(text).not.toMatch(/name|trip|country|filename|md5|Anonymous|com/);
+  });
+
+  it('throws when the answer is not a catalog, and skips an entry that is not a thread', () => {
+    expect(() => parseCatalog({ error: 1 })).toThrow(/not a list/);
+    expect(() => parseCatalog([{ page: 1 }])).toThrow(/without threads/);
+    expect(parseCatalog([{ page: 1, threads: [{ nope: true }, { no: 7, replies: 0, last_modified: 5 }] }]).map((t) => t.no)).toEqual([7]);
   });
 });

@@ -24,6 +24,14 @@ export const CHAN_CONFIG = {
   // The loop exits (and Docker restarts it) if one pass takes longer than this.
   hungAfterMinutes: 45,
 
+  // The live tier: how often to look at each board's catalog (every thread that is alive on it), at most how many threads to read in
+  // one cycle (a first cycle finds ~1,100 threads it has never read; the cap spreads them over cycles), and the watchdog.
+  liveCycleSeconds: 150,
+  maxFetchesPerCycle: 200,
+  liveHungAfterMinutes: 15,
+  // A cycle that read nothing is not logged, except once in this many minutes, so that a quiet service does not look hung.
+  liveHeartbeatMinutes: 10,
+
   timeoutMs: 30_000,
   // A 429 or a 5xx is tried again this many times in all, waiting `backoffMs`, then twice that, and so on (or the
   // Retry-After the server sends). dredge4us had no timeout, no backoff and no user agent on 4chan requests.

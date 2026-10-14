@@ -2,8 +2,8 @@
 // has a timeout and a user agent, and is tried again after a 429 or a 5xx.
 import { CHAN_CONFIG } from './config';
 import type { Limiter } from './ratelimit';
-import { parseArchive, parseThread } from './transform';
-import type { ChanPost } from './types';
+import { parseArchive, parseCatalog, parseThread } from './transform';
+import type { CatalogThread, ChanPost } from './types';
 
 export interface ClientDeps {
   limiter: Limiter;
@@ -12,6 +12,7 @@ export interface ClientDeps {
 }
 
 export type ArchiveResult = { notModified: true } | { notModified: false; ids: number[]; lastModified: string | null };
+export type CatalogResult = { notModified: true } | { notModified: false; threads: CatalogThread[]; lastModified: string | null };
 export type ThreadResult = { gone: true } | { gone: false; posts: ChanPost[] };
 
 const RETRY_STATUS = new Set([429, 500, 502, 503, 504]);
@@ -46,6 +47,14 @@ export function createClient({ limiter, fetchImpl = fetch, sleep = realSleep }: 
       if (status === 304) return { notModified: true };
       if (status === 404) throw new Error(`4chan /${board}/archive.json: not found (does the board keep an archive?)`);
       return { notModified: false, ids: parseArchive(await res!.json()), lastModified: res!.headers.get('last-modified') };
+    },
+
+    // Every thread that is alive on the board. Pass the Last-Modified of the last answer to get a 304 when nothing changed.
+    async getCatalog(board: string, ifModifiedSince?: string | null): Promise<CatalogResult> {
+      const { status, res } = await request(`/${board}/catalog.json`, ifModifiedSince ? { 'If-Modified-Since': ifModifiedSince } : {});
+      if (status === 304) return { notModified: true };
+      if (status === 404) throw new Error(`4chan /${board}/catalog.json: not found`);
+      return { notModified: false, threads: parseCatalog(await res!.json()), lastModified: res!.headers.get('last-modified') };
     },
 
     // A thread, whole. `gone` when 4chan answers 404: pruned or deleted before we asked.

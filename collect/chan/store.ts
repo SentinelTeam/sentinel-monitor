@@ -15,6 +15,12 @@ export interface Store {
   markBaseline(board: string, threadNos: number[]): Promise<void>;
   // The posts of a thread and its `fetched` row, together: both or neither, so a thread is never marked as read with posts missing.
   saveThread(board: string, threadNo: number, rows: ChanPostInsert[]): Promise<{ posts: number }>;
+  // The number of the newest post we have of each of these threads (a thread we have nothing of is not in the map). The live tier
+  // compares it with the newest one the catalog shows. An index on (board, thread_no, post_no) answers it.
+  newestPostNos(board: string, threadNos: number[]): Promise<Map<number, number>>;
+  // Posts of a live thread: stored, and nothing else written. The thread is not marked as read: the archive pass still reads it
+  // once it is archived. Returns how many were new.
+  savePosts(rows: ChanPostInsert[]): Promise<{ posts: number }>;
   // 4chan answered 404 for a thread it had listed as archived: not asked again.
   markGone(board: string, threadNo: number): Promise<void>;
 }
@@ -56,6 +62,28 @@ export const dbStore: Store = {
       await tx.insert(chanThreads).values({ board, threadNo, status: 'fetched' }).onConflictDoNothing();
       return { posts };
     });
+  },
+
+  async newestPostNos(board, threadNos) {
+    const newest = new Map<number, number>();
+    for (const part of chunk(threadNos, 2000)) {
+      const rows = await db
+        .select({ threadNo: chanPosts.threadNo, newest: sql<string>`max(${chanPosts.postNo})` })
+        .from(chanPosts)
+        .where(and(eq(chanPosts.board, board), inArray(chanPosts.threadNo, part)))
+        .groupBy(chanPosts.threadNo);
+      for (const r of rows) newest.set(r.threadNo, Number(r.newest));
+    }
+    return newest;
+  },
+
+  async savePosts(rows) {
+    let posts = 0;
+    for (const part of chunk(rows, BATCH)) {
+      const inserted = await db.insert(chanPosts).values(part).onConflictDoNothing().returning({ id: chanPosts.id });
+      posts += inserted.length;
+    }
+    return { posts };
   },
 
   async markGone(board, threadNo) {

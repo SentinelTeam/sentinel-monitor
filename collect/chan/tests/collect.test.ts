@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { ArchiveResult, ThreadResult } from '../client';
 import { archivePass, type Deps } from '../collect';
-import type { Store } from '../store';
 import { parseThread } from '../transform';
 import type { ChanPostInsert } from '../transform';
 
@@ -11,7 +10,7 @@ function fakeStore() {
   const ledger = new Map<string, string>(); // 'board/no' -> status
   const posts = new Map<string, ChanPostInsert>();
   const calls = { saveThread: 0 };
-  const store: Store = {
+  const store: Deps['store'] = {
     hasBoard: async (board) => [...ledger.keys()].some((k) => k.startsWith(`${board}/`)),
     known: async (board, nos) => new Set(nos.filter((n) => ledger.has(`${board}/${n}`))),
     markBaseline: async (board, nos) => void nos.forEach((n) => ledger.set(`${board}/${n}`, 'baseline')),
@@ -169,6 +168,19 @@ describe('archivePass', () => {
     const next = await run(fc, db, { maxThreadsPerRun: 2 }, lm).summary;
     expect(next).toMatchObject({ fetched: 2, deferred: 0 });
     expect(db.ledger.get('g/440')).toBe('fetched');
+  });
+
+  it('stops before the next thread when asked to, and the threads it did not read are read by the next pass', async () => {
+    const fc = fakeChan({ g: [100, 410, 420, 430] });
+    const db = fakeStore();
+    db.store.markBaseline('g', [100]);
+    const lm = new Map<string, string | null>();
+    const s = await run(fc, db, { shouldStop: () => fc.requests.filter((r) => r.startsWith('thread')).length >= 1 }, lm).summary;
+    expect(s.fetched).toBe(1);
+    expect(db.ledger.get('g/410')).toBe('fetched');
+    expect(db.ledger.has('g/420')).toBe(false);
+    expect(lm.has('g')).toBe(false);
+    expect((await run(fc, db, {}, lm).summary).fetched).toBe(2);
   });
 
   it('counts the cap over all boards, not per board', async () => {

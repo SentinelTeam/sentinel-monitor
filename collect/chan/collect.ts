@@ -10,10 +10,11 @@ export interface Deps {
     getArchive: (board: string, ifModifiedSince?: string | null) => Promise<ArchiveResult>;
     getThread: (board: string, no: number) => Promise<ThreadResult>;
   };
-  store: Store;
+  store: Pick<Store, 'hasBoard' | 'known' | 'markBaseline' | 'saveThread' | 'markGone'>; // what the pass needs; the live tier uses the rest of Store
   now: () => Date;
   lastModified: Map<string, string | null>; // the Last-Modified of each board's last archive list; the caller keeps it between passes
   log: (line: string) => void;
+  shouldStop?: () => boolean; // checked before each board and each thread: a pass takes minutes and the process must stop in seconds
   boards?: string[];
   maxThreadsPerRun?: number;
   maxConsecutiveErrors?: number;
@@ -38,6 +39,7 @@ export async function archivePass(deps: Deps): Promise<Summary> {
   let readThisPass = 0;
 
   for (const board of boards) {
+    if (deps.shouldStop?.()) break;
     let archive: ArchiveResult;
     try {
       archive = await deps.client.getArchive(board, deps.lastModified.get(board));
@@ -70,7 +72,7 @@ export async function archivePass(deps: Deps): Promise<Summary> {
     let consecutiveErrors = 0;
     let done = 0;
     for (const id of todo) {
-      if (readThisPass >= cap) break;
+      if (readThisPass >= cap || deps.shouldStop?.()) break;
       let thread: ThreadResult;
       try {
         thread = await deps.client.getThread(board, id);

@@ -8,7 +8,7 @@ This layer is fully separated from analysis or report. The only target of this s
 |---|---|---|
 | [reddit/](reddit/) | Reddit posts and comments | `reddit_subreddits`, `reddit_posts`, `reddit_comments`, and their snapshot tables |
 | [twitter/](twitter/) | Twitter/X timelines | `twitter_accounts`, `tweets` |
-| [chan/](chan/) | 4chan: the threads its boards archive (g, biz, his, k, int, news, sci), every post stored | `chan_threads` (what was handled), `chan_posts` |
+| [chan/](chan/) | 4chan (g, biz, his, k, int, news, sci): live threads followed every 2.5 minutes, archived threads read once more; every post stored | `chan_threads` (what was handled), `chan_posts` |
 | [news/](news/) | Outlets, wires, government, AI labs, papers (`rss/`, `gdelt/`, `hackernews/`, `arxiv/`, `wikinews/`, `gmw/`, `anthropic/`, `swpc/`) | `news_articles` |
 
 ## How the folders are laid out

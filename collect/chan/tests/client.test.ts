@@ -5,6 +5,7 @@ import { CHAN_CONFIG } from '../config';
 
 const gThread = readFileSync(new URL('./threads/g-110033045.json', import.meta.url), 'utf8');
 const newsArchive = readFileSync(new URL('./archive-news.json', import.meta.url), 'utf8');
+const gCatalog = readFileSync(new URL('./catalog-g.json', import.meta.url), 'utf8');
 
 // A fake 4chan: it answers the given responses in order (a function is a network error), and records what happened.
 function setup(answers: (Response | Error)[]) {
@@ -115,6 +116,29 @@ describe('getArchive', () => {
   it('throws on a 404: a board with no archive list', async () => {
     const { client } = setup([status(404)]);
     await expect(client.getArchive('nope')).rejects.toThrow(/not found/);
+  });
+});
+
+describe('getCatalog', () => {
+  it('reads the live threads and the Last-Modified of the answer', async () => {
+    const { client, calls } = setup([ok(gCatalog, { 'Last-Modified': 'Wed, 14 Oct 2026 22:14:15 GMT' })]);
+    const result = await client.getCatalog('g');
+    expect(result.notModified).toBe(false);
+    if (result.notModified) throw new Error('unreachable');
+    expect(result.threads).toHaveLength(5);
+    expect(result.lastModified).toBe('Wed, 14 Oct 2026 22:14:15 GMT');
+    expect(calls[0]!.url).toBe('https://a.4cdn.org/g/catalog.json');
+  });
+
+  it('sends If-Modified-Since when it has one, and a 304 means nothing changed', async () => {
+    const { client, calls } = setup([status(304)]);
+    expect(await client.getCatalog('g', 'Wed, 14 Oct 2026 22:14:15 GMT')).toEqual({ notModified: true });
+    expect(calls[0]!.headers['If-Modified-Since']).toBe('Wed, 14 Oct 2026 22:14:15 GMT');
+  });
+
+  it('throws on a 404', async () => {
+    const { client } = setup([status(404)]);
+    await expect(client.getCatalog('nope')).rejects.toThrow(/not found/);
   });
 });
 

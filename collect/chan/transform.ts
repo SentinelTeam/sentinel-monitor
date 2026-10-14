@@ -2,7 +2,7 @@
 import { decodeEntities } from '../_shared/util';
 import type { chanPosts } from '../../store/schema';
 import { CHAN_CONFIG } from './config';
-import type { ChanPost } from './types';
+import type { CatalogThread, ChanPost } from './types';
 
 export type ChanPostInsert = typeof chanPosts.$inferInsert;
 
@@ -49,6 +49,30 @@ export function parseThread(json: unknown): ChanPost[] {
 export function parseArchive(json: unknown): number[] {
   if (!Array.isArray(json)) throw new Error('4chan archive.json: the answer is not a list');
   return json.filter((n): n is number => Number.isSafeInteger(n));
+}
+
+// The live threads of a board's catalog (`[{ page, threads: [...] }, ...]`). Throws when it is not one. Only five fields of each
+// thread are read; `last_replies` gives the newest post's number, which says whether the thread has something we do not.
+export function parseCatalog(json: unknown): CatalogThread[] {
+  if (!Array.isArray(json)) throw new Error('4chan catalog: the answer is not a list of pages');
+  const threads: CatalogThread[] = [];
+  for (const page of json) {
+    const list = (page as { threads?: unknown } | null)?.threads;
+    if (!Array.isArray(list)) throw new Error('4chan catalog: a page without threads');
+    for (const raw of list) {
+      const r = raw as Record<string, unknown> | null;
+      if (!r || !Number.isSafeInteger(r.no)) continue;
+      const last = Array.isArray(r.last_replies) ? r.last_replies.map((x) => (x as { no?: unknown } | null)?.no).filter((n): n is number => Number.isSafeInteger(n)) : [];
+      threads.push({
+        no: r.no as number,
+        replies: Number.isSafeInteger(r.replies) ? (r.replies as number) : 0,
+        lastModified: Number.isSafeInteger(r.last_modified) ? (r.last_modified as number) : 0,
+        newestNo: Math.max(r.no as number, ...last),
+        sticky: r.sticky === 1,
+      });
+    }
+  }
+  return threads;
 }
 
 // The rows of a thread's posts. `external_id` is `<board>/<post number>`; the url points at the post in its thread; there is

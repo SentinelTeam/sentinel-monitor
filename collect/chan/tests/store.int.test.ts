@@ -77,6 +77,27 @@ describe('dbStore', () => {
   });
 });
 
+describe('dbStore, for the live tier', () => {
+  beforeEach(resetData);
+
+  it('says the newest post it has of each thread, and leaves out a thread it has nothing of', async () => {
+    await dbStore.saveThread('g', 1000, rows());
+    await dbStore.savePosts(toRows('g', [{ no: 2000, resto: 0, time: 1791675221 }, { no: 2005, resto: 2000, time: 1791675222 }], new Date('2026-10-15T12:00:00Z')));
+    await dbStore.savePosts(toRows('biz', [{ no: 1000, resto: 0, time: 1791675221 }, { no: 1500, resto: 1000, time: 1791675222 }], new Date('2026-10-15T12:00:00Z')));
+    expect(await dbStore.newestPostNos('g', [1000, 2000, 3000])).toEqual(new Map([[1000, 1002], [2000, 2005]]));
+    expect(await dbStore.newestPostNos('biz', [1000, 2000])).toEqual(new Map([[1000, 1500]])); // the same number on another board
+    expect(await dbStore.newestPostNos('g', [])).toEqual(new Map());
+  });
+
+  it('saves the posts of a live thread without writing the thread down: the archive pass still reads it', async () => {
+    expect(await dbStore.savePosts(rows())).toEqual({ posts: 3 });
+    expect((await sql`SELECT count(*)::int AS n FROM chan_threads`)[0]!.n).toBe(0);
+    expect(await dbStore.savePosts(rows())).toEqual({ posts: 0 }); // the same posts again: nothing is added
+    expect(await dbStore.saveThread('g', 1000, rows())).toEqual({ posts: 0 }); // and the archive pass finds them stored, and writes the thread
+    expect(await sql`SELECT status FROM chan_threads`).toMatchObject([{ status: 'fetched' }]);
+  });
+});
+
 describe('migration 0006 (chan_posts.post_no)', () => {
   beforeEach(resetData);
 

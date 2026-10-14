@@ -8,3 +8,13 @@ export interface ChanPost {
   sub?: string; // the subject, on the first post only (HTML-escaped text)
   com?: string; // the comment, as HTML; missing on a post that is only a picture
 }
+
+// A live thread as the catalog shows it: only what is needed to decide whether to read it. The catalog also has the first post's
+// name, tripcode, flag and file; none of it is read (transform.ts, parseCatalog).
+export interface CatalogThread {
+  no: number; // the thread's number: the number of its first post
+  replies: number; // the replies 4chan counts
+  lastModified: number; // unix seconds of the last activity
+  newestNo: number; // the number of the newest post in the thread: the newest of the (up to five) last replies, or the thread's own
+  sticky: boolean;
+}
