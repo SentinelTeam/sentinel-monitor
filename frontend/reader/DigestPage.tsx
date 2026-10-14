@@ -6,6 +6,7 @@ import type { Digest, DigestSummary } from '../../api/contract';
 import { getDigest, getDigestList } from '../lib/api';
 import * as f from '../lib/format';
 import { reportLinks } from '../lib/urls';
+import { fileInBoth, type Shown } from './alsoFiled';
 import { DeskIndex, deskId } from './DeskIndex';
 import { DigestToggle } from './DigestToggle';
 import { Header } from './Header';
@@ -58,6 +59,8 @@ function Body({ digest, list }: { digest: Digest; list: DigestSummary[] }) {
   const r = digest.report;
   const points = new Map<string, { point: Point; desk: string }>();
   for (const s of r.sections) for (const p of s.points) points.set(p.id, { point: p, desk: s.label });
+  // The sections as shown: a point about a topic (AI) that was filed under another desk is also in the topic's section.
+  const sections = fileInBoth(r.sections, r.items);
   // Newer and older dates that have a report, for the arrows.
   const at = list.findIndex((d) => d.date === digest.date);
   const newer = at > 0 ? list[at - 1] : undefined;
@@ -82,14 +85,14 @@ function Body({ digest, list }: { digest: Digest; list: DigestSummary[] }) {
           <span>made {f.dayMonthTime(digest.createdAt)}</span>
           <Info>
             Made once a day from the items that passed two checks: a quick one on the title and start of the text, then a closer
-            one on the full article. Each point groups the items about one development. Open a source to check it yourself.
+            one on the full article. Each point groups the items about one development. A point sits under one desk, and is shown under AI too when an item behind it is about AI (it says "also in"), so the desk counts add up to more than the total. Open a source to check it yourself.
           </Info>
         </div>
       </div>
 
       <div className="page">
         <main className="dg-main wk-main">
-          <DeskIndex groups={[{ desks: r.sections.map((s) => ({ desk: s.desk, label: s.label, count: s.points.length })) }]} unit="point" />
+          <DeskIndex groups={[{ desks: sections.map((s) => ({ desk: s.desk, label: s.label, count: s.points.length })) }]} unit="point" />
 
           {r.summary && (
             <section>
@@ -115,13 +118,13 @@ function Body({ digest, list }: { digest: Digest; list: DigestSummary[] }) {
             </section>
           )}
 
-          {r.sections.map((s) => (
+          {sections.map((s) => (
             <section key={s.desk} id={deskId(s.desk)} className="section">
               <div className="section-head dg-section-head">
                 <h2 className="section-title label-caps">{s.label}</h2>
                 <span className="section-count">{f.plural(s.points.length, 'point')}</span>
               </div>
-              {s.points.map((p) => <PointView key={p.id} point={p} items={r.items} desk={s.label} date={digest.date} />)}
+              {s.points.map((p) => <PointView key={p.home ? `${p.point.id}-copy` : p.point.id} filed={p} items={r.items} desk={s.label} date={digest.date} />)}
             </section>
           ))}
         </main>
@@ -130,16 +133,21 @@ function Body({ digest, list }: { digest: Digest; list: DigestSummary[] }) {
   );
 }
 
-function PointView({ point, items, desk, date }: { point: Point; items: Report['items']; desk: string; date: string }) {
+function PointView({ filed, items, desk, date }: { filed: Shown<Point>; items: Report['items']; desk: string; date: string }) {
+  const { point, home, alsoIn } = filed;
   const sources = point.items.map((id) => ({ id, item: items[id]! })).filter((x) => x.item)
     .sort((a, b) => b.item.importance - a.item.importance);
   const shown = sources.slice(0, SOURCES_SHOWN);
   const more = sources.slice(SOURCES_SHOWN);
   return (
-    <article className="dg-point" id={point.id}>
-      <h3 className="story-title">{point.headline}</h3>
+    <article className="dg-point" id={home ? `${point.id}-in-${deskId(desk)}` : point.id}>
+      <h3 className="story-title">
+        {point.headline}
+        {home && <span className="dg-also" title={`Filed under ${home}; shown here too because an item behind it is about ${desk}`}>also in {home}</span>}
+        {alsoIn.map((d) => <span key={d} className="dg-also" title={`Also shown under ${d}, because an item behind it is about ${d}`}>also in {d}</span>)}
+      </h3>
       <p className="story-summary">{point.text}</p>
-      <MarkdownActions id={`day:${date}:${point.id}`} headline={point.headline} text={pointMarkdown(point, items, desk)} fileName={markdownFileName(point.headline)} />
+      <MarkdownActions id={`day:${date}:${point.id}`} headline={point.headline} text={pointMarkdown(point, items, home ?? desk)} fileName={markdownFileName(point.headline)} />
       <div className="dg-sources">
         {shown.map((x) => <SourceView key={x.id} item={x.item} />)}
         {more.length > 0 && (

@@ -387,3 +387,6 @@ a.wk-cite:hover { background: var(--kind, var(--rule)); color: var(--bg); }
 .desk-index a:hover { border-color: var(--accent); color: var(--accent); }
 .desk-index a .muted { font-size: 11px; }
 [id^='desk-'] { scroll-margin-top: 16px; }
+
+/* "also in AI" / "also in USA" on a point that is shown under two desks. */
+.dg-also { margin-left: 10px; padding: 0 6px; border: 1px solid var(--rule); border-radius: 2px; font: 500 11px/17px var(--sans); color: var(--ink3); white-space: nowrap; vertical-align: 2px; }
