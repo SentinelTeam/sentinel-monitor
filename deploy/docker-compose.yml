@@ -87,6 +87,16 @@ services:
       DB_POOL_MAX: '1'
     stop_grace_period: 1m
 
+  # 4chan collector, archive pass: always on, every 30 min (collect/chan): finds the threads that /g/ /biz/ /his/ /k/ /int/ /news/
+  # /sci/ archived since the last time, reads each once and stores its posts in chan_posts. Forward only. It needs migration 0005
+  # (the chan_threads table) applied first. One database connection.
+  chan:
+    <<: *app
+    command: ['pnpm', '-s', 'collect:chan']
+    environment:
+      DB_POOL_MAX: '1'
+    stop_grace_period: 2m
+
   # RSS collector: always on, every 30 min (collect/news/rss), including the Google Alerts feeds. Stops cleanly: finishes the run in progress.
   rss:
     <<: *app

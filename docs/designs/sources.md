@@ -17,7 +17,7 @@ How it was checked: by reading the code of all three tools (usul's `fetch/src/`,
 |---|---|---|---|---|
 | Reddit | Reads the reddit tool's API, not Reddit itself: AI-focused posts every 2 h, and the country "collection" feed every 5 min (comments only from r/China, r/China_irl, r/india, r/brasil) | Roadmap: AI psychosis, financial panic, "100K subreddits, parse for alarmingness" | Own collector: 1,130 active subreddits, posts and comments ([reddit-collector.md](reddit-collector.md)) | `done` |
 | Twitter / X | Reads the old Go worker's table (`tweets0x001`) every 15 min, list names as topics | WIP: a tweets client; a weekly digest of @xAI and @elonmusk | Own collector: 2,803 accounts, including @xAI, @elonmusk, @RapidResponse47, @NWSSWPC ([twitter-collector.html](twitter-collector.html)) | `done` |
-| 4chan | Reads dredge4us's `/raw-posts` feed every 5 min, all boards it polls, last 5 days | Roadmap: AI developments, AI experimentation | Not yet (deferred) | `todo` |
+| 4chan | Reads dredge4us's `/raw-posts` feed every 5 min, all boards it polls, last 5 days | Roadmap: AI developments, AI experimentation | `collect/chan`: reads 4chan itself, not dredge4us. Archive pass built 2026-10-15 (g, biz, his, k, int, news, sci; each archived thread read once, forward only); the live tier and the analysis are not built | `check` |
 | Red Note (Chinese social media) | – | Roadmap | – | `planned` |
 
 ## News: what the old tools collect

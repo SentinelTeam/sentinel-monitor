@@ -20,6 +20,7 @@
     "collect:gmw": "tsx collect/news/gmw/main.ts",
     "collect:anthropic": "tsx collect/news/anthropic/main.ts",
     "collect:swpc": "tsx collect/news/swpc/main.ts",
+    "collect:chan": "tsx collect/chan/main.ts",
     "collect:gdelt:backfill": "tsx collect/news/gdelt/backfill-main.ts",
     "collect:text": "tsx collect/news_text/main.ts",
     "collect:reddit:seed": "tsx collect/reddit/seed.ts",

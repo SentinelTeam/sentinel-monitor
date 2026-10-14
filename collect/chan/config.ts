@@ -13,6 +13,17 @@ export const CHAN_CONFIG = {
   // of this machine and the network cannot make two requests land closer than a second.
   minGapMs: 1_100,
 
+  // The archive pass: how often to look at each board's archive list, and the wait after a run that failed.
+  archivePollMinutes: 30,
+  retryMinutes: 10,
+  // At most this many threads are read in one pass (about 11 minutes at one request every 1.1 s); the rest wait for the next one.
+  // A board's archive list holds about 45 to 7,000 threads, and the oldest are the first to fall off it, so they go first.
+  maxThreadsPerRun: 600,
+  // A board whose threads fail this many times in a row is dropped for this pass: something is wrong, and more requests will not help.
+  maxConsecutiveErrors: 5,
+  // The loop exits (and Docker restarts it) if one pass takes longer than this.
+  hungAfterMinutes: 45,
+
   timeoutMs: 30_000,
   // A 429 or a 5xx is tried again this many times in all, waiting `backoffMs`, then twice that, and so on (or the
   // Retry-After the server sends). dredge4us had no timeout, no backoff and no user agent on 4chan requests.
