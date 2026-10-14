@@ -78,6 +78,15 @@ services:
       DB_POOL_MAX: '1'
     stop_grace_period: 1m
 
+  # NOAA space weather collector: always on, every 15 min (collect/news/swpc): reads alerts.json and stores the alerts of the
+  # last 7 days (about 3-5 a day). One database connection.
+  swpc:
+    <<: *app
+    command: ['pnpm', '-s', 'collect:swpc']
+    environment:
+      DB_POOL_MAX: '1'
+    stop_grace_period: 1m
+
   # RSS collector: always on, every 30 min (collect/news/rss), including the Google Alerts feeds. Stops cleanly: finishes the run in progress.
   rss:
     <<: *app

@@ -50,7 +50,7 @@ Nobody collects these; each is a decision, not a gap. Grouped as in the roadmap.
 | [WHO IRIS publications](https://iris.who.int/handle/10665/1642/browse?type=dateissued&order=DESC), [WHO publications](https://www.who.int/publications/i) | Bio | `planned` |
 | [CDC bird flu spotlights](https://www.cdc.gov/bird-flu/spotlights/) | Bio | `planned` |
 | [Disaster Philanthropy weekly update](https://disasterphilanthropy.org/blog/) | Disasters | `done` 2026-10-13: in the RSS collector. *Review note, delete once reviewed:* **title only**: the site answers the server with HTTP 403 (all 10 pages on the first day), so the text service can't fill the body, which stays "The post X appeared first on…". Accepted: one weekly feed |
-| [NOAA space weather (SWPC)](https://www.swpc.noaa.gov/) | Disasters | `planned`; its X account @NWSSWPC is already collected |
+| [NOAA space weather (SWPC)](https://www.swpc.noaa.gov/) | Disasters | `done` 2026-10-14: `collect/news/swpc`, from its JSON alerts (it has no RSS). Its X account @NWSSWPC is also collected and posts the same alerts |
 | [UN News](https://news.un.org/en/news) | Geopolitics | `done` 2026-10-13: in the RSS collector |
 | [Check Point threat intelligence reports](https://research.checkpoint.com/) | Cyber | `done` 2026-10-13: in the RSS collector |
 | [CISA cybersecurity advisories](https://www.cisa.gov/news-events/cybersecurity-advisories) | Cyber | `done` 2026-10-13: in the RSS collector |

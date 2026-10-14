@@ -8,7 +8,7 @@ This layer is fully separated from analysis or report. The only target of this s
 |---|---|---|
 | [reddit/](reddit/) | Reddit posts and comments | `reddit_subreddits`, `reddit_posts`, `reddit_comments`, and their snapshot tables |
 | [twitter/](twitter/) | Twitter/X timelines | `twitter_accounts`, `tweets` |
-| [news/](news/) | Outlets, wires, government, AI labs, papers (`rss/`, `gdelt/`, `hackernews/`, `arxiv/`, `wikinews/`, `gmw/`, `anthropic/`) | `news_articles` |
+| [news/](news/) | Outlets, wires, government, AI labs, papers (`rss/`, `gdelt/`, `hackernews/`, `arxiv/`, `wikinews/`, `gmw/`, `anthropic/`, `swpc/`) | `news_articles` |
 
 ## How the folders are laid out
 
@@ -26,6 +26,7 @@ collect/
     wikinews/       Wikipedia current events: the events of the last 3 day pages, every 3 hours
     gmw/            GMW military news (Chinese): the front page of mil.gmw.cn, every 6 hours
     anthropic/      Anthropic's news, research and engineering posts: its sitemap, every 3 hours
+    swpc/           NOAA space weather alerts, watches and warnings: a JSON file, every 15 minutes
 ```
 
 - **A top-level folder owns a family of tables.** `reddit/` fills the `reddit_*` tables, `twitter/` fills `tweets`, and `news/` fills `news_articles`. When you add a source, the first question is which table it writes to. That tells you the folder.
