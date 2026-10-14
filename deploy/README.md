@@ -46,7 +46,7 @@ Don't point any of this at a database that other tools use. Migrations create ta
 |---|---|---|
 | `reddit` | Reddit collector | Reddit script-app keys `REDDIT_1_*`, `REDDIT_2_*` (client id and secret, username, password, user agent) |
 | `twitter` | Twitter collector (100k requests / 31 days; paces itself to last until the reset) | `RAPIDAPI_KEY`, subscribed to twitter-api45 |
-| `rss` | RSS collector (`collect/news/rss`): 49 enabled RSS/Atom feeds, 18 of them Google Alerts | no keys: the feeds are public |
+| `rss` | RSS collector (`collect/news/rss`): 53 enabled RSS/Atom feeds, 18 of them Google Alerts | no keys: the feeds are public |
 | `gdelt` | GDELT collector (`collect/news/gdelt`) | no keys: GDELT is public |
 | `wikinews` | Wikipedia current events collector (`collect/news/wikinews`): the events of the last 3 day pages, every 3 hours | no keys: the MediaWiki API is public. Optional `WIKIPEDIA_USER_AGENT`: Wikimedia asks API clients to say who they are |
 | `arxiv` | arXiv collector (`collect/news/arxiv`): the newest ~200 papers of cs.AI, cs.LG, cs.CL, cs.CV and stat.ML, every 30 minutes | no keys: arXiv's API is public |

@@ -58,6 +58,15 @@ export const FEEDS: Feed[] = [
   { name: 'Disaster Philanthropy', url: 'https://disasterphilanthropy.org/feed/', origin: 'rss:disaster-philanthropy', tags: ['disasters'] },
   { name: 'UN News', url: 'https://news.un.org/feed/subscribe/en/news/all/rss.xml', origin: 'rss:un-news', tags: ['news', 'geopolitics'] },
 
+  // ── China ── (added 2026-10-14; probed first. SCMP is Hong Kong-based, ECNS is the state-run China News Service, kept as
+  // a signal of what the state publishes, like RT. The Chinese-language feeds are stored untranslated, as the Hindi and Russian ones.)
+  // Dead or unusable on 2026-10-14: Xinhua's RSS (newest item 3,447 days old), China Daily and The Paper (404), the Ministry of
+  // National Defense (TLS certificate error), Global Times (titles only, newest item 4 days old).
+  { name: 'SCMP China', url: 'https://www.scmp.com/rss/91/feed', origin: 'rss:scmp-china', tags: ['news', 'china'] },
+  { name: 'ECNS (China News Service)', url: 'https://www.ecns.cn/rss/rss.xml', origin: 'rss:ecns', tags: ['news', 'china', 'state-media'] },
+  { name: 'BBC Chinese', url: 'https://feeds.bbci.co.uk/zhongwen/simp/rss.xml', origin: 'rss:bbc-chinese', tags: ['news', 'china'], lang: 'zh' },
+  { name: 'RFI Chinese', url: 'https://www.rfi.fr/cn/rss', origin: 'rss:rfi-chinese', tags: ['news', 'china'], lang: 'zh' },
+
   // ── Tech and AI press ─────────────────────────────────────────────────
   { name: 'TechCrunch AI', url: 'https://techcrunch.com/category/artificial-intelligence/feed/', origin: 'rss:techcrunch-ai', tags: ['tech', 'ai'] },
   { name: 'The Verge AI', url: 'https://www.theverge.com/rss/ai-artificial-intelligence/index.xml', origin: 'rss:theverge-ai', tags: ['tech', 'ai'] },
