@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalUrl, chunk, mapLimited, plainText, sha256 } from '../util';
+import { canonicalUrl, chunk, decodeEntities, mapLimited, plainText, sha256 } from '../util';
 
 describe('canonicalUrl', () => {
   it('strips tracking parameters and the #fragment, keeps the rest', () => {
@@ -10,6 +10,12 @@ describe('canonicalUrl', () => {
   });
   it('returns something that is not a URL as is (trimmed)', () => {
     expect(canonicalUrl('  not a url ')).toBe('not a url');
+  });
+});
+
+describe('decodeEntities', () => {
+  it('decodes named and numeric entities and leaves an unknown one alone', () => {
+    expect(decodeEntities('&gt;&gt;1 &amp; I&#039;m &quot;in&quot; &#x41; &unknown;')).toBe('>>1 & I\'m "in" A &unknown;');
   });
 });
 
