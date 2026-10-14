@@ -20,7 +20,7 @@ How it was checked: by reading the code of all three tools, and by querying our 
 | 22 RSS feeds (tech/AI, India, Russia) | ✓ every 6 h, last 48 h only | – | ✓ 21 of them, every 30 min, no age cut | The Batch (deeplearning.ai) returns 404; **look for its new URL** |
 | Google Alerts | ✓ 18 feeds (2 of its 20 keywords share another's URL) | ✓ 16 feeds (4 keywords missing from its map, China Taiwan and Russia Ukraine never fetched) | ✓ all 18 feeds, keyword kept in `feed_tags` | none |
 | OpenAI, DeepMind | ✓ every 6 h | ✓ every 6 h | ✓ every 30 min | none |
-| Anthropic | rsshub.app (third party) | rsshub.app | disabled: rsshub returns 403 | **scraper of anthropic.com/news** |
+| Anthropic | rsshub.app (third party) | rsshub.app | `collect/news/anthropic` (2026-10-14): the sitemap, then each page's own dates; not a scraper of listing pages | `done` |
 | xAI | – | weekly digest of @xAI and @elonmusk tweets | – | **belongs to the Twitter collector**: check that both accounts are in it |
 | DSCA arms sales | ✓ last 24 h | ✓ + scrapes the page | ✓ | newest item is 8 months old: **check whether the feed moved** |
 | White House actions | ✓ | ✓ | ✓ | none |

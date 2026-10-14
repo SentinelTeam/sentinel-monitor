@@ -69,6 +69,15 @@ services:
       DB_POOL_MAX: '1'
     stop_grace_period: 1m
 
+  # Anthropic collector: always on, every 3 h (collect/news/anthropic): reads anthropic.com's sitemap and stores the news,
+  # research and engineering posts of the last 14 days (1-2 new posts a day); the text service fetches each post. One database connection.
+  anthropic:
+    <<: *app
+    command: ['pnpm', '-s', 'collect:anthropic']
+    environment:
+      DB_POOL_MAX: '1'
+    stop_grace_period: 1m
+
   # RSS collector: always on, every 30 min (collect/news/rss), including the Google Alerts feeds. Stops cleanly: finishes the run in progress.
   rss:
     <<: *app

@@ -27,7 +27,7 @@ How it was checked: by reading the code of all three tools (usul's `fetch/src/`,
 | Google Alerts | 18 feeds | 16 feeds | All 18 feeds | `done` |
 | RSS feeds: tech/AI, India, Russia | 22 feeds | – | 21 of them, plus more (43 feeds in all) | `check`: The Batch (deeplearning.ai) returns 404 |
 | OpenAI, Google DeepMind | ✓ | ✓ | ✓ | `done` |
-| Anthropic | via rsshub.app | via rsshub.app | Disabled: rsshub returns 403 | `todo`: scraper of anthropic.com/news |
+| Anthropic | via rsshub.app | via rsshub.app | `collect/news/anthropic`: the site's sitemap, every 3 h; news, research and engineering posts | `done` 2026-10-14 |
 | xAI | – | Weekly digest of @xAI and @elonmusk tweets | Both accounts in the Twitter collector | `done` |
 | DSCA arms sales | ✓ | ✓, plus a page scraper | ✓ | `check`: newest item is 8 months old, the feed may have moved |
 | White House presidential actions | ✓ | ✓ | ✓ | `done` |

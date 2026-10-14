@@ -17,13 +17,7 @@ export const FEEDS: Feed[] = [
 
   // ── AI labs ───────────────────────────────────────────────────────────
   { name: 'OpenAI', url: 'https://openai.com/news/rss.xml', origin: 'rss:openai', tags: ['ai', 'lab'] },
-  {
-    name: 'Anthropic',
-    url: 'https://rsshub.app/anthropic/news',
-    origin: 'rss:anthropic',
-    tags: ['ai', 'lab'],
-    disabled: 'rsshub.app returns HTTP 403 (2026-10-03). Anthropic has no official feed: needs a scraper of anthropic.com/news.',
-  },
+  // Anthropic has no feed (rsshub's copy answers 403 since 2026-10-03): it has its own collector, collect/news/anthropic.
   { name: 'Google DeepMind', url: 'https://deepmind.google/blog/rss.xml', origin: 'rss:deepmind', tags: ['ai', 'lab'] },
 
   // ── US government ─────────────────────────────────────────────────────
