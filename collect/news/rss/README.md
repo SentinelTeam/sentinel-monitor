@@ -52,6 +52,7 @@ One item becomes one row in `news_articles`:
 | `published_at` | the date; if it is missing or in the future, the time we fetched it |
 | `author` | the author, if any |
 | `origin`, `feed_tags`, `lang` | from the feed's entry in `config.ts`, not from the feed itself |
+| `published_at` | the item's date, in UTC. A feed whose dates are a bare local time with no time zone (ECNS: `2026-10-14 22:06:06`, Beijing time) needs `utcOffset: '+08:00'` in its entry. Without it the date is read in the time zone of the machine, which is wrong, and the recent items look like they are in the future and get the fetch time. A missing date or one in the future (some feeds schedule posts) also gets the fetch time |
 
 ## Looking at a feed
 

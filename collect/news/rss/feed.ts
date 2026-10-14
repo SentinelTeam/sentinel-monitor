@@ -14,6 +14,7 @@ export interface Feed {
   headers?: Record<string, string>;
   disabled?: string; // why it is not fetched; the collector skips it
   identity?: 'google-alerts'; // set when the feed's links and ids are not normal; see rss/transform.ts
+  utcOffset?: string; // '+08:00': the feed writes its dates as a bare local time with no time zone ('2026-10-14 22:06:06'), in this one
 }
 
 // Feeds don't always send plain strings: some send XML objects, e.g. an Atom author
@@ -29,11 +30,21 @@ export function text(value: unknown): string | undefined {
   return undefined;
 }
 
-// Item date, or the fetch time when it is missing or in the future (some feeds mislabel time zones).
-function publishedAt(item: Parser.Item, fetchedAt: Date): Date {
-  const date = new Date(item.isoDate ?? item.pubDate ?? NaN);
-  if (Number.isNaN(date.getTime()) || date > fetchedAt) return fetchedAt;
-  return date;
+// A date and a time with no time zone: '2026-10-14 22:06:06'.
+const BARE_LOCAL_TIME = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})$/;
+
+// The item's own date, or null when it has none. A bare local time is read in the feed's own zone (`feed.utcOffset`), from the raw text of the date: rss-parser's `isoDate` reads it
+// in the time zone of the machine, which is UTC on the server and something else on a laptop, and wrong either way.
+// The probe uses this too, so that what it shows is what is stored.
+export function itemDate(feed: Feed, item: Parser.Item): Date | null {
+  const bare = feed.utcOffset ? item.pubDate?.trim().match(BARE_LOCAL_TIME) : null;
+  const date = bare ? new Date(`${bare[1]}T${bare[2]}${feed.utcOffset}`) : new Date(item.isoDate ?? item.pubDate ?? NaN);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function publishedAt(feed: Feed, item: Parser.Item, fetchedAt: Date): Date {
+  const date = itemDate(feed, item);
+  return !date || date > fetchedAt ? fetchedAt : date;
 }
 
 // What each collector decides about an item: the article's clean URL and the id that identifies it.
@@ -59,7 +70,7 @@ export function itemToArticle(feed: Feed, item: Parser.Item, fetchedAt: Date, id
     author: text(item.creator) ?? text((item as { author?: unknown }).author) ?? null,
     lang: feed.lang ?? null,
     feedTags: feed.tags,
-    publishedAt: publishedAt(item, fetchedAt),
+    publishedAt: publishedAt(feed, item, fetchedAt),
     collectedAt: fetchedAt,
   };
 }

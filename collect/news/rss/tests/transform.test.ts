@@ -73,4 +73,34 @@ describe('toArticle (Google Alerts feeds)', () => {
     const a = toArticle(feed, item({ link: 'https://example.com/go?url=https://other.com/x' }), fetchedAt)!;
     expect(a.url).toBe('https://example.com/go?url=https://other.com/x');
   });
+
+  describe('a feed that writes its dates as a bare local time (ECNS, in Beijing time)', () => {
+    const ecns: Feed = { name: 'ECNS', url: 'https://www.ecns.cn/rss/rss.xml', origin: 'rss:ecns', tags: ['news'], utcOffset: '+08:00' };
+    // rss-parser reads '2026-10-14 22:06:06' in the time zone of the machine: its isoDate is wrong, and is not used for these feeds.
+    const bare = (pubDate: string) => item({ pubDate, isoDate: new Date(pubDate.replace(' ', 'T') + 'Z').toISOString(), guid: undefined });
+    const at = new Date('2026-10-14T22:30:00Z');
+
+    it('reads the date in the feed’s zone: 22:06 in Beijing is 14:06 UTC', () => {
+      expect(toArticle(ecns, bare('2026-10-14 22:06:06'), at)!.publishedAt).toEqual(new Date('2026-10-14T14:06:06Z'));
+    });
+
+    it('does not make a recent item look like it is in the future: 22:06 Beijing is 8 hours before 22:30 UTC, not 36 minutes before', () => {
+      const a = toArticle(ecns, bare('2026-10-14 22:06:06'), at)!;
+      expect(a.publishedAt.getTime()).toBeLessThan(at.getTime() - 7 * 3_600_000);
+      expect(a.publishedAt).not.toEqual(at);
+    });
+
+    it('still uses the fetch time for a date that is in the future even in its own zone', () => {
+      expect(toArticle(ecns, bare('2026-10-15 09:00:00'), at)!.publishedAt).toEqual(at);
+    });
+
+    it('leaves a date that has a zone alone, even in such a feed', () => {
+      const a = toArticle(ecns, item({ pubDate: 'Wed, 14 Oct 2026 10:00:00 GMT', isoDate: '2026-10-14T10:00:00.000Z' }), at)!;
+      expect(a.publishedAt).toEqual(new Date('2026-10-14T10:00:00Z'));
+    });
+
+    it('does nothing for a feed without the setting: its bare dates are read as before', () => {
+      expect(toArticle({ ...ecns, utcOffset: undefined }, bare('2026-10-14 10:00:00'), at)!.publishedAt).toEqual(new Date('2026-10-14T10:00:00Z'));
+    });
+  });
 });

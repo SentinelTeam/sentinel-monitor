@@ -57,7 +57,9 @@ export const FEEDS: Feed[] = [
   // Dead or unusable on 2026-10-14: Xinhua's RSS (newest item 3,447 days old), China Daily and The Paper (404), the Ministry of
   // National Defense (TLS certificate error), Global Times (titles only, newest item 4 days old).
   { name: 'SCMP China', url: 'https://www.scmp.com/rss/91/feed', origin: 'rss:scmp-china', tags: ['news', 'china'] },
-  { name: 'ECNS (China News Service)', url: 'https://www.ecns.cn/rss/rss.xml', origin: 'rss:ecns', tags: ['news', 'china', 'state-media'] },
+  // ECNS writes its dates as a bare Beijing time ('2026-10-14 22:06:06', no time zone): read as UTC, every item was 8 hours late and
+  // the recent ones looked like they were in the future (found 2026-10-15; 21% of its rows had the fetch time as their date).
+  { name: 'ECNS (China News Service)', url: 'https://www.ecns.cn/rss/rss.xml', origin: 'rss:ecns', tags: ['news', 'china', 'state-media'], utcOffset: '+08:00' },
   { name: 'BBC Chinese', url: 'https://feeds.bbci.co.uk/zhongwen/simp/rss.xml', origin: 'rss:bbc-chinese', tags: ['news', 'china'], lang: 'zh' },
   { name: 'RFI Chinese', url: 'https://www.rfi.fr/cn/rss', origin: 'rss:rfi-chinese', tags: ['news', 'china'], lang: 'zh' },
 

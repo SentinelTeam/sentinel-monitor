@@ -3,7 +3,7 @@
 // Run: pnpm collect:rss:probe -- <feed URL, or a feed name from config.ts>
 //   pnpm collect:rss:probe -- https://openai.com/news/rss.xml
 //   pnpm collect:rss:probe -- "White House presidential actions"
-import type { Feed } from './feed';
+import { type Feed, itemDate } from './feed';
 import { FEEDS } from './config';
 import { fetchFeed } from './fetch';
 import { toArticle } from './transform';
@@ -48,7 +48,7 @@ try {
 
 const now = Date.now();
 const rows = items.map((item) => toArticle(feed, item, new Date(now))).filter((r) => r !== null);
-const dates = items.map((i) => new Date(i.isoDate ?? i.pubDate ?? NaN).getTime()).filter((t) => !Number.isNaN(t));
+const dates = items.map((i) => itemDate(feed, i)?.getTime() ?? NaN).filter((t) => !Number.isNaN(t));
 const guids = items.filter((i) => i.guid ?? (i as { id?: unknown }).id);
 const guidIsLink = guids.filter((i) => (i.guid ?? (i as { id?: unknown }).id) === i.link);
 const ids = new Set(rows.map((r) => r.externalId));
@@ -63,6 +63,8 @@ console.log(`With a guid:   ${guids.length}/${items.length}${guids.length ? `  Â
 const warnings: string[] = [];
 if (items.length === 0) warnings.push('the feed has no items');
 if (newest !== undefined && newest > 30 * DAY_MS) warnings.push(`the newest item is ${ago(newest)}: the feed may be dead or have moved`);
+const future = dates.filter((t) => t > now).length;
+if (future > 0) warnings.push(`${future} of ${items.length} items are dated in the future (newest ${ago(newest!)}): the fetch time is stored for them. A feed in another time zone, written as a bare local time with no zone, looks like this: give it a utcOffset in config.ts. A feed that schedules posts is fine`);
 if (items.length > 0 && dates.length < items.length) warnings.push(`${items.length - dates.length} items have no usable date: the fetch time would be stored instead`);
 if (rows.length > ids.size) warnings.push(`${rows.length - ids.size} rows share an id with another row and would collapse into one`);
 if (rows.length > 0 && rows.every((r) => !r.body)) warnings.push('no item has a body: the feed gives only titles');
