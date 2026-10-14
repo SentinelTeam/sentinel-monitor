@@ -11,11 +11,13 @@ export const ARXIV_CONFIG = {
   pollMinutes: 30,
   retryMinutes: 5,
 
-  // Each run reads the newest `pageSize * pages` papers. usul read 50, but a busy weekday hour has more than that
-  // (about 450-700 papers a day in these categories), so 200 leaves room for a run that fails and is retried.
-  // Papers already stored are left alone.
+  // Each run reads pages of the newest papers, one after the other, until it reaches a page whose papers are all stored already:
+  // from there on there is nothing new. arXiv's API gets its papers in one batch a day (about 450-700 on a weekday, more after a
+  // weekend), not as they are submitted, so a fixed window of the newest 200 left most of a batch behind: on 2026-10-14 we had
+  // 43% of the papers of the four days before. `maxPages` only bounds a run that finds nothing stored (a first run, or a database
+  // that was emptied): 15 pages is 1,500 papers, more than the largest batch seen (a Monday: 323 + 271 + 573).
   pageSize: 100,
-  pages: 2,
+  maxPages: 15,
 
   // arXiv's terms of use ask for no more than one request every 3 seconds.
   delayBetweenPagesMs: 3_000,

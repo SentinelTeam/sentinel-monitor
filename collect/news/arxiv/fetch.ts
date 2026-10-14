@@ -36,18 +36,9 @@ export function queryUrl(page: number): string {
 
 export const parseAtom = async (xml: string): Promise<ArxivItem[]> => (await parser.parseString(xml)).items ?? [];
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-// Throws on a bad status or an answer that is not Atom.
-export async function fetchPapers(): Promise<ArxivItem[]> {
-  const items: ArxivItem[] = [];
-  for (let page = 0; page < ARXIV_CONFIG.pages; page++) {
-    if (page > 0) await sleep(ARXIV_CONFIG.delayBetweenPagesMs);
-    const res = await fetch(queryUrl(page), { signal: AbortSignal.timeout(60_000) });
-    if (!res.ok) throw new Error(`arXiv API: HTTP ${res.status}`);
-    const found = await parseAtom(await res.text());
-    items.push(...found);
-    if (found.length < ARXIV_CONFIG.pageSize) break;
-  }
-  return items;
+// One page of the newest papers: page 0 is the newest 100. Throws on a bad status or an answer that is not Atom.
+export async function fetchPage(page: number): Promise<ArxivItem[]> {
+  const res = await fetch(queryUrl(page), { signal: AbortSignal.timeout(60_000) });
+  if (!res.ok) throw new Error(`arXiv API: HTTP ${res.status}`);
+  return parseAtom(await res.text());
 }

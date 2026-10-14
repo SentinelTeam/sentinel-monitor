@@ -12,7 +12,7 @@ Everything runs on one droplet from [deploy/docker-compose.yml](../deploy/docker
 | `twitter` | Twitter collector. | live |
 | `rss` | 53 feeds, every 30 min (18 are Google Alerts) | live |
 | `hn` | Hacker News stories with 10+ points, every hour | live (since 2026-10-13) |
-| `arxiv` | newest ~200 papers of cs.AI/LG/CL/CV/stat.ML, every 30 min | live (since 2026-10-13); the API's newest paper was from Oct 9, check that it advances |
+| `arxiv` | papers of cs.AI/LG/CL/CV/stat.ML, every 30 min, paged back until one is stored | live (since 2026-10-13); fixed 2026-10-14: the first version read only the newest 200 and missed 57% of the papers of four days, see its README |
 | `wikinews` | Wikipedia current events, last 3 day pages, every 3 h | live (since 2026-10-13) |
 | `gmw` | GMW military news (Chinese), front page every 6 h | live (since 2026-10-14) |
 | `anthropic` | Anthropic's news, research and engineering posts, from its sitemap, every 3 h | live (since 2026-10-14) |

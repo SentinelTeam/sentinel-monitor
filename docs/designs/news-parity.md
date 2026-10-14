@@ -28,7 +28,7 @@ How it was checked: by reading the code of all three tools, and by querying our 
 | CNN | – | disabled | – | all six feeds dead (checked 2026-10-03): not a gap |
 | **Hacker News** | ✓ Algolia, stories 1–2 h old with ≥10 points, hourly | ✓ same API, ≥2 points or ≥2 comments, hourly | `collect/news/hackernews` (2026-10-13): ≥10 points, hourly, last 48 h | `done` |
 | **GDELT GKG** | ✓ every 15 min, only >100 killed or >1,000 wounded | ✓ same | – | **new source**; see the decision below |
-| **arXiv** | ✓ newest 50 in cs.AI/LG/CL/CV and stat.ML, every 30 min | – | `collect/news/arxiv` (2026-10-13): newest 200, every 30 min | `done` |
+| **arXiv** | ✓ newest 50 in cs.AI/LG/CL/CV and stat.ML, every 30 min | – | `collect/news/arxiv` (2026-10-13): every 30 min, pages back until a paper is already stored | `done` |
 | **Wikipedia current events** | ✓ external links on the page, via the to-rss.xyz proxy, every 12 h | ✓ same | `collect/news/wikinews` (2026-10-13): reads Wikipedia directly; one row per event, with the editor's sentence as the text and the first cited source as the url (the old tools stored the cited links) | `done` |
 | **GMW military** (mil.gmw.cn) | ✓ scraper, full text, every 12 h | ✓ scraper + translation | `collect/news/gmw` (2026-10-14): reads the front page and lets the article text service fetch the articles, so it is not a scraper of articles | `done` |
 
