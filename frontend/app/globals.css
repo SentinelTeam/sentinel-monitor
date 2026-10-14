@@ -378,3 +378,12 @@ a.wk-cite:hover { background: var(--kind, var(--rule)); color: var(--bg); }
 /* Key themes of a topic weekly: a plain list of one sentence each. */
 .wk-themes { margin: 10px 0 0; padding-left: 20px; font: 15px/1.5 var(--serif); }
 .wk-themes li { padding: 3px 0; }
+
+/* Jump list of the desks, under the page header, and the sections it jumps to. */
+.desk-index { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 18px; padding-bottom: 14px; border-bottom: 1px solid var(--rule2); }
+.desk-index-group { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; }
+.desk-index-title { min-width: 110px; font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink3); }
+.desk-index a { padding: 2px 9px; border: 1px solid var(--rule); border-radius: 3px; font-size: 13px; color: var(--ink2); }
+.desk-index a:hover { border-color: var(--accent); color: var(--accent); }
+.desk-index a .muted { font-size: 11px; }
+[id^='desk-'] { scroll-margin-top: 16px; }

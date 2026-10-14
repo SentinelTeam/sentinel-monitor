@@ -6,6 +6,7 @@ import type { Digest, DigestSummary } from '../../api/contract';
 import { getDigest, getDigestList } from '../lib/api';
 import * as f from '../lib/format';
 import { reportLinks } from '../lib/urls';
+import { DeskIndex, deskId } from './DeskIndex';
 import { DigestToggle } from './DigestToggle';
 import { Header } from './Header';
 import { KIND_CLASS } from './kinds';
@@ -88,6 +89,8 @@ function Body({ digest, list }: { digest: Digest; list: DigestSummary[] }) {
 
       <div className="page">
         <main className="dg-main wk-main">
+          <DeskIndex groups={[{ desks: r.sections.map((s) => ({ desk: s.desk, label: s.label, count: s.points.length })) }]} unit="point" />
+
           {r.summary && (
             <section>
               <div className="block-head summary-head"><h2>The day in brief</h2></div>
@@ -113,7 +116,7 @@ function Body({ digest, list }: { digest: Digest; list: DigestSummary[] }) {
           )}
 
           {r.sections.map((s) => (
-            <section key={s.desk} className="section">
+            <section key={s.desk} id={deskId(s.desk)} className="section">
               <div className="section-head dg-section-head">
                 <h2 className="section-title label-caps">{s.label}</h2>
                 <span className="section-count">{f.plural(s.points.length, 'point')}</span>

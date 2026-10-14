@@ -6,6 +6,7 @@ import type { WeeklyDigest, WeeklyDigestSummary } from '../../api/contract';
 import { getWeekly, getWeeklyList } from '../lib/api';
 import * as f from '../lib/format';
 import { reportLinks } from '../lib/urls';
+import { DeskIndex, deskId } from './DeskIndex';
 import { DigestToggle } from './DigestToggle';
 import { Claims, type SourceItem } from './Claims';
 import { Header } from './Header';
@@ -99,6 +100,14 @@ function Body({ weekly, list, kind }: { weekly: WeeklyDigest; list: WeeklyDigest
 
       <div className="page">
         <main className="dg-main wk-main">
+          <DeskIndex
+            unit="storyline"
+            groups={(r.topic ? [{ title: 'By subcategory', list: r.sections }] : [{ title: 'Topics', list: topics }, { title: 'Countries', list: countries }]).map((g) => ({
+              title: g.title,
+              desks: g.list.map((s) => ({ desk: s.desk, label: s.label, count: s.storylines.length })),
+            }))}
+          />
+
           {r.summary && (
             <section>
               <div className="block-head summary-head"><h2>{kind.brief}</h2></div>
@@ -144,7 +153,7 @@ function Body({ weekly, list, kind }: { weekly: WeeklyDigest; list: WeeklyDigest
               <div className="wk-divider"><span>{title}</span></div>
               <div className="wk-grid">
                 {list.map((s) => (
-                  <section key={s.desk} className="section wk-desk">
+                  <section key={s.desk} id={deskId(s.desk)} className="section wk-desk">
                     <div className="section-head dg-section-head">
                       <h2 className="section-title label-caps">{s.label}</h2>
                       <span className="section-count">{f.plural(s.storylines.length, 'storyline')}</span>
