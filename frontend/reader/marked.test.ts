@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { joinMarked, markedFileName, parseMarked, toggleMarked, type Marked } from './marked';
+import { joinMarked, markedFileName, markedSplit, onlyKind, parseMarked, toggleMarked, type Marked } from './marked';
 
 const m = (id: string, markdown = `### ${id}\n\ntext\n`): Marked => ({ id, headline: id, markdown });
 
@@ -31,19 +31,44 @@ describe('toggleMarked', () => {
   });
 });
 
+const day = (n: string) => m(`day:2026-10-12:${n}`, `### ${n}\n\ntext\n`);
+const week = (n: string) => m(`/digest/week/2026-10-09:${n}`, `### ${n}\n\ntext\n`);
+
 describe('joinMarked', () => {
-  it('writes a title, then each item in the order marked, with a rule between them', () => {
-    expect(joinMarked([m('a'), m('b')], '2026-10-13')).toBe([
-      '# Marked items\n\n2 items, from the Sentinel digest, 2026-10-13.\n',
-      '### a\n\ntext\n',
-      '### b\n\ntext\n',
-    ].join('\n---\n\n'));
+  it('puts the weekly storylines first and the daily points after, each in the order marked', () => {
+    expect(joinMarked([day('d1'), week('w1'), day('d2'), week('w2')], '2026-10-13')).toBe([
+      '# Marked items\n\n4 items (2 weekly storylines, 2 daily points), from the Sentinel digest, 2026-10-13.\n',
+      '## Weekly storylines\n\n### w1\n\ntext\n\n---\n\n### w2\n\ntext\n',
+      '## Daily points\n\n### d1\n\ntext\n\n---\n\n### d2\n\ntext\n',
+    ].join('\n'));
   });
-  it('says "1 item" for one', () => {
-    expect(joinMarked([m('a')], '2026-10-13')).toContain('1 item,');
+  it('writes only the heading that has items, and says "1 item" for one', () => {
+    const out = joinMarked([day('d1')], '2026-10-13');
+    expect(out).toContain('1 item (1 daily point),');
+    expect(out).toContain('## Daily points');
+    expect(out).not.toContain('## Weekly storylines');
+  });
+});
+
+describe('markedSplit', () => {
+  it('counts each kind and leaves out the one that has none', () => {
+    expect(markedSplit([week('a'), week('b'), week('c'), day('d'), day('e')])).toBe('3 weekly · 2 daily');
+    expect(markedSplit([day('d')])).toBe('1 daily');
+    expect(markedSplit([week('a')])).toBe('1 weekly');
   });
 });
 
 describe('markedFileName', () => {
-  it('has the date', () => expect(markedFileName('2026-10-13')).toBe('sentinel-marked-2026-10-13.md'));
+  it('has the date, and the kind when the file holds only one', () => {
+    expect(markedFileName('2026-10-13')).toBe('sentinel-marked-2026-10-13.md');
+    expect(markedFileName('2026-10-13', 'weekly')).toBe('sentinel-marked-weekly-2026-10-13.md');
+  });
+});
+
+describe('onlyKind', () => {
+  it('keeps the weekly storylines or the daily points, in order', () => {
+    const list = [day('d1'), week('w1'), day('d2')];
+    expect(onlyKind(list, 'weekly').map((x) => x.headline)).toEqual(['/digest/week/2026-10-09:w1']);
+    expect(onlyKind(list, 'daily').map((x) => x.id)).toEqual(['day:2026-10-12:d1', 'day:2026-10-12:d2']);
+  });
 });
