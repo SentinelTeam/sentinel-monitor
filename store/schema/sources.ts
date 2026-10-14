@@ -219,3 +219,25 @@ export const chanPosts = pgTable(
     index('chan_posts_embedding_idx').using('hnsw', t.embedding.op('vector_cosine_ops')),
   ],
 );
+
+// One row per 4chan thread the collector (collect/chan) has decided about, so it never decides twice. A thread is read once, when
+// 4chan archives it; `chan_posts` holds what was said, this table holds what was handled. It is not a foreign key target: a
+// `baseline` or `gone` thread has no posts at all.
+//   fetched   the whole thread was read and its posts stored
+//   gone      the thread was archived but its page was already a 404 (deleted or pruned before we asked); not asked again
+//   baseline  already in the board's archive list when the collector first saw the board; skipped on purpose, so that starting
+//             the collector does not mean reading the history (forward only)
+export const chanThreads = pgTable(
+  'chan_threads',
+  {
+    board: text('board').notNull(),
+    threadNo: bigint('thread_no', { mode: 'number' }).notNull(), // the number of its first post
+    status: text('status').notNull(),
+    seenAt: timestamp('seen_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.board, t.threadNo] }),
+    check('chan_threads_status', sql`${t.status} IN ('fetched', 'gone', 'baseline')`),
+    index('chan_threads_seen_at_idx').on(t.seenAt),
+  ],
+);

@@ -36,6 +36,13 @@
       "when": 1791601208060,
       "tag": "0004_weekly_digests_topic",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1792014464781,
+      "tag": "0005_chan_threads",
+      "breakpoints": true
     }
   ]
 }

@@ -27,11 +27,11 @@ store/
 
 ## What's in the database
 
-23 tables and 2 views.
+28 tables on a fresh database after migration `0005` (counted with the query at the end of this file). The list below is older than that: it misses the tables the analysis and the digests added in migrations `0002`–`0004` (`analysis_leases`, `llm_spend`, `weekly_digests`, and `analyzable_items`, which is a table now).
 
 | Area | Tables |
 |---|---|
-| Sources (one typed table each, same core columns) | `reddit_posts`, `reddit_comments`, `reddit_post_snapshots`, `reddit_comment_snapshots`, `reddit_subreddits` (the poll queue), `tweets`, `twitter_accounts` (the poll queue), `news_articles`, `chan_posts` |
+| Sources (one typed table each, same core columns) | `reddit_posts`, `reddit_comments`, `reddit_post_snapshots`, `reddit_comment_snapshots`, `reddit_subreddits` (the poll queue), `tweets`, `twitter_accounts` (the poll queue), `news_articles`, `chan_posts`, `chan_threads` (a ledger of the 4chan threads the collector has handled: `fetched`, `gone` or `baseline`; see `collect/chan`) |
 | Analysis runs and labels | `runs`, `item_labels` |
 | Stories | `stories`, `story_items`, `story_scopes` |
 | Entities, events, claims | `entities`, `entity_mentions`, `events`, `event_entities`, `event_evidence`, `claims`, `claim_entities`, `claim_evidence` |
@@ -69,7 +69,7 @@ The server side of this (cluster, pool, trusted sources, `.env`) is in [deploy/R
 To check that it worked:
 
 ```sql
-SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE';  -- 23
+SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE';  -- 28
 SELECT extversion FROM pg_extension WHERE extname = 'vector';                                               -- a version
 SELECT * FROM drizzle.__drizzle_migrations;                                                                  -- one row per applied migration
 ```

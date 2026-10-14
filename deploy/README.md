@@ -26,7 +26,7 @@ Do this before the first deploy. The database is a Postgres cluster with the pgv
    pnpm collect:reddit:seed
    pnpm collect:twitter:seed
    ```
-6. **Check it:** run the three queries at the end of "Setting up a new database" in `store/README.md`. You should see 23 tables, the `vector` extension, and one applied migration.
+6. **Check it:** run the three queries at the end of "Setting up a new database" in `store/README.md`. You should see 28 tables, the `vector` extension, and one applied migration per file in `store/migrations/` (6 as of `0005_chan_threads`).
 
 Don't point any of this at a database that other tools use. Migrations create tables and views in the `public` schema.
 

@@ -55,4 +55,14 @@ describe('schema rules', () => {
       sql`INSERT INTO twitter_accounts (username, added_via, interval_seconds, next_poll_at) VALUES ('whitehouse', 'test', 600, now())`,
     ).rejects.toThrow(/username_key/);
   });
+
+  it('chan_threads: a thread is one row per board, only the known statuses, and it needs no posts', async () => {
+    await sql`INSERT INTO chan_threads (board, thread_no, status) VALUES ('g', 110062725, 'fetched')`;
+    await expect(sql`INSERT INTO chan_threads (board, thread_no, status) VALUES ('g', 110062725, 'gone')`).rejects.toThrow(/chan_threads_board_thread_no_pk/);
+    await sql`INSERT INTO chan_threads (board, thread_no, status) VALUES ('biz', 110062725, 'baseline')`; // the same number on another board
+    await expect(sql`INSERT INTO chan_threads (board, thread_no, status) VALUES ('g', 1, 'failed')`).rejects.toThrow(/chan_threads_status/);
+    const [row] = await sql`SELECT count(*)::int AS n, bool_and(seen_at IS NOT NULL) AS dated FROM chan_threads`;
+    expect(row).toEqual({ n: 2, dated: true });
+    expect(await sql`SELECT 1 FROM chan_posts`).toHaveLength(0); // the rows above point at no post: there is no foreign key
+  });
 });
