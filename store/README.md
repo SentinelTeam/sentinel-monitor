@@ -31,7 +31,7 @@ store/
 
 | Area | Tables |
 |---|---|
-| Sources (one typed table each, same core columns) | `reddit_posts`, `reddit_comments`, `reddit_post_snapshots`, `reddit_comment_snapshots`, `reddit_subreddits` (the poll queue), `tweets`, `twitter_accounts` (the poll queue), `news_articles`, `chan_posts`, `chan_threads` (a ledger of the 4chan threads the collector has handled: `fetched`, `gone` or `baseline`; see `collect/chan`) |
+| Sources (one typed table each, same core columns) | `reddit_posts`, `reddit_comments`, `reddit_post_snapshots`, `reddit_comment_snapshots`, `reddit_subreddits` (the poll queue), `tweets`, `twitter_accounts` (the poll queue), `news_articles`, `chan_posts` (with `post_no`, the post's number on its board, and an index on `(board, thread_no, post_no)`), `chan_threads` (a ledger of the 4chan threads the collector has handled: `fetched`, `gone` or `baseline`; see `collect/chan`) |
 | Analysis runs and labels | `runs`, `item_labels` |
 | Stories | `stories`, `story_items`, `story_scopes` |
 | Entities, events, claims | `entities`, `entity_mentions`, `events`, `event_entities`, `event_evidence`, `claims`, `claim_entities`, `claim_evidence` |

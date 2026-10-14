@@ -26,6 +26,7 @@ describe('dbStore', () => {
     expect(stored[1]!.body).toBe('>>1000\na reply');
     expect(stored[2]!.body).toBeNull();
     expect(stored[1]!.url).toBe('https://boards.4chan.org/g/thread/1000#p1001');
+    expect((await sql`SELECT post_no::text FROM chan_posts ORDER BY post_no`).map((r) => r.post_no)).toEqual(['1000', '1001', '1002']);
     expect(await sql`SELECT board, thread_no, status FROM chan_threads`).toMatchObject([{ board: 'g', status: 'fetched' }]);
   });
 
@@ -73,5 +74,24 @@ describe('dbStore', () => {
     const ids = Array.from({ length: 7183 }, (_, i) => 5_000_000 + i);
     await dbStore.markBaseline('v', ids);
     expect((await dbStore.known('v', ids)).size).toBe(7183);
+  });
+});
+
+describe('migration 0006 (chan_posts.post_no)', () => {
+  beforeEach(resetData);
+
+  it('fills post_no from external_id for rows that existed before the column, then makes it NOT NULL', async () => {
+    // Undo the migration's last steps, put an old-style row in, and run its SQL again: what a database with rows would go through.
+    await sql`DROP INDEX chan_posts_thread_idx`;
+    await sql`ALTER TABLE chan_posts DROP COLUMN post_no`;
+    await sql`INSERT INTO chan_posts (external_id, published_at, board, thread_no, is_op) VALUES ('g/110033045', now(), 'g', 110033045, true), ('biz/62759715', now(), 'biz', 62759715, true)`;
+    const { readFileSync } = await import('node:fs');
+    const migration = readFileSync(new URL('../../../store/migrations/0006_chan_posts_post_no.sql', import.meta.url), 'utf8');
+    for (const statement of migration.split('--> statement-breakpoint')) await sql.unsafe(statement);
+    expect((await sql`SELECT external_id, post_no::text FROM chan_posts ORDER BY external_id`).map((r) => [r.external_id, r.post_no])).toEqual([
+      ['biz/62759715', '62759715'],
+      ['g/110033045', '110033045'],
+    ]);
+    await expect(sql`INSERT INTO chan_posts (external_id, published_at, board, thread_no, is_op) VALUES ('g/1', now(), 'g', 1, true)`).rejects.toThrow(/post_no/);
   });
 });

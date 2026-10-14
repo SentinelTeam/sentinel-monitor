@@ -26,7 +26,7 @@ Do this before the first deploy. The database is a Postgres cluster with the pgv
    pnpm collect:reddit:seed
    pnpm collect:twitter:seed
    ```
-6. **Check it:** run the three queries at the end of "Setting up a new database" in `store/README.md`. You should see 28 tables, the `vector` extension, and one applied migration per file in `store/migrations/` (6 as of `0005_chan_threads`).
+6. **Check it:** run the three queries at the end of "Setting up a new database" in `store/README.md`. You should see 28 tables, the `vector` extension, and one applied migration per file in `store/migrations/` (7 as of `0006_chan_posts_post_no`).
 
 Don't point any of this at a database that other tools use. Migrations create tables and views in the `public` schema.
 
@@ -48,7 +48,7 @@ Don't point any of this at a database that other tools use. Migrations create ta
 | `twitter` | Twitter collector (100k requests / 31 days; paces itself to last until the reset) | `RAPIDAPI_KEY`, subscribed to twitter-api45 |
 | `rss` | RSS collector (`collect/news/rss`): 53 enabled RSS/Atom feeds, 18 of them Google Alerts | no keys: the feeds are public |
 | `gdelt` | GDELT collector (`collect/news/gdelt`) | no keys: GDELT is public |
-| `chan` | 4chan collector (`collect/chan`), archive pass: the threads that /g/, /biz/, /his/, /k/, /int/, /news/ and /sci/ archived since the last pass, each read once, every 30 minutes, forward only. **Needs migration `0005_chan_threads` applied before it starts** (see step 4 of "Database, first time only": run it again on an existing database, it applies only what is new) | no keys: 4chan's JSON API is public |
+| `chan` | 4chan collector (`collect/chan`), archive pass: the threads that /g/, /biz/, /his/, /k/, /int/, /news/ and /sci/ archived since the last pass, each read once, every 30 minutes, forward only. **Needs migrations `0005_chan_threads` and `0006_chan_posts_post_no` applied before it starts** (see step 4 of "Database, first time only": run it again on an existing database, it applies only what is new) | no keys: 4chan's JSON API is public |
 | `swpc` | NOAA space weather collector (`collect/news/swpc`): the alerts, watches and warnings of services.swpc.noaa.gov, every 15 minutes | no keys: a public JSON file |
 | `anthropic` | Anthropic collector (`collect/news/anthropic`): the news, research and engineering posts of anthropic.com, found through its sitemap, every 3 hours | no keys: a public site |
 | `gmw` | GMW military news collector (`collect/news/gmw`): the front page of mil.gmw.cn (Guangming Daily, in Chinese) every 6 hours | no keys: a public web page |

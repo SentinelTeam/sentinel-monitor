@@ -43,6 +43,13 @@
       "when": 1792014464781,
       "tag": "0005_chan_threads",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1792016074309,
+      "tag": "0006_chan_posts_post_no",
+      "breakpoints": true
     }
   ]
 }

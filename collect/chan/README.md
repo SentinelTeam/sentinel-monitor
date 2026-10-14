@@ -12,7 +12,7 @@ Every 30 minutes, for each of the seven boards (`/g/`, `/biz/`, `/his/`, `/k/`, 
 2. Look each thread up in `chan_threads`. Read the ones that are not there, oldest first, one request each: `/<board>/thread/<no>.json` returns the whole thread.
 3. Store all its posts in `chan_posts` and the thread in `chan_threads` as `fetched`, in one transaction: both or neither.
 
-It runs as the `chan` service in `deploy/docker-compose.yml` (one database connection), or by hand with `pnpm collect:chan` (it loops until you stop it with Ctrl-C, and finishes the pass in progress first). **It needs migration `0005_chan_threads` applied first.**
+It runs as the `chan` service in `deploy/docker-compose.yml` (one database connection), or by hand with `pnpm collect:chan` (it loops until you stop it with Ctrl-C, and finishes the pass in progress first). **It needs migrations `0005_chan_threads` and `0006_chan_posts_post_no` applied first.**
 
 An archived thread is closed (`archived: 1, closed: 1`): it cannot get new replies, so it is read once and never again. That is the design dredge4us's README wanted ("fetch each thread once near end-of-life") and never built; its code re-fetched every changed thread every 20 seconds.
 
@@ -59,6 +59,7 @@ A thread that fails (a network error, a 5xx after three tries) is not written do
 | `author` | **always null** |
 | `published_at` | the post's time, in UTC |
 | `board`, `thread_no`, `is_op` | the board, the number of the thread's first post, and whether this is that post |
+| `post_no` | the post's number on its board, as a number (`external_id` has it as text). With the index on `(board, thread_no, post_no)` it answers "what is the newest post we have of this thread" without reading the posts |
 | `thread_subject` | the thread's subject (the first post's), on every row of the thread; null when it has none |
 
 **Plain text only.** The comment's HTML is turned into text and the HTML is not kept: `<br>` becomes a line break, `<wbr>` is removed with no space (it sits inside long links), greentext and quote links keep the text they show (`>text`, `>>110033045`), and entities are decoded after the tags are removed, so something a poster typed as `<b>` stays text. The raw HTML can't be recovered from the table.

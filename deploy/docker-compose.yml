@@ -88,8 +88,8 @@ services:
     stop_grace_period: 1m
 
   # 4chan collector, archive pass: always on, every 30 min (collect/chan): finds the threads that /g/ /biz/ /his/ /k/ /int/ /news/
-  # /sci/ archived since the last time, reads each once and stores its posts in chan_posts. Forward only. It needs migration 0005
-  # (the chan_threads table) applied first. One database connection.
+  # /sci/ archived since the last time, reads each once and stores its posts in chan_posts. Forward only. It needs migrations 0005 and 0006
+  # (the chan_threads table, chan_posts.post_no) applied first. One database connection.
   chan:
     <<: *app
     command: ['pnpm', '-s', 'collect:chan']

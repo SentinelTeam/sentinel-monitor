@@ -67,6 +67,7 @@ export function toRows(board: string, posts: ChanPost[], fetchedAt: Date): ChanP
       collectedAt: fetchedAt,
       board,
       threadNo: op.no,
+      postNo: p.no,
       isOp: p.no === op.no,
       threadSubject: subject || null,
     };

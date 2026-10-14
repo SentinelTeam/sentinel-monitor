@@ -84,6 +84,7 @@ describe('toRows', () => {
       collectedAt: fetchedAt,
       board: 'g',
       threadNo: 110033045,
+      postNo: 110033045,
       isOp: true,
       threadSubject: null,
     });
@@ -123,7 +124,7 @@ describe('toRows', () => {
     for (const name of THREADS) {
       const rows = rowsOf(name);
       expect(rows.every((r) => r.author === null)).toBe(true);
-      expect(rows.every((r) => Object.keys(r).sort().join() === 'author,board,body,collectedAt,externalId,isOp,publishedAt,threadNo,threadSubject,url')).toBe(true);
+      expect(rows.every((r) => Object.keys(r).sort().join() === 'author,board,body,collectedAt,externalId,isOp,postNo,publishedAt,threadNo,threadSubject,url')).toBe(true);
       const text = JSON.stringify(rows);
       for (const p of raw(name).posts) for (const key of ['trip', 'country', 'name', 'filename', 'md5']) {
         const value = p[key];

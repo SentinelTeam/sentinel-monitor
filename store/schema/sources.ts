@@ -210,11 +210,14 @@ export const chanPosts = pgTable(
     ...coreColumns(), // external_id = '<board>/<post_no>'
     board: text('board').notNull(),
     threadNo: bigint('thread_no', { mode: 'number' }).notNull(),
+    postNo: bigint('post_no', { mode: 'number' }).notNull(), // the post's number on its board (external_id has it as text); grows with time
     isOp: boolean('is_op').notNull(),
     threadSubject: text('thread_subject'),
   },
   (t) => [
     uniqueIndex('chan_posts_external_id_key').on(t.externalId),
+    // "the newest post we have of this thread", for the live tier: an index-only read of max(post_no) per thread.
+    index('chan_posts_thread_idx').on(t.board, t.threadNo, t.postNo),
     index('chan_posts_published_at_idx').on(t.publishedAt),
     index('chan_posts_embedding_idx').using('hnsw', t.embedding.op('vector_cosine_ops')),
   ],
