@@ -60,6 +60,15 @@ services:
       DB_POOL_MAX: '1'
     stop_grace_period: 1m
 
+  # GMW military news collector: always on, every 6 h (collect/news/gmw): reads the front page of mil.gmw.cn and stores the
+  # links of the last 3 days (about 10-15 new articles a day); the text service fetches each article. One database connection.
+  gmw:
+    <<: *app
+    command: ['pnpm', '-s', 'collect:gmw']
+    environment:
+      DB_POOL_MAX: '1'
+    stop_grace_period: 1m
+
   # RSS collector: always on, every 30 min (collect/news/rss), including the Google Alerts feeds. Stops cleanly: finishes the run in progress.
   rss:
     <<: *app

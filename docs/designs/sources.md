@@ -37,7 +37,7 @@ How it was checked: by reading the code of all three tools (usul's `fetch/src/`,
 | arXiv (cs.AI/LG/CL/CV, stat.ML) | Newest 50, every 30 min | – | `collect/news/arxiv`: newest 200, every 30 min | `done` 2026-10-13 |
 | Wikipedia current events | Through the to-rss.xyz proxy, every 12 h | Same | `collect/news/wikinews`: the MediaWiki API directly, every 3 h, last 3 days | `done` 2026-10-13 |
 | Chinese news feeds: SCMP China, ECNS, BBC Chinese, RFI Chinese | – | – | In the RSS collector, 2026-10-14. Xinhua's RSS is dead, China Daily and The Paper return 404, the Ministry of Defense has a TLS error, Global Times gives titles only | `done` 2026-10-14. Stored untranslated (`lang` zh for the last two): stage 1's handling of Chinese is untested |
-| GMW Chinese military news (mil.gmw.cn) | Scraper, every 12 h | Scraper + translation | – | `todo` |
+| GMW Chinese military news (mil.gmw.cn) | Scraper, every 12 h | Scraper + translation | `collect/news/gmw`: the front page every 6 h, the text service fetches the articles; stored in Chinese, untranslated | `done` 2026-10-14 |
 | CNN | – | Disabled | – | `skip`: all six feeds dead (checked 2026-10-03) |
 
 ## Planned in eye-of-sauron's roadmap, never built
@@ -46,7 +46,7 @@ Nobody collects these; each is a decision, not a gap. Grouped as in the roadmap.
 
 | Source | Topic | Status |
 |---|---|---|
-| More Chinese military sites (GMW is "1 of maybe 4–5") | Geopolitics | `planned` |
+| More Chinese military sites (GMW is "1 of maybe 4–5"; the others are not named anywhere) | Geopolitics | `planned` |
 | [WHO IRIS publications](https://iris.who.int/handle/10665/1642/browse?type=dateissued&order=DESC), [WHO publications](https://www.who.int/publications/i) | Bio | `planned` |
 | [CDC bird flu spotlights](https://www.cdc.gov/bird-flu/spotlights/) | Bio | `planned` |
 | [Disaster Philanthropy weekly update](https://disasterphilanthropy.org/blog/) | Disasters | `done` 2026-10-13: in the RSS collector. *Review note, delete once reviewed:* **title only**: the site answers the server with HTTP 403 (all 10 pages on the first day), so the text service can't fill the body, which stays "The post X appeared first on…". Accepted: one weekly feed |

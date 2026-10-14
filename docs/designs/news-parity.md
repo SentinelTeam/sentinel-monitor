@@ -30,7 +30,7 @@ How it was checked: by reading the code of all three tools, and by querying our 
 | **GDELT GKG** | ✓ every 15 min, only >100 killed or >1,000 wounded | ✓ same | – | **new source**; see the decision below |
 | **arXiv** | ✓ newest 50 in cs.AI/LG/CL/CV and stat.ML, every 30 min | – | `collect/news/arxiv` (2026-10-13): newest 200, every 30 min | `done` |
 | **Wikipedia current events** | ✓ external links on the page, via the to-rss.xyz proxy, every 12 h | ✓ same | `collect/news/wikinews` (2026-10-13): reads Wikipedia directly; one row per event, with the editor's sentence as the text and the first cited source as the url (the old tools stored the cited links) | `done` |
-| **GMW military** (mil.gmw.cn) | ✓ scraper, full text, every 12 h | ✓ scraper + translation | – | **new source** (the only scraper) |
+| **GMW military** (mil.gmw.cn) | ✓ scraper, full text, every 12 h | ✓ scraper + translation | `collect/news/gmw` (2026-10-14): reads the front page and lets the article text service fetch the articles, so it is not a scraper of articles | `done` |
 
 ## How ours compares in behaviour
 
