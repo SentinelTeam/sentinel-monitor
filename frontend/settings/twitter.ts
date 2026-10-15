@@ -50,9 +50,9 @@ export function parseUsernames(text: string): { valid: string[]; invalid: string
   return { valid, invalid };
 }
 
-// "AI Safety" → "ai-safety". Null when nothing usable is left.
+// "AI Safety" → "ai-safety". Underscores stay: the old tool's lists have them (ca_users). Null when nothing usable is left.
 export function listNameOf(text: string): string | null {
-  const name = text.trim().toLowerCase().replace(/[\s_]+/g, '-').replace(/[^a-z0-9-]/g, '').replace(/^-+|-+$/g, '');
+  const name = text.trim().toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9_-]/g, '').replace(/^[-_]+|[-_]+$/g, '');
   return name || null;
 }
 

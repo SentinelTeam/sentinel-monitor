@@ -27,7 +27,8 @@ describe('parseUsernames', () => {
 
 describe('listNameOf', () => {
   it('makes a list name from what was typed', () => {
-    expect(listNameOf(' AI Safety_news ')).toBe('ai-safety-news');
+    expect(listNameOf(' AI Safety_news ')).toBe('ai-safety_news');
+    expect(listNameOf('ca_users')).toBe('ca_users'); // a real list of the old tool: its own name must survive
     expect(listNameOf('!!!')).toBeNull();
   });
 });

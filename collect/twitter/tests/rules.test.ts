@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest';
 import * as page from '../../../frontend/settings/twitter';
 import { clampInterval, INTERVAL_SECONDS, listNameOf, parseUsernames, TIER_BOUNDS, tierOf } from '../rules';
 
+describe('listNameOf', () => {
+  it('keeps the names of the lists we have', () => {
+    for (const name of ['ca_users', 'ai-more-dakka', 'nuno-following', 'russia-ukraine-nato']) expect(listNameOf(name)).toBe(name);
+  });
+});
+
 describe('tierOf', () => {
   it('takes the highest tier of the lists', () => {
     expect(tierOf(['econ', 'signal'])).toBe(0);
@@ -38,6 +44,6 @@ describe('the same rules as the settings page', () => {
   });
 
   it('listNameOf', () => {
-    for (const text of [' AI Safety_news ', '!!!', 'econ', '--a--', 'Ünï']) expect(page.listNameOf(text)).toBe(listNameOf(text));
+    for (const text of [' AI Safety_news ', '!!!', 'econ', '--a--', 'Ünï', 'ca_users', '_x_']) expect(page.listNameOf(text)).toBe(listNameOf(text));
   });
 });
