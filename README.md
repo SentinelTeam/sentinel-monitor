@@ -98,7 +98,7 @@ analyze/
   prompts/           # versioned prompt files
   pipelines/         # cross-source digest, country, AI, …
   legacy/reddit/     # Go two-stage analyzer and report daemons, until they are ported
-api/                 # reading API (Express): reports and story pages as JSON
+api/                 # reading API (Express): reports and story pages as JSON; settings routes for Twitter accounts and lists
 frontend/            # Next.js reading pages (own package in the pnpm workspace)
 deploy/              # docker compose, Dockerfile, deploy guide
 docs/                # source map, ADRs, runbook

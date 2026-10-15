@@ -216,3 +216,42 @@ export const WeeklyDigest = z.strictObject({
 
 export type WeeklyDigestSummary = z.infer<typeof WeeklyDigestSummary>;
 export type WeeklyDigest = z.infer<typeof WeeklyDigest>;
+
+// ── settings: the Twitter accounts and lists we follow ───────────────────
+
+export const TwitterAccount = z.strictObject({
+  username: z.string(), // without @, as Twitter spells it
+  lists: z.array(z.string()), // sorted
+  tier: z.number().int().min(0).max(2), // 0 = checked every few minutes … 2 = at most once a day
+  status: z.enum(['active', 'paused', 'not_found']),
+  nextPollAt: Time, // when it is checked next (a paused or not_found account is not)
+  intervalSeconds: Count, // the pause between checks now; it adapts to how much the account posts
+  lastError: z.string().nullable(), // why the last check failed, if it did
+});
+export const TwitterAccountList = z.strictObject({ accounts: z.array(TwitterAccount) });
+
+export const TwitterList = z.strictObject({
+  name: z.string(),
+  count: Count,
+  tier: z.number().int().min(0).max(2), // what an account is checked at because of this list alone
+  members: z.array(z.string()),
+});
+export const TwitterListList = z.strictObject({ lists: z.array(TwitterList) });
+
+// POST /twitter/accounts
+export const TwitterAddResult = z.strictObject({
+  added: z.array(z.string()), // new accounts
+  existing: z.array(z.string()), // already followed (they only gain the list, if one was given)
+  invalid: z.array(z.string()), // what could not be read as a username, as typed
+});
+// PUT /twitter/lists/:name
+export const TwitterReplaceResult = z.strictObject({
+  added: z.array(z.string()), // not followed before, followed now
+  joined: z.array(z.string()), // followed, now in the list
+  left: z.array(z.string()), // were in the list, no longer (still followed)
+});
+
+export type TwitterAccount = z.infer<typeof TwitterAccount>;
+export type TwitterList = z.infer<typeof TwitterList>;
+export type TwitterAddResult = z.infer<typeof TwitterAddResult>;
+export type TwitterReplaceResult = z.infer<typeof TwitterReplaceResult>;

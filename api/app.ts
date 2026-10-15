@@ -1,4 +1,4 @@
-// The reading API: reports and story pages, as JSON. Read-only.
+// The reading API: reports and story pages, as JSON. Read-only, except the settings routes under /twitter (api/twitter.ts).
 //   GET /health
 //   GET /reports/daily?date=2026-10-05&tag=ai&weak=1     date: the day the period ends (default: latest with data)
 //   GET /reports/weekly?date=2026-10-05&tag=ai&weak=1    tag: a tag id; weak=1 adds single-source stories
@@ -8,6 +8,7 @@
 //   GET /weekly-digests           the weekly reports (made from the daily ones), newest first (one per week)
 //   GET /weekly-digests/2026-10-09   the week whose last daily report is that date; /weekly-digests/latest is the newest
 //   both take ?topic=ai for the weekly about a topic; without it, only the general weekly
+//   /twitter/...                  the accounts and lists we follow: read freely, change with the write token (see api/twitter.ts)
 // Every response is checked against api/contract.ts before it's sent.
 import express, { type ErrorRequestHandler, type Response } from 'express';
 import { z } from 'zod';
@@ -17,6 +18,8 @@ import { buildReport, storyDetail, windowFor } from './reports';
 import { WEEKLY_TOPICS } from '../analyze/config';
 import { noWeeklyDigests, type WeeklyDigestStore } from './weekly-digests';
 import type { Source } from './source';
+import { noTwitter, type TwitterStore } from './twitter-accounts';
+import { twitterRouter } from './twitter';
 
 const ReportQuery = z.object({
   date: z.iso.date().optional(),
@@ -24,7 +27,13 @@ const ReportQuery = z.object({
   weak: z.enum(['0', '1', 'true', 'false']).optional(),
 });
 
-export function createApp(source: Source, digests: DigestStore = noDigests, weekly: WeeklyDigestStore = noWeeklyDigests) {
+export function createApp(
+  source: Source,
+  digests: DigestStore = noDigests,
+  weekly: WeeklyDigestStore = noWeeklyDigests,
+  twitter: TwitterStore = noTwitter,
+  writeToken?: string, // API_WRITE_TOKEN: what a request needs to change settings
+) {
   const app = express();
   app.disable('x-powered-by');
 
@@ -84,6 +93,8 @@ export function createApp(source: Source, digests: DigestStore = noDigests, week
     if (!found) return void res.status(404).json({ error: date === 'latest' ? 'no weekly digest yet' : `no weekly digest for the week ending ${date}` });
     res.json(WeeklyDigest.parse(found));
   });
+
+  app.use('/twitter', twitterRouter(twitter, writeToken));
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'not found' });

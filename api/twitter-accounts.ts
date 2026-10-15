@@ -1,0 +1,172 @@
+// Where the settings for Twitter come from and go to: the twitter_accounts table, the same one the collector polls from
+// (collect/twitter/scheduler.ts). A list has no table of its own: it is a name in the `lists` column of the accounts that are in it.
+// Changing an account's lists changes its tier, and with it how often the collector polls it (collect/twitter/rules.ts).
+import type { TransactionSql } from 'postgres';
+import { client as sql } from '../store/db';
+import { clampInterval, INTERVAL_SECONDS, tierOf } from '../collect/twitter/rules';
+import type { TwitterAccount, TwitterAddResult, TwitterList, TwitterReplaceResult } from './contract';
+
+export interface TwitterStore {
+  accounts(): Promise<TwitterAccount[]>;
+  lists(): Promise<TwitterList[]>;
+  // `usernames` are valid and distinct; `list` is a clean list name or null.
+  add(usernames: string[], list: string | null): Promise<Omit<TwitterAddResult, 'invalid'>>;
+  // 'active' also brings a not_found account back: it is polled at the next cycle. False when there is no such account.
+  setStatus(username: string, status: 'active' | 'paused'): Promise<boolean>;
+  // Only an account with no tweets can go (the tweets point at it): 'has_tweets' says how many, so the caller can suggest pausing.
+  remove(username: string): Promise<'removed' | 'unknown' | { hasTweets: number }>;
+  replaceList(name: string, usernames: string[]): Promise<TwitterReplaceResult>;
+  // How many accounts lost the name.
+  deleteList(name: string): Promise<number>;
+}
+
+interface Row {
+  id: number;
+  username: string;
+  lists: string[];
+  tier: number;
+  status: TwitterAccount['status'];
+  next_poll_at: string;
+  interval_seconds: number;
+  last_error: string | null;
+}
+
+const toAccount = (r: Row): TwitterAccount => ({
+  username: r.username,
+  lists: [...r.lists].sort(),
+  tier: r.tier,
+  status: r.status,
+  nextPollAt: new Date(r.next_poll_at).toISOString(),
+  intervalSeconds: r.interval_seconds,
+  lastError: r.last_error,
+});
+
+const COLUMNS = sql`id::int, username, lists, tier, status, next_poll_at::text, interval_seconds, last_error`;
+const sorted = (names: string[]) => [...new Set(names)].sort();
+const lower = (names: string[]) => names.map((n) => n.toLowerCase());
+
+export const dbTwitter: TwitterStore = {
+  async accounts() {
+    const rows = await sql<Row[]>`SELECT ${COLUMNS} FROM twitter_accounts ORDER BY lower(username)`;
+    return rows.map(toAccount);
+  },
+
+  async lists() {
+    const rows = await sql<{ name: string; members: string[] }[]>`
+      SELECT l AS name, array_agg(username ORDER BY lower(username)) AS members
+      FROM twitter_accounts, unnest(lists) AS l GROUP BY l`;
+    return rows
+      .map((r) => ({ name: r.name, count: r.members.length, tier: tierOf([r.name]), members: r.members }))
+      .sort((a, b) => a.tier - b.tier || b.count - a.count || a.name.localeCompare(b.name));
+  },
+
+  async add(usernames, list) {
+    return sql.begin(async (tx) => {
+      const found = await tx<Row[]>`SELECT ${COLUMNS} FROM twitter_accounts WHERE lower(username) = ANY(${lower(usernames)}) FOR UPDATE`;
+      const byName = new Map(found.map((r) => [r.username.toLowerCase(), r]));
+      const added: string[] = [];
+      const existing: string[] = [];
+      for (const username of usernames) {
+        const row = byName.get(username.toLowerCase());
+        if (row) {
+          existing.push(row.username);
+          if (list && !row.lists.includes(list)) await setLists(tx, row, [...row.lists, list]);
+          continue;
+        }
+        const lists = list ? [list] : [];
+        const tier = tierOf(lists);
+        await tx`
+          INSERT INTO twitter_accounts (username, lists, tier, status, added_via, interval_seconds, next_poll_at)
+          VALUES (${username}, ${lists}, ${tier}, 'active', 'settings', ${INTERVAL_SECONDS[tier]!}, now())`;
+        added.push(username);
+      }
+      return { added, existing };
+    });
+  },
+
+  async setStatus(username, status) {
+    // Back to active: poll at once and forget the failures that stopped it.
+    const rows =
+      status === 'active'
+        ? await sql`
+            UPDATE twitter_accounts SET status = 'active', consecutive_errors = 0, last_error = NULL, claimed_until = NULL,
+              next_poll_at = CASE WHEN status = 'active' THEN next_poll_at ELSE now() END
+            WHERE lower(username) = ${username.toLowerCase()} RETURNING id`
+        : await sql`UPDATE twitter_accounts SET status = 'paused' WHERE lower(username) = ${username.toLowerCase()} RETURNING id`;
+    return rows.length > 0;
+  },
+
+  async remove(username) {
+    return sql.begin(async (tx) => {
+      const [account] = await tx<{ id: number; n: number }[]>`
+        SELECT a.id::int, (SELECT count(*)::int FROM tweets t WHERE t.account_id = a.id) AS n
+        FROM twitter_accounts a WHERE lower(a.username) = ${username.toLowerCase()} FOR UPDATE`;
+      if (!account) return 'unknown' as const;
+      if (account.n > 0) return { hasTweets: account.n };
+      await tx`DELETE FROM twitter_accounts WHERE id = ${account.id}`;
+      return 'removed' as const;
+    });
+  },
+
+  async replaceList(name, usernames) {
+    return sql.begin(async (tx) => {
+      const wanted = new Set(lower(usernames));
+      const rows = await tx<Row[]>`
+        SELECT ${COLUMNS} FROM twitter_accounts WHERE ${name} = ANY(lists) OR lower(username) = ANY(${lower(usernames)}) FOR UPDATE`;
+      const joined: string[] = [];
+      const left: string[] = [];
+      for (const row of rows) {
+        const inList = row.lists.includes(name);
+        const wantIt = wanted.has(row.username.toLowerCase());
+        if (wantIt && !inList) {
+          joined.push(row.username);
+          await setLists(tx, row, [...row.lists, name]);
+        } else if (!wantIt && inList) {
+          left.push(row.username);
+          await setLists(tx, row, row.lists.filter((l) => l !== name));
+        }
+      }
+      const known = new Set(rows.map((r) => r.username.toLowerCase()));
+      const added = usernames.filter((u) => !known.has(u.toLowerCase()));
+      const tier = tierOf([name]);
+      for (const username of added) {
+        await tx`
+          INSERT INTO twitter_accounts (username, lists, tier, status, added_via, interval_seconds, next_poll_at)
+          VALUES (${username}, ${[name]}, ${tier}, 'active', 'settings', ${INTERVAL_SECONDS[tier]!}, now())`;
+      }
+      return { added, joined, left };
+    });
+  },
+
+  async deleteList(name) {
+    return sql.begin(async (tx) => {
+      const rows = await tx<Row[]>`SELECT ${COLUMNS} FROM twitter_accounts WHERE ${name} = ANY(lists) FOR UPDATE`;
+      for (const row of rows) await setLists(tx, row, row.lists.filter((l) => l !== name));
+      return rows.length;
+    });
+  },
+};
+
+// New lists, new tier, and the poll interval moved into the new tier's range (an account that becomes tier 0 would otherwise
+// wait out a 6-hour interval first). The next poll is not moved, except to bring it forward when the new interval is shorter.
+async function setLists(tx: TransactionSql, row: Row, lists: string[]): Promise<void> {
+  const next = sorted(lists);
+  const tier = tierOf(next);
+  const interval = clampInterval(row.interval_seconds, tier);
+  await tx`
+    UPDATE twitter_accounts
+    SET lists = ${next}, tier = ${tier}, interval_seconds = ${interval},
+        next_poll_at = CASE WHEN status = 'active' THEN least(next_poll_at, now() + make_interval(secs => ${interval})) ELSE next_poll_at END
+    WHERE id = ${row.id}`;
+}
+
+// For a server with no database (the mock source) and for tests that do not care.
+export const noTwitter: TwitterStore = {
+  accounts: async () => [],
+  lists: async () => [],
+  add: async () => ({ added: [], existing: [] }),
+  setStatus: async () => false,
+  remove: async () => 'unknown',
+  replaceList: async () => ({ added: [], joined: [], left: [] }),
+  deleteList: async () => 0,
+};
