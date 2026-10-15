@@ -1,6 +1,7 @@
 // The queue is twitter_accounts: claim a due account with a lease, then reschedule or record the failure.
 // Same design as collect/reddit/scheduler.ts, with one job per account (its timeline).
 import { client as sql } from '../../store/db';
+import { TIER_BOUNDS } from './rules';
 
 export interface Claimed {
   id: number;
@@ -28,12 +29,6 @@ export class AccountNotFound extends Error {}
 
 const LEASE_SECONDS = 5 * 60;
 
-// Interval range per tier, in seconds (docs/designs/twitter-collector.html, figure 2).
-const TIER_BOUNDS: Record<number, [number, number]> = {
-  0: [5 * 60, 30 * 60],
-  1: [15 * 60, 6 * 3600],
-  2: [30 * 60, 24 * 3600],
-};
 const TARGET_NEW = 10; // half a page: most polls need one request and still reach known tweets
 
 // The most urgent due account (lowest tier first, then the longest overdue), claimed with a lease.

@@ -6,24 +6,14 @@ import { parse } from 'csv-parse';
 import { client, db } from '../../store/db';
 import { twitterAccounts } from '../../store/schema';
 import { chunk } from '../_shared/util';
+import { INTERVAL_SECONDS, tierOf } from './rules';
 
 type NewAccount = typeof twitterAccounts.$inferInsert;
 
 const SEED_FILE = new URL('./seed/legacy-accounts.csv.gz', import.meta.url);
 
-// Tiers come from the lists (docs/designs/twitter-collector.html, figure 2). An account takes its highest tier.
-const TIER_0 = new Set(['signal', 'whitehouse', 'osint']);
-const TIER_1 = new Set([
-  'russia-ukraine-nato', 'biorisk', 'econ', 'venezuela', 'climate', 'mainstream-us-media',
-  'us-politics-commentators', 'agriculture', 'solar-storms', 'cyber', 'baltic-sea',
-  'natural-disasters', 'general-tech', 'forecasting', 'ai-industry-and-safety', 'freight',
-  'ai', 'ai-og', 'ai-autonomous-agents-mvp',
-]);
 const DROPPED_LISTS = new Set(['test_list', 'ca-users-test']);
 const RENAMED_LISTS: Record<string, string> = { all: 'nuno-following' }; // the old tool renamed it later
-
-// Starting poll intervals per tier, inside the tier's range. They adapt from the first polls on.
-const INTERVAL_SECONDS: Record<number, number> = { 0: 15 * 60, 1: 3600, 2: 6 * 3600 };
 
 interface LegacyRow {
   username: string;
@@ -41,7 +31,7 @@ function listsOf(row: LegacyRow): string[] {
 
 function toAccount(row: LegacyRow, now: Date): NewAccount {
   const lists = listsOf(row);
-  const tier = lists.some((l) => TIER_0.has(l)) ? 0 : lists.some((l) => TIER_1.has(l)) ? 1 : 2;
+  const tier = tierOf(lists);
   const interval = INTERVAL_SECONDS[tier]!;
   return {
     username: row.username.trim().replace(/^@/, ''),
