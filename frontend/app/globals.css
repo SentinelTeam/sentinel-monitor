@@ -390,3 +390,20 @@ a.wk-cite:hover { background: var(--kind, var(--rule)); color: var(--bg); }
 
 /* "also in AI" / "also in USA" on a point that is shown under two desks. */
 .dg-also { margin-left: 10px; padding: 0 6px; border: 1px solid var(--rule); border-radius: 2px; font: 500 11px/17px var(--sans); color: var(--ink3); white-space: nowrap; vertical-align: 2px; }
+
+/* Keyboard shortcuts (reader/Shortcuts.tsx): the current item has a bar on its left edge, which takes no room, and the help panel. */
+.wk-row, .wk-card { scroll-margin-top: 16px; }
+.nav-current { box-shadow: -4px 0 0 var(--accent); }
+.kb-help { position: fixed; right: 16px; bottom: 72px; z-index: 30; width: 270px; padding: 12px 14px; background: var(--ink); color: var(--bg);
+  border-radius: 4px; box-shadow: 0 4px 18px oklch(0 0 0 / 0.25); font-size: 13px; cursor: pointer; }
+.kb-help-title { display: flex; justify-content: space-between; margin-bottom: 8px; font-weight: 600; }
+.kb-help-title span { font-weight: 400; opacity: 0.65; }
+.kb-help dl { margin: 0; display: grid; gap: 5px; }
+.kb-row { display: grid; grid-template-columns: 74px 1fr; align-items: baseline; gap: 8px; }
+.kb-row dt, .kb-keys { display: flex; gap: 4px; margin: 0; }
+.kb-row dd { margin: 0; }
+.kb-help kbd, .keys-tip kbd { min-width: 20px; padding: 0 5px; text-align: center; font: 12px/18px var(--mono); border: 1px solid oklch(1 0 0 / 0.4); border-radius: 3px; }
+.keys-tip { width: 290px; display: none; gap: 5px; }
+.keys-info:hover .keys-tip, .keys-info:focus-within .keys-tip { display: grid; }
+.keys-tip-title { font-weight: 600; margin-bottom: 3px; }
+.keys-info .info-icon { display: inline-flex; align-items: center; justify-content: center; padding: 0; }

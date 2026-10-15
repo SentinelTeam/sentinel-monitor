@@ -10,10 +10,10 @@ The digest is read item by item, so the asks are about moving quickly and taking
 
 | Ask | What exists | Open |
 |---|---|---|
-| Shortcuts to go quickly from one title to the next | The digest page `/digest` lists points by desk, each with its sources | Keyboard keys (next/previous item, open source); which page: `/digest`, `/digest/week`, or both |
-| Mark items, save each item and its description as markdown, later download all marked items | Nothing. The pages are read-only and there is no per-analyst state ("per-analyst access" is already open in status.md) | Where marks live (a table, per analyst, or the browser's local storage for a first version); what "download" is (one `.md` file, or a zip); needs a decision on whether marks need a login |
-| Shortcuts to copy an item as markdown | Nothing | One format for an item (title, description, source links, date); the same format as the saved markdown above, so build it once |
-| News titles in a different color than the item title (example: "India deploys about 20,000 federal personnel amid Delhi protests") | Weekly digest colors sources by kind (news, X, Reddit) | A small frontend change. First check what the example looked like on the page and which "title" the manager means: the item's own title or the source's headline |
+| Shortcuts to go quickly from one title to the next | **Done 2026-10-15**, on the daily digest and on the weekly ones (general and AI): `j`/`k` next and previous point or storyline, `o` opens its first source in a new tab, `m` marks, `c` copies as markdown, `d` downloads only that one, `shift+D` downloads all the marked ones, `e` opens or closes what is folded in it, `?` lists the keys, `esc` clears the selection. The selected one has a bar on its left edge. The keys are listed in their own keyboard icon beside the page's ⓘ, and by `?` (`reader/Shortcuts.tsx`, `KeysInfo.tsx`, `navigation.ts`, `shortcuts.ts`) | Tried only in Chrome; not on the story and explore pages, which have no list of points |
+| Mark items, save each item and its description as markdown, later download all marked items | **Done 2026-10-13** (`750588b`, `c97618e`): a mark on each point and storyline, kept in the browser's local storage, and a bar to download or copy all the marked ones (grouped, or only the weekly or the daily) | Marks are per browser, not per analyst: moving them to the server needs a login (item 4) |
+| Shortcuts to copy an item as markdown | **Done 2026-10-13** (`4190dd0`, `9309d4b`): a "copy as markdown" and a "download .md" under each point and storyline, in one format; `c` and `d` on the keyboard since 2026-10-15 | |
+| News titles in a different color than the item title (example: "India deploys about 20,000 federal personnel amid Delhi protests") | **Done 2026-10-13** (`0254b84`): a news headline under a daily point is green | Whether the manager meant this headline or another one was not checked |
 
 ## 2. A CLI, or the endpoints to build one
 

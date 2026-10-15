@@ -23,7 +23,7 @@ export function MarkedBar() {
       <span className="marked-count" title={list.map((m) => m.headline).join('\n')}>
         <span className="mono">{list.length}</span> marked <span className="marked-split">({markedSplit(list)})</span>
       </span>
-      <button type="button" className="marked-btn primary" onClick={() => downloadMarkdown(joinMarked(list, today), markedFileName(today))}>
+      <button type="button" data-action="download-marked" className="marked-btn primary" onClick={() => downloadMarkdown(joinMarked(list, today), markedFileName(today))}>
         download all (.md)
       </button>
       {weekly.length > 0 && daily.length > 0 && (['weekly', 'daily'] as const).map((kind) => (

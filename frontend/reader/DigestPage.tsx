@@ -10,9 +10,11 @@ import { fileInBoth, type Shown } from './alsoFiled';
 import { DeskIndex, deskId } from './DeskIndex';
 import { DigestToggle } from './DigestToggle';
 import { Header } from './Header';
+import { KeysInfo } from './KeysInfo';
 import { KIND_CLASS } from './kinds';
 import { markdownFileName, pointMarkdown } from './markdown';
 import { MarkdownActions } from './MarkdownActions';
+import { Shortcuts } from './Shortcuts';
 
 type Report = Digest['report'];
 type Point = Report['sections'][number]['points'][number];
@@ -87,10 +89,12 @@ function Body({ digest, list }: { digest: Digest; list: DigestSummary[] }) {
             Made once a day from the items that passed two checks: a quick one on the title and start of the text, then a closer
             one on the full article. Each point groups the items about one development. A point sits under one desk, and is shown under AI too when an item behind it is about AI (it says "also in"), so the desk counts add up to more than the total. Open a source to check it yourself.
           </Info>
+          <KeysInfo />
         </div>
       </div>
 
       <div className="page">
+        <Shortcuts />
         <main className="dg-main wk-main">
           <DeskIndex groups={[{ desks: sections.map((s) => ({ desk: s.desk, label: s.label, count: s.points.length })) }]} unit="point" />
 
@@ -140,7 +144,7 @@ function PointView({ filed, items, desk, date }: { filed: Shown<Point>; items: R
   const shown = sources.slice(0, SOURCES_SHOWN);
   const more = sources.slice(SOURCES_SHOWN);
   return (
-    <article className="dg-point" id={home ? `${point.id}-in-${deskId(desk)}` : point.id}>
+    <article className="dg-point" data-nav id={home ? `${point.id}-in-${deskId(desk)}` : point.id}>
       <h3 className="story-title">
         {point.headline}
         {home && <span className="dg-also" title={`Filed under ${home}; shown here too because an item behind it is about ${desk}`}>also in {home}</span>}

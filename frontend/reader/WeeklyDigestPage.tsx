@@ -10,8 +10,10 @@ import { DeskIndex, deskId } from './DeskIndex';
 import { DigestToggle } from './DigestToggle';
 import { Claims, type SourceItem } from './Claims';
 import { Header } from './Header';
+import { KeysInfo } from './KeysInfo';
 import { markdownFileName, storylineMarkdown } from './markdown';
 import { MarkdownActions } from './MarkdownActions';
+import { Shortcuts } from './Shortcuts';
 import { Sources } from './Sources';
 
 const ROWS_SHOWN = 15; // storylines of a desk listed before "Show all" (they come highest severity first)
@@ -95,10 +97,12 @@ function Body({ weekly, list, kind }: { weekly: WeeklyDigest; list: WeeklyDigest
             development over the week. The number is its severity: the highest importance among the items behind it. Open its
             daily points to see the sources.
           </Info>
+          <KeysInfo />
         </div>
       </div>
 
       <div className="page">
+        <Shortcuts />
         <main className="dg-main wk-main">
           <DeskIndex
             unit="storyline"
@@ -122,7 +126,7 @@ function Body({ weekly, list, kind }: { weekly: WeeklyDigest; list: WeeklyDigest
               {r.top.map((id) => {
                 const hit = storylines.get(id);
                 return hit && (
-                  <article key={id} className="wk-card" id={`top-${id}`}>
+                  <article key={id} className="wk-card" data-nav id={`top-${id}`}>
                     <h3 className="story-title">
                       <Severity value={hit.storyline.severity} /> {hit.storyline.headline}
                     </h3>
@@ -189,7 +193,7 @@ function Body({ weekly, list, kind }: { weekly: WeeklyDigest; list: WeeklyDigest
 // One storyline as a line: severity, headline, days. It opens to its text and the sources behind it.
 function Row({ storyline: l, points, items, desk, scope }: { storyline: Storyline; points: WeeklyDigest['points']; items: Map<string, SourceItem>; desk: string; scope: string }) {
   return (
-    <details className="wk-row" id={l.id}>
+    <details className="wk-row" data-nav id={l.id}>
       <summary>
         <Severity value={l.severity} />
         <span className="wk-title">{l.headline}</span>
