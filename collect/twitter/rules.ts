@@ -1,6 +1,6 @@
 // What decides how often an account is polled, and how a username or a list name is read. Shared by the collector (scheduler.ts),
 // the seed (seed.ts) and the settings API (api/twitter.ts), so they cannot disagree.
-// frontend/settings/twitter.ts still keeps a copy of tierOf, parseUsernames and listNameOf, until the page reads the API;
+// frontend/settings/twitter.ts keeps a copy of listNameOf (the page names a list in the address of a request);
 // collect/twitter/tests/rules.test.ts fails if the two drift apart.
 
 // Tiers come from the lists (docs/designs/twitter-collector.html, figure 2). An account takes its highest tier.

@@ -1,6 +1,6 @@
 // The reading pages get everything from the reading API (api/, `pnpm api:dev`), never from the database.
 // Shapes come from api/contract.ts; the API checks its responses against it before sending them.
-import type { Digest, DigestSummary, Period, Report, StoryDetail, WeeklyDigest, WeeklyDigestSummary } from '../../api/contract';
+import type { Digest, DigestSummary, Period, Report, StoryDetail, TwitterAccount, TwitterList, WeeklyDigest, WeeklyDigestSummary } from '../../api/contract';
 
 const API_URL = process.env.API_URL ?? 'http://127.0.0.1:3006';
 
@@ -55,6 +55,19 @@ export async function getWeekly(date: string, topic?: string): Promise<WeeklyDig
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
   return res.json();
+}
+
+// The Twitter accounts and lists we follow (the settings page). Changes go through the browser, by the proxy in app/settings/api.
+export async function getTwitterAccounts(): Promise<TwitterAccount[]> {
+  const res = await call('/twitter/accounts');
+  if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
+  return (await res.json()).accounts;
+}
+
+export async function getTwitterLists(): Promise<TwitterList[]> {
+  const res = await call('/twitter/lists');
+  if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
+  return (await res.json()).lists;
 }
 
 async function call(path: string): Promise<Response> {

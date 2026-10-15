@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as page from '../../../frontend/settings/twitter';
-import { clampInterval, INTERVAL_SECONDS, listNameOf, parseUsernames, TIER_BOUNDS, tierOf } from '../rules';
+import { clampInterval, INTERVAL_SECONDS, listNameOf, TIER_BOUNDS, tierOf } from '../rules';
 
 describe('listNameOf', () => {
   it('keeps the names of the lists we have', () => {
@@ -29,20 +29,8 @@ describe('intervals', () => {
   });
 });
 
-// The settings page keeps its own copy of these until it reads the API; they must say the same.
-describe('the same rules as the settings page', () => {
-  it('tierOf', () => {
-    for (const lists of [[], ['signal'], ['osint', 'x'], ['econ'], ['freight', 'cyber'], ['nuno-following'], ['ai-og', 'whitehouse']]) {
-      expect(page.tierOf(lists)).toBe(tierOf(lists));
-    }
-  });
-
-  it('parseUsernames', () => {
-    for (const text of ['@a\nhttps://x.com/b/status/1, twitter.com/c?x=1', 'A a @A', 'bad! ok', '', 'x.com/SecDef  way_too_long_for_a_twitter_name']) {
-      expect(page.parseUsernames(text)).toEqual(parseUsernames(text));
-    }
-  });
-
+// The settings page names a list in the address of a request, so it keeps a copy of listNameOf; they must say the same.
+describe('the same list names as the settings page', () => {
   it('listNameOf', () => {
     for (const text of [' AI Safety_news ', '!!!', 'econ', '--a--', 'Ünï', 'ca_users', '_x_']) expect(page.listNameOf(text)).toBe(listNameOf(text));
   });

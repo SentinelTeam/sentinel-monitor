@@ -419,7 +419,9 @@ a.wk-cite:hover { background: var(--kind, var(--rule)); color: var(--bg); }
 .st-views { margin-left: 4px; }
 .st-views button { padding: 3px 11px; font-size: 13px; color: var(--ink2); }
 .st-views button.on { background: var(--ink); color: var(--bg); }
-.st-sample { margin: 6px 0 0; font-size: 12px; }
+.st-token { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0 0; font-size: 12px; }
+.st-token input { width: 220px; }
+.st-token .link { font-size: 12px; text-decoration: underline; }
 .st-notice { min-height: 20px; margin: 8px 0 0; font-size: 13px; color: var(--ink2); }
 .st-label { display: block; margin-bottom: 5px; font-size: 13px; font-weight: 600; }
 .st-main input, .st-main textarea, .st-main select { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--rule); border-radius: 3px; padding: 6px 9px; }
@@ -443,6 +445,7 @@ a.wk-cite:hover { background: var(--kind, var(--rule)); color: var(--bg); }
 .st-name a:hover { color: var(--accent); }
 .st-status { margin-left: 8px; font: 11px var(--mono); color: var(--warn); }
 .st-lists { font-size: 13px; color: var(--ink2); overflow-wrap: anywhere; }
+.st-actions button:disabled { opacity: 0.4; cursor: default; }
 .st-actions { display: flex; gap: 12px; justify-content: flex-end; font-size: 13px; color: var(--ink3); }
 .st-more { padding-left: 0; }
 .st-lhead, .st-lline { grid-template-columns: minmax(150px, 1.3fr) 90px 140px minmax(0, 1fr); }

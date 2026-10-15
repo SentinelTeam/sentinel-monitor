@@ -1,11 +1,16 @@
 // Settings: what Sentinel follows. One section per source; Twitter is the first. The others (Reddit, news feeds, 4chan) will be
 // added as sections of this page, the same way.
+import { connection } from 'next/server';
+import { getTwitterAccounts, getTwitterLists } from '../lib/api';
 import { reportLinks } from '../lib/urls';
 import { Header } from '../reader/Header';
-import { MOCK_ACCOUNTS } from './mock';
 import { TwitterSettings } from './TwitterSettings';
 
-export function SettingsPage() {
+export async function SettingsPage() {
+  // Render per request: the accounts come from the reading API, which does not exist while the image is built.
+  await connection();
+  const [accounts, lists] = await Promise.all([getTwitterAccounts(), getTwitterLists()]);
+
   return (
     <>
       <Header place={{ section: 'settings' }} reportLinks={reportLinks({})} />
@@ -20,7 +25,7 @@ export function SettingsPage() {
           <span className="st-side-item muted" title="Not here yet">4chan</span>
         </nav>
         <main className="st-main">
-          <TwitterSettings initial={MOCK_ACCOUNTS} />
+          <TwitterSettings initialAccounts={accounts} initialLists={lists} />
         </main>
       </div>
     </>

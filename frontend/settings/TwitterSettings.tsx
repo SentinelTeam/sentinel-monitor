@@ -1,17 +1,71 @@
 'use client';
-// Settings → Twitter: the accounts we follow and the lists they are in. Two views of the same accounts: the accounts, and the lists.
-// Runs on sample data for now: changes live in this page and are lost on reload.
-import { useState } from 'react';
+// Settings → Twitter: the accounts we follow and the lists they are in, read from the API and changed through it. Two views of the
+// same accounts: the accounts, and the lists. After every change both are read again, so what is shown is what the server has.
+import { useEffect, useState } from 'react';
 import { AccountsView } from './AccountsView';
+import { ApiError, twitterApi } from './client';
 import { ListsView } from './ListsView';
-import type { Account } from './twitter';
+import type { Account, List } from './twitter';
 
 export type Say = (message: string) => void;
+// Runs a change with the write token and says what happened. The function returns the message to show.
+export type Change = (run: (token: string) => Promise<string>) => Promise<void>;
 
-export function TwitterSettings({ initial }: { initial: Account[] }) {
-  const [accounts, setAccounts] = useState(initial);
+const TOKEN_KEY = 'sentinel.writeToken';
+
+// The token lives in this browser's local storage only (a stand-in for the login). Read after mount, so the server's page and the browser's agree.
+function useToken() {
+  const [token, setToken] = useState<string | null>(null);
+  useEffect(() => {
+    try {
+      setToken(localStorage.getItem(TOKEN_KEY));
+    } catch {}
+  }, []);
+  const save = (t: string | null) => {
+    setToken(t);
+    try {
+      if (t) localStorage.setItem(TOKEN_KEY, t);
+      else localStorage.removeItem(TOKEN_KEY);
+    } catch {}
+  };
+  return [token, save] as const;
+}
+
+export function TwitterSettings({ initialAccounts, initialLists }: { initialAccounts: Account[]; initialLists: List[] }) {
+  const [accounts, setAccounts] = useState(initialAccounts);
+  const [lists, setLists] = useState(initialLists);
   const [view, setView] = useState<'accounts' | 'lists'>('accounts');
   const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [token, setToken] = useToken();
+  const [typed, setTyped] = useState('');
+
+  async function reload() {
+    const [a, l] = await Promise.all([twitterApi.accounts(), twitterApi.lists()]);
+    setAccounts(a);
+    setLists(l);
+  }
+
+  const change: Change = async (run) => {
+    if (!token) return setNotice('Paste the write token first: changes need it.');
+    setBusy(true);
+    try {
+      setNotice(await run(token));
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        setToken(null);
+        setNotice('The token was not accepted. Paste it again.');
+      } else {
+        setNotice(err instanceof Error ? err.message : String(err));
+      }
+    }
+    try {
+      await reload();
+    } catch (err) {
+      setNotice(`Changed, but the page could not read the result: ${(err as Error).message}`);
+    }
+    setBusy(false);
+  };
 
   return (
     <section aria-label="Twitter">
@@ -29,16 +83,29 @@ export function TwitterSettings({ initial }: { initial: Account[] }) {
           <span className="info-tip" role="tooltip">
             The accounts whose tweets we collect. A new account is checked within minutes, then on a schedule that follows its lists:
             accounts in signal, whitehouse or osint every few minutes, in a topic list every few hours, in no list or only in a
-            personal one at most once a day. Pausing stops the checks and keeps the tweets already stored.
+            personal one at most once a day. Pausing stops the checks and keeps the tweets already stored. An account whose tweets are
+            stored cannot be removed, only paused.
           </span>
         </span>
       </div>
-      <p className="st-sample muted">Sample data: nothing here is saved yet.</p>
+
+      {token ? (
+        <p className="st-token muted">
+          Changes are allowed in this browser. <button type="button" className="link" onClick={() => setToken(null)}>forget the token</button>
+        </p>
+      ) : (
+        <form className="st-token" onSubmit={(e) => { e.preventDefault(); if (typed.trim()) { setToken(typed.trim()); setTyped(''); setNotice(''); } }}>
+          <label htmlFor="st-token" className="muted">To change anything, paste the write token:</label>
+          <input id="st-token" type="password" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
+          <button type="submit" className="st-btn" disabled={!typed.trim()}>Use it</button>
+        </form>
+      )}
+
       <p className="st-notice" role="status" aria-live="polite">{notice}</p>
       {view === 'accounts' ? (
-        <AccountsView accounts={accounts} setAccounts={setAccounts} say={setNotice} />
+        <AccountsView accounts={accounts} lists={lists} change={change} busy={busy} say={setNotice} />
       ) : (
-        <ListsView accounts={accounts} setAccounts={setAccounts} say={setNotice} />
+        <ListsView lists={lists} change={change} busy={busy} say={setNotice} />
       )}
     </section>
   );
