@@ -9,7 +9,7 @@ const SHOW_REPORTS_MENU = false;
 const SHOW_EXPLORE = false;
 
 // Where the reader is: a report (Reports menu), Explore, or neither (a story page).
-export type Place = { section: 'digest' } | { section: 'reports'; report: ReportKey } | { section: 'explore' } | null;
+export type Place = { section: 'digest' } | { section: 'reports'; report: ReportKey } | { section: 'explore' } | { section: 'settings' } | null;
 
 export function Header({ place, reportLinks, children }: {
   place: Place;
@@ -30,6 +30,9 @@ export function Header({ place, reportLinks, children }: {
               current={place?.section === 'reports' ? place.report : null}
             />
           )}
+          <Link href="/settings" className={`nav-item${place?.section === 'settings' ? ' active' : ''}`} aria-current={place?.section === 'settings' ? 'page' : undefined}>
+            Settings
+          </Link>
           {SHOW_EXPLORE && (
             <Link href="/explore" className={`nav-item${place?.section === 'explore' ? ' active' : ''}`} aria-current={place?.section === 'explore' ? 'page' : undefined}>
               Explore

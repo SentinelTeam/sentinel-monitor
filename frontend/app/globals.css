@@ -407,3 +407,52 @@ a.wk-cite:hover { background: var(--kind, var(--rule)); color: var(--bg); }
 .keys-info:hover .keys-tip, .keys-info:focus-within .keys-tip { display: grid; }
 .keys-tip-title { font-weight: 600; margin-bottom: 3px; }
 .keys-info .info-icon { display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+
+/* ── settings ───────────────────────────────────────────────────────────── */
+
+.st-page { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 40px; padding-top: 22px; }
+.st-side { display: flex; flex-direction: column; gap: 2px; }
+.st-side-item { padding: 5px 0; font-weight: 500; }
+.st-side-item.active { color: var(--ink); border-left: 2px solid var(--ink); padding-left: 10px; }
+.st-side-item.muted { padding-left: 12px; cursor: default; }
+.st-title { margin: 0; font: 500 22px/1.2 var(--serif); }
+.st-views { margin-left: 4px; }
+.st-views button { padding: 3px 11px; font-size: 13px; color: var(--ink2); }
+.st-views button.on { background: var(--ink); color: var(--bg); }
+.st-sample { margin: 6px 0 0; font-size: 12px; }
+.st-notice { min-height: 20px; margin: 8px 0 0; font-size: 13px; color: var(--ink2); }
+.st-label { display: block; margin-bottom: 5px; font-size: 13px; font-weight: 600; }
+.st-main input, .st-main textarea, .st-main select { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--rule); border-radius: 3px; padding: 6px 9px; }
+.st-main input:focus-visible, .st-main textarea:focus-visible, .st-main select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.st-add textarea, .st-editor textarea { display: block; width: 100%; max-width: 560px; resize: vertical; font-family: var(--mono); font-size: 13px; }
+.st-add-row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.st-add-row input { width: 260px; }
+.st-btn { padding: 5px 14px; border: 1px solid var(--rule); border-radius: 3px; color: var(--ink2); }
+.st-btn:hover { border-color: var(--ink3); color: var(--ink); }
+.st-btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.st-btn.primary:hover { color: var(--bg); background: var(--ink2); }
+.st-btn:disabled { opacity: 0.4; cursor: default; }
+.st-filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 26px; }
+.st-filters input { width: 200px; }
+.st-count { margin-left: auto; font-size: 12px; }
+.st-grid { display: grid; grid-template-columns: minmax(150px, 1.3fr) minmax(0, 2fr) 120px 140px 110px; gap: 16px; align-items: baseline; }
+.st-head, .st-lhead { margin-top: 10px; padding: 0 0 7px; border-bottom: 1.5px solid var(--ink); font-size: 11px; letter-spacing: 0.04em; color: var(--ink3); }
+.st-row { padding: 9px 0; border-bottom: 1px solid var(--rule2); }
+.st-row.off .st-name a { color: var(--ink3); }
+.st-name { font-weight: 500; }
+.st-name a:hover { color: var(--accent); }
+.st-status { margin-left: 8px; font: 11px var(--mono); color: var(--warn); }
+.st-lists { font-size: 13px; color: var(--ink2); overflow-wrap: anywhere; }
+.st-actions { display: flex; gap: 12px; justify-content: flex-end; font-size: 13px; color: var(--ink3); }
+.st-more { padding-left: 0; }
+.st-lhead, .st-lline { grid-template-columns: minmax(150px, 1.3fr) 90px 140px minmax(0, 1fr); }
+.st-lrow { padding: 9px 0; border-bottom: 1px solid var(--rule2); }
+.st-editor { margin-top: 10px; }
+.st-hint { margin: 6px 0 0; font-size: 12px; }
+.st-new input { display: block; margin-bottom: 8px; width: 260px; }
+@media (max-width: 760px) {
+  .st-page { grid-template-columns: 1fr; gap: 16px; }
+  .st-side { flex-direction: row; gap: 14px; }
+  .st-grid, .st-lhead, .st-lline { grid-template-columns: 1fr auto; gap: 4px 12px; }
+  .st-head, .st-lhead { display: none; }
+}
