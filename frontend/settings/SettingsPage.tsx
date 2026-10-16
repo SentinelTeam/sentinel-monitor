@@ -6,6 +6,10 @@ import { reportLinks } from '../lib/urls';
 import { Header } from '../reader/Header';
 import { TwitterSettings } from './TwitterSettings';
 
+// Reddit, News feeds and 4chan have no settings yet: they were greyed-out names with nothing behind them, so they are hidden.
+// Set to true to show them again when one of them gets a section.
+const SHOW_OTHER_SOURCES = false;
+
 export async function SettingsPage() {
   // Render per request: the accounts come from the reading API, which does not exist while the image is built.
   await connection();
@@ -20,9 +24,13 @@ export async function SettingsPage() {
       <div className="page st-page">
         <nav className="st-side" aria-label="Sections">
           <span className="st-side-item active" aria-current="page">Twitter</span>
-          <span className="st-side-item muted" title="Not here yet">Reddit</span>
-          <span className="st-side-item muted" title="Not here yet">News feeds</span>
-          <span className="st-side-item muted" title="Not here yet">4chan</span>
+          {SHOW_OTHER_SOURCES && (
+            <>
+              <span className="st-side-item muted" title="Not here yet">Reddit</span>
+              <span className="st-side-item muted" title="Not here yet">News feeds</span>
+              <span className="st-side-item muted" title="Not here yet">4chan</span>
+            </>
+          )}
         </nav>
         <main className="st-main">
           <TwitterSettings initialAccounts={accounts} initialLists={lists} />
