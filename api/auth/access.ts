@@ -1,0 +1,35 @@
+// What a person may do once the API knows who they are. The API is the one place that decides: the pages' server only forwards the
+// cookie. Everything needs a person signed in, except what app.ts opens on purpose (/health and Better Auth's own routes).
+export interface Me {
+  email: string;
+  name: string;
+  admin: boolean; // may also change the accounts and lists we follow (AUTH_ADMIN_EMAILS)
+}
+
+// Turns the headers of a request (its cookie) into a person, or nobody.
+export type Authenticate = (headers: Headers) => Promise<Me | null>;
+
+export type Verdict = 'ok' | 401 | 403;
+
+// `path` is the path of the request, without its query: /twitter/accounts/Alice.
+// Everyone who is let in may read and may start and cancel asks (they cost a few cents); only admins may change the accounts and lists we
+// follow. Anything not named here is refused, so a new kind of change is closed until someone opens it.
+export function authorize(me: Me | null, method: string, path: string): Verdict {
+  if (!me) return 401;
+  if (method === 'GET' || method === 'HEAD') return 'ok';
+  const [area, what] = path.split('/').filter(Boolean);
+  if (area === 'twitter' && what === 'asks') return 'ok';
+  if (area === 'twitter' && (what === 'accounts' || what === 'lists')) return me.admin ? 'ok' : 403;
+  return 403;
+}
+
+// A change made from a browser carries an Origin. It must be one of ours: a form on another site cannot get a person's cookie to make a
+// change here (the cookie is SameSite=Lax as well; this is the second lock). No Origin means not a browser (a CLI, curl): allowed, since
+// it has no cookie of a person to abuse unless the person gave it.
+export function originAllowed(origin: string | undefined, allowed: string[]): boolean {
+  if (!origin) return true;
+  return allowed.includes(origin);
+}
+
+// For a developer's machine and for tests that do not care about the login: everyone is an administrator.
+export const everyone: Authenticate = async () => ({ email: 'dev@localhost', name: 'Developer', admin: true });
