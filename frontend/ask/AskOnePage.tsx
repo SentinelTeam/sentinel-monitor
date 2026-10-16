@@ -3,12 +3,14 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { getTwitterAsk } from '../lib/api';
+import { requireRole } from '../lib/session';
 import { reportLinks } from '../lib/urls';
 import { Header } from '../reader/Header';
 import { AskDetail } from './AskDetail';
 
 export async function AskOnePage({ id }: { id: number }) {
   await connection();
+  await requireRole('analyst');
   const ask = await getTwitterAsk(id);
   if (!ask) notFound();
   return (

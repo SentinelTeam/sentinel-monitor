@@ -1,6 +1,6 @@
 // What the pages ask of the API from the browser, through the proxy in app/api, as the person who is signed in. A session that ran out
 // sends the person to the login; a change the person may not make comes back as the server's message.
-import type { BrowseItem, TwitterAddResult, TwitterAsk, TwitterAskSummary, TwitterReplaceResult } from '../../api/contract';
+import type { ApiUser, BrowseItem, TwitterAddResult, TwitterAsk, TwitterAskSummary, TwitterReplaceResult } from '../../api/contract';
 import type { Account, AccountStatus, List } from '../settings/twitter';
 
 export class ApiError extends Error {
@@ -64,4 +64,12 @@ export const itemsApi = {
     for (const [k, v] of Object.entries(f)) if (v !== undefined && v !== '') params.set(k, String(v));
     return call<{ items: BrowseItem[] }>('GET', `items?${params}`).then((r) => r.items);
   },
+};
+
+// The Users screen (administrators only).
+export const usersApi = {
+  list: () => call<{ users: ApiUser[] }>('GET', 'users').then((r) => r.users),
+  setRole: (id: string, role: string) => call<unknown>('PATCH', `users/${encodeURIComponent(id)}`, { role }),
+  ban: (id: string, reason: string) => call<unknown>('POST', `users/${encodeURIComponent(id)}/ban`, reason.trim() ? { reason: reason.trim() } : {}),
+  unban: (id: string) => call<unknown>('POST', `users/${encodeURIComponent(id)}/unban`, {}),
 };

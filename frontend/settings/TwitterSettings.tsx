@@ -12,9 +12,7 @@ export type Say = (message: string) => void;
 // Runs a change and says what happened. The function returns the message to show.
 export type Change = (run: () => Promise<string>) => Promise<void>;
 
-// canChange: the person is an administrator (AUTH_ADMIN_EMAILS). The others see the accounts and lists but their buttons are off, and the server
-// refuses their changes anyway (lib/proxyPolicy.ts).
-export function TwitterSettings({ initialAccounts, initialLists, canChange }: { initialAccounts: Account[]; initialLists: List[]; canChange: boolean }) {
+export function TwitterSettings({ initialAccounts, initialLists }: { initialAccounts: Account[]; initialLists: List[] }) {
   const [accounts, setAccounts] = useState(initialAccounts);
   const [lists, setLists] = useState(initialLists);
   const [view, setView] = useState<'accounts' | 'lists'>('accounts');
@@ -61,12 +59,11 @@ export function TwitterSettings({ initialAccounts, initialLists, canChange }: { 
         </span>
       </div>
 
-      {!canChange && <p className="st-token muted">You can see the accounts and lists. Only an administrator can change them.</p>}
       <ChangeNotice changes={changes} />
       {view === 'accounts' ? (
-        <AccountsView accounts={accounts} lists={lists} change={change} busy={busy || !canChange} say={changes.say} />
+        <AccountsView accounts={accounts} lists={lists} change={change} busy={busy} say={changes.say} />
       ) : (
-        <ListsView lists={lists} change={change} busy={busy || !canChange} say={changes.say} />
+        <ListsView lists={lists} change={change} busy={busy} say={changes.say} />
       )}
     </section>
   );

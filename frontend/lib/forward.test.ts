@@ -9,9 +9,10 @@ describe('upstream', () => {
     expect(upstream(API, ['auth', 'callback', 'google'], '?code=1&state=2')).toBe('http://api:3006/api/auth/callback/google?code=1&state=2');
     expect(upstream(API, ['twitter', 'accounts', 'Al ice'], '')).toBe('http://api:3006/twitter/accounts/Al%20ice');
     expect(upstream(API, ['items'], '?kind=tweet&limit=2')).toBe('http://api:3006/items?kind=tweet&limit=2');
+    expect(upstream(API, ['users', 'u1', 'ban'], '')).toBe('http://api:3006/users/u1/ban');
   });
   it('knows nothing else', () => {
-    for (const p of [['digests'], ['me'], ['health'], ['..', 'etc'], []]) expect(upstream(API, p, '')).toBeNull();
+    for (const p of [['digests'], ['me'], ['health'], ['admin'], ['..', 'etc'], []]) expect(upstream(API, p, '')).toBeNull();
   });
 });
 

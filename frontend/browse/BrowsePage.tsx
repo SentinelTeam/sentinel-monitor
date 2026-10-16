@@ -2,12 +2,14 @@
 // an item shows whether or not it was ever judged, so this is the place to check that a source is being collected, or to look for something.
 import { connection } from 'next/server';
 import { getTwitterLists } from '../lib/api';
+import { requireRole } from '../lib/session';
 import { reportLinks } from '../lib/urls';
 import { Header } from '../reader/Header';
 import { BrowseView } from './BrowseView';
 
 export async function BrowsePage() {
   await connection();
+  await requireRole('analyst');
   const lists = await getTwitterLists();
   return (
     <>

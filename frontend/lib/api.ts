@@ -1,6 +1,6 @@
 // The reading pages get everything from the reading API (api/, `pnpm api:dev`), never from the database.
 // Shapes come from api/contract.ts; the API checks its responses against it before sending them.
-import type { Digest, DigestSummary, Period, Report, StoryDetail, TwitterAccount, TwitterAsk, TwitterAskSummary, TwitterList, WeeklyDigest, WeeklyDigestSummary } from '../../api/contract';
+import type { ApiUser, Digest, DigestSummary, Period, Report, StoryDetail, TwitterAccount, TwitterAsk, TwitterAskSummary, TwitterList, WeeklyDigest, WeeklyDigestSummary } from '../../api/contract';
 
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -90,6 +90,13 @@ export async function getTwitterAsk(id: number): Promise<TwitterAsk | null> {
 
 // Every read of the pages goes through here, with the cookie of the person who asked: the API reads it, and refuses a request that has none
 // (a 401), so a page that forgot to check still shows nothing. A person who is not signed in goes to the login.
+// The people who have signed in, with their roles (the Users screen: administrators only).
+export async function getUsers(): Promise<ApiUser[]> {
+  const res = await call('/users');
+  if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
+  return (await res.json()).users;
+}
+
 async function call(path: string): Promise<Response> {
   const cookie = (await headers()).get('cookie');
   let res: Response;
@@ -99,6 +106,7 @@ async function call(path: string): Promise<Response> {
     throw new Error(`can't reach the reading API at ${API_URL} (is it running? pnpm api:dev): ${(err as Error).message}`);
   }
   if (res.status === 401 && !authDisabled()) redirect('/login');
+  if (res.status === 403 && !authDisabled()) redirect('/no-access'); // the person's role is not enough for this page
   return res;
 }
 

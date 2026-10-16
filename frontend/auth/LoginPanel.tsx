@@ -28,7 +28,7 @@ export function LoginPanel({ next, error }: { next: string; error?: string }) {
     <main className="login">
       <span className="wordmark">SENTINEL</span>
       <h1>Sign in</h1>
-      <p className="muted">Only people who were given access can come in.</p>
+      <p className="muted">Sign in with your Google account. What you can open depends on your role.</p>
       <button type="button" className="st-btn primary login-btn" onClick={signIn} disabled={busy}>
         {busy ? 'Opening Google…' : 'Continue with Google'}
       </button>

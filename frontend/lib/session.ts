@@ -1,8 +1,10 @@
 // Who is looking, on the pages' server: the API says, from the cookie of the request (GET /me). Nothing about the login is decided here.
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { cache } from 'react';
 import type { MeResponse } from '../../api/contract';
 import { authDisabled } from './authMode';
+import { atLeast, type Role } from './roles';
 
 export type Me = MeResponse; // { email, name, admin }
 
@@ -20,13 +22,19 @@ export async function meFromCookie(cookie: string | null): Promise<Me | null> {
   return res.json();
 }
 
-export async function currentUser(): Promise<Me | null> {
-  return meFromCookie((await headers()).get('cookie'));
-}
+// Asked once per request, however many parts of a page want to know (the menu, the page).
+export const currentUser = cache(async (): Promise<Me | null> => meFromCookie((await headers()).get('cookie')));
 
 // For every page that needs to know the person (the settings, the menu): the person, or off to the login.
 export async function requireUser(): Promise<Me> {
   const me = await currentUser();
   if (!me) redirect('/login');
+  return me;
+}
+
+// For a page that needs a role: the person, or off to the friendly page that says what is missing (the API refuses the data anyway).
+export async function requireRole(minimum: Role): Promise<Me> {
+  const me = await requireUser();
+  if (!atLeast(me.role, minimum)) redirect(`/no-access?need=${minimum}`);
   return me;
 }
