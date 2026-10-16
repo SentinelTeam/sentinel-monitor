@@ -63,23 +63,39 @@ Don't point any of this at a database that other tools use. Migrations create ta
 ## Login
 
 Every page and every call to the API needs a person who signed in with Google ([Better Auth](https://better-auth.com)). The login lives in the
-**API** (`api/auth/`): `api` keeps the sessions in our database (tables `auth_*`, migration `0009_auth`), reads the cookie of every request and
-decides what the person may do. `report` only passes the browser's requests and cookies on (`frontend/lib/forward.ts`), so it needs no database
-and no secrets, and the API refuses anything that arrives without a valid cookie, even from inside the network. Who may come in is set in the
-`.env` that `api` reads:
+**API** (`api/auth/`): `api` keeps the sessions and the roles in our database (tables `auth_*`, migrations `0009_auth` and `0010_roles`), reads the cookie of
+every request and decides what the person may do. `report` only passes the browser's requests and cookies on (`frontend/lib/forward.ts`), so it
+needs no database and no secrets, and the API refuses anything that arrives without a valid cookie, even from inside the network.
+
+**Roles.** Everyone who signs in has one of three, stored on the user. A new person is a **reader**. An administrator changes roles in **Settings → Users**,
+and a change takes effect at the person's next click.
+
+| Role | Can open |
+|---|---|
+| `reader` | the Digest and the Weekly |
+| `analyst` | also **Browse** and **Ask** |
+| `admin` | everything: also **Settings** (the Twitter accounts and lists) and **Users** (roles, bans) |
+
+The menu shows only what the role opens; a page the role does not open sends the person to a page that says what is missing; and the API refuses the data
+anyway (`api/auth/access.ts` is the one table of who may do what). An administrator can also **ban** a person (their sessions end and they cannot sign in
+again until unbanned). Nobody can change or ban themselves, and the addresses in `AUTH_ADMIN_EMAILS` are administrators whatever is stored, so the people who
+run the system cannot lock themselves out (the Users screen shows them as fixed; change that list in `.env`).
+
+Who may sign in, and the first administrators, are set in the `.env` that `api` reads:
 
 | Variable | |
 |---|---|
-| `AUTH_ALLOWED_DOMAINS` | email domains whose Google accounts may sign in, comma-separated: `sentinel-team.org` |
-| `AUTH_ALLOWED_EMAILS` | single addresses that may sign in as well (a contractor's gmail) |
-| `AUTH_ADMIN_EMAILS` | who may also **change the Twitter accounts and lists** (Settings). They must be allowed in too. Everyone else who is let in can read, browse and ask |
+| `AUTH_ALLOW_ANY_GOOGLE_ACCOUNT` | `true`: anyone with a verified Google account may sign in (as a reader until an admin says more). Then the two lists below are not looked at |
+| `AUTH_ALLOWED_DOMAINS`, `AUTH_ALLOWED_EMAILS` | without the switch above: email domains, and single addresses, that may sign in. With none of these and no switch, nobody can sign in |
+| `AUTH_ADMIN_EMAILS` | **always administrators**, whatever role is stored. Make yourself one here first; everyone else is made in Settings → Users |
 | `BETTER_AUTH_URL` | the address people use, with `https://`: `https://monitor.sentinel-team.org`. The Google redirect, the cookies and the origin that may make changes depend on it. `report` needs it too (in the same `.env`) |
 | `BETTER_AUTH_SECRET` | a secret for the session cookies: `openssl rand -base64 32`. Without it `api` does not start in production. Do not change it casually: everyone is signed out |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | the Google OAuth client, below |
 
-With no `AUTH_ALLOWED_*`, nobody can sign in. An address removed from the lists loses access at its next request, even with a session.
-If exactly one domain is allowed and no single addresses, Google itself also refuses other accounts. A change made from a browser must come
-from `BETTER_AUTH_URL` (the `Origin` header), as a second lock besides the cookie's `SameSite=Lax`.
+With open sign-in, anyone in the world can make an account, so **Browse** (the raw text of every collected item) and **Ask** (which spends LLM money) are for
+analysts and above, not for readers: be careful whom you promote, and ban abuse in Settings → Users. An address removed from the allowed lists loses
+access at its next request, even with a session. If exactly one domain is allowed, no single addresses and no open sign-in, Google itself also refuses
+other accounts. A change made from a browser must come from `BETTER_AUTH_URL` (the `Origin` header), as a second lock besides the cookie's `SameSite=Lax`.
 
 **The Google client** (once, in the Google Cloud console, in the project of the organisation): *APIs & Services → OAuth consent screen*
 (type *Internal* if the team is a Workspace, so only the domain can ever sign in), then *Credentials → Create credentials → OAuth client
@@ -94,14 +110,14 @@ Google client. To work without signing in, say so explicitly: `AUTH_MODE=off pnp
 `NODE_ENV=development` as well, which both dev commands set, so an `AUTH_MODE=off` left in a server's `.env` changes nothing.
 
 **Not done:** `report` is still handed the whole `.env` (compose's `env_file`), secrets it does not use included; a separate small env file for
-it would end that. Nothing in the app records who changed what.
+it would end that. Nothing in the app records who changed what. Roles cannot be given per page or per source, only the three above.
 
 ## Deploying the Twitter settings, Browse, Ask and the login (first time)
 
-1. **Migrations `0007_asks` and `0009_auth`** (new tables only; nothing existing is touched): `pnpm db:migrate` with the direct connection string, as in "Database" above. (`0008` is the analysis of 4chan.)
-2. **`.env`**: the login settings above. There is no other secret to make: the pages prove nothing to the API but the person's cookie.
+1. **Migrations `0007_asks`, `0009_auth` and `0010_roles`** (new tables, and three new columns with defaults on the new `auth_user`; nothing existing is touched): `pnpm db:migrate` with the direct connection string, as in "Database" above. (`0008` is the analysis of 4chan.)
+2. **`.env`**: the login settings above, at least `AUTH_ADMIN_EMAILS` (your own address) and either `AUTH_ALLOW_ANY_GOOGLE_ACCOUNT=true` or the allowed lists. There is no other secret to make: the pages prove nothing to the API but the person's cookie.
 3. **Start the services**: `docker compose -f deploy/docker-compose.yml up -d --build api report asks`. `api` now needs the secret to start; `report` carries the pages and the sign-in, so it must be rebuilt too.
-4. **Check**: open the address: it must send you to the sign-in page. Sign in with an allowed account: Digest, `/browse` (items must appear) and `/settings` (the accounts and lists must load) work; as someone not in `AUTH_ADMIN_EMAILS` Settings is read-only. Then `docker compose -f deploy/docker-compose.yml logs asks` (it prints "Asks worker started", then stays quiet until an ask is made), and `... logs api` (it must not say that nobody can sign in).
+4. **Check**: open the address: it must send you to the sign-in page. Sign in as one of `AUTH_ADMIN_EMAILS`: the menu shows Browse, Ask and Settings; `/browse` (items must appear), `/settings` (the accounts and lists must load) and `/settings/users` (you, as a fixed administrator) work. Then sign in with another Google account: it is a reader, sees only the Digest, and the other pages say what is missing; make it an analyst from Settings → Users and reload. Then `docker compose -f deploy/docker-compose.yml logs asks` (it prints "Asks worker started", then stays quiet until an ask is made), and `... logs api` (it must not say that nobody can sign in).
 
 The login was tested with real signed sessions on a test database, and end to end through both servers, but **not with a real Google sign-in** (that needs the client above).
 
