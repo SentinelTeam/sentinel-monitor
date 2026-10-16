@@ -57,6 +57,13 @@
       "when": 1792118514054,
       "tag": "0007_asks",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1792172416278,
+      "tag": "0008_analysis_chan_posts",
+      "breakpoints": true
     }
   ]
 }

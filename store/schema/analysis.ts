@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { bigint, boolean, check, index, integer, numeric, pgTable, smallint, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 import { digests } from './digests';
-import { newsArticles, redditComments, redditPosts, tweets } from './sources';
+import { chanPosts, newsArticles, redditComments, redditPosts, tweets } from './sources';
 
 // ── analysis: one row per item, and where that item is ──────────────────
 
@@ -16,12 +16,14 @@ export const analyzableItems = pgTable(
   'analyzable_items',
   {
     id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
-    kind: text('kind').notNull(), // news_article | reddit_post | reddit_comment | tweet
+    kind: text('kind').notNull(), // news_article | reddit_post | reddit_comment | tweet | chan_post
     // The item: an exclusive arc, as in item_labels and story_items.
     newsArticleId: bigint('news_article_id', { mode: 'number' }).references(() => newsArticles.id),
     redditPostId: bigint('reddit_post_id', { mode: 'number' }).references(() => redditPosts.id),
     redditCommentId: bigint('reddit_comment_id', { mode: 'number' }).references(() => redditComments.id),
     tweetId: bigint('tweet_id', { mode: 'number' }).references(() => tweets.id),
+    // A 4chan post, the first of its thread or a reply: both are items, a reply is judged with its thread as context.
+    chanPostId: bigint('chan_post_id', { mode: 'number' }).references(() => chanPosts.id),
 
     state: text('state').notNull().default('pending_1'),
     skipReason: text('skip_reason'),
@@ -53,7 +55,7 @@ export const analyzableItems = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    check('analyzable_items_exactly_one_item', sql`num_nonnulls(${t.newsArticleId}, ${t.redditPostId}, ${t.redditCommentId}, ${t.tweetId}) = 1`),
+    check('analyzable_items_exactly_one_item', sql`num_nonnulls(${t.newsArticleId}, ${t.redditPostId}, ${t.redditCommentId}, ${t.tweetId}, ${t.chanPostId}) = 1`),
     check('analyzable_items_state', sql`${t.state} IN ('skipped','pending_1','rejected_1','pending_2','rejected_2','ready','reported','failed')`),
     check('analyzable_items_score_1_range', sql`${t.score1} BETWEEN 1 AND 10`),
     check('analyzable_items_importance_range', sql`${t.importance} BETWEEN 1 AND 10`),
@@ -61,6 +63,7 @@ export const analyzableItems = pgTable(
     uniqueIndex('analyzable_items_reddit_post_key').on(t.redditPostId),
     uniqueIndex('analyzable_items_reddit_comment_key').on(t.redditCommentId),
     uniqueIndex('analyzable_items_tweet_key').on(t.tweetId),
+    uniqueIndex('analyzable_items_chan_post_key').on(t.chanPostId),
     // What a worker looks for: items in a state, of one kind, newest first.
     index('analyzable_items_claim_idx').on(t.state, t.kind, t.enqueuedAt),
     index('analyzable_items_report_idx').on(t.reportId),
