@@ -330,3 +330,19 @@ export type BrowseItem = z.infer<typeof BrowseItem>;
 // `admin` is role === 'admin', for the pages' convenience.
 export const MeResponse = z.strictObject({ email: z.string(), name: z.string(), role: z.enum(ROLES), admin: z.boolean() });
 export type MeResponse = z.infer<typeof MeResponse>;
+
+// ── the Users screen: GET /users, PATCH /users/:id, POST /users/:id/ban and /unban ───────────────────────
+
+export const ApiUser = z.strictObject({
+  id: z.string(),
+  email: z.string(),
+  name: z.string(),
+  role: z.enum(ROLES),
+  banned: z.boolean(),
+  banReason: z.string().nullable(),
+  createdAt: Time,
+  // The address is in AUTH_ADMIN_EMAILS: an administrator whatever is stored, so it cannot be demoted or banned from the app.
+  fixedAdmin: z.boolean(),
+});
+export const ApiUserList = z.strictObject({ users: z.array(ApiUser) });
+export type ApiUser = z.infer<typeof ApiUser>;

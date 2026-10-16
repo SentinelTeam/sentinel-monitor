@@ -15,6 +15,7 @@ import { dbItems } from './items';
 import { mockSource } from './mock/source';
 import { dbTwitter } from './twitter-accounts';
 import { dbAsks } from './twitter-asks';
+import { dbUsers } from './users';
 import { dbWeeklyDigests } from './weekly-digests';
 
 const port = Number(process.env.API_PORT ?? 3006);
@@ -36,6 +37,7 @@ createApp(mockSource, {
   twitter: dbTwitter,
   asks: dbAsks,
   items: dbItems,
+  users: dbUsers(readPolicy()),
 }).listen(port, host, () => {
   console.log(`reading API (stories: ${mockSource.name}, digests: database) on http://${host}:${port}`);
   if (off) console.log('LOGIN OFF (AUTH_MODE=off, NODE_ENV=development): everyone is an administrator');

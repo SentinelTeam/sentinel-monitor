@@ -2,7 +2,8 @@
 // Every route needs a person signed in (a session cookie, forwarded by the pages' server), except these two, which are open:
 //   GET /health
 //   /api/auth/...                 Better Auth: sign in with Google, the callback, sign out (api/auth/auth.ts)
-//   GET /me                       who the cookie is: { email, name, admin }
+//   GET /me                       who the cookie is: { email, name, role, admin }
+//   /users...                     the Users screen: roles and bans (administrators only: see api/users.ts)
 //   GET /reports/daily?date=2026-10-05&tag=ai&weak=1     date: the day the period ends (default: latest with data)
 //   GET /reports/weekly?date=2026-10-05&tag=ai&weak=1    tag: a tag id; weak=1 adds single-source stories
 //   GET /stories/60
@@ -29,6 +30,7 @@ import { noTwitter, type TwitterStore } from './twitter-accounts';
 import { noAsks, type AskStore } from './twitter-asks';
 import { noItems, type ItemStore } from './items';
 import { twitterRouter } from './twitter';
+import { noUsers, usersRouter, type UserStore } from './users';
 
 const BROWSE_MAX_DAYS = 30; // how far back a browse may start: the tables are large, and older items are not what one browses
 const ItemsQuery = z.object({
@@ -60,6 +62,7 @@ export interface AppOptions {
   twitter?: TwitterStore;
   asks?: AskStore;
   items?: ItemStore;
+  users?: UserStore; // the Users screen: who has which role (administrators only)
 }
 
 export function createApp(source: Source, options: AppOptions) {
@@ -69,6 +72,7 @@ export function createApp(source: Source, options: AppOptions) {
   const twitter = options.twitter ?? noTwitter;
   const asks = options.asks ?? noAsks;
   const items = options.items ?? noItems;
+  const users = options.users ?? noUsers;
   const app = express();
   app.disable('x-powered-by');
 
@@ -181,6 +185,7 @@ export function createApp(source: Source, options: AppOptions) {
   });
 
   app.use('/twitter', twitterRouter(twitter, asks));
+  app.use('/users', usersRouter(users));
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'not found' });
