@@ -41,6 +41,7 @@
     "frontend:build": "pnpm --filter frontend build",
     "frontend:start": "pnpm --filter frontend start",
     "api:dev": "NODE_ENV=development tsx watch api/main.ts",
+    "user:role": "tsx api/auth/set-role-cli.ts",
     "api:start": "tsx api/main.ts",
     "test": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
