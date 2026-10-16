@@ -2,7 +2,7 @@
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from './app';
-import { TwitterAccountList, TwitterAddResult, TwitterAsk, TwitterAskCreated, TwitterAskList, TwitterListList, TwitterReplaceResult, TwitterTweetList } from './contract';
+import { TwitterAccountList, TwitterAddResult, TwitterAsk, TwitterAskCreated, TwitterAskList, TwitterListList, TwitterReplaceResult } from './contract';
 import { mockSource } from './mock/source';
 import { noTwitter, type TwitterStore } from './twitter-accounts';
 import { noAsks, type AskStore, type CreateResult, type NewAsk } from './twitter-asks';
@@ -24,7 +24,6 @@ const asks: AskStore = {
 
 const store: TwitterStore = {
   ...noTwitter,
-  tweets: async (...a) => (calls.push(['tweets', ...a]), [{ id: '1', account: 'WhiteHouse', author: 'WhiteHouse', body: 'A statement', url: 'https://x.com/WhiteHouse/status/1', publishedAt: '2026-10-15T09:00:00.000Z', isRetweet: false, lang: 'en' }]),
   accounts: async () => [{ username: 'WhiteHouse', lists: ['whitehouse'], tier: 0, status: 'active', nextPollAt: '2026-10-15T10:00:00.000Z', intervalSeconds: 900, lastError: null }],
   lists: async () => [{ name: 'whitehouse', count: 1, tier: 0, members: ['WhiteHouse'] }],
   add: async (...a) => (calls.push(['add', ...a]), { added: a[0], existing: [] }),
@@ -184,35 +183,6 @@ describe('lists', () => {
     expect((await send('DELETE', '/twitter/lists/econ')).body).toEqual({ name: 'econ', accounts: 1 });
     deleted = 0;
     expect((await send('DELETE', '/twitter/lists/nope')).status).toBe(404);
-  });
-});
-
-describe('GET /twitter/tweets', () => {
-  it('needs no token, and asks for 100 by default', async () => {
-    const r = await send('GET', '/twitter/tweets', undefined, null);
-    expect(r.status).toBe(200);
-    expect(TwitterTweetList.parse(r.body).tweets[0]!.body).toBe('A statement');
-    expect(calls).toEqual([['tweets', { limit: 100 }]]);
-  });
-
-  it('passes the list, the account, the times and the limit on', async () => {
-    await send('GET', '/twitter/tweets?list=ca_users&user=WhiteHouse&since=2026-10-14T00:00:00Z&before=2026-10-15&limit=20', undefined, null);
-    expect(calls).toEqual([['tweets', { list: 'ca_users', user: 'WhiteHouse', since: new Date('2026-10-14T00:00:00Z'), before: new Date('2026-10-15'), limit: 20 }]]);
-  });
-
-  it.each([
-    ['limit=0', 'limit'],
-    ['limit=501', 'limit'],
-    ['limit=many', 'limit'],
-    ['since=yesterday', 'since'],
-    ['list=Not%20Clean', 'not a list name'],
-    ['list=', 'not a list name'],
-    ['user=bad!', 'not a username'],
-  ])('rejects ?%s', async (query, why) => {
-    const r = await send('GET', `/twitter/tweets?${query}`, undefined, null);
-    expect(r.status).toBe(400);
-    expect(r.body.error).toContain(why);
-    expect(calls).toEqual([]);
   });
 });
 

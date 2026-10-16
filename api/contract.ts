@@ -256,20 +256,6 @@ export type TwitterList = z.infer<typeof TwitterList>;
 export type TwitterAddResult = z.infer<typeof TwitterAddResult>;
 export type TwitterReplaceResult = z.infer<typeof TwitterReplaceResult>;
 
-// GET /twitter/tweets: the tweets we stored, newest first.
-export const TwitterTweet = z.strictObject({
-  id: z.string(), // the tweet's id on Twitter (on a retweet: the retweet's)
-  account: z.string(), // the account whose timeline it came from
-  author: z.string().nullable(), // who wrote it; on a retweet, the original's author
-  body: z.string().nullable(), // on a retweet, the original's full text
-  url: z.string().nullable(),
-  publishedAt: Time,
-  isRetweet: z.boolean(),
-  lang: z.string().nullable(),
-});
-export const TwitterTweetList = z.strictObject({ tweets: z.array(TwitterTweet) });
-export type TwitterTweet = z.infer<typeof TwitterTweet>;
-
 // ── asks: a question put to the tweets of a list (analyze/steps/ask.ts, docs/designs/twitter-ask.html) ──
 
 export const AskStatus = z.enum(['queued', 'filtering', 'summarizing', 'done', 'failed', 'cancelled']);
