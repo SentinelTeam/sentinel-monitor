@@ -2,7 +2,7 @@
 // an importance score. One pass = one batch (PIPELINE.stage2Batch items) of the most valuable kind that has something waiting.
 import { z } from 'zod';
 import { EFFORT, MODELS, PIPELINE, PROMPTS } from '../config';
-import { clip, loadItems, loadPrompt, type Item } from '../items';
+import { clip, loadItems, loadPrompt, type Item, type ItemKind } from '../items';
 import { callJson } from '../lib/openrouter';
 import { badAnswer, nextKind, claim, finishStage2 } from '../lib/queue';
 import { overBudget, recordSpend } from '../lib/spend';
@@ -24,16 +24,31 @@ const day = (d: Date) => d.toISOString().slice(0, 10);
 export function render(items: Item[]): string {
   return items
     .map((i) => {
+      const reply = i.kind === 'chan_post' && i.isOp === false;
       const head =
         i.kind === 'reddit_comment'
           ? `[${i.key}] comment on ${i.postKey} · ${i.source} · ${day(i.publishedAt)}`
-          : `[${i.key}] ${i.kind.replace('_', ' ')} · ${i.source} · ${day(i.publishedAt)}${i.lang && i.lang !== 'en' ? ` · lang ${i.lang}` : ''}`;
-      return [head, i.title ? `TITLE: ${clip(i.title, 300)}` : '', i.postTitle ? `ON POST: ${clip(i.postTitle, 200)}` : '', i.text ? `TEXT: ${clip(i.text, PIPELINE.stage2Chars)}` : '']
+          : reply
+            ? `[${i.key}] 4chan reply${i.postKey ? ` on ${i.postKey}` : ''} · ${i.source} · ${day(i.publishedAt)}`
+            : i.kind === 'chan_post'
+              ? `[${i.key}] 4chan thread · ${i.source} · ${day(i.publishedAt)}`
+              : `[${i.key}] ${i.kind.replace('_', ' ')} · ${i.source} · ${day(i.publishedAt)}${i.lang && i.lang !== 'en' ? ` · lang ${i.lang}` : ''}`;
+      return [
+        head,
+        i.title ? `TITLE: ${clip(i.title, 300)}` : '',
+        i.postTitle ? `${reply ? 'ON THREAD' : 'ON POST'}: ${clip(i.postTitle, 300)}` : '',
+        i.quote ? `REPLYING TO: ${clip(i.quote, 200)}` : '',
+        i.text ? `TEXT: ${clip(i.text, PIPELINE.stage2Chars)}` : '',
+      ]
         .filter(Boolean)
         .join('\n');
     })
     .join('\n\n');
 }
+
+// A batch is of one kind, so a kind can add its own paragraph to the prompt (4chan: what these posts are, how much to trust them).
+export const reviewSystem = (kind?: ItemKind) => loadPrompt(PROMPTS.review) + (kind === 'chan_post' ? `\n\n${loadPrompt(PROMPTS.reviewChan)}` : '');
+export const reviewPromptName = (kind?: ItemKind) => (kind === 'chan_post' ? `${PROMPTS.review}+${PROMPTS.reviewChan}` : PROMPTS.review);
 
 // Returns how many items it handled (0 = nothing to do or over budget: the caller waits).
 export async function stage2Once(owner: string, dailyCapUsd?: number): Promise<number> {
@@ -63,7 +78,7 @@ export async function stage2Once(owner: string, dailyCapUsd?: number): Promise<n
     answer = await callJson({
       model: MODELS.review,
       effort: EFFORT.review,
-      system: loadPrompt(PROMPTS.review),
+      system: reviewSystem(kind),
       user: render(items),
       schema: Answer,
       schemaName: 'item_review',
@@ -81,7 +96,7 @@ export async function stage2Once(owner: string, dailyCapUsd?: number): Promise<n
     wanted.delete(r.id);
     await finishStage2(
       { id: queueIdOf.get(item.id)!, summary: r.summary.slice(0, 1500), importance: r.importance, reason: r.reason.slice(0, 300), textChars: Math.min(item.text.length, PIPELINE.stage2Chars) },
-      owner, MODELS.review, PROMPTS.review, PIPELINE.stage2Pass,
+      owner, MODELS.review, reviewPromptName(kind), PIPELINE.stage2Pass,
     );
   }
   const skipped = [...wanted].map((k) => queueIdOf.get(byKey.get(k)!.id)!);

@@ -3,10 +3,10 @@ import { readFileSync } from 'node:fs';
 import { client as sql } from '../store/db';
 import { LIMITS, PIPELINE } from './config';
 
-export type ItemKind = 'news_article' | 'reddit_post' | 'reddit_comment' | 'tweet';
+export type ItemKind = 'news_article' | 'reddit_post' | 'reddit_comment' | 'tweet' | 'chan_post';
 
 export interface Item {
-  key: string; // short id shown to models: n<id>, p<id>, c<id>
+  key: string; // short id shown to models: n<id>, p<id>, c<id>, t<id>, x<id>
   kind: ItemKind;
   id: number;
   source: string; // feed origin, r/<subreddit> or @<author>
@@ -16,19 +16,23 @@ export interface Item {
   lang: string | null;
   publishedAt: Date;
   collectedAt: Date;
-  postKey?: string; // comments: the post they reply to
-  postTitle?: string; // comments: that post's title, for context
+  postKey?: string; // comments, and 4chan replies: the post they reply to (a reply: the first post of its thread)
+  postTitle?: string; // comments: that post's title, for context. A 4chan reply: its thread's subject and the start of the first post
+  isOp?: boolean; // 4chan posts: the first post of its thread (false: a reply)
+  quote?: string; // 4chan replies: the start of the post it answers (its >>12345), when that is not the first post
   original?: string; // tweets: the original tweet's id (itself, or the one it retweets)
 }
 
 // Which column of an exclusive arc (story_items, item_labels) points at this kind of item.
-export const ARC_COLUMN: Record<ItemKind, 'news_article_id' | 'reddit_post_id' | 'reddit_comment_id' | 'tweet_id'> = {
+export const ARC_COLUMN: Record<ItemKind, 'news_article_id' | 'reddit_post_id' | 'reddit_comment_id' | 'tweet_id' | 'chan_post_id'> = {
   news_article: 'news_article_id',
   reddit_post: 'reddit_post_id',
   reddit_comment: 'reddit_comment_id',
   tweet: 'tweet_id',
+  chan_post: 'chan_post_id',
 };
-export const KEY_PREFIX: Record<ItemKind, string> = { news_article: 'n', reddit_post: 'p', reddit_comment: 'c', tweet: 't' };
+// One letter each: a key's id is read back with slice(1) (stage 1 finds a comment's post that way).
+export const KEY_PREFIX: Record<ItemKind, string> = { news_article: 'n', reddit_post: 'p', reddit_comment: 'c', tweet: 't', chan_post: 'x' };
 
 export const clip = (s: string | null | undefined, n = LIMITS.itemChars) =>
   !s ? '' : s.length > n ? `${s.slice(0, n)}…` : s;
@@ -53,6 +57,8 @@ interface Row {
   post_id: string | null;
   post_title: string | null;
   original: string | null;
+  is_op?: boolean | null; // only the 4chan query has these two
+  quote?: string | null;
 }
 
 // Everything collected in (since, until], oldest first, at most `limit` items.
@@ -98,9 +104,11 @@ function rowToItem(r: Row): Item {
     lang: r.lang,
     publishedAt: new Date(r.published_at),
     collectedAt: new Date(r.collected_at),
-    postKey: r.post_id ? `p${r.post_id}` : undefined,
+    postKey: r.post_id ? `${r.kind === 'chan_post' ? KEY_PREFIX.chan_post : KEY_PREFIX.reddit_post}${r.post_id}` : undefined,
     postTitle: r.post_title ?? undefined,
     original: r.original ?? undefined,
+    isOp: r.kind === 'chan_post' ? r.is_op === true : undefined,
+    quote: r.quote ?? undefined,
   };
 }
 
@@ -118,15 +126,15 @@ type Which = { ids: number[] } | { after: number | null; lookbackDays: number };
 // done by readUnqueued with explicit lookups, so the plans do not depend on the planner's guesses about a fast-growing table.
 // Written out per kind because the table, the columns and the joins differ.
 async function selectKind(kind: ItemKind, which: Which, limit: number): Promise<Row[]> {
-  const T = { news_article: 'n', reddit_post: 'p', reddit_comment: 'c', tweet: 't' } as const;
+  const T = { news_article: 'n', reddit_post: 'p', reddit_comment: 'c', tweet: 't', chan_post: 'ch' } as const;
   const a = sql.unsafe(T[kind]); // a fixed alias from the table above, never user input
-  const table = sql.unsafe({ news_article: 'news_articles', reddit_post: 'reddit_posts', reddit_comment: 'reddit_comments', tweet: 'tweets' }[kind]);
+  const table = sql.unsafe({ news_article: 'news_articles', reddit_post: 'reddit_posts', reddit_comment: 'reddit_comments', tweet: 'tweets', chan_post: 'chan_posts' }[kind]);
   // News is not read while the text service is still working on it.
   const gate = kind === 'news_article' ? sql`AND ${a}.text_status <> 'pending'` : sql``;
   const cond =
     'ids' in which
       ? sql`${a}.id = ANY(${which.ids}::bigint[])`
-      : sql`${a}.id > ${which.after ?? sql`coalesce((SELECT min(id) FROM ${table} WHERE collected_at > now() - make_interval(days => ${which.lookbackDays})) - 1, (SELECT max(id) FROM ${table}), 0)`} ${gate}`;
+      : sql`${a}.id > ${which.after ?? sql`coalesce((SELECT min(id) FROM ${table} WHERE collected_at > now() - make_interval(secs => ${which.lookbackDays * 86_400}::double precision)) - 1, (SELECT max(id) FROM ${table}), 0)`} ${gate}`;
   const order = sql`${a}.id`;
   switch (kind) {
     case 'news_article':
@@ -155,6 +163,21 @@ async function selectKind(kind: ItemKind, which: Which, limit: number): Promise<
                coalesce(t.retweeted_external_id, t.external_id) AS original
         FROM tweets t
         WHERE ${cond} ORDER BY ${order} LIMIT ${limit}`;
+    case 'chan_post':
+      // The first post of a thread has its subject as title. A reply is read with its thread: the subject and the start of the first
+      // post (post_title), and the post it answers (quote, from the >>12345 that opens most replies; not when that is the first post,
+      // which is already there). Both joins are lookups on the unique external_id ('<board>/<post number>'). No author, ever.
+      return sql<Row[]>`
+        SELECT 'chan_post' AS kind, ch.id::text, '4chan/' || ch.board AS source,
+               CASE WHEN ch.is_op THEN ch.thread_subject END AS title, ch.body, NULL AS author, NULL AS lang,
+               ch.published_at::text, ch.collected_at::text, op.id::text AS post_id,
+               CASE WHEN NOT ch.is_op THEN nullif(concat_ws(' · ', ch.thread_subject, left(op.body, ${PIPELINE.chan.threadChars})), '') END AS post_title,
+               NULL AS original, ch.is_op,
+               CASE WHEN NOT ch.is_op AND q.post_no IS DISTINCT FROM ch.thread_no THEN left(q.body, ${PIPELINE.chan.quoteChars}) END AS quote
+        FROM chan_posts ch
+        LEFT JOIN chan_posts op ON NOT ch.is_op AND op.external_id = ch.board || '/' || ch.thread_no
+        LEFT JOIN chan_posts q ON NOT ch.is_op AND q.external_id = ch.board || '/' || (regexp_match(ch.body, '^>>(\\d+)'))[1]
+        WHERE ${cond} ORDER BY ${order} LIMIT ${limit}`;
   }
 }
 
@@ -178,9 +201,9 @@ async function watermark(kind: ItemKind): Promise<number | null> {
 // committed out of id order (seconds apart). For the big tables the window is a span of ids, not of time: there is no index
 // on collected_at, so a time window would read the whole table on every pass, while ids rise with time and are a range
 // scan on the primary key. The spans are about 20 minutes of each source.
-const STRAGGLER_ID_SPAN: Record<Exclude<ItemKind, 'news_article'>, number> = { reddit_comment: 10_000, reddit_post: 3_000, tweet: 1_000 };
+const STRAGGLER_ID_SPAN: Record<Exclude<ItemKind, 'news_article'>, number> = { reddit_comment: 10_000, reddit_post: 3_000, tweet: 1_000, chan_post: 2_000 };
 
-const TABLE: Record<ItemKind, string> = { news_article: 'news_articles', reddit_post: 'reddit_posts', reddit_comment: 'reddit_comments', tweet: 'tweets' };
+const TABLE: Record<ItemKind, string> = { news_article: 'news_articles', reddit_post: 'reddit_posts', reddit_comment: 'reddit_comments', tweet: 'tweets', chan_post: 'chan_posts' };
 
 // Ids at or below the watermark, in the window, that have no row yet. Plain index lookups (the recent ids, then which of
 // them are queued) and a difference in code, so the plan is the same however the planner sees a fast-growing table.
@@ -226,7 +249,9 @@ export function ruleOut(item: Item, seenOriginals: Set<string> = new Set(), now:
   if (item.author && SKIP_AUTHORS.has(item.author)) return 'bot author';
   const body = item.text.trim();
   if (!item.title && GONE.has(body)) return 'deleted';
-  const length = (item.title ?? '').length + (GONE.has(body) ? 0 : body.length);
+  // A 4chan reply opens with the post it answers (>>12345678): that is a link, not something said.
+  const said = item.kind === 'chan_post' ? body.replace(/^(?:>>\d+\s*)+/, '').trim() : body;
+  const length = (item.title ?? '').length + (GONE.has(body) ? 0 : said.length);
   if (length < MIN_CHARS) return 'too short';
   // The Reddit collector re-collects old posts, so collected_at says nothing about age (two thirds of the posts analyzed
   // on the first day were more than 3 days old, some from April). Older than a week is not news.

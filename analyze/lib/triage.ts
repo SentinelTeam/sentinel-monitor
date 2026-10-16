@@ -4,7 +4,7 @@ import { db } from '../../store/db';
 import { itemLabels } from '../../store/schema';
 import { chunk, mapLimited } from '../../collect/_shared/util';
 import { EFFORT, isValidScope, LIMITS, MODELS, PROMPTS, TOPIC_SCOPES } from '../config';
-import { clip, loadPrompt, type Item } from '../items';
+import { clip, loadPrompt, type Item, type ItemKind } from '../items';
 import { callJson, spend } from './openrouter';
 
 export interface Label {
@@ -26,13 +26,22 @@ export const Answer = z.strictObject({
   ),
 });
 
-const ARC_FIELD = { news_article: 'newsArticleId', reddit_post: 'redditPostId', reddit_comment: 'redditCommentId', tweet: 'tweetId' } as const;
+const ARC_FIELD = { news_article: 'newsArticleId', reddit_post: 'redditPostId', reddit_comment: 'redditCommentId', tweet: 'tweetId', chan_post: 'chanPostId' } as const;
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
 
+// A comment under a post, or a 4chan reply in a thread: shown under what it answers, and judged on what it adds.
+export const isReply = (i: Item) => i.kind === 'reddit_comment' || (i.kind === 'chan_post' && i.isOp === false);
+// The first post of a thread or a Reddit post: what replies hang from.
+const isStarter = (i: Item) => i.kind === 'reddit_post' || (i.kind === 'chan_post' && i.isOp !== false);
+
 function describe(item: Item, indent = ''): string {
   const head =
-    item.kind === 'news_article'
+    item.kind === 'chan_post'
+      ? item.isOp === false
+        ? `[${item.key}] reply${item.postKey ? ` on ${item.postKey}` : ''} · ${item.source} · ${day(item.publishedAt)}`
+        : `[${item.key}] 4chan thread · ${item.source} · ${day(item.publishedAt)}`
+      : item.kind === 'news_article'
       ? `[${item.key}] news · ${item.source} · ${day(item.publishedAt)}${item.lang ? ` · lang ${item.lang}` : ''}`
       : item.kind === 'reddit_post'
         ? `[${item.key}] reddit post · ${item.source} · ${day(item.publishedAt)}`
@@ -41,6 +50,9 @@ function describe(item: Item, indent = ''): string {
           : `[${item.key}] comment on ${item.postKey}`;
   const lines = [indent + head];
   if (item.title) lines.push(`${indent}TITLE: ${clip(item.title, 300)}`);
+  // A reply whose thread is not shown above it (its first post is not in this batch, or was not found) carries it with it.
+  if (item.kind === 'chan_post' && item.isOp === false && !item.postKey && item.postTitle) lines.push(`${indent}THREAD: ${clip(item.postTitle, 300)}`);
+  if (item.quote) lines.push(`${indent}REPLYING TO: ${clip(item.quote, 200)}`);
   if (item.text) lines.push(`${indent}TEXT: ${clip(item.text)}`);
   return lines.join('\n');
 }
@@ -52,14 +64,20 @@ interface Group {
 }
 
 export function groupItems(items: Item[]): Group[] {
-  const posts = new Map(items.filter((i) => i.kind === 'reddit_post').map((p) => [p.key, p]));
+  const posts = new Map(items.filter(isStarter).map((p) => [p.key, p]));
   const commentsByPost = new Map<string, Item[]>();
-  for (const c of items.filter((i) => i.kind === 'reddit_comment')) {
-    const list = commentsByPost.get(c.postKey!) ?? [];
+  const loose: Item[] = []; // a 4chan reply whose first post was not found: alone, with its thread in its own lines
+  for (const c of items.filter(isReply)) {
+    if (!c.postKey) {
+      loose.push(c);
+      continue;
+    }
+    const list = commentsByPost.get(c.postKey) ?? [];
     list.push(c);
-    commentsByPost.set(c.postKey!, list);
+    commentsByPost.set(c.postKey, list);
   }
   const groups: Group[] = items.filter((i) => i.kind === 'news_article' || i.kind === 'tweet').map((n) => ({ items: [n] }));
+  for (const l of loose) groups.push({ items: [l] });
   for (const post of posts.values()) groups.push({ items: [post, ...(commentsByPost.get(post.key) ?? [])] });
   for (const [postKey, comments] of commentsByPost) {
     if (posts.has(postKey)) continue;
@@ -81,7 +99,7 @@ export function batchGroups(groups: Group[], size: number): Group[][] {
     // the post itself, its later parts get a context line for it; otherwise reuse the header.
     const first = g.items[0]!;
     const contextLine =
-      g.header ?? `[${first.key}] context only, do not label · ${first.source} · TITLE: ${clip(first.title, 300)}`;
+      g.header ?? `[${first.key}] context only, do not label · ${first.source} · TITLE: ${clip(first.title ?? first.text, 300)}`;
     chunk(g.items, size).forEach((items, i) => parts.push({ header: i === 0 ? g.header : contextLine, items }));
   }
   const batches: Group[][] = [];
@@ -105,7 +123,7 @@ export function render(batch: Group[]): string {
     .map((g) => {
       const lines: string[] = [];
       if (g.header) lines.push(g.header);
-      for (const item of g.items) lines.push(describe(item, item.kind === 'reddit_comment' ? '  ' : ''));
+      for (const item of g.items) lines.push(describe(item, isReply(item) && item.postKey ? '  ' : ''));
       return lines.join('\n');
     })
     .join('\n\n');
@@ -117,13 +135,17 @@ export interface TriageResult {
   unlabeled: number; // items the model skipped, or batches not sent because of the cost cap
 }
 
-// The triage prompt with the desks filled in. Shared by the stories pipeline and stage 1 of the item pipeline.
-export const triageSystem = () =>
+// The triage prompt with the desks filled in. Shared by the stories pipeline and stage 1 of the item pipeline. A batch is of one
+// kind, so a kind can add its own paragraph (4chan: what these posts are and how much to trust them) without touching the others.
+export const triageSystem = (kind?: ItemKind) =>
   loadPrompt(PROMPTS.triage, {
     TOPIC_SCOPES: Object.entries(TOPIC_SCOPES)
       .map(([k, v]) => `  - ${k}: ${v}`)
       .join('\n'),
-  });
+  }) + (kind === 'chan_post' ? `\n\n${loadPrompt(PROMPTS.triageChan)}` : '');
+
+// The prompt names recorded with a result (analyzable_items.prompt_1): the base, and the kind's addendum.
+export const triagePromptName = (kind?: ItemKind) => (kind === 'chan_post' ? `${PROMPTS.triage}+${PROMPTS.triageChan}` : PROMPTS.triage);
 
 export async function triage(items: Item[], runId: number, maxCostUsd: number): Promise<TriageResult> {
   const system = triageSystem();

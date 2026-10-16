@@ -57,7 +57,7 @@ export async function claim(state: WorkState, kind: ItemKind, limit: number, own
       ORDER BY enqueued_at DESC, id DESC
       LIMIT ${limit}
       FOR UPDATE SKIP LOCKED)
-    RETURNING a.id::text, a.kind, coalesce(a.news_article_id, a.reddit_post_id, a.reddit_comment_id, a.tweet_id)::text AS item_id, a.attempts`;
+    RETURNING a.id::text, a.kind, coalesce(a.news_article_id, a.reddit_post_id, a.reddit_comment_id, a.tweet_id, a.chan_post_id)::text AS item_id, a.attempts`;
   return rows.map((r) => ({ id: Number(r.id), kind: r.kind, itemId: Number(r.item_id), attempts: r.attempts }));
 }
 

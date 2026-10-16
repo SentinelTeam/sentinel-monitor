@@ -1,6 +1,8 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { client as sql } from '../../store/db';
 import { resetData } from '../../test/db';
+import { seedChanThread } from '../../test/analysis';
+import { PIPELINE } from '../config';
 import { enqueue } from '../steps/enqueue';
 
 const news = async (title: string, over: { body?: string; status?: string; collectedAgo?: string } = {}) => {
@@ -90,5 +92,60 @@ describe('enqueue', () => {
   it('ignores items collected before the lookback', async () => {
     await news('Old report about a convoy', { collectedAgo: '10 days' });
     expect((await enqueue()).queued).toBe(0);
+  });
+});
+
+describe('enqueue, 4chan posts', () => {
+  const chanQueued = async () =>
+    sql`SELECT c.is_op, q.state, q.skip_reason, c.body FROM analyzable_items q JOIN chan_posts c ON c.id = q.chan_post_id ORDER BY c.post_no`;
+  beforeEach(async () => {
+    await resetData();
+    PIPELINE.chan.enabled = true;
+  });
+  afterEach(() => {
+    PIPELINE.chan.enabled = false;
+  });
+
+  it('queues nothing of 4chan while the switch is off', async () => {
+    PIPELINE.chan.enabled = false;
+    await seedChanThread({ replies: [{ text: 'A reply with enough words in it to be judged.' }] });
+    expect(await enqueue()).toMatchObject({ queued: 0, skipped: 0 });
+    expect(await chanQueued()).toHaveLength(0);
+  });
+
+  it('queues the first post and every reply of a thread, each as an item of its own', async () => {
+    await seedChanThread({ replies: [{ text: 'The leaked build is on the usual mirror, hash below.' }, { text: 'Confirmed, I downloaded it an hour ago.' }] });
+    expect(await enqueue()).toMatchObject({ queued: 3, skipped: 0 });
+    const rows = await chanQueued();
+    expect(rows.map((r) => [r.is_op, r.state])).toEqual([[true, 'pending_1'], [false, 'pending_1'], [false, 'pending_1']]);
+    expect((await sql`SELECT kind FROM analyzable_items`).every((r) => r.kind === 'chan_post')).toBe(true);
+  });
+
+  it('records the posts the rules rule out: a reply that only quotes, a picture with no text', async () => {
+    await seedChanThread({ op: null, subject: null, replies: [{ text: 'lol', quotes: 1000000 }, { text: 'A reply that says something worth reading, at length.' }] });
+    expect(await enqueue()).toMatchObject({ queued: 1, skipped: 2 });
+    expect((await chanQueued()).map((r) => [r.state, r.skip_reason])).toEqual([['skipped', 'too short'], ['skipped', 'too short'], ['pending_1', null]]);
+  });
+
+  it('skips a post more than a week old', async () => {
+    await seedChanThread({ publishedAgo: '9 days', collectedAgo: '1 minute', replies: [{ text: 'A reply with enough words in it to be judged.' }] });
+    expect(await enqueue()).toMatchObject({ queued: 0, skipped: 2 });
+    expect((await chanQueued()).map((r) => r.skip_reason)).toEqual(['stale', 'stale']);
+  });
+
+  it('on the first pass only takes what was collected in the last hours: what was stored before the switch is history', async () => {
+    await seedChanThread({ collectedAgo: '2 days', replies: [{ text: 'An old reply with enough words in it to be judged.' }] });
+    await seedChanThread({ collectedAgo: '1 minute', subject: 'Recent thread', replies: [{ text: 'A recent reply with enough words in it to be judged.' }] });
+    expect(await enqueue()).toMatchObject({ queued: 2, skipped: 0 });
+    expect((await chanQueued()).map((r) => r.body).join(' ')).not.toMatch(/old reply/);
+  });
+
+  it('after the first pass only looks above what is queued, and finds the posts that came in since', async () => {
+    await seedChanThread({ replies: [{ text: 'A first reply with enough words in it to be judged.' }] });
+    await enqueue();
+    await seedChanThread({ replies: [{ text: 'A later reply with enough words in it to be judged.' }] });
+    expect(await enqueue()).toMatchObject({ queued: 2 });
+    expect(await enqueue()).toMatchObject({ queued: 0, skipped: 0 });
+    expect(await chanQueued()).toHaveLength(4);
   });
 });

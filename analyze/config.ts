@@ -16,7 +16,7 @@ export const MODELS = {
 
 export const EFFORT: Record<keyof typeof MODELS, Effort> = { triage: 'low', attach: 'low', update: 'low', review: 'low', report: 'medium', askFilter: 'low', askSummary: 'low' };
 
-export const PROMPTS = { triage: 'triage.v1', attach: 'attach.v1', update: 'update.v2', review: 'review.v1', reportSection: 'report-section.v1', reportSummary: 'report-summary.v1', weeklySection: 'weekly-section.v1', weeklyGrouping: 'weekly-grouping.v1', weeklyStoryline: 'weekly-storyline.v1', weeklySummary: 'weekly-summary.v2', weeklyCited: 'weekly-cited-storyline.v1', weeklyBrief: 'weekly-brief.v1', weeklyTopicGrouping: 'weekly-topic-grouping.v1', weeklyTopicSummary: 'weekly-topic-summary.v1', weeklyTopicBrief: 'weekly-topic-brief.v1', askFilter: 'ask-filter.v1', askSummary: 'ask-summary.v1' };
+export const PROMPTS = { triageChan: 'triage-chan.v1', reviewChan: 'review-chan.v1', triage: 'triage.v1', attach: 'attach.v1', update: 'update.v2', review: 'review.v1', reportSection: 'report-section.v1', reportSummary: 'report-summary.v1', weeklySection: 'weekly-section.v1', weeklyGrouping: 'weekly-grouping.v1', weeklyStoryline: 'weekly-storyline.v1', weeklySummary: 'weekly-summary.v2', weeklyCited: 'weekly-cited-storyline.v1', weeklyBrief: 'weekly-brief.v1', weeklyTopicGrouping: 'weekly-topic-grouping.v1', weeklyTopicSummary: 'weekly-topic-summary.v1', weeklyTopicBrief: 'weekly-topic-brief.v1', askFilter: 'ask-filter.v1', askSummary: 'ask-summary.v1' };
 
 // Desks. Every relevant item is tagged with one or more of these; each desk groups its own stories.
 export const TOPIC_SCOPES: Record<string, string> = {
@@ -71,7 +71,19 @@ export const PIPELINE = {
   // Which kind of item a worker takes next: the first kind in this list that has something waiting. By value, not by size:
   // on 2026-10-09 workers took "the kind with the biggest backlog", which was always Reddit comments (93% of the volume,
   // 0.6% of the yield), so 8,000 news items and 10,000 tweets waited and the digest was 62 comments out of 67 items.
-  kindPriority: ['news_article', 'tweet', 'reddit_post', 'reddit_comment'] as const,
+  // A 4chan post (the first of a thread, or a reply) goes before the Reddit comments: it is one item in many, like a post.
+  kindPriority: ['news_article', 'tweet', 'reddit_post', 'chan_post', 'reddit_comment'] as const,
+
+  // 4chan posts (docs/designs/analysis-chan.md). OFF unless ANALYSIS_CHAN=on in .env: the code can be deployed everywhere first
+  // and the switch turned on after, and turned off again (items already queued are still worked through).
+  chan: {
+    enabled: process.env.ANALYSIS_CHAN === 'on',
+    // When the switch is first turned on (nothing of 4chan queued yet), only posts collected this recently are queued. The posts
+    // stored before that (a first live sweep reads whole threads, some weeks old) are history, not what is happening now.
+    firstRunLookbackHours: 6,
+    threadChars: 300, // a reply is shown with its thread: the subject and this much of the opening post
+    quoteChars: 200, // and with the post it answers (the >>12345 at its start), this much of it
+  },
 
   stage1Pass: 5, // stage 1: a relevant item needs at least this score to go to stage 2
   // A comment is 93% of the volume and 0.6% of what stage 2 passes (2026-10-09: ~$120 of $168 spent on comments for 4% of the

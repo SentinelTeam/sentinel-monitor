@@ -20,6 +20,7 @@ It starts the loops and runs until stopped (`Ctrl-C` or `docker stop`): each loo
 | Setting | Meaning | Default |
 |---|---|---|
 | `ANALYSIS_DAILY_CAP_USD` | USD spent per UTC day across all LLM calls; workers stop claiming when it is spent. `none` lifts it | 20 |
+| `ANALYSIS_CHAN` | `on` queues 4chan posts for analysis (the posts the `chan` collector stores). Off by default, and off again is safe: what is queued is still worked through. Read [designs/analysis-chan.md](../docs/designs/analysis-chan.md) before turning it on | off |
 | `ANALYSIS_STAGE1_WORKERS`, `ANALYSIS_STAGE2_WORKERS` | parallel workers per stage; more drain the queue faster and spend faster | 2 and 2 |
 | `MODEL_TRIAGE`, `MODEL_REVIEW`, `MODEL_REPORT` | models for stage 1, stage 2 and the report | see [config.ts](config.ts) |
 | `OPENROUTER_API_KEY` | the key | none: required |
@@ -41,7 +42,7 @@ Prompts: [prompts/](prompts/). Queue and failure rules: [lib/queue.ts](lib/queue
 
 ## The queue
 
-- **Claim:** a worker takes a batch with `FOR UPDATE SKIP LOCKED` and a lease (5 minutes), newest first, one kind of item at a time, by value: news, then tweets, then Reddit posts, then comments (`PIPELINE.kindPriority`). No session locks: the server's connection pooler does not support them.
+- **Claim:** a worker takes a batch with `FOR UPDATE SKIP LOCKED` and a lease (5 minutes), newest first, one kind of item at a time, by value: news, then tweets, then Reddit posts, then 4chan posts, then comments (`PIPELINE.kindPriority`). No session locks: the server's connection pooler does not support them.
 - **Write:** only if the worker still owns the item, so a worker that was too slow cannot overwrite.
 - **A crash** costs nothing: the lease expires and another worker takes the item.
 - **The provider failing** (429, 5xx, timeout, no credit): the items are given back and wait 30 s; nothing is counted. **A bad answer** (not JSON, wrong shape, an item skipped) counts an attempt; the third marks the item `failed` with `last_error`. A `failed` item stays failed until someone resets it:

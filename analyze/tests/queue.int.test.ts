@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { client as sql } from '../../store/db';
 import { resetData } from '../../test/db';
-import { seedQueue } from '../../test/analysis';
+import { seedChanThread, seedQueue } from '../../test/analysis';
 import { badAnswer, nextKind, claim, finishStage1, finishStage2, QUEUE, release, takeLease } from '../lib/queue';
 
 const row = async (id: number) => (await sql`SELECT * FROM analyzable_items WHERE id = ${id!}`)[0]!;
@@ -112,6 +112,25 @@ describe('queue', () => {
     await claim('pending_1', 'reddit_comment', 10, 'w');
     expect(await nextKind('pending_1')).toBeNull();
     expect(await nextKind('ready')).toBeNull();
+  });
+
+  it('claim gives back the id of a 4chan post (the column of its arc), not 0', async () => {
+    const t = await seedChanThread({ queue: { op: 'pending_1', replies: 'pending_1' }, replies: [{ text: 'A reply with enough words in it to be judged.' }] });
+    const claimed = await claim('pending_1', 'chan_post', 10, 'w');
+    expect(claimed.map((c) => c.itemId).sort()).toEqual([t.opId, ...t.replyIds].sort());
+    expect(claimed.every((c) => c.kind === 'chan_post')).toBe(true);
+  });
+
+  it('nextKind puts a 4chan post after Reddit posts and before Reddit comments', async () => {
+    const [post, chan, comment] = [await seedQueue(1), await seedChanThread({ queue: { op: 'pending_1', replies: 'skipped' } }), await seedQueue(1)];
+    await sql`UPDATE analyzable_items SET kind = 'reddit_post' WHERE id = ANY(${post}::bigint[])`;
+    await sql`UPDATE analyzable_items SET kind = 'reddit_comment' WHERE id = ANY(${comment}::bigint[])`;
+    expect(chan.opQueueId).toBeDefined();
+    expect(await nextKind('pending_1')).toBe('reddit_post');
+    await claim('pending_1', 'reddit_post', 10, 'w');
+    expect(await nextKind('pending_1')).toBe('chan_post');
+    await claim('pending_1', 'chan_post', 10, 'w');
+    expect(await nextKind('pending_1')).toBe('reddit_comment');
   });
 
   it('a named lease has one holder at a time', async () => {

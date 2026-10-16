@@ -45,3 +45,26 @@ describe('ruleOut', () => {
     expect(ruleOut(item({ original: 'x1', publishedAt: new Date('2026-10-09T00:00:00Z') }), seen, now)).toBeNull();
   });
 });
+
+describe('ruleOut, 4chan posts', () => {
+  const post = (over: Partial<Item> = {}): Item => item({ key: 'x1', kind: 'chan_post', source: '4chan/g', title: null, text: 'The opening post says something real.', author: null, isOp: true, ...over });
+  it('keeps a first post and a reply with something to say', () => {
+    expect(ruleOut(post())).toBeNull();
+    expect(ruleOut(post({ isOp: false, postKey: 'x1', text: '>>1000001\nThe leaked build is on the usual mirror, hash below.' }))).toBeNull();
+  });
+  it('the post a reply answers (>>12345678) does not count toward its length', () => {
+    expect(ruleOut(post({ isOp: false, text: '>>1000001\nlol' }))).toBe('too short');
+    expect(ruleOut(post({ isOp: false, text: '>>1000001 >>1000002\nthis is correct' }))).toBe('too short'); // 15 characters said
+    expect(ruleOut(post({ isOp: false, text: '>>1000001\nthis is correct, they did say so on tuesday' }))).toBeNull();
+  });
+  it('a picture with no text is too short, and a subject counts for the first post', () => {
+    expect(ruleOut(post({ text: '' }))).toBe('too short');
+    expect(ruleOut(post({ text: '', title: 'Anthropic leaked weights thread' }))).toBeNull();
+  });
+  it('skips posts more than 7 days old, as for every kind', () => {
+    const now = new Date('2026-10-20T12:00:00Z');
+    expect(ruleOut(post({ publishedAt: new Date('2026-10-01T00:00:00Z') }), new Set(), now)).toBe('stale');
+    expect(ruleOut(post({ publishedAt: new Date('2026-10-18T00:00:00Z') }), new Set(), now)).toBeNull();
+  });
+});
+

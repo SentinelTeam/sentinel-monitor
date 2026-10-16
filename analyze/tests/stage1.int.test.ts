@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { client as sql } from '../../store/db';
 import { resetData } from '../../test/db';
-import { seedQueue } from '../../test/analysis';
-import { calls, fake, resetFake } from '../../test/fake-llm';
+import { seedChanThread, seedQueue } from '../../test/analysis';
+import { calls, fake, last, resetFake } from '../../test/fake-llm';
 import { LlmError } from '../lib/llm-error';
 import { QUEUE } from '../lib/queue';
 import { stage1Once } from '../steps/stage1';
@@ -116,5 +116,89 @@ describe('stage 1', () => {
       await stage1Once('w1');
       expect(await commentStates()).toEqual({ pending_2: 3 });
     });
+  });
+});
+
+describe('stage 1, 4chan posts', () => {
+  beforeEach(async () => {
+    await resetData();
+    resetFake();
+  });
+  const chanStates = async () =>
+    (await sql`SELECT c.is_op, q.state FROM analyzable_items q JOIN chan_posts c ON c.id = q.chan_post_id ORDER BY c.post_no`).map((r) => [r.is_op, r.state]);
+
+  it('judges a first post alone, as soon as it is queued, and records which prompts judged it', async () => {
+    await seedChanThread({ queue: { op: 'pending_1', replies: 'skipped' } });
+    expect(await stage1Once('w1')).toBe(1);
+    expect(await chanStates()).toEqual([[true, 'pending_2']]);
+    expect((await sql`SELECT kind, prompt_1 FROM analyzable_items`)[0]).toMatchObject({ kind: 'chan_post', prompt_1: 'triage.v1+triage-chan.v1' });
+  });
+
+  it('tells the model what 4chan is, in the prompt of a 4chan batch and in no other', async () => {
+    await seedChanThread({ queue: { op: 'pending_1', replies: 'skipped' } });
+    await stage1Once('w1');
+    expect(last.system).toMatch(/4chan, an anonymous imageboard/);
+    await seedQueue(1);
+    await stage1Once('w1'); // news: the next kind
+    expect(last.system).not.toMatch(/4chan/);
+  });
+
+  it('shows a thread’s replies under its first post when both are in the batch', async () => {
+    await seedChanThread({ subject: 'Anthropic weights thread', queue: { op: 'pending_1', replies: 'pending_1' }, replies: [{ text: 'It is real, the hash matches the one from the lab.' }] });
+    await stage1Once('w1');
+    expect(last.user).toMatch(/\[x\d+\] 4chan thread · 4chan\/g · \d{4}-\d\d-\d\d\nTITLE: Anthropic weights thread\nTEXT: The opening post/);
+    expect(last.user).toMatch(/\n {2}\[x\d+\] reply on x\d+ · 4chan\/g/);
+    expect(last.user).not.toMatch(/context only/); // the first post is there, no header needed
+  });
+
+  it('gives a reply whose first post is not in the batch the thread as context, and the post it answers', async () => {
+    const t = await seedChanThread({
+      subject: 'Anthropic weights thread', op: 'Somebody posted a torrent of a lab model.',
+      replies: [{ text: 'The hash does not match the lab’s blog post, this is fake.' }],
+    });
+    // a second reply that answers the first one
+    const [first] = t.postNos.slice(1);
+    await seedChanThread({ subject: null, op: null }); // another thread, so ids do not line up by accident
+    const [r] = await sql<{ id: number }[]>`
+      INSERT INTO chan_posts (external_id, published_at, collected_at, board, thread_no, post_no, is_op, thread_subject, body)
+      VALUES (${`g/${first! + 500}`}, now(), now(), 'g', ${t.postNos[0]!}, ${first! + 500}, false, 'Anthropic weights thread', ${`>>${first}\nNo, it matches, I checked it myself against the release.`}) RETURNING id::int`;
+    await sql`INSERT INTO analyzable_items (kind, chan_post_id, state) VALUES ('chan_post', ${r!.id}, 'pending_1')`;
+    await sql`INSERT INTO analyzable_items (kind, chan_post_id, state) VALUES ('chan_post', ${t.replyIds[0]!}, 'pending_1')`;
+    await stage1Once('w1');
+    expect(last.user).toMatch(new RegExp(`\\[x${t.opId}\\] context only, do not label · 4chan/g · TITLE: Anthropic weights thread · Somebody posted a torrent of a lab model\\.`));
+    expect(last.user).toContain(`REPLYING TO: The hash does not match the lab’s blog post, this is fake.`);
+  });
+
+  describe('replies', () => {
+    it('a middling reply goes on to stage 2 only when its thread’s first post is in play', async () => {
+      fake.score = 6;
+      await seedChanThread({ queue: { op: 'pending_2', replies: 'pending_1' }, replies: [{ text: 'A reply with a concrete detail about the build.' }, { text: 'Another reply with a concrete detail, too.' }] });
+      await stage1Once('w1');
+      expect(await chanStates()).toEqual([[true, 'pending_2'], [false, 'pending_2'], [false, 'pending_2']]);
+    });
+
+    it('a middling reply under a first post that did not pass is rejected, a score of its own passes', async () => {
+      fake.score = 6;
+      await seedChanThread({ queue: { op: 'rejected_1', replies: 'pending_1' }, replies: [{ text: 'A reply with a concrete detail about the build.' }] });
+      await stage1Once('w1');
+      expect(await chanStates()).toEqual([[true, 'rejected_1'], [false, 'rejected_1']]);
+      await sql`UPDATE analyzable_items SET state = 'pending_1' WHERE state = 'rejected_1' AND chan_post_id IN (SELECT id FROM chan_posts WHERE NOT is_op)`;
+      fake.score = 8;
+      await stage1Once('w1');
+      expect(await chanStates()).toEqual([[true, 'rejected_1'], [false, 'pending_2']]);
+    });
+
+    it('a first post that was ruled out (a picture) does not put its replies in play', async () => {
+      fake.score = 6;
+      await seedChanThread({ op: null, subject: null, queue: { op: 'skipped', replies: 'pending_1' }, replies: [{ text: 'A reply with a concrete detail about the build.' }] });
+      await stage1Once('w1');
+      expect(await chanStates()).toEqual([[true, 'skipped'], [false, 'rejected_1']]);
+    });
+  });
+
+  it('does not change what happens to a Reddit comment', async () => {
+    await seedQueue(2);
+    expect(await stage1Once('w1')).toBe(2);
+    expect(await sql`SELECT state FROM analyzable_items`).toEqual([{ state: 'pending_2' }, { state: 'pending_2' }]);
   });
 });

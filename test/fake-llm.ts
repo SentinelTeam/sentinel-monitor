@@ -28,7 +28,7 @@ export const fake = {
 
 const keysIn = (text: string, section?: string) => {
   const part = section ? text.slice(text.indexOf(section)) : text;
-  return [...part.matchAll(/^\s*\[([ncpt]\d+)\](?! context only)/gm)].map((m) => m[1]!);
+  return [...part.matchAll(/^\s*\[([ncptx]\d+)\](?! context only)/gm)].map((m) => m[1]!);
 };
 
 export function resetFake() {

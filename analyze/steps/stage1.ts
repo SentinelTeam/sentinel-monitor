@@ -1,22 +1,35 @@
 // Stage 1: the cheap model reads the title and the start of each item and says relevant or not, with a score and the desks.
 // One pass = one batch: claim items of the most valuable kind that has something waiting, ask, write each item's result.
-import { PIPELINE, EFFORT, isValidScope, LIMITS, MODELS, PROMPTS } from '../config';
-import { loadItems } from '../items';
+import { PIPELINE, EFFORT, isValidScope, LIMITS, MODELS } from '../config';
+import { KEY_PREFIX, loadItems } from '../items';
 import { client as sql } from '../../store/db';
 import { callJson } from '../lib/openrouter';
 import { nextKind, claim, finishStage1, badAnswer } from '../lib/queue';
 import { overBudget, recordSpend } from '../lib/spend';
 import { failBatch } from '../lib/work';
-import { Answer, batchGroups, groupItems, render, triageSystem } from '../lib/triage';
+import { Answer, batchGroups, groupItems, isReply, render, triagePromptName, triageSystem } from '../lib/triage';
 
-// The posts, among these ids, that passed stage 1 and are still in the report's path (not rejected). A comment under one of
-// them goes to stage 2 even with a middling score: it may carry evidence for something that matters.
-async function postsInPlay(postIds: number[]): Promise<Set<number>> {
-  if (!postIds.length) return new Set();
-  const rows = await sql<{ id: string }[]>`
-    SELECT reddit_post_id::text AS id FROM analyzable_items
-    WHERE reddit_post_id = ANY(${postIds}::bigint[]) AND state IN ('pending_2', 'ready', 'reported')`;
-  return new Set(rows.map((r) => Number(r.id)));
+// The posts, among these keys (p<id>: a Reddit post, x<id>: the first post of a 4chan thread), that passed stage 1 and are still in
+// the report's path (not rejected). A comment or a reply under one of them goes to stage 2 even with a middling score: it may carry
+// evidence for something that matters.
+async function postsInPlay(postKeys: string[]): Promise<Set<string>> {
+  const ids = (prefix: string) => [...new Set(postKeys.filter((k) => k.startsWith(prefix)).map((k) => Number(k.slice(1))))];
+  const reddit = ids(KEY_PREFIX.reddit_post);
+  const chan = ids(KEY_PREFIX.chan_post);
+  const out = new Set<string>();
+  if (reddit.length) {
+    const rows = await sql<{ id: string }[]>`
+      SELECT reddit_post_id::text AS id FROM analyzable_items
+      WHERE reddit_post_id = ANY(${reddit}::bigint[]) AND state IN ('pending_2', 'ready', 'reported')`;
+    for (const r of rows) out.add(`${KEY_PREFIX.reddit_post}${r.id}`);
+  }
+  if (chan.length) {
+    const rows = await sql<{ id: string }[]>`
+      SELECT chan_post_id::text AS id FROM analyzable_items
+      WHERE chan_post_id = ANY(${chan}::bigint[]) AND state IN ('pending_2', 'ready', 'reported')`;
+    for (const r of rows) out.add(`${KEY_PREFIX.chan_post}${r.id}`);
+  }
+  return out;
 }
 
 // Returns how many items it handled (0 = nothing to do or over budget: the caller waits).
@@ -51,7 +64,7 @@ export async function stage1Once(owner: string, dailyCapUsd?: number): Promise<n
       answer = await callJson({
         model: MODELS.triage,
         effort: EFFORT.triage,
-        system: triageSystem(),
+        system: triageSystem(kind),
         user: render(batch),
         schema: Answer,
         schemaName: 'triage_labels',
@@ -62,17 +75,17 @@ export async function stage1Once(owner: string, dailyCapUsd?: number): Promise<n
       continue;
     }
     const wanted = new Set(keys);
-    const inPlay = await postsInPlay(batch.flatMap((g) => g.items).flatMap((i) => (i.kind === 'reddit_comment' && i.postKey ? [Number(i.postKey.slice(1))] : [])));
+    const inPlay = await postsInPlay(batch.flatMap((g) => g.items).flatMap((i) => (isReply(i) && i.postKey ? [i.postKey] : [])));
     for (const l of answer.labels) {
       const item = byKey.get(l.id);
       if (!item || !wanted.has(l.id)) continue; // an id we did not ask about
       wanted.delete(l.id);
       const scopes = l.relevant ? [...new Set(l.scopes.filter(isValidScope))] : [];
-      // A comment needs a high score of its own unless its post is in play.
-      const passScore = item.kind !== 'reddit_comment' || inPlay.has(Number(item.postKey?.slice(1))) ? PIPELINE.stage1Pass : Math.max(PIPELINE.stage1Pass, PIPELINE.commentOwnScore);
+      // A comment, or a 4chan reply, needs a high score of its own unless its post (its thread's first post) is in play.
+      const passScore = !isReply(item) || (item.postKey && inPlay.has(item.postKey)) ? PIPELINE.stage1Pass : Math.max(PIPELINE.stage1Pass, PIPELINE.commentOwnScore);
       await finishStage1(
         { id: queueIdOf.get(item.id)!, relevant: l.relevant, score: l.score, scopes, reason: l.reason.slice(0, 300) },
-        owner, MODELS.triage, PROMPTS.triage, passScore,
+        owner, MODELS.triage, triagePromptName(kind), passScore,
       );
     }
     // The model skipped some items: that is a bad answer for those.
