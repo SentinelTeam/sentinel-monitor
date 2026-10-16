@@ -1,0 +1,53 @@
+// The asks worker: works on the asks made through the API (POST /twitter/asks) until stopped. What it does: analyze/steps/ask.ts.
+// Run: pnpm analyze:asks
+// Its cost counts toward the same daily budget as the pipeline: ANALYSIS_DAILY_CAP_USD, in USD (default 20); "none" lifts it.
+import { errorText, exitIfHung } from '../collect/_shared/util';
+import { client as sql } from '../store/db';
+import { workerName } from './lib/queue';
+import { asksOnce } from './steps/ask';
+
+const raw = process.env.ANALYSIS_DAILY_CAP_USD;
+const cap = raw === 'none' ? undefined : Number(raw ?? 20);
+const owner = workerName('asks');
+const IDLE_MS = 5_000;
+const ERROR_MS = 30_000;
+
+let stopping = false;
+let wake: () => void = () => {};
+const sleep = (ms: number) =>
+  new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    wake = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+  });
+
+console.log(`Asks worker started · daily budget ${cap === undefined ? 'none' : `$${cap}`}`);
+const loop = (async () => {
+  while (!stopping) {
+    // A slice is at most six model calls in parallel (each up to 3 minutes, 3 tries) and some queries; longer than this it is stuck.
+    const disarm = exitIfHung('[asks]', 20);
+    try {
+      const did = await asksOnce(owner, cap);
+      disarm();
+      if (!did && !stopping) await sleep(IDLE_MS);
+    } catch (e) {
+      disarm();
+      console.error(`${new Date().toISOString()} [asks] failed: ${errorText(e)}`);
+      if (!stopping) await sleep(ERROR_MS);
+    }
+  }
+})();
+
+const stop = async () => {
+  if (stopping) return;
+  stopping = true;
+  console.log('Stopping: the slice in hand is finished first');
+  wake();
+  await loop;
+  await sql.end();
+  process.exit(0);
+};
+process.on('SIGTERM', stop);
+process.on('SIGINT', stop);

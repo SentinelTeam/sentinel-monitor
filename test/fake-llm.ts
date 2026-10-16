@@ -16,6 +16,10 @@ export const fake = {
   cost: 0.001, // reported to onUsage for each call
   // One entry per call, in order: an error to throw (a scripted provider outage or bad answer), or null to answer normally.
   failures: [] as (LlmError | null)[],
+  // ask_filter: whether a tweet passes, given its text (default: all of them).
+  askPass: (_text: string): boolean => true,
+  // ask_summary: the answer, given the keys of the tweets it was shown (default: cites the first one and one it was not shown).
+  askSummary: (keys: string[]): string => `The tweets say something [${keys[0] ?? 't0'}][t999999]. A second sentence.`,
   // report_section: build the points from the item refs the model was given (default: one point with all of them).
   sectionPoints: null as null | ((refs: string[]) => { headline: string; text: string; items: string[] }[]),
   // story_assignments: return a story ref ("S12" or "NEW-1") for each item key, given the desk and the cards.
@@ -36,6 +40,8 @@ export function resetFake() {
   fake.cost = 0.001;
   fake.failures = [];
   fake.sectionPoints = null;
+  fake.askPass = () => true;
+  fake.askSummary = (keys) => `The tweets say something [${keys[0] ?? 't0'}][t999999]. A second sentence.`;
   fake.assign = () => 'NEW-1';
 }
 
@@ -49,6 +55,13 @@ export async function callJson(opts: CallOptions<never>): Promise<unknown> {
   await opts.onUsage?.({ costUsd: fake.cost, inputTokens: 100, outputTokens: 20 });
   if (opts.schemaName === 'triage_labels') {
     return { labels: keysIn(opts.user).map((id) => ({ id, relevant: fake.relevant, score: fake.score, scopes: fake.relevant ? fake.scopes : [], reason: 'test' })) };
+  }
+  if (opts.schemaName === 'ask_filter') {
+    const tweets = [...opts.user.matchAll(/^\[(t\d+)\] .*\nTEXT: (.*)$/gm)];
+    return { labels: tweets.map((m) => ({ id: m[1]!, pass: fake.askPass(m[2]!), reason: 'test' })) };
+  }
+  if (opts.schemaName === 'ask_summary') {
+    return { summary: fake.askSummary([...opts.user.matchAll(/^\[(t\d+)\] /gm)].map((m) => m[1]!)) };
   }
   if (opts.schemaName === 'report_section') {
     // one point per desk chunk, holding every item, unless a test says otherwise

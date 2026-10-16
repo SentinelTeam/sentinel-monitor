@@ -50,6 +50,13 @@
       "when": 1792016074309,
       "tag": "0006_chan_posts_post_no",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1792118514054,
+      "tag": "0007_asks",
+      "breakpoints": true
     }
   ]
 }

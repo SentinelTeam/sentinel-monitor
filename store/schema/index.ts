@@ -13,5 +13,6 @@ export * from './claims';
 export * from './labels';
 export * from './digests';
 export * from './analysis';
+export * from './asks';
 export * from './views';
 export * from './relations';

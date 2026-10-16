@@ -269,3 +269,54 @@ export const TwitterTweet = z.strictObject({
 });
 export const TwitterTweetList = z.strictObject({ tweets: z.array(TwitterTweet) });
 export type TwitterTweet = z.infer<typeof TwitterTweet>;
+
+// ── asks: a question put to the tweets of a list (analyze/steps/ask.ts, docs/designs/twitter-ask.html) ──
+
+export const AskStatus = z.enum(['queued', 'filtering', 'summarizing', 'done', 'failed', 'cancelled']);
+
+export const TwitterAskSummary = z.strictObject({
+  id: z.number().int(),
+  createdAt: Time,
+  filterQuestion: z.string(),
+  summaryQuestion: z.string(),
+  list: z.string().nullable(),
+  usernames: z.array(z.string()),
+  windowStart: Time,
+  windowEnd: Time,
+  status: AskStatus,
+  total: Count, // distinct tweets in the ask (a retweet counts as its original)
+  processed: Count, // judged so far
+  passed: Count,
+  estimateUsd: z.number(),
+  costUsd: z.number(),
+  error: z.string().nullable(),
+});
+
+// A tweet the filter let through, with the reason it gave.
+export const TwitterAskMatch = z.strictObject({
+  key: z.string(), // "t123": what the summary cites
+  account: z.string(),
+  author: z.string().nullable(),
+  body: z.string().nullable(),
+  url: z.string().nullable(),
+  publishedAt: Time,
+  reason: z.string().nullable(),
+});
+
+export const TwitterAskResult = z.strictObject({
+  summary: z.string(), // paragraphs; "[t123]" marks the tweet behind a sentence
+  used: Count, // tweets the summary was written from (the newest that passed, at most 400)
+  passed: Count,
+  sources: z.array(z.strictObject({ key: z.string(), account: z.string(), url: z.string().nullable(), publishedAt: Time, text: z.string() })),
+});
+
+export const TwitterAsk = z.strictObject({
+  ...TwitterAskSummary.shape,
+  result: TwitterAskResult.nullable(),
+  matches: z.array(TwitterAskMatch), // the newest 100 that passed so far
+});
+export const TwitterAskList = z.strictObject({ asks: z.array(TwitterAskSummary) });
+export const TwitterAskCreated = z.strictObject({ id: z.number().int(), total: Count, estimateUsd: z.number() });
+
+export type TwitterAskSummary = z.infer<typeof TwitterAskSummary>;
+export type TwitterAsk = z.infer<typeof TwitterAsk>;

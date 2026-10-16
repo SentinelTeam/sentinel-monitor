@@ -1,0 +1,59 @@
+import { sql } from 'drizzle-orm';
+import { bigint, boolean, check, index, integer, jsonb, numeric, pgTable, primaryKey, smallint, text, timestamp } from 'drizzle-orm/pg-core';
+import { tweets } from './sources';
+
+// ── asks: a question put to the tweets of a list (docs/designs/twitter-ask.html) ──────────────────────
+
+export const ASK_STATES = ['queued', 'filtering', 'summarizing', 'done', 'failed', 'cancelled'] as const;
+export type AskState = (typeof ASK_STATES)[number];
+
+// One ask: the two questions, which tweets they are about, how far the worker got, and the answer. The tweets are chosen when
+// the ask is made (ask_items), so the total does not move while it runs.
+export const askJobs = pgTable(
+  'ask_jobs',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    filterQuestion: text('filter_question').notNull(), // a tweet passes when the answer is yes
+    summaryQuestion: text('summary_question').notNull(), // what the summary of the passed tweets should answer
+    list: text('list'), // the scope: a list name ...
+    usernames: text('usernames').array().notNull().default(sql`'{}'`), // ... or these accounts
+    windowStart: timestamp('window_start', { withTimezone: true }).notNull(),
+    windowEnd: timestamp('window_end', { withTimezone: true }).notNull(),
+    status: text('status').notNull().default('queued'),
+    total: integer('total').notNull().default(0), // distinct tweets (a retweet counts as its original)
+    processed: integer('processed').notNull().default(0), // judged so far
+    passed: integer('passed').notNull().default(0),
+    estimateUsd: numeric('estimate_usd', { precision: 8, scale: 4 }).notNull().default('0'),
+    costUsd: numeric('cost_usd', { precision: 10, scale: 6 }).notNull().default('0'),
+    result: jsonb('result'), // { summary, used, passed, sources: [...] } when done
+    error: text('error'),
+    attempts: smallint('attempts').notNull().default(0), // bad answers in a row; the provider failing does not count
+    // A worker owns the ask while lease_expires_at is in the future; a dead worker's lease runs out and another takes over.
+    leaseOwner: text('lease_owner'),
+    leaseExpiresAt: timestamp('lease_expires_at', { withTimezone: true }),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [
+    check('ask_jobs_state', sql`${t.status} IN ('queued','filtering','summarizing','done','failed','cancelled')`),
+    check('ask_jobs_scope', sql`(${t.list} IS NOT NULL) <> (cardinality(${t.usernames}) > 0)`),
+    index('ask_jobs_status_idx').on(t.status, t.id),
+    index('ask_jobs_created_idx').on(t.createdAt),
+  ],
+);
+
+// One row per tweet of the ask, from the moment it is made: `pass` is empty until the tweet is judged. The rows are the progress.
+export const askItems = pgTable(
+  'ask_items',
+  {
+    askId: bigint('ask_id', { mode: 'number' }).notNull().references(() => askJobs.id, { onDelete: 'cascade' }),
+    tweetId: bigint('tweet_id', { mode: 'number' }).notNull().references(() => tweets.id),
+    pass: boolean('pass'),
+    reason: text('reason'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.askId, t.tweetId] }),
+    // What the worker looks for: the tweets of an ask that are not judged yet.
+    index('ask_items_unjudged_idx').on(t.askId, t.tweetId).where(sql`pass IS NULL`),
+  ],
+);

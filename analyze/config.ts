@@ -9,11 +9,14 @@ export const MODELS = {
   // The item-by-item pipeline (docs/designs/analysis-pipeline.md): stage 1 uses `triage`.
   review: process.env.MODEL_REVIEW ?? 'openai/gpt-5.6-sol', // stage 2: reads the full text
   report: process.env.MODEL_REPORT ?? 'openai/gpt-5.6-sol', // writes the daily report
+  // Asks over a list of accounts (docs/designs/twitter-ask.html): a yes or no per tweet, then one summary.
+  askFilter: process.env.MODEL_ASK_FILTER ?? 'openai/gpt-5.6-luna',
+  askSummary: process.env.MODEL_ASK_SUMMARY ?? 'openai/gpt-5.6-sol',
 };
 
-export const EFFORT: Record<keyof typeof MODELS, Effort> = { triage: 'low', attach: 'low', update: 'low', review: 'low', report: 'medium' };
+export const EFFORT: Record<keyof typeof MODELS, Effort> = { triage: 'low', attach: 'low', update: 'low', review: 'low', report: 'medium', askFilter: 'low', askSummary: 'low' };
 
-export const PROMPTS = { triage: 'triage.v1', attach: 'attach.v1', update: 'update.v2', review: 'review.v1', reportSection: 'report-section.v1', reportSummary: 'report-summary.v1', weeklySection: 'weekly-section.v1', weeklyGrouping: 'weekly-grouping.v1', weeklyStoryline: 'weekly-storyline.v1', weeklySummary: 'weekly-summary.v2', weeklyCited: 'weekly-cited-storyline.v1', weeklyBrief: 'weekly-brief.v1', weeklyTopicGrouping: 'weekly-topic-grouping.v1', weeklyTopicSummary: 'weekly-topic-summary.v1', weeklyTopicBrief: 'weekly-topic-brief.v1' };
+export const PROMPTS = { triage: 'triage.v1', attach: 'attach.v1', update: 'update.v2', review: 'review.v1', reportSection: 'report-section.v1', reportSummary: 'report-summary.v1', weeklySection: 'weekly-section.v1', weeklyGrouping: 'weekly-grouping.v1', weeklyStoryline: 'weekly-storyline.v1', weeklySummary: 'weekly-summary.v2', weeklyCited: 'weekly-cited-storyline.v1', weeklyBrief: 'weekly-brief.v1', weeklyTopicGrouping: 'weekly-topic-grouping.v1', weeklyTopicSummary: 'weekly-topic-summary.v1', weeklyTopicBrief: 'weekly-topic-brief.v1', askFilter: 'ask-filter.v1', askSummary: 'ask-summary.v1' };
 
 // Desks. Every relevant item is tagged with one or more of these; each desk groups its own stories.
 export const TOPIC_SCOPES: Record<string, string> = {
@@ -101,4 +104,19 @@ export const PIPELINE = {
   weeklyCitedItemsPerPoint: 4, // sources of each daily point shown to the call that writes a top storyline with citations
   weeklyBriefItemsPerStoryline: 3, // sources of each top storyline shown to the call that writes the week in brief
   weeklyListedPerDesk: 30, // storylines of a desk (the highest severity) shown to the call that writes the top
+};
+
+// Asks (docs/designs/twitter-ask.html). Built on 2026-10-16 with the design's suggested defaults, not reviewed: each number is open.
+export const ASK = {
+  maxTweets: 10_000, // distinct tweets in one ask; more is refused when it is made (about $0.74 at the limit)
+  batch: 25, // tweets per filter call
+  summaryMax: 400, // the newest passed tweets the one summary call reads
+  defaultDays: 7,
+  maxDays: 30, // we hold tweets since 2026-10-01
+  leaseSeconds: 5 * 60, // a worker owns an ask this long; a dead worker's ask is taken over after it
+  maxAttempts: 3, // bad answers (or steps that judged nothing) in a row before the ask fails
+  tweetChars: 600, // text of one tweet sent to a model
+  // The estimate shown when an ask is made: measured over 89,046 stage 1 calls (2026-10-13 to 16) and the cost of the report's calls.
+  filterCallUsd: 0.00155,
+  summaryUsd: 0.12,
 };
