@@ -12,6 +12,7 @@ export const WeeklySources = z.strictObject({
   news: z.number().int().nonnegative(),
   tweets: z.number().int().nonnegative(),
   reddit: z.number().int().nonnegative(), // posts and comments
+  chan: z.number().int().nonnegative().optional(), // 4chan posts: absent in the weeklies made before 2026-10-16
   names: z.array(z.string()).max(6), // the most frequent sources: "rss:ndtv", "r/worldnews", "@acct"
 });
 

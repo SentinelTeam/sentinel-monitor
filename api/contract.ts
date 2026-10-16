@@ -17,7 +17,7 @@ export const Tag = z.strictObject({ id: z.string(), label: z.string() });
 // A tag on a story, with how relevant the story is to it (1–10).
 export const TagScore = z.strictObject({ ...Tag.shape, relevance: z.number().int().min(1).max(10) });
 
-export const ItemKind = z.enum(['news_article', 'reddit_post', 'reddit_comment', 'tweet']);
+export const ItemKind = z.enum(['news_article', 'reddit_post', 'reddit_comment', 'tweet', 'chan_post']);
 // news = a news feed; social = a subreddit or an X account.
 export const SourceType = z.enum(['news', 'social']);
 
@@ -195,15 +195,15 @@ export const WeeklyDigest = z.strictObject({
   weekEnd: Day,
   createdAt: Time,
   report: WeeklyContent,
-  // sources: the distinct items behind the daily point, by kind (Reddit counts posts and comments).
+  // sources: the distinct items behind the daily point, by kind (Reddit counts posts and comments; chan is 4chan posts).
   // items: those items, to link straight to each source (most important first).
   points: z.record(z.string(), z.strictObject({
     date: Day,
     headline: z.string(),
-    sources: z.strictObject({ news: Count, tweets: Count, reddit: Count }),
+    sources: z.strictObject({ news: Count, tweets: Count, reddit: Count, chan: Count }),
     items: z.array(z.strictObject({
       key: z.string(), // "<daily digest id>/<item key>": what a citation in the weekly refers to
-      kind: z.enum(['news_article', 'reddit_post', 'reddit_comment', 'tweet']),
+      kind: z.enum(['news_article', 'reddit_post', 'reddit_comment', 'tweet', 'chan_post']),
       source: z.string(),
       title: z.string(), // the item's title, or the start of its summary when it has none (tweets, comments)
       url: z.string().nullable(),

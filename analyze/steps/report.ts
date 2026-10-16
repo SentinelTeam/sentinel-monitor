@@ -65,21 +65,24 @@ export function itemLinks(kind: string, url: string | null, permalink: string | 
 // Without a window: every item that is 'ready'. With one (a report made for a past day): the items published in it that
 // passed stage 2, whether or not an earlier report already has them.
 async function readReady(limit: number, window?: { start: Date; end: Date }): Promise<(Ready & { state: string })[]> {
-  const published = sql`coalesce(n.published_at, p.published_at, c.published_at, t.published_at)`;
+  const published = sql`coalesce(n.published_at, p.published_at, c.published_at, t.published_at, ch.published_at)`;
   const rows = await sql<(Omit<Ready, 'publishedAt' | 'url' | 'discussionUrl'> & { published_at: string; url: string | null; permalink: string | null; state: string })[]>`
     SELECT * FROM (
       SELECT q.id::int AS id, q.kind, q.state, q.summary, q.importance, q.reason_2 AS reason, q.scopes,
              CASE q.kind WHEN 'news_article' THEN n.origin WHEN 'reddit_post' THEN 'r/' || ps.name
-                         WHEN 'reddit_comment' THEN 'r/' || cs.name ELSE '@' || t.author END AS source,
-             CASE q.kind WHEN 'news_article' THEN n.title WHEN 'reddit_post' THEN p.title WHEN 'reddit_comment' THEN cp.title END AS title,
-             coalesce(n.url, p.url, c.url, t.url) AS url, p.permalink,
-             coalesce(n.published_at, p.published_at, c.published_at, t.published_at)::text AS published_at
+                         WHEN 'reddit_comment' THEN 'r/' || cs.name WHEN 'chan_post' THEN '4chan/' || ch.board ELSE '@' || t.author END AS source,
+             -- a 4chan post, first or reply, is titled by its thread's subject: the thread is what a reader opens
+             CASE q.kind WHEN 'news_article' THEN n.title WHEN 'reddit_post' THEN p.title WHEN 'reddit_comment' THEN cp.title
+                         WHEN 'chan_post' THEN ch.thread_subject END AS title,
+             coalesce(n.url, p.url, c.url, t.url, ch.url) AS url, p.permalink,
+             coalesce(n.published_at, p.published_at, c.published_at, t.published_at, ch.published_at)::text AS published_at
       FROM analyzable_items q
       LEFT JOIN news_articles n ON n.id = q.news_article_id
       LEFT JOIN reddit_posts p ON p.id = q.reddit_post_id LEFT JOIN reddit_subreddits ps ON ps.id = p.subreddit_id
       LEFT JOIN reddit_comments c ON c.id = q.reddit_comment_id LEFT JOIN reddit_posts cp ON cp.id = c.post_id
         LEFT JOIN reddit_subreddits cs ON cs.id = cp.subreddit_id
       LEFT JOIN tweets t ON t.id = q.tweet_id
+      LEFT JOIN chan_posts ch ON ch.id = q.chan_post_id
       WHERE ${window ? sql`q.state IN ('ready', 'reported') AND ${published} >= ${window.start.toISOString()}::timestamptz AND ${published} < ${window.end.toISOString()}::timestamptz` : sql`q.state = 'ready'`}) ready
     ORDER BY importance DESC, published_at DESC
     LIMIT ${limit}`;

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { WeeklySources } from '../steps/weekly-schema';
 import { cleanClaims, cleanGroups, cleanStorylines, factsOf, offerSources, weekEndingOn, weeklyWindow } from '../steps/weekly';
 
 describe('weeklyWindow', () => {
@@ -49,6 +50,11 @@ describe('factsOf', () => {
     expect(facts.sources).toMatchObject({ news: 1, tweets: 1, reddit: 1 });
     expect(facts.sources.names).toHaveLength(3);
   });
+  it('counts 4chan posts apart from Reddit', () => {
+    const facts = factsOf([point([item('1/1'), item('1/2', { kind: 'chan_post', source: '4chan/g' }), item('1/3', { kind: 'chan_post', source: '4chan/biz' }), item('1/4', { kind: 'reddit_comment', source: 'r/x' })])]);
+    expect(facts.sources).toMatchObject({ news: 1, tweets: 0, reddit: 1, chan: 2 });
+    expect(facts.sources.names).toEqual(expect.arrayContaining(['4chan/g', '4chan/biz']));
+  });
   it('has no severity without items', () => expect(factsOf([point([])]).severity).toBeUndefined());
 });
 
@@ -72,5 +78,13 @@ describe('citations', () => {
       { text: 'B.', sources: [] },
     ], byId);
     expect(out).toEqual([{ text: 'A.', sources: ['1/1', '1/2', '1/3'] }, { text: 'B.', sources: [] }]);
+  });
+});
+
+describe('WeeklySources', () => {
+  it('accepts a weekly made before 4chan (no chan count) and one made after', () => {
+    expect(WeeklySources.safeParse({ news: 1, tweets: 0, reddit: 2, names: [] }).success).toBe(true);
+    expect(WeeklySources.safeParse({ news: 1, tweets: 0, reddit: 2, chan: 3, names: ['4chan/g'] }).success).toBe(true);
+    expect(WeeklySources.safeParse({ news: 1, tweets: 0, reddit: 2, chan: -1, names: [] }).success).toBe(false);
   });
 });

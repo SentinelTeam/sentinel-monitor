@@ -35,8 +35,8 @@ export function sourceName(source: string): string {
   return source.replace(/^rss:/, '');
 }
 
-export function sourceKind(source: string): 'Reddit' | 'X' | 'news' {
-  return source.startsWith('r/') ? 'Reddit' : source.startsWith('@') ? 'X' : 'news';
+export function sourceKind(source: string): 'Reddit' | 'X' | '4chan' | 'news' {
+  return source.startsWith('r/') ? 'Reddit' : source.startsWith('@') ? 'X' : source.startsWith('4chan/') ? '4chan' : 'news';
 }
 
 export const ITEM_KIND_LABEL = {
@@ -44,4 +44,5 @@ export const ITEM_KIND_LABEL = {
   reddit_post: 'Reddit post',
   reddit_comment: 'comment',
   tweet: 'tweet',
+  chan_post: '4chan post',
 } as const;

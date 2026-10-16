@@ -14,6 +14,7 @@
   --kind-reddit: oklch(0.68 0.17 45);  --kind-reddit-ink: oklch(0.5 0.15 45);
   --kind-x: oklch(0.66 0.14 235);      --kind-x-ink: oklch(0.48 0.13 240);
   --kind-news: oklch(0.62 0.1 165);    --kind-news-ink: oklch(0.45 0.09 165);
+  --kind-chan: oklch(0.6 0.13 320);    --kind-chan-ink: oklch(0.46 0.12 320); /* 4chan: purple */
   --serif: var(--font-serif), 'Source Serif 4', Georgia, serif;
   --sans: var(--font-sans), 'IBM Plex Sans', system-ui, sans-serif;
   --mono: var(--font-mono), 'IBM Plex Mono', ui-monospace, monospace;
@@ -354,9 +355,10 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .kind-news { --kind: var(--kind-news); --kind-ink: var(--kind-news-ink); }
 .kind-tweet { --kind: var(--kind-x); --kind-ink: var(--kind-x-ink); }
 .kind-reddit_post, .kind-reddit_comment { --kind: var(--kind-reddit); --kind-ink: var(--kind-reddit-ink); }
+.kind-chan { --kind: var(--kind-chan); --kind-ink: var(--kind-chan-ink); }
 .wk-tag { border-color: var(--kind, var(--rule)); }
-.wk-tag.kind-news, .wk-tag.kind-tweet, .wk-tag.kind-reddit_post { color: var(--kind-ink); }
-.wk-tag.kind-news b, .wk-tag.kind-tweet b, .wk-tag.kind-reddit_post b { color: var(--kind-ink); }
+.wk-tag.kind-news, .wk-tag.kind-tweet, .wk-tag.kind-reddit_post, .wk-tag.kind-chan { color: var(--kind-ink); }
+.wk-tag.kind-news b, .wk-tag.kind-tweet b, .wk-tag.kind-reddit_post b, .wk-tag.kind-chan b { color: var(--kind-ink); }
 
 /* A line before each group of desks: "General topics", then "Countries". */
 .wk-group { margin-top: 26px; }

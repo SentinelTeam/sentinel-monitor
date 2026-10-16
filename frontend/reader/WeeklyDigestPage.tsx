@@ -216,7 +216,7 @@ function StorylineBody({ storyline: l, points, items, desk, scope }: { storyline
     const info = points[`${p.digestId}/${p.pointId}`];
     return info ? [info] : [];
   });
-  const mix = src && [src.news && `${f.num(src.news)} news`, src.tweets && `${f.num(src.tweets)} ${src.tweets === 1 ? 'tweet' : 'tweets'}`, src.reddit && `${f.num(src.reddit)} Reddit`].filter(Boolean).join(' · ');
+  const mix = src && [src.news && `${f.num(src.news)} news`, src.tweets && `${f.num(src.tweets)} ${src.tweets === 1 ? 'tweet' : 'tweets'}`, src.reddit && `${f.num(src.reddit)} Reddit`, src.chan && `${f.num(src.chan)} 4chan`].filter(Boolean).join(' · ');
   return (
     <>
       <p className="story-summary">{l.claims ? <Claims claims={l.claims} items={items} /> : l.text}</p>

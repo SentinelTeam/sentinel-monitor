@@ -4,7 +4,7 @@ import { z } from 'zod';
 const ItemId = z.string(); // analyzable_items.id as text: the key of `items`
 
 export const ReportItem = z.strictObject({
-  kind: z.enum(['news_article', 'reddit_post', 'reddit_comment', 'tweet']),
+  kind: z.enum(['news_article', 'reddit_post', 'reddit_comment', 'tweet', 'chan_post']),
   source: z.string(),
   title: z.string().nullable(),
   url: z.string().nullable(), // where the item is: the article a Reddit post links to, the tweet, the news article

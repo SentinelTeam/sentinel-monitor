@@ -2,7 +2,7 @@
 
 Collects 4chan: every post of the seven boards, in two tiers that run in one process. The **live tier** follows threads while they are alive and stores new posts within minutes. The **archive pass** reads every thread once more when 4chan archives it, whole, and fills any gap. Posts go to `chan_posts`; `chan_threads` records which threads the archive pass has handled. Reads 4chan's public JSON API; needs no key.
 
-**State:** both tiers are built and tested. The **monitoring** of hot threads and the **analysis** of the posts are not built yet; see "What comes next".
+**State:** both tiers are built and tested. The **analysis** of the posts is built but **off** (`ANALYSIS_CHAN`, see [designs/analysis-chan.md](../../docs/designs/analysis-chan.md)); the **monitoring** of hot threads is not built; see "What comes next".
 
 ## Description
 
@@ -98,12 +98,12 @@ A thread that fails (a network error, a 5xx after three tries) is not written do
 - **Stored posts are what 4chan had at the time.** A post a moderator deletes later stays in our table.
 - **An unreadable thread** (4chan sends something that is not a thread) fails on every pass until it falls off the archive list. The log says which.
 - **Volume:** about 41,000 posts a day on these boards, measured on 2026-10-15 from the post numbers (`/int/` 25,000, `/g/` 8,400, `/biz/` 3,000, `/k/` 2,700, `/his/` 1,700, `/sci/` 600, `/news/` 200). The fetches are about 1,000 to 3,000 requests a day.
-- **Not analyzed.** Nothing reads `chan_posts` yet; no analysis step knows the kind.
+- **Analyzed only when switched on.** The analysis reads `chan_posts` (every post, first or reply, as an item of its own, a reply with its thread as context) only with `ANALYSIS_CHAN=on` in the server's `.env`. Off by default.
 
 ## What comes next
 
 1. **Monitoring** hot threads, on top of the data: something that notices a thread that grows fast or matches a rule, and says so. Not designed yet: it needs a rule for "interesting" and somewhere to send it.
-2. **Analysis**, Reddit-style: the opening post as the item, the replies as context. It needs a new item kind in the analysis queue (`analyze/items.ts` and the `analyzable_items` table).
+2. **Analysis** is built (2026-10-16, off by default): every post is an item, judged as it arrives, a reply with its thread and the post it answers as context. What is left is trying the prompts on the real model, turning it on and reading what comes out.
 
 ## Check after deploy
 

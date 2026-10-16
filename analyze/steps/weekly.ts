@@ -120,7 +120,7 @@ export async function readDigests(ids: number[], log: (m: string) => void = () =
 export interface Facts {
   severity?: number;
   regions: string[];
-  sources: { news: number; tweets: number; reddit: number; names: string[] };
+  sources: { news: number; tweets: number; reddit: number; chan: number; names: string[] };
 }
 
 export function factsOf(points: { items: DailyItem[] }[]): Facts {
@@ -130,12 +130,13 @@ export function factsOf(points: { items: DailyItem[] }[]): Facts {
 
   const countries = new Map<string, number>();
   const names = new Map<string, number>();
-  const sources = { news: 0, tweets: 0, reddit: 0 };
+  const sources = { news: 0, tweets: 0, reddit: 0, chan: 0 };
   for (const it of all) {
     for (const s of new Set(it.scopes)) if (s.startsWith('country:')) countries.set(s, (countries.get(s) ?? 0) + 1);
     names.set(it.source, (names.get(it.source) ?? 0) + 1);
     if (it.kind === 'news_article') sources.news++;
     else if (it.kind === 'tweet') sources.tweets++;
+    else if (it.kind === 'chan_post') sources.chan++;
     else sources.reddit++;
   }
   const top = (m: Map<string, number>, n: number) => [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, n).map(([k]) => k);
@@ -239,7 +240,7 @@ export function cleanTopicGroups(answer: z.infer<typeof TopicGroupingAnswer>, al
 
 // ── citations ───────────────────────────────────────────────────────────
 
-const KIND_NAME: Record<string, string> = { news_article: 'news', tweet: 'tweet', reddit_post: 'reddit post', reddit_comment: 'reddit comment' };
+const KIND_NAME: Record<string, string> = { news_article: 'news', tweet: 'tweet', reddit_post: 'reddit post', reddit_comment: 'reddit comment', chan_post: '4chan post' };
 
 // One source as the model reads it: "s3 · news · bbc · importance 8 · Title — what it says".
 const sourceLine = (id: string, it: DailyItem) =>

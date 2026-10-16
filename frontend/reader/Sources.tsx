@@ -44,12 +44,13 @@ function SourceLine({ item }: { item: Point['items'][number] }) {
   );
 }
 
-// What kinds of items stand behind a point: [news 3] [X 1] [Reddit 2]. Each tag says what it is on hover.
-function SourceTags({ sources }: { sources: { news: number; tweets: number; reddit: number } }) {
+// What kinds of items stand behind a point: [news 3] [X 1] [Reddit 2] [4chan 1]. Each tag says what it is on hover.
+function SourceTags({ sources }: { sources: { news: number; tweets: number; reddit: number; chan: number } }) {
   const tags = [
     { n: sources.news, label: 'news', title: 'news articles', kind: 'news' },
     { n: sources.tweets, label: 'X', title: 'tweets', kind: 'tweet' },
     { n: sources.reddit, label: 'Reddit', title: 'Reddit posts and comments', kind: 'reddit_post' },
+    { n: sources.chan, label: '4chan', title: '4chan posts', kind: 'chan' },
   ].filter((t) => t.n > 0);
   return (
     <span className="wk-tags">

@@ -34,10 +34,10 @@ export const toWeeklySummary = (d: Pick<WeeklyDigest, 'id' | 'weekEnd' | 'create
   summary: d.report.summary,
 });
 
-// The kinds of the distinct items behind a daily point. Only the three counts: the contract is strict.
-export function pointSources(items: DailyItem[]): { news: number; tweets: number; reddit: number } {
-  const { news, tweets, reddit } = factsOf([{ items }]).sources;
-  return { news, tweets, reddit };
+// The kinds of the distinct items behind a daily point. Only the four counts: the contract is strict.
+export function pointSources(items: DailyItem[]): { news: number; tweets: number; reddit: number; chan: number } {
+  const { news, tweets, reddit, chan } = factsOf([{ items }]).sources;
+  return { news, tweets, reddit, chan };
 }
 
 // What the daily digests a week was built from say: each daily point's day and headline, and the items behind it.

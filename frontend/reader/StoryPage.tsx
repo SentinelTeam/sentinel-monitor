@@ -83,7 +83,7 @@ export async function StoryPage({ id, from }: { id: number; from: StoryFrom }) {
             {sup.concentration && (
               <div className="conc-box">
                 {sup.concentration.items} of {sup.concentration.totalItems} items come from one{' '}
-                {{ Reddit: 'subreddit', X: 'account', news: 'feed' }[f.sourceKind(sup.concentration.source)]}, {f.sourceName(sup.concentration.source)}.
+                {{ Reddit: 'subreddit', X: 'account', '4chan': 'board', news: 'feed' }[f.sourceKind(sup.concentration.source)]}, {f.sourceName(sup.concentration.source)}.
               </div>
             )}
 
