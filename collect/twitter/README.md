@@ -25,7 +25,7 @@ Same design as [collect/reddit](../reddit/): the registry is the queue.
 
 ## Which accounts it follows
 
-Change them in **Settings → Twitter** of the reading pages, or through the API (`POST /twitter/accounts`, `PUT /twitter/lists/:name`, ...: [api/twitter.ts](../../api/twitter.ts)); changes need an administrator signed in (`AUTH_ADMIN_EMAILS`). A new account (`added_via = 'settings'`) is polled within minutes, starting at the interval of the tier its lists give it. An account whose lists change has its interval moved into the new tier's range, and an active one is polled sooner if the new interval is shorter. Pause stops the polling and keeps the tweets; an account with stored tweets cannot be removed (the tweets point at it), only paused. The seed below is only how the first 2,803 got in.
+Change them in **Settings → Twitter** of the reading pages, or through the API (`POST /twitter/accounts`, `PUT /twitter/lists/:name`, ...: [api/twitter.ts](../../api/twitter.ts)); changes need an administrator signed in (Settings → Users says who is one). A new account (`added_via = 'settings'`) is polled within minutes, starting at the interval of the tier its lists give it. An account whose lists change has its interval moved into the new tier's range, and an active one is polled sooner if the new interval is shorter. Pause stops the polling and keeps the tweets; an account with stored tweets cannot be removed (the tweets point at it), only paused. The seed below is only how the first 2,803 got in.
 
 ## What gets stored
 
