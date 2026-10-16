@@ -1,5 +1,5 @@
 // What the pages ask of the API from the browser, through the proxy in app/api. Reading needs nothing; changing needs the write token.
-import type { TwitterAddResult, TwitterAsk, TwitterAskSummary, TwitterReplaceResult, TwitterTweet } from '../../api/contract';
+import type { BrowseItem, TwitterAddResult, TwitterAsk, TwitterAskSummary, TwitterReplaceResult } from '../../api/contract';
 import type { Account, AccountStatus, List } from '../settings/twitter';
 
 export class ApiError extends Error {
@@ -22,11 +22,13 @@ async function call<T>(method: string, path: string, token: string | null, body?
 
 const who = (username: string) => `twitter/accounts/${encodeURIComponent(username)}`;
 
-export interface TweetFilter {
+export interface ItemsFilter {
+  kind?: string; // one or more kinds, separated by commas
+  source?: string;
+  q?: string;
   list?: string;
-  user?: string;
   since?: string; // ISO time
-  before?: string; // ISO time: older than this
+  before?: string; // ISO time: at or before this
   limit?: number;
 }
 
@@ -43,11 +45,6 @@ export const twitterApi = {
   ask: (id: number) => call<TwitterAsk>('GET', `twitter/asks/${id}`, null),
   startAsk: (token: string, ask: NewAsk) => call<{ id: number; total: number; estimateUsd: number }>('POST', 'twitter/asks', token, ask),
   cancelAsk: (token: string, id: number) => call<unknown>('DELETE', `twitter/asks/${id}`, token),
-  tweets: (q: TweetFilter) => {
-    const params = new URLSearchParams();
-    for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== '') params.set(k, String(v));
-    return call<{ tweets: TwitterTweet[] }>('GET', `twitter/tweets?${params}`, null).then((r) => r.tweets);
-  },
   accounts: () => call<{ accounts: Account[] }>('GET', 'twitter/accounts', null).then((r) => r.accounts),
   lists: () => call<{ lists: List[] }>('GET', 'twitter/lists', null).then((r) => r.lists),
   add: (token: string, usernames: string, list: string) => call<TwitterAddResult>('POST', 'twitter/accounts', token, { usernames, ...(list && { list }) }),
@@ -55,4 +52,12 @@ export const twitterApi = {
   remove: (token: string, username: string) => call<unknown>('DELETE', who(username), token),
   replaceList: (token: string, name: string, usernames: string) => call<TwitterReplaceResult>('PUT', `twitter/lists/${encodeURIComponent(name)}`, token, { usernames }),
   deleteList: (token: string, name: string) => call<{ accounts: number }>('DELETE', `twitter/lists/${encodeURIComponent(name)}`, token),
+};
+
+export const itemsApi = {
+  items: (f: ItemsFilter) => {
+    const params = new URLSearchParams();
+    for (const [k, v] of Object.entries(f)) if (v !== undefined && v !== '') params.set(k, String(v));
+    return call<{ items: BrowseItem[] }>('GET', `items?${params}`, null).then((r) => r.items);
+  },
 };

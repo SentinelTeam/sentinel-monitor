@@ -481,3 +481,15 @@ a.wk-cite:hover { background: var(--kind, var(--rule)); color: var(--bg); }
 .st-cite { font: 11px var(--mono); color: var(--accent); vertical-align: super; margin: 0 1px; }
 a.st-cite:hover { text-decoration: underline; }
 @media (max-width: 760px) { .st-ask-row { grid-template-columns: 1fr auto; } .st-ask-row > :nth-child(3), .st-ask-row > :nth-child(5) { display: none; } }
+
+/* ── browse ─────────────────────────────────────────────────────────────── */
+.br-source { min-width: 240px; }
+.br-item { padding: 10px 0 10px 12px; border-bottom: 1px solid var(--rule2); border-left: 3px solid var(--kind, var(--rule)); max-width: 90ch; }
+.br-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; font-size: 13px; }
+.br-kind { font: 500 11px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--kind-ink, var(--ink3)); }
+span.br-source { font-weight: 500; min-width: 0; }
+.br-time { font-size: 12px; margin-left: auto; }
+.br-open { font-size: 12px; }
+.br-context { margin: 3px 0 0; font-size: 12px; }
+.br-title { margin: 4px 0 0; font: 500 16px/1.3 var(--serif); text-wrap: pretty; }
+.br-body { margin: 4px 0 0; overflow-wrap: anywhere; text-wrap: pretty; }

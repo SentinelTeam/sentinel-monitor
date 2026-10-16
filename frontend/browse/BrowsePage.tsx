@@ -1,0 +1,33 @@
+// Browse: the items we store, one by one, of every source (news, Reddit posts and comments, tweets, 4chan), newest first. Not the analysis:
+// an item shows whether or not it was ever judged, so this is the place to check that a source is being collected, or to look for something.
+import { connection } from 'next/server';
+import { getTwitterLists } from '../lib/api';
+import { reportLinks } from '../lib/urls';
+import { Header } from '../reader/Header';
+import { BrowseView } from './BrowseView';
+
+export async function BrowsePage() {
+  await connection();
+  const lists = await getTwitterLists();
+  return (
+    <>
+      <Header place={{ section: 'browse' }} reportLinks={reportLinks({})} />
+      <div className="head">
+        <div className="head-title">
+          <h1>Browse</h1>
+          <span className="info">
+            <button type="button" className="info-icon" aria-label="About this page">i</button>
+            <span className="info-tip" role="tooltip">
+              Every item we have stored, newest first, whether or not the analysis ever judged it. Pick a kind, name a source (part of a feed,
+              subreddit, account or board is enough), or search the words. Searching a big source over a long period can take too long: shorten
+              the period or name a source.
+            </span>
+          </span>
+        </div>
+      </div>
+      <div className="page st-main">
+        <BrowseView lists={lists} />
+      </div>
+    </>
+  );
+}
