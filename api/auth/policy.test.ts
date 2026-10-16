@@ -5,10 +5,14 @@ const policy = readPolicy({ AUTH_ALLOWED_DOMAINS: 'Sentinel-Team.org, @example.o
 
 describe('readPolicy', () => {
   it('reads comma, semicolon and space separated lists, lowercase, without @', () => {
-    expect(policy).toEqual({ domains: ['sentinel-team.org', 'example.org'], emails: ['guest@gmail.com'], admins: ['boss@sentinel-team.org', 'guest@gmail.com'] });
+    expect(policy).toEqual({ domains: ['sentinel-team.org', 'example.org'], emails: ['guest@gmail.com'], admins: ['boss@sentinel-team.org', 'guest@gmail.com'], openSignIn: false });
   });
   it('is empty when nothing is set', () => {
-    expect(readPolicy({})).toEqual({ domains: [], emails: [], admins: [] });
+    expect(readPolicy({})).toEqual({ domains: [], emails: [], admins: [], openSignIn: false });
+  });
+  it('reads the switch for open sign-in, and only a clear yes', () => {
+    for (const v of ['true', 'TRUE', 'on', '1', ' yes ']) expect(readPolicy({ AUTH_ALLOW_ANY_GOOGLE_ACCOUNT: v }).openSignIn).toBe(true);
+    for (const v of ['false', 'off', '0', '', 'maybe', undefined]) expect(readPolicy({ AUTH_ALLOW_ANY_GOOGLE_ACCOUNT: v }).openSignIn).toBe(false);
   });
 });
 
@@ -24,6 +28,23 @@ describe('isAllowed', () => {
   });
   it('lets in nobody when nothing is configured', () => {
     expect(isAllowed('ana@sentinel-team.org', readPolicy({}))).toBe(false);
+  });
+});
+
+describe('open sign-in', () => {
+  const open = readPolicy({ AUTH_ALLOW_ANY_GOOGLE_ACCOUNT: 'true', AUTH_ALLOWED_DOMAINS: 'sentinel-team.org' });
+  it('lets in any address, whatever the lists say', () => {
+    for (const e of ['x@gmail.com', 'ana@evil.example', 'Someone@Proton.me']) expect(isAllowed(e, open)).toBe(true);
+  });
+  it('still needs something that is an address', () => {
+    for (const e of ['', 'nobody', '@x.org', 'x@', null, undefined]) expect(isAllowed(e, open)).toBe(false);
+  });
+  it('does not ask Google to refuse other domains', () => {
+    expect(googleDomainHint(open)).toBeUndefined();
+  });
+  it('keeps the admins of the list admins', () => {
+    expect(isAdmin('boss@gmail.com', readPolicy({ AUTH_ALLOW_ANY_GOOGLE_ACCOUNT: 'true', AUTH_ADMIN_EMAILS: 'boss@gmail.com' }))).toBe(true);
+    expect(isAdmin('someone@gmail.com', readPolicy({ AUTH_ALLOW_ANY_GOOGLE_ACCOUNT: 'true', AUTH_ADMIN_EMAILS: 'boss@gmail.com' }))).toBe(false);
   });
 });
 

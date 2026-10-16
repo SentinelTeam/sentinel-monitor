@@ -8,6 +8,7 @@ export function betterAuthenticate(auth: Auth, policy: Policy): Authenticate {
   return async (headers) => {
     const session = await auth.api.getSession({ headers });
     if (!session || !isAllowed(session.user.email, policy)) return null;
-    return { email: session.user.email.toLowerCase(), name: session.user.name, admin: isAdmin(session.user.email, policy) };
+    // Roles are not stored yet (the next commit): everyone let in is an analyst, as before roles existed, and the addresses of AUTH_ADMIN_EMAILS are admins.
+    return { email: session.user.email.toLowerCase(), name: session.user.name, role: isAdmin(session.user.email, policy) ? 'admin' : 'analyst' };
   };
 }

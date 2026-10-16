@@ -1,37 +1,68 @@
 import { describe, expect, it } from 'vitest';
-import { authorize, everyone, originAllowed, type Me } from './access';
+import { authorize, everyone, originAllowed, refusal, requiredRole, type Me } from './access';
+import { ROLES, type Role } from './roles';
 
-const analyst: Me = { email: 'ana@sentinel-team.org', name: 'Ana', admin: false };
-const admin: Me = { email: 'boss@sentinel-team.org', name: 'Boss', admin: true };
+const as = (role: Role): Me => ({ email: `${role}@sentinel-team.org`, name: role, role });
 
-describe('authorize', () => {
-  it('asks nobody who is not signed in', () => {
-    for (const m of ['GET', 'POST', 'DELETE']) expect(authorize(null, m, '/twitter/accounts')).toBe(401);
-    expect(authorize(null, 'GET', '/items')).toBe(401);
+// Every request the pages make, and the least role that may make it.
+const TABLE: [string, string, Role][] = [
+  ['GET', '/me', 'reader'],
+  ['GET', '/digests', 'reader'], ['GET', '/digests/latest', 'reader'], ['GET', '/digests/2026-10-15', 'reader'],
+  ['GET', '/weekly-digests', 'reader'], ['GET', '/weekly-digests/latest', 'reader'],
+  ['GET', '/reports/daily', 'reader'], ['GET', '/stories/60', 'reader'],
+  ['GET', '/items', 'analyst'],
+  ['GET', '/twitter/asks', 'analyst'], ['GET', '/twitter/asks/14', 'analyst'], ['POST', '/twitter/asks', 'analyst'], ['DELETE', '/twitter/asks/14', 'analyst'],
+  ['GET', '/twitter/lists', 'analyst'],
+  ['GET', '/twitter/accounts', 'admin'],
+  ['POST', '/twitter/accounts', 'admin'], ['PATCH', '/twitter/accounts/Alice', 'admin'], ['DELETE', '/twitter/accounts/Alice', 'admin'],
+  ['PUT', '/twitter/lists/econ', 'admin'], ['DELETE', '/twitter/lists/econ', 'admin'],
+  ['GET', '/users', 'admin'], ['PATCH', '/users/u1', 'admin'], ['POST', '/users/u1/ban', 'admin'], ['POST', '/users/u1/unban', 'admin'],
+];
+
+describe('requiredRole', () => {
+  it.each(TABLE)('%s %s needs %s', (method, path, role) => {
+    expect(requiredRole(method, path)).toBe(role);
   });
 
-  it('lets anyone signed in read anything', () => {
-    for (const p of ['/items', '/twitter/accounts', '/twitter/asks/14', '/digests/latest', '/me']) expect(authorize(analyst, 'GET', p)).toBe('ok');
-    expect(authorize(analyst, 'HEAD', '/items')).toBe('ok');
-  });
-
-  it('lets anyone signed in start and cancel an ask', () => {
-    expect(authorize(analyst, 'POST', '/twitter/asks')).toBe('ok');
-    expect(authorize(analyst, 'DELETE', '/twitter/asks/14')).toBe('ok');
-  });
-
-  it('leaves the changes to the accounts and lists to the admins', () => {
-    for (const [m, p] of [['POST', '/twitter/accounts'], ['PATCH', '/twitter/accounts/Alice'], ['DELETE', '/twitter/accounts/Alice'], ['PUT', '/twitter/lists/econ'], ['DELETE', '/twitter/lists/econ']] as const) {
-      expect(authorize(analyst, m, p)).toBe(403);
-      expect(authorize(admin, m, p)).toBe('ok');
+  it('refuses to everyone a change that nobody has opened', () => {
+    for (const [m, p] of [['POST', '/items'], ['PUT', '/twitter/something'], ['DELETE', '/'], ['POST', '/digests/latest'], ['PATCH', '/me']] as const) {
+      expect(requiredRole(m, p)).toBeNull();
     }
   });
 
-  it('refuses any change it does not name, even for an admin', () => {
-    expect(authorize(admin, 'POST', '/items')).toBe(403);
-    expect(authorize(admin, 'PUT', '/twitter/something')).toBe(403);
-    expect(authorize(admin, 'DELETE', '/')).toBe(403);
-    expect(authorize(admin, 'POST', '/digests/latest')).toBe(403);
+  it('asks only the least for a page that does not exist: it will answer 404', () => {
+    expect(requiredRole('GET', '/nothing-here')).toBe('reader');
+  });
+});
+
+describe('authorize', () => {
+  it('asks nobody who is not signed in', () => {
+    for (const [m, p] of TABLE) expect(authorize(null, m, p)).toBe(401);
+  });
+
+  it.each(ROLES)('lets a %s do exactly what its role is enough for', (role) => {
+    for (const [m, p, needs] of TABLE) {
+      const enough = ROLES.indexOf(role) >= ROLES.indexOf(needs);
+      expect([m, p, authorize(as(role), m, p)]).toEqual([m, p, enough ? 'ok' : 403]);
+    }
+  });
+
+  it('refuses a change nobody has opened, even to an administrator', () => {
+    expect(authorize(as('admin'), 'POST', '/items')).toBe(403);
+    expect(authorize(as('admin'), 'DELETE', '/')).toBe(403);
+  });
+
+  it('lets HEAD do what GET does', () => {
+    expect(authorize(as('reader'), 'HEAD', '/digests')).toBe('ok');
+    expect(authorize(as('reader'), 'HEAD', '/items')).toBe(403);
+  });
+});
+
+describe('refusal', () => {
+  it('says what the person lacks', () => {
+    expect(refusal('GET', '/users')).toBe('only an administrator can do this');
+    expect(refusal('GET', '/items')).toBe('this needs the analyst role');
+    expect(refusal('POST', '/items')).toBe('not allowed');
   });
 });
 
@@ -48,6 +79,6 @@ describe('originAllowed', () => {
 
 describe('everyone', () => {
   it('is an administrator, for a developer machine and for tests', async () => {
-    expect(await everyone(new Headers())).toMatchObject({ admin: true });
+    expect(await everyone(new Headers())).toMatchObject({ role: 'admin' });
   });
 });

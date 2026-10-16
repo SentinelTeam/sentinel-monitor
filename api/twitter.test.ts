@@ -1,5 +1,5 @@
 // The Twitter settings and asks routes over HTTP, with stores that only record what they were asked. Who is asking is a header here
-// (x-test-user: admin or analyst; none is nobody), standing in for the login: the rules of who may do what are in api/auth/access.test.ts and
+// (x-test-user: reader, analyst or admin; none is nobody), standing in for the login: the rules of who may do what are in api/auth/access.test.ts and
 // api/auth.test.ts; this file checks that the routes do their work, and that the right people reach them.
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -12,8 +12,7 @@ import { noAsks, type AskStore, type CreateResult, type NewAsk } from './twitter
 
 const authenticate: Authenticate = async (h) => {
   const who = h.get('x-test-user');
-  if (who === 'admin') return { email: 'boss@example.org', name: 'Boss', admin: true };
-  if (who === 'analyst') return { email: 'ana@example.org', name: 'Ana', admin: false };
+  if (who === 'admin' || who === 'analyst' || who === 'reader') return { email: `${who}@example.org`, name: who, role: who };
   return null;
 };
 let calls: [string, ...unknown[]][] = [];
@@ -70,12 +69,14 @@ async function send(method: string, path: string, body?: unknown, who: string | 
 }
 
 describe('reading', () => {
-  it('is open to anyone signed in, administrator or not', async () => {
-    const accounts = await send('GET', '/twitter/accounts', undefined, 'analyst');
+  it('the lists are for an analyst, the accounts for an administrator', async () => {
+    const lists = await send('GET', '/twitter/lists', undefined, 'analyst');
+    expect(lists.status).toBe(200);
+    expect(TwitterListList.parse(lists.body).lists[0]!.members).toEqual(['WhiteHouse']);
+    expect((await send('GET', '/twitter/accounts', undefined, 'analyst')).status).toBe(403);
+    const accounts = await send('GET', '/twitter/accounts', undefined, 'admin');
     expect(accounts.status).toBe(200);
     expect(TwitterAccountList.parse(accounts.body).accounts[0]!.username).toBe('WhiteHouse');
-    const lists = await send('GET', '/twitter/lists', undefined, 'analyst');
-    expect(TwitterListList.parse(lists.body).lists[0]!.members).toEqual(['WhiteHouse']);
   });
 
   it('is for people signed in only', async () => {
@@ -111,7 +112,9 @@ describe('who may change things', () => {
     expect(calls).toHaveLength(1);
   });
 
-  it.each(asking)('%s %s: anyone signed in may', async (method, path, body) => {
+  it.each(asking)('%s %s: a reader may not, an analyst may', async (method, path, body) => {
+    expect((await send(method, path, body, 'reader')).status).toBe(403);
+    expect(calls).toEqual([]);
     expect((await send(method, path, body, 'analyst')).status).toBe(method === 'POST' ? 201 : 200);
     expect(calls).toHaveLength(1);
   });

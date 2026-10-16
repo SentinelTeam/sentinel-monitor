@@ -17,7 +17,7 @@
 import { fromNodeHeaders } from 'better-auth/node';
 import express, { type ErrorRequestHandler, type RequestHandler, type Response } from 'express';
 import { z } from 'zod';
-import { authorize, originAllowed, type Authenticate, type Me } from './auth/access';
+import { authorize, originAllowed, refusal, type Authenticate, type Me } from './auth/access';
 import { BrowseItemList, Digest, DigestList, ItemKind, MeResponse, Period, Report, StoryDetail, WeeklyDigest, WeeklyDigestList } from './contract';
 import { noDigests, type DigestStore } from './digests';
 import { buildReport, storyDetail, windowFor } from './reports';
@@ -90,7 +90,7 @@ export function createApp(source: Source, options: AppOptions) {
       const me = await authenticate(fromNodeHeaders(req.headers));
       const verdict = authorize(me, req.method, req.path);
       if (verdict === 401) return void res.status(401).json({ error: 'sign in first' });
-      if (verdict === 403) return void res.status(403).json({ error: /^\/twitter\/(accounts|lists)/.test(req.path) ? 'only an administrator can change this' : 'not allowed' });
+      if (verdict === 403) return void res.status(403).json({ error: refusal(req.method, req.path) });
       if (notOurs(req)) return void res.status(403).json({ error: 'this request does not come from our site' });
       res.locals.me = me as Me;
       next();
@@ -100,7 +100,8 @@ export function createApp(source: Source, options: AppOptions) {
   });
 
   app.get('/me', (_req, res) => {
-    res.json(MeResponse.parse(res.locals.me));
+    const me = res.locals.me as Me;
+    res.json(MeResponse.parse({ ...me, admin: me.role === 'admin' }));
   });
 
   app.get('/reports/:period', async (req, res) => {

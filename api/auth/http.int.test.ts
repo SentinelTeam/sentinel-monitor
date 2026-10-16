@@ -51,8 +51,8 @@ const call = async (method: string, path: string, headers: Record<string, string
 
 describe('the login over HTTP', () => {
   it('says who is signed in at /me, and refuses nobody, a forged cookie and a cookie of a session that does not exist', async () => {
-    expect((await call('GET', '/me', { cookie: await cookieOf('ana@sentinel-team.org') })).body).toEqual({ email: 'ana@sentinel-team.org', name: 'ana@sentinel-team.org', admin: false });
-    expect((await call('GET', '/me', { cookie: await cookieOf('boss@sentinel-team.org') })).body.admin).toBe(true);
+    expect((await call('GET', '/me', { cookie: await cookieOf('ana@sentinel-team.org') })).body).toEqual({ email: 'ana@sentinel-team.org', name: 'ana@sentinel-team.org', role: 'analyst', admin: false });
+    expect((await call('GET', '/me', { cookie: await cookieOf('boss@sentinel-team.org') })).body).toMatchObject({ role: 'admin', admin: true });
     expect((await call('GET', '/me')).status).toBe(401);
     expect((await call('GET', '/me', { cookie: `${ctx.authCookies.sessionToken.name}=abc.def` })).status).toBe(401);
     expect((await call('GET', '/me', { cookie: `${ctx.authCookies.sessionToken.name}=${await signedToken('nobody-has-this', SECRET)}` })).status).toBe(401);
@@ -99,7 +99,8 @@ describe('who may change the accounts and lists, over HTTP', () => {
     expect(refused.body.error).toContain('administrator');
     const done = await call('POST', '/twitter/accounts', { cookie: boss, origin: ORIGIN }, add);
     expect(done.body).toEqual({ added: ['Alice'], existing: [], invalid: [] });
-    expect((await call('GET', '/twitter/accounts', { cookie: analyst })).body.accounts.map((a: { username: string }) => a.username)).toEqual(['Alice']);
+    expect((await call('GET', '/twitter/accounts', { cookie: analyst })).status).toBe(403); // the accounts are for administrators
+    expect((await call('GET', '/twitter/accounts', { cookie: boss })).body.accounts.map((a: { username: string }) => a.username)).toEqual(['Alice']);
   });
 
   it('even an administrator\'s cookie does not change anything from another site', async () => {

@@ -26,10 +26,10 @@ async function signIn(email: string, name = 'Ana'): Promise<Headers> {
 }
 
 describe('betterAuthenticate', () => {
-  it('knows a person who signed in, and whether they are an admin', async () => {
-    expect(await authenticate(await signIn('ana@sentinel-team.org', 'Ana'))).toEqual({ email: 'ana@sentinel-team.org', name: 'Ana', admin: false });
-    expect(await authenticate(await signIn('boss@sentinel-team.org', 'Boss'))).toEqual({ email: 'boss@sentinel-team.org', name: 'Boss', admin: true });
-    expect((await authenticate(await signIn('guest@gmail.com')))?.admin).toBe(false);
+  it('knows a person who signed in, and their role (an analyst, or an admin if the address is in AUTH_ADMIN_EMAILS)', async () => {
+    expect(await authenticate(await signIn('ana@sentinel-team.org', 'Ana'))).toEqual({ email: 'ana@sentinel-team.org', name: 'Ana', role: 'analyst' });
+    expect(await authenticate(await signIn('boss@sentinel-team.org', 'Boss'))).toEqual({ email: 'boss@sentinel-team.org', name: 'Boss', role: 'admin' });
+    expect((await authenticate(await signIn('guest@gmail.com')))?.role).toBe('analyst');
   });
 
   it('knows nobody without a cookie, with a cookie that is not signed with our secret, or with a session that does not exist', async () => {

@@ -9,7 +9,7 @@ export type Me = MeResponse; // { email, name, admin }
 const API_URL = process.env.API_URL ?? 'http://127.0.0.1:3006';
 
 // With AUTH_MODE=off (a developer's machine, never the server) everyone is this person, and the API of that machine lets everyone in.
-const DEV: Me = { email: 'dev@localhost', name: 'Developer', admin: true };
+const DEV: Me = { email: 'dev@localhost', name: 'Developer', role: 'admin', admin: true };
 
 export async function meFromCookie(cookie: string | null): Promise<Me | null> {
   if (authDisabled()) return DEV;

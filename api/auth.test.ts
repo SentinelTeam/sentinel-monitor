@@ -1,4 +1,4 @@
-// The guard of the API (api/app.ts) over HTTP, with a login that is only a header (x-test-user: admin or analyst; none is nobody):
+// The guard of the API (api/app.ts) over HTTP, with a login that is only a header (x-test-user: reader, analyst or admin; none is nobody):
 // what is open, what needs a person, and the lock on changes made from a browser.
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -10,8 +10,7 @@ import { mockSource } from './mock/source';
 const authenticate: Authenticate = async (h) => {
   const who = h.get('x-test-user');
   if (who === 'boom') throw new Error('the database is down');
-  if (who === 'admin') return { email: 'boss@example.org', name: 'Boss', admin: true };
-  if (who === 'analyst') return { email: 'ana@example.org', name: 'Ana', admin: false };
+  if (who === 'admin' || who === 'analyst' || who === 'reader') return { email: `${who}@example.org`, name: who, role: who };
   return null;
 };
 
@@ -46,13 +45,13 @@ describe('what is open', () => {
 });
 
 describe('what needs a person', () => {
-  it.each(['/items', '/digests', '/digests/latest', '/weekly-digests', '/reports/daily', '/stories/1', '/twitter/accounts', '/twitter/asks', '/me', '/nothing-here'])('GET %s: nobody is refused with a 401', async (path) => {
+  it.each(['/items', '/digests', '/digests/latest', '/weekly-digests', '/reports/daily', '/stories/1', '/twitter/accounts', '/twitter/asks', '/users', '/me', '/nothing-here'])('GET %s: nobody is refused with a 401', async (path) => {
     expect(await call(base, 'GET', path)).toEqual({ status: 401, body: { error: 'sign in first' } });
   });
 
   it('lets in a person who is signed in, and says who they are at /me', async () => {
-    expect(MeResponse.parse((await call(base, 'GET', '/me', { 'x-test-user': 'analyst' })).body)).toEqual({ email: 'ana@example.org', name: 'Ana', admin: false });
-    expect(MeResponse.parse((await call(base, 'GET', '/me', { 'x-test-user': 'admin' })).body).admin).toBe(true);
+    expect(MeResponse.parse((await call(base, 'GET', '/me', { 'x-test-user': 'reader' })).body)).toEqual({ email: 'reader@example.org', name: 'reader', role: 'reader', admin: false });
+    expect(MeResponse.parse((await call(base, 'GET', '/me', { 'x-test-user': 'admin' })).body)).toMatchObject({ role: 'admin', admin: true });
     expect((await call(base, 'GET', '/items', { 'x-test-user': 'analyst' })).status).toBe(200);
   });
 
@@ -69,6 +68,32 @@ describe('what needs a person', () => {
 
   it('is closed, not open, when the login itself fails (the database is down)', async () => {
     expect((await call(base, 'GET', '/items', { 'x-test-user': 'boom' })).status).toBe(500);
+  });
+});
+
+describe('what each role reaches', () => {
+  const reaches = async (who: string, path: string) => (await call(base, 'GET', path, { 'x-test-user': who })).status;
+
+  it('a reader gets the Digest and the Weekly, and not the rest, with a message that says what is missing', async () => {
+    expect(await reaches('reader', '/digests')).toBe(200);
+    expect(await reaches('reader', '/weekly-digests')).toBe(200);
+    expect(await reaches('reader', '/items')).toBe(403);
+    expect((await call(base, 'GET', '/items', { 'x-test-user': 'reader' })).body.error).toBe('this needs the analyst role');
+    expect(await reaches('reader', '/twitter/asks')).toBe(403);
+    expect(await reaches('reader', '/twitter/lists')).toBe(403);
+    expect(await reaches('reader', '/twitter/accounts')).toBe(403);
+    expect(await reaches('reader', '/users')).toBe(403);
+  });
+
+  it('an analyst also gets Browse, Ask and the lists, and not Settings or the users', async () => {
+    for (const p of ['/digests', '/items', '/twitter/asks', '/twitter/lists']) expect(await reaches('analyst', p)).toBe(200);
+    expect(await reaches('analyst', '/twitter/accounts')).toBe(403);
+    expect((await call(base, 'GET', '/twitter/accounts', { 'x-test-user': 'analyst' })).body.error).toBe('only an administrator can do this');
+    expect(await reaches('analyst', '/users')).toBe(403);
+  });
+
+  it('an admin gets all of it', async () => {
+    for (const p of ['/digests', '/items', '/twitter/asks', '/twitter/lists', '/twitter/accounts']) expect(await reaches('admin', p)).toBe(200);
   });
 });
 

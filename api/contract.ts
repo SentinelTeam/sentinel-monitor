@@ -3,6 +3,7 @@
 // so a mock and the real data source can't drift apart without failing loudly.
 import { z } from 'zod';
 import { ReportContent } from '../analyze/steps/report-schema';
+import { ROLES } from './auth/roles';
 import { WeeklyContent } from '../analyze/steps/weekly-schema';
 
 const Time = z.iso.datetime(); // ISO 8601 in UTC, e.g. 2026-10-04T20:39:05.000Z
@@ -326,5 +327,6 @@ export type BrowseItem = z.infer<typeof BrowseItem>;
 
 // ── the login: GET /me, who the cookie of the request belongs to ──────────────────────────────────────
 
-export const MeResponse = z.strictObject({ email: z.string(), name: z.string(), admin: z.boolean() });
+// `admin` is role === 'admin', for the pages' convenience.
+export const MeResponse = z.strictObject({ email: z.string(), name: z.string(), role: z.enum(ROLES), admin: z.boolean() });
 export type MeResponse = z.infer<typeof MeResponse>;
