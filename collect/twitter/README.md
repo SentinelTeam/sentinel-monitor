@@ -20,8 +20,12 @@ Same design as [collect/reddit](../reddit/): the registry is the queue.
 - **`twitter_accounts` is the queue.** Each account has a tier, an interval and a next poll time. Workers claim the most urgent due account (lowest tier, then longest overdue) with a 5-minute lease, poll it, and reschedule it. A crashed worker's lease expires and another worker takes the account.
 - **Polling:** `timeline.php?screenname=…` returns 20 tweets per page, newest first. The job pages back with `cursor` until it reaches `newest_tweet_id`, at most 5 pages. The first poll of an account reads one page as a baseline.
 - **Intervals adapt** toward about 10 new tweets per poll: at most ×2 per step, inside the tier's range. Tier 0: 5–30 min, tier 1: 15 min–6 h, tier 2: 30 min–24 h. Hitting the 5-page limit halves the interval.
-- **Tiers come from the legacy lists:** tier 0 = signal, whitehouse, osint; tier 1 = the topic lists (russia-ukraine-nato, biorisk, econ, cyber, …) plus forecasting and the small AI lists; tier 2 = everything else (ai-more-dakka, CA_Users, antigavin, ai-safety-xavi, nuno-following).
+- **Tiers come from the lists an account is in** (the rule is in [rules.ts](rules.ts), shared with the seed and the settings API): tier 0 = signal, whitehouse, osint; tier 1 = the topic lists (russia-ukraine-nato, biorisk, econ, cyber, …) plus forecasting and the small AI lists; tier 2 = everything else (ai-more-dakka, ca_users, antigavin, ai-safety-xavi, nuno-following). An account takes its highest tier, so editing its lists changes how often it is polled.
 - **Quota:** the client sends at most one request every 600 ms, and slows down further to spread what is left of the plan's quota (`x-ratelimit-requests-*` headers) evenly until it resets.
+
+## Which accounts it follows
+
+Change them in **Settings → Twitter** of the reading pages, or through the API (`POST /twitter/accounts`, `PUT /twitter/lists/:name`, ...: [api/twitter.ts](../../api/twitter.ts)); changes need `API_WRITE_TOKEN`. A new account (`added_via = 'settings'`) is polled within minutes, starting at the interval of the tier its lists give it. An account whose lists change has its interval moved into the new tier's range, and an active one is polled sooner if the new interval is shorter. Pause stops the polling and keeps the tweets; an account with stored tweets cannot be removed (the tweets point at it), only paused. The seed below is only how the first 2,803 got in.
 
 ## What gets stored
 
@@ -37,7 +41,7 @@ One row per timeline entry, keyed by the tweet id.
 - The API answers **200 with an empty body** for an account that doesn't exist (renamed, suspended or deleted). Two empty answers in a row set `status = 'not_found'`, and the account is no longer polled. `user_id` is kept, so a renamed account can be found again later.
 - Other errors back off: interval × 2^errors, at most a day. 429 and 5xx are retried inside the client.
 
-To poll a `not_found` account again, for example after fixing its username:
+To poll a `not_found` account again (a person does it, nothing retries them), press "try again" on its row in Settings → Twitter, or in SQL, for example after fixing its username:
 
 ```sql
 UPDATE twitter_accounts SET status = 'active', next_poll_at = now(), consecutive_errors = 0 WHERE username = '...';
@@ -49,9 +53,12 @@ UPDATE twitter_accounts SET status = 'active', next_poll_at = now(), consecutive
 
 ## Not yet
 
-- The old Go worker still runs on Nuño's host. Plan: compare tweets per account against `tweets0x001` for a week, then stop it.
-- `analyze/items.ts` doesn't read `tweets` yet, so tweets are stored but not triaged.
-- Engagement over time (likes, views), refreshing account info (renames, suspensions), and finding new accounts.
+- The old Go worker still runs on Nuño's host, with its own key. Shutting it down is part of [docs/next-work.md](../../docs/next-work.md), section 4; the backfill below already copied what it had stored.
+- Engagement over time (likes, views), and finding accounts to follow by themselves: accounts are added by hand, in Settings.
+- Refreshing account info: a renamed account is not found again by itself. `not_found` accounts are never retried automatically (74 of 2,803 on 2026-10-15); a monthly re-check would do it.
+- A bigger RapidAPI plan: on 100,000 requests per 31 days each account is polled roughly once a day (docs/status.md, item 2).
+
+Tweets are triaged by the analysis pipeline like the other sources (`analyze/items.ts`; copies of one retweeted original are judged once), and can be read in Settings → Twitter → Tweets.
 
 ## Backfill from the old worker
 
