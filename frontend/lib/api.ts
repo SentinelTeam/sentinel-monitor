@@ -2,6 +2,10 @@
 // Shapes come from api/contract.ts; the API checks its responses against it before sending them.
 import type { Digest, DigestSummary, Period, Report, StoryDetail, TwitterAccount, TwitterAsk, TwitterAskSummary, TwitterList, WeeklyDigest, WeeklyDigestSummary } from '../../api/contract';
 
+import { headers } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { authDisabled } from './authMode';
+
 const API_URL = process.env.API_URL ?? 'http://127.0.0.1:3006';
 
 export interface ReportQuery {
@@ -84,12 +88,18 @@ export async function getTwitterAsk(id: number): Promise<TwitterAsk | null> {
   return res.json();
 }
 
+// Every read of the pages goes through here, with the cookie of the person who asked: the API reads it, and refuses a request that has none
+// (a 401), so a page that forgot to check still shows nothing. A person who is not signed in goes to the login.
 async function call(path: string): Promise<Response> {
+  const cookie = (await headers()).get('cookie');
+  let res: Response;
   try {
-    return await fetch(API_URL + path, { cache: 'no-store' });
+    res = await fetch(API_URL + path, { cache: 'no-store', headers: cookie ? { cookie } : {} });
   } catch (err) {
     throw new Error(`can't reach the reading API at ${API_URL} (is it running? pnpm api:dev): ${(err as Error).message}`);
   }
+  if (res.status === 401 && !authDisabled()) redirect('/login');
+  return res;
 }
 
 async function errorOf(res: Response): Promise<string> {

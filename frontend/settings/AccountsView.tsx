@@ -18,8 +18,8 @@ export function AccountsView({ accounts, lists, change, busy, say }: { accounts:
   const rows = filterAccounts(accounts, { text, list, status });
 
   const add = () =>
-    change(async (token) => {
-      const r = await twitterApi.add(token, paste, intoList);
+    change(async () => {
+      const r = await twitterApi.add(paste, intoList);
       setPaste('');
       return [
         r.added.length && `Added ${f.plural(r.added.length, 'account')}${intoList.trim() ? ` to ${intoList.trim()}` : ''}: checked within minutes.`,
@@ -30,16 +30,16 @@ export function AccountsView({ accounts, lists, change, busy, say }: { accounts:
 
   const remove = (a: Account) => {
     if (!window.confirm(`Stop following @${a.username}?`)) return;
-    return change(async (token) => {
-      await twitterApi.remove(token, a.username);
+    return change(async () => {
+      await twitterApi.remove(a.username);
       return `Removed @${a.username}.`;
     });
   };
 
   const toggle = (a: Account) =>
-    change(async (token) => {
+    change(async () => {
       const next = a.status === 'active' ? 'paused' : 'active';
-      await twitterApi.setStatus(token, a.username, next);
+      await twitterApi.setStatus(a.username, next);
       return next === 'active' ? `@${a.username} is checked again.` : `@${a.username} paused: no more checks, tweets kept.`;
     });
 

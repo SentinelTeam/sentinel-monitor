@@ -1,19 +1,19 @@
 // The settings routes for Twitter: which accounts we follow and the lists they are in. Mounted by api/app.ts.
 //   GET    /twitter/accounts                      every account: lists, tier, status, when it is checked next
-//   POST   /twitter/accounts                      { usernames, list? } follow these, optionally in a list      (needs the token)
-//   PATCH  /twitter/accounts/:username            { status: "active" | "paused" }                               (needs the token)
-//   DELETE /twitter/accounts/:username            stop following; only if no tweet of it is stored              (needs the token)
+//   POST   /twitter/accounts                      { usernames, list? } follow these, optionally in a list      (admins)
+//   PATCH  /twitter/accounts/:username            { status: "active" | "paused" }                               (admins)
+//   DELETE /twitter/accounts/:username            stop following; only if no tweet of it is stored              (admins)
 //   GET    /twitter/lists                         every list with its members
-//   POST   /twitter/asks                          { filter, summary, list | usernames, days? } a question over the tweets of a list     (needs the token)
+//   POST   /twitter/asks                          { filter, summary, list | usernames, days? } a question over the tweets of a list
 //   GET    /twitter/asks                          the asks made, newest first
 //   GET    /twitter/asks/:id                      one ask: progress, the answer when done, the tweets that passed
-//   DELETE /twitter/asks/:id                      cancel it                                                                       (needs the token)
-//   PUT    /twitter/lists/:name                   { usernames } the list holds exactly these accounts           (needs the token)
-//   DELETE /twitter/lists/:name                   the accounts stay followed, without the list                   (needs the token)
+//   DELETE /twitter/asks/:id                      cancel it
+//   PUT    /twitter/lists/:name                   { usernames } the list holds exactly these accounts           (admins)
+//   DELETE /twitter/lists/:name                   the accounts stay followed, without the list                   (admins)
 // `usernames` is an array or one pasted text (one per line, commas or spaces; @name and x.com/name links are read).
-// Reading is open, like the rest of the API. Changing needs `Authorization: Bearer <API_WRITE_TOKEN>`; with no token configured, changes are refused.
-import { createHash, timingSafeEqual } from 'node:crypto';
-import express, { type RequestHandler, type Response, Router } from 'express';
+// Who may do what is decided before a request gets here (api/app.ts, api/auth/access.ts): everyone signed in may read and start and cancel asks;
+// the changes to accounts and lists (admins) are for the administrators.
+import express, { type Response, Router } from 'express';
 import { z } from 'zod';
 import { listNameOf, parseUsernames } from '../collect/twitter/rules';
 import { TwitterAccountList, TwitterAddResult, TwitterAsk, TwitterAskCreated, TwitterAskList, TwitterListList, TwitterReplaceResult } from './contract';
@@ -36,18 +36,9 @@ const AskBody = z.strictObject({
 
 const MAX_USERNAMES = 2_000; // one request: the whole seed is 2,800
 
-const digest = (s: string) => createHash('sha256').update(s).digest();
-
-export function twitterRouter(store: TwitterStore, writeToken: string | undefined, asks: AskStore): Router {
+export function twitterRouter(store: TwitterStore, asks: AskStore): Router {
   const router = Router();
   router.use(express.json({ limit: '256kb' }));
-
-  const needToken: RequestHandler = (req, res, next) => {
-    if (!writeToken) return void res.status(503).json({ error: 'changes are off: API_WRITE_TOKEN is not set on the server' });
-    const given = /^Bearer (.+)$/.exec(req.get('authorization') ?? '')?.[1];
-    if (!given || !timingSafeEqual(digest(given), digest(writeToken))) return void res.status(401).json({ error: 'a valid token is needed to change settings' });
-    next();
-  };
 
   router.get('/accounts', async (_req, res) => {
     res.json(TwitterAccountList.parse({ accounts: await store.accounts() }));
@@ -69,7 +60,7 @@ export function twitterRouter(store: TwitterStore, writeToken: string | undefine
     res.json(TwitterAsk.parse(found));
   });
 
-  router.post('/asks', needToken, async (req, res) => {
+  router.post('/asks', async (req, res) => {
     const body = AskBody.safeParse(req.body);
     if (!body.success) return bad(res, z.prettifyError(body.error));
     const { filter, summary, days } = body.data;
@@ -87,7 +78,7 @@ export function twitterRouter(store: TwitterStore, writeToken: string | undefine
     res.status(201).json(TwitterAskCreated.parse(made));
   });
 
-  router.delete('/asks/:id', needToken, async (req, res) => {
+  router.delete('/asks/:id', async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isSafeInteger(id) || id <= 0) return bad(res, `bad ask id "${req.params.id}"`);
     const r = await asks.cancel(id);
@@ -96,7 +87,7 @@ export function twitterRouter(store: TwitterStore, writeToken: string | undefine
     res.json({ id, status: 'cancelled' });
   });
 
-  router.post('/accounts', needToken, async (req, res) => {
+  router.post('/accounts', async (req, res) => {
     const body = AddBody.safeParse(req.body);
     if (!body.success) return bad(res, z.prettifyError(body.error));
     const names = readNames(body.data.usernames);
@@ -108,7 +99,7 @@ export function twitterRouter(store: TwitterStore, writeToken: string | undefine
     res.json(TwitterAddResult.parse({ ...result, invalid: names.invalid }));
   });
 
-  router.patch('/accounts/:username', needToken, async (req, res) => {
+  router.patch('/accounts/:username', async (req, res) => {
     const body = StatusBody.safeParse(req.body);
     if (!body.success) return bad(res, z.prettifyError(body.error));
     const username = String(req.params.username);
@@ -116,7 +107,7 @@ export function twitterRouter(store: TwitterStore, writeToken: string | undefine
     res.json({ username, status: body.data.status });
   });
 
-  router.delete('/accounts/:username', needToken, async (req, res) => {
+  router.delete('/accounts/:username', async (req, res) => {
     const username = String(req.params.username);
     const result = await store.remove(username);
     if (result === 'unknown') return void res.status(404).json({ error: `no account @${username}` });
@@ -126,7 +117,7 @@ export function twitterRouter(store: TwitterStore, writeToken: string | undefine
     res.json({ username, removed: true });
   });
 
-  router.put('/lists/:name', needToken, async (req, res) => {
+  router.put('/lists/:name', async (req, res) => {
     const name = String(req.params.name);
     if (listNameOf(name) !== name) return bad(res, `"${name}" is not a list name: lowercase letters, digits and dashes`);
     const body = ListBody.safeParse(req.body);
@@ -137,7 +128,7 @@ export function twitterRouter(store: TwitterStore, writeToken: string | undefine
     res.json(TwitterReplaceResult.parse(await store.replaceList(name, names.valid)));
   });
 
-  router.delete('/lists/:name', needToken, async (req, res) => {
+  router.delete('/lists/:name', async (req, res) => {
     const name = String(req.params.name);
     const accounts = await store.deleteList(name);
     if (accounts === 0) return void res.status(404).json({ error: `no list ${name}` });

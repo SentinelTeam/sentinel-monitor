@@ -1,5 +1,8 @@
-// The reading API: reports and story pages, as JSON. Read-only, except the settings routes under /twitter (api/twitter.ts).
+// The reading API: reports and story pages, as JSON. Read-only, except the settings and asks under /twitter (api/twitter.ts).
+// Every route needs a person signed in (a session cookie, forwarded by the pages' server), except these two, which are open:
 //   GET /health
+//   /api/auth/...                 Better Auth: sign in with Google, the callback, sign out (api/auth/auth.ts)
+//   GET /me                       who the cookie is: { email, name, admin }
 //   GET /reports/daily?date=2026-10-05&tag=ai&weak=1     date: the day the period ends (default: latest with data)
 //   GET /reports/weekly?date=2026-10-05&tag=ai&weak=1    tag: a tag id; weak=1 adds single-source stories
 //   GET /stories/60
@@ -9,11 +12,13 @@
 //   GET /weekly-digests/2026-10-09   the week whose last daily report is that date; /weekly-digests/latest is the newest
 //   both take ?topic=ai for the weekly about a topic; without it, only the general weekly
 //   GET /items?kind=&source=&q=&list=&since=&before=&limit=   the items we store, of every source, newest first (see ItemsQuery below)
-//   /twitter/...                  the accounts and lists we follow: read freely, change with the write token (see api/twitter.ts)
+//   /twitter/...                  the accounts and lists we follow, and the asks (see api/twitter.ts); the changes are for administrators
 // Every response is checked against api/contract.ts before it's sent.
-import express, { type ErrorRequestHandler, type Response } from 'express';
+import { fromNodeHeaders } from 'better-auth/node';
+import express, { type ErrorRequestHandler, type RequestHandler, type Response } from 'express';
 import { z } from 'zod';
-import { BrowseItemList, Digest, DigestList, ItemKind, Period, Report, StoryDetail, WeeklyDigest, WeeklyDigestList } from './contract';
+import { authorize, originAllowed, type Authenticate, type Me } from './auth/access';
+import { BrowseItemList, Digest, DigestList, ItemKind, MeResponse, Period, Report, StoryDetail, WeeklyDigest, WeeklyDigestList } from './contract';
 import { noDigests, type DigestStore } from './digests';
 import { buildReport, storyDetail, windowFor } from './reports';
 import { WEEKLY_TOPICS } from '../analyze/config';
@@ -42,20 +47,60 @@ const ReportQuery = z.object({
   weak: z.enum(['0', '1', 'true', 'false']).optional(),
 });
 
-export function createApp(
-  source: Source,
-  digests: DigestStore = noDigests,
-  weekly: WeeklyDigestStore = noWeeklyDigests,
-  twitter: TwitterStore = noTwitter,
-  writeToken?: string, // API_WRITE_TOKEN: what a request needs to change settings
-  asks: AskStore = noAsks,
-  items: ItemStore = noItems,
-) {
+export interface AppOptions {
+  // Who is asking, from the cookie of a request. Required, so that no server is made without saying how it knows its people:
+  // main.ts passes Better Auth's, tests and a developer's machine pass `everyone`.
+  authenticate: Authenticate;
+  authRoutes?: RequestHandler; // Better Auth's handler for /api/auth/...; absent when the login is off
+  // The origins a browser may make changes from (BETTER_AUTH_URL). An empty list: no change from a browser. Left out: no check (a developer's
+  // machine with the login off, and tests).
+  allowedOrigins?: string[];
+  digests?: DigestStore;
+  weekly?: WeeklyDigestStore;
+  twitter?: TwitterStore;
+  asks?: AskStore;
+  items?: ItemStore;
+}
+
+export function createApp(source: Source, options: AppOptions) {
+  const { authenticate, authRoutes, allowedOrigins } = options;
+  const digests = options.digests ?? noDigests;
+  const weekly = options.weekly ?? noWeeklyDigests;
+  const twitter = options.twitter ?? noTwitter;
+  const asks = options.asks ?? noAsks;
+  const items = options.items ?? noItems;
   const app = express();
   app.disable('x-powered-by');
 
+  // Open on purpose: the health check, and Better Auth's own routes. Better Auth reads the request body itself, so its handler must
+  // come before any body parser (the one of the twitter router is inside it).
   app.get('/health', (_req, res) => {
     res.json({ ok: true, source: source.name });
+  });
+  // The lock on changes made from a browser (see below) covers these routes too: Better Auth has its own check of the origin, but this one does
+  // not depend on it. The Google callback is a GET, so it is not touched.
+  const notOurs = (req: express.Request) => !['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !!allowedOrigins && !originAllowed(req.get('origin'), allowedOrigins);
+  if (authRoutes) {
+    app.all('/api/auth/*splat', (req, res, next) => (notOurs(req) ? void res.status(403).json({ error: 'this request does not come from our site' }) : next()), authRoutes);
+  }
+
+  // Everything after this needs a person, and the person has to be allowed to do what they ask (api/auth/access.ts).
+  app.use(async (req, res, next) => {
+    try {
+      const me = await authenticate(fromNodeHeaders(req.headers));
+      const verdict = authorize(me, req.method, req.path);
+      if (verdict === 401) return void res.status(401).json({ error: 'sign in first' });
+      if (verdict === 403) return void res.status(403).json({ error: /^\/twitter\/(accounts|lists)/.test(req.path) ? 'only an administrator can change this' : 'not allowed' });
+      if (notOurs(req)) return void res.status(403).json({ error: 'this request does not come from our site' });
+      res.locals.me = me as Me;
+      next();
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  app.get('/me', (_req, res) => {
+    res.json(MeResponse.parse(res.locals.me));
   });
 
   app.get('/reports/:period', async (req, res) => {
@@ -134,7 +179,7 @@ export function createApp(
     }
   });
 
-  app.use('/twitter', twitterRouter(twitter, writeToken, asks));
+  app.use('/twitter', twitterRouter(twitter, asks));
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'not found' });

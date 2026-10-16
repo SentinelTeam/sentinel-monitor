@@ -4,6 +4,7 @@ import { connection } from 'next/server';
 import { getTwitterAccounts, getTwitterLists } from '../lib/api';
 import { reportLinks } from '../lib/urls';
 import { Header } from '../reader/Header';
+import { requireUser } from '../lib/session';
 import { TwitterSettings } from './TwitterSettings';
 
 // Reddit, News feeds and 4chan have no settings yet: they were greyed-out names with nothing behind them, so they are hidden.
@@ -13,6 +14,7 @@ const SHOW_OTHER_SOURCES = false;
 export async function SettingsPage() {
   // Render per request: the accounts come from the reading API, which does not exist while the image is built.
   await connection();
+  const me = await requireUser();
   const [accounts, lists] = await Promise.all([getTwitterAccounts(), getTwitterLists()]);
 
   return (
@@ -33,7 +35,7 @@ export async function SettingsPage() {
           )}
         </nav>
         <main className="st-main">
-          <TwitterSettings initialAccounts={accounts} initialLists={lists} />
+          <TwitterSettings initialAccounts={accounts} initialLists={lists} canChange={me.admin} />
         </main>
       </div>
     </>

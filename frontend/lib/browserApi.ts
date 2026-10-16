@@ -1,4 +1,5 @@
-// What the pages ask of the API from the browser, through the proxy in app/api. Reading needs nothing; changing needs the write token.
+// What the pages ask of the API from the browser, through the proxy in app/api, as the person who is signed in. A session that ran out
+// sends the person to the login; a change the person may not make comes back as the server's message.
 import type { BrowseItem, TwitterAddResult, TwitterAsk, TwitterAskSummary, TwitterReplaceResult } from '../../api/contract';
 import type { Account, AccountStatus, List } from '../settings/twitter';
 
@@ -8,14 +9,17 @@ export class ApiError extends Error {
   }
 }
 
-async function call<T>(method: string, path: string, token: string | null, body?: unknown): Promise<T> {
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(`/api/${path}`, {
     method,
-    headers: { ...(body !== undefined && { 'content-type': 'application/json' }), ...(token && { authorization: `Bearer ${token}` }) },
+    headers: body !== undefined ? { 'content-type': 'application/json' } : undefined,
     body: body === undefined ? undefined : JSON.stringify(body),
     cache: 'no-store',
   });
   const json = await res.json().catch(() => null);
+  if (res.status === 401 && typeof window !== 'undefined') {
+    window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+  }
   if (!res.ok) throw new ApiError(json?.error ?? res.statusText, res.status);
   return json as T;
 }
@@ -41,23 +45,23 @@ export interface NewAsk {
 }
 
 export const twitterApi = {
-  asks: () => call<{ asks: TwitterAskSummary[] }>('GET', 'twitter/asks', null).then((r) => r.asks),
-  ask: (id: number) => call<TwitterAsk>('GET', `twitter/asks/${id}`, null),
-  startAsk: (token: string, ask: NewAsk) => call<{ id: number; total: number; estimateUsd: number }>('POST', 'twitter/asks', token, ask),
-  cancelAsk: (token: string, id: number) => call<unknown>('DELETE', `twitter/asks/${id}`, token),
-  accounts: () => call<{ accounts: Account[] }>('GET', 'twitter/accounts', null).then((r) => r.accounts),
-  lists: () => call<{ lists: List[] }>('GET', 'twitter/lists', null).then((r) => r.lists),
-  add: (token: string, usernames: string, list: string) => call<TwitterAddResult>('POST', 'twitter/accounts', token, { usernames, ...(list && { list }) }),
-  setStatus: (token: string, username: string, status: Exclude<AccountStatus, 'not_found'>) => call<unknown>('PATCH', who(username), token, { status }),
-  remove: (token: string, username: string) => call<unknown>('DELETE', who(username), token),
-  replaceList: (token: string, name: string, usernames: string) => call<TwitterReplaceResult>('PUT', `twitter/lists/${encodeURIComponent(name)}`, token, { usernames }),
-  deleteList: (token: string, name: string) => call<{ accounts: number }>('DELETE', `twitter/lists/${encodeURIComponent(name)}`, token),
+  asks: () => call<{ asks: TwitterAskSummary[] }>('GET', 'twitter/asks').then((r) => r.asks),
+  ask: (id: number) => call<TwitterAsk>('GET', `twitter/asks/${id}`),
+  startAsk: (ask: NewAsk) => call<{ id: number; total: number; estimateUsd: number }>('POST', 'twitter/asks', ask),
+  cancelAsk: (id: number) => call<unknown>('DELETE', `twitter/asks/${id}`),
+  accounts: () => call<{ accounts: Account[] }>('GET', 'twitter/accounts').then((r) => r.accounts),
+  lists: () => call<{ lists: List[] }>('GET', 'twitter/lists').then((r) => r.lists),
+  add: (usernames: string, list: string) => call<TwitterAddResult>('POST', 'twitter/accounts', { usernames, ...(list && { list }) }),
+  setStatus: (username: string, status: Exclude<AccountStatus, 'not_found'>) => call<unknown>('PATCH', who(username), { status }),
+  remove: (username: string) => call<unknown>('DELETE', who(username)),
+  replaceList: (name: string, usernames: string) => call<TwitterReplaceResult>('PUT', `twitter/lists/${encodeURIComponent(name)}`, { usernames }),
+  deleteList: (name: string) => call<{ accounts: number }>('DELETE', `twitter/lists/${encodeURIComponent(name)}`),
 };
 
 export const itemsApi = {
   items: (f: ItemsFilter) => {
     const params = new URLSearchParams();
     for (const [k, v] of Object.entries(f)) if (v !== undefined && v !== '') params.set(k, String(v));
-    return call<{ items: BrowseItem[] }>('GET', `items?${params}`, null).then((r) => r.items);
+    return call<{ items: BrowseItem[] }>('GET', `items?${params}`).then((r) => r.items);
   },
 };

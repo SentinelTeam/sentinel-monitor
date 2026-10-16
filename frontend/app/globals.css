@@ -493,3 +493,11 @@ span.br-source { font-weight: 500; min-width: 0; }
 .br-context { margin: 3px 0 0; font-size: 12px; }
 .br-title { margin: 4px 0 0; font: 500 16px/1.3 var(--serif); text-wrap: pretty; }
 .br-body { margin: 4px 0 0; overflow-wrap: anywhere; text-wrap: pretty; }
+
+/* ── login ──────────────────────────────────────────────────────────────── */
+.login { max-width: 360px; margin: 14vh auto 0; padding: 0 var(--gutter); display: flex; flex-direction: column; gap: 14px; }
+.login h1 { margin: 0; font: 500 32px/1.15 var(--serif); letter-spacing: -0.01em; }
+.login p { margin: 0; }
+.login-btn { align-self: flex-start; padding: 8px 18px; font-size: 14px; }
+.user-menu { margin-left: 14px; display: inline-flex; gap: 10px; align-items: baseline; font-size: 12px; }
+.user-menu .link { color: var(--ink2); text-decoration: underline; }

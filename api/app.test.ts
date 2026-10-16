@@ -2,6 +2,7 @@
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './app';
+import { everyone } from './auth/access';
 import { Report, StoryDetail } from './contract';
 import { mockSource } from './mock/source';
 
@@ -9,7 +10,7 @@ let server: ReturnType<ReturnType<typeof createApp>['listen']>;
 let base = '';
 
 beforeAll(async () => {
-  server = createApp(mockSource).listen(0, '127.0.0.1');
+  server = createApp(mockSource, { authenticate: everyone }).listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });

@@ -5,13 +5,13 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { TwitterAsk } from '../../api/contract';
 import { twitterApi } from '../lib/browserApi';
 import * as f from '../lib/format';
-import { useWriteAccess, WriteAccessBar } from '../lib/writeAccess';
+import { ChangeNotice, useChanges } from '../lib/changes';
 import { blocksOf, citationNumbers, isLive, partsOf, STATUS_TEXT } from './ask';
 
 export function AskDetail({ initial }: { initial: TwitterAsk }) {
   const [ask, setAsk] = useState(initial);
-  const access = useWriteAccess();
-  const { say } = access;
+  const changes = useChanges();
+  const { say } = changes;
   const latest = useRef(0);
 
   useEffect(() => {
@@ -42,7 +42,7 @@ export function AskDetail({ initial }: { initial: TwitterAsk }) {
   }, [initial.id, isLive(ask.status), say]);
 
   async function cancel() {
-    const done = await access.withToken((token) => twitterApi.cancelAsk(token, ask.id));
+    const done = await changes.run(() => twitterApi.cancelAsk(ask.id));
     if (done !== undefined) {
       say(`Ask ${ask.id} cancelled.`);
       setAsk(await twitterApi.ask(ask.id));
@@ -52,7 +52,7 @@ export function AskDetail({ initial }: { initial: TwitterAsk }) {
   const pct = ask.total ? Math.round((ask.processed / ask.total) * 100) : 0;
   return (
     <section className="st-ask-detail" aria-label={`Ask ${ask.id}`}>
-      <WriteAccessBar access={access} />
+      <ChangeNotice changes={changes} />
       <p className="st-ask-meta muted">
         {ask.list ?? ask.usernames.join(', ')} · {f.dayMonth(ask.windowStart)} to {f.dayMonth(ask.windowEnd)} · {f.plural(ask.total, 'tweet')} · ${ask.costUsd.toFixed(3)} spent of about ${ask.estimateUsd.toFixed(2)}
       </p>

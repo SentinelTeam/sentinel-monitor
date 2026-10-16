@@ -1,29 +1,10 @@
-// The pages' way to the reading API, which the browser cannot reach (it only exists on the server's network).
-// /api/twitter/... and /api/items are forwarded to the same paths on the API, with the method, the query, the body and the token the
-// browser sent. The API decides who may change what; this adds nothing and keeps nothing.
-const API_URL = process.env.API_URL ?? 'http://127.0.0.1:3006';
-const ALLOWED = new Set(['twitter', 'items']);
+// The pages' way to the reading API: see lib/forward.ts. Nothing is decided here; the API knows who is asking from the cookie.
+import { forward } from '../../../lib/forward';
 
-async function forward(req: Request, ctx: { params: Promise<{ path: string[] }> }): Promise<Response> {
-  const { path } = await ctx.params;
-  if (!ALLOWED.has(path[0] ?? '')) return Response.json({ error: 'not found' }, { status: 404 });
-  const headers: Record<string, string> = {};
-  for (const name of ['authorization', 'content-type']) {
-    const value = req.headers.get(name);
-    if (value) headers[name] = value;
-  }
-  const hasBody = req.method !== 'GET' && req.method !== 'DELETE';
-  try {
-    const res = await fetch(`${API_URL}/${path.map(encodeURIComponent).join('/')}${new URL(req.url).search}`, {
-      method: req.method,
-      headers,
-      body: hasBody ? await req.text() : undefined,
-      cache: 'no-store',
-    });
-    return new Response(await res.text(), { status: res.status, headers: { 'content-type': 'application/json' } });
-  } catch (err) {
-    return Response.json({ error: `can't reach the API at ${API_URL}: ${(err as Error).message}` }, { status: 502 });
-  }
+const API_URL = process.env.API_URL ?? 'http://127.0.0.1:3006';
+
+async function handler(req: Request, ctx: { params: Promise<{ path: string[] }> }): Promise<Response> {
+  return forward(req, (await ctx.params).path, API_URL);
 }
 
-export { forward as GET, forward as POST, forward as PATCH, forward as PUT, forward as DELETE };
+export { handler as GET, handler as POST, handler as PATCH, handler as PUT, handler as DELETE };

@@ -4,12 +4,12 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { twitterApi } from '../lib/browserApi';
 import * as f from '../lib/format';
-import type { WriteAccess } from '../lib/writeAccess';
+import type { Changes } from '../lib/changes';
 import type { List } from '../settings/twitter';
 
 const DAYS = [1, 3, 7, 14, 30];
 
-export function AskForm({ lists, access }: { lists: List[]; access: WriteAccess }) {
+export function AskForm({ lists, changes }: { lists: List[]; changes: Changes }) {
   const router = useRouter();
   const [filter, setFilter] = useState('');
   const [summary, setSummary] = useState('');
@@ -19,9 +19,9 @@ export function AskForm({ lists, access }: { lists: List[]; access: WriteAccess 
   const [starting, setStarting] = useState(false);
 
   async function start() {
-    if (!list && !accounts.trim()) return access.say('Choose a list, or give some accounts.');
+    if (!list && !accounts.trim()) return changes.say('Choose a list, or give some accounts.');
     setStarting(true);
-    const made = await access.withToken((token) => twitterApi.startAsk(token, { filter, summary, days, ...(list ? { list } : { usernames: accounts }) }));
+    const made = await changes.run(() => twitterApi.startAsk({ filter, summary, days, ...(list ? { list } : { usernames: accounts }) }));
     if (!made) return setStarting(false);
     router.push(`/ask/${made.id}`);
   }

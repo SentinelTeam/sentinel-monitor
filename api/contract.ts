@@ -323,3 +323,8 @@ export const BrowseItem = z.strictObject({
 });
 export const BrowseItemList = z.strictObject({ items: z.array(BrowseItem) });
 export type BrowseItem = z.infer<typeof BrowseItem>;
+
+// ── the login: GET /me, who the cookie of the request belongs to ──────────────────────────────────────
+
+export const MeResponse = z.strictObject({ email: z.string(), name: z.string(), admin: z.boolean() });
+export type MeResponse = z.infer<typeof MeResponse>;

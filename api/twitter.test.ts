@@ -1,13 +1,21 @@
-// The Twitter settings routes over HTTP, with a store that only records what it was asked: who may change things, and what is read from a request.
+// The Twitter settings and asks routes over HTTP, with stores that only record what they were asked. Who is asking is a header here
+// (x-test-user: admin or analyst; none is nobody), standing in for the login: the rules of who may do what are in api/auth/access.test.ts and
+// api/auth.test.ts; this file checks that the routes do their work, and that the right people reach them.
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from './app';
+import type { Authenticate } from './auth/access';
 import { TwitterAccountList, TwitterAddResult, TwitterAsk, TwitterAskCreated, TwitterAskList, TwitterListList, TwitterReplaceResult } from './contract';
 import { mockSource } from './mock/source';
 import { noTwitter, type TwitterStore } from './twitter-accounts';
 import { noAsks, type AskStore, type CreateResult, type NewAsk } from './twitter-asks';
 
-const TOKEN = 'a-long-secret';
+const authenticate: Authenticate = async (h) => {
+  const who = h.get('x-test-user');
+  if (who === 'admin') return { email: 'boss@example.org', name: 'Boss', admin: true };
+  if (who === 'analyst') return { email: 'ana@example.org', name: 'Ana', admin: false };
+  return null;
+};
 let calls: [string, ...unknown[]][] = [];
 let removal: Awaited<ReturnType<TwitterStore['remove']>> = 'removed';
 let deleted = 1;
@@ -36,13 +44,13 @@ const store: TwitterStore = {
 let server: ReturnType<ReturnType<typeof createApp>['listen']>;
 let base = '';
 
-async function start(token: string | undefined) {
-  server = createApp(mockSource, undefined, undefined, store, token, asks).listen(0, '127.0.0.1');
+async function start() {
+  server = createApp(mockSource, { authenticate, twitter: store, asks }).listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 }
 
-beforeAll(() => start(TOKEN));
+beforeAll(() => start());
 afterAll(() => new Promise((resolve) => server.close(resolve)));
 beforeEach(() => {
   calls = [];
@@ -52,56 +60,60 @@ beforeEach(() => {
   cancelled = 'cancelled';
 });
 
-async function send(method: string, path: string, body?: unknown, token: string | null = TOKEN) {
+async function send(method: string, path: string, body?: unknown, who: string | null = 'admin') {
   const res = await fetch(base + path, {
     method,
-    headers: { ...(body !== undefined && { 'content-type': 'application/json' }), ...(token && { authorization: `Bearer ${token}` }) },
+    headers: { ...(body !== undefined && { 'content-type': 'application/json' }), ...(who && { 'x-test-user': who }) },
     body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
   });
   return { status: res.status, body: await res.json() };
 }
 
 describe('reading', () => {
-  it('needs no token', async () => {
-    const accounts = await send('GET', '/twitter/accounts', undefined, null);
+  it('is open to anyone signed in, administrator or not', async () => {
+    const accounts = await send('GET', '/twitter/accounts', undefined, 'analyst');
     expect(accounts.status).toBe(200);
     expect(TwitterAccountList.parse(accounts.body).accounts[0]!.username).toBe('WhiteHouse');
-    const lists = await send('GET', '/twitter/lists', undefined, null);
+    const lists = await send('GET', '/twitter/lists', undefined, 'analyst');
     expect(TwitterListList.parse(lists.body).lists[0]!.members).toEqual(['WhiteHouse']);
+  });
+
+  it('is for people signed in only', async () => {
+    expect((await send('GET', '/twitter/accounts', undefined, null)).status).toBe(401);
+    expect((await send('GET', '/twitter/asks/7', undefined, null)).status).toBe(401);
   });
 });
 
 describe('who may change things', () => {
-  const changes: [string, string, unknown][] = [
+  const settings: [string, string, unknown][] = [
     ['POST', '/twitter/accounts', { usernames: 'a' }],
     ['PATCH', '/twitter/accounts/a', { status: 'paused' }],
     ['DELETE', '/twitter/accounts/a', undefined],
     ['PUT', '/twitter/lists/econ', { usernames: ['a'] }],
     ['DELETE', '/twitter/lists/econ', undefined],
+  ];
+  const asking: [string, string, unknown][] = [
     ['POST', '/twitter/asks', { filter: 'Is it about oil?', summary: 'What is said?', list: 'econ' }],
     ['DELETE', '/twitter/asks/7', undefined],
   ];
 
-  it.each(changes)('%s %s without a token is refused, and nothing is changed', async (method, path, body) => {
+  it.each([...settings, ...asking])('%s %s: nobody is refused with a 401, and nothing is changed', async (method, path, body) => {
     expect((await send(method, path, body, null)).status).toBe(401);
-    expect((await send(method, path, body, 'wrong-secret')).status).toBe(401);
     expect(calls).toEqual([]);
   });
 
-  it.each(changes)('%s %s with the token goes through', async (method, path, body) => {
-    expect((await send(method, path, body)).status).toBe(method === 'POST' && path === '/twitter/asks' ? 201 : 200);
+  it.each(settings)('%s %s: only an administrator may; another person is refused with a 403', async (method, path, body) => {
+    const analyst = await send(method, path, body, 'analyst');
+    expect(analyst.status).toBe(403);
+    expect(analyst.body.error).toContain('administrator');
+    expect(calls).toEqual([]);
+    expect((await send(method, path, body, 'admin')).status).toBe(200);
     expect(calls).toHaveLength(1);
   });
 
-  it('refuses every change when the server has no token configured', async () => {
-    await new Promise((resolve) => server.close(resolve));
-    await start(undefined);
-    const r = await send('POST', '/twitter/accounts', { usernames: 'a' }, 'anything');
-    expect(r.status).toBe(503);
-    expect(r.body.error).toContain('API_WRITE_TOKEN');
-    expect(calls).toEqual([]);
-    await new Promise((resolve) => server.close(resolve));
-    await start(TOKEN);
+  it.each(asking)('%s %s: anyone signed in may', async (method, path, body) => {
+    expect((await send(method, path, body, 'analyst')).status).toBe(method === 'POST' ? 201 : 200);
+    expect(calls).toHaveLength(1);
   });
 });
 
@@ -190,10 +202,10 @@ describe('asks', () => {
   const body = { filter: 'Is it about oil prices?', summary: 'What is said about oil?', list: 'econ' };
 
   it('can be read without a token', async () => {
-    expect(TwitterAskList.parse((await send('GET', '/twitter/asks', undefined, null)).body).asks[0]!.id).toBe(7);
-    expect(TwitterAsk.parse((await send('GET', '/twitter/asks/7', undefined, null)).body).status).toBe('filtering');
-    expect((await send('GET', '/twitter/asks/8', undefined, null)).status).toBe(404);
-    expect((await send('GET', '/twitter/asks/abc', undefined, null)).status).toBe(400);
+    expect(TwitterAskList.parse((await send('GET', '/twitter/asks', undefined, 'analyst')).body).asks[0]!.id).toBe(7);
+    expect(TwitterAsk.parse((await send('GET', '/twitter/asks/7', undefined, 'analyst')).body).status).toBe('filtering');
+    expect((await send('GET', '/twitter/asks/8', undefined, 'analyst')).status).toBe(404);
+    expect((await send('GET', '/twitter/asks/abc', undefined, 'analyst')).status).toBe(400);
   });
 
   it('makes an ask from a list, with seven days unless told otherwise', async () => {

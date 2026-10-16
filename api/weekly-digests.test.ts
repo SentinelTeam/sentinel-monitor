@@ -2,6 +2,7 @@
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './app';
+import { everyone } from './auth/access';
 import { WeeklyDigest, WeeklyDigestList, type WeeklyDigest as WeeklyType } from './contract';
 import { mockSource } from './mock/source';
 import { pointSources, toWeeklySummary, withFacts, type WeeklyDigestStore } from './weekly-digests';
@@ -34,7 +35,7 @@ const store: WeeklyDigestStore = {
 let server: ReturnType<ReturnType<typeof createApp>['listen']>;
 let base = '';
 beforeAll(async () => {
-  server = createApp(mockSource, undefined, store).listen(0, '127.0.0.1');
+  server = createApp(mockSource, { authenticate: everyone, weekly: store }).listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -67,7 +68,7 @@ describe('weekly digest routes', () => {
     expect((await get('/weekly-digests?topic=cats')).status).toBe(400);
   });
   it('is empty without a store', async () => {
-    const bare = createApp(mockSource).listen(0, '127.0.0.1');
+    const bare = createApp(mockSource, { authenticate: everyone }).listen(0, '127.0.0.1');
     await new Promise((resolve) => bare.once('listening', resolve));
     const url = `http://127.0.0.1:${(bare.address() as AddressInfo).port}`;
     expect(await (await fetch(`${url}/weekly-digests`)).json()).toEqual({ digests: [] });

@@ -3,21 +3,23 @@
 // same accounts: the accounts, and the lists. After every change both are read again, so what is shown is what the server has.
 import { useState } from 'react';
 import { twitterApi } from '../lib/browserApi';
-import { useWriteAccess, WriteAccessBar } from '../lib/writeAccess';
+import { ChangeNotice, useChanges } from '../lib/changes';
 import { AccountsView } from './AccountsView';
 import { ListsView } from './ListsView';
 import type { Account, List } from './twitter';
 
 export type Say = (message: string) => void;
-// Runs a change with the write token and says what happened. The function returns the message to show.
-export type Change = (run: (token: string) => Promise<string>) => Promise<void>;
+// Runs a change and says what happened. The function returns the message to show.
+export type Change = (run: () => Promise<string>) => Promise<void>;
 
-export function TwitterSettings({ initialAccounts, initialLists }: { initialAccounts: Account[]; initialLists: List[] }) {
+// canChange: the person is an administrator (AUTH_ADMIN_EMAILS). The others see the accounts and lists but their buttons are off, and the server
+// refuses their changes anyway (lib/proxyPolicy.ts).
+export function TwitterSettings({ initialAccounts, initialLists, canChange }: { initialAccounts: Account[]; initialLists: List[]; canChange: boolean }) {
   const [accounts, setAccounts] = useState(initialAccounts);
   const [lists, setLists] = useState(initialLists);
   const [view, setView] = useState<'accounts' | 'lists'>('accounts');
   const [busy, setBusy] = useState(false);
-  const access = useWriteAccess();
+  const changes = useChanges();
 
   async function reload() {
     const [a, l] = await Promise.all([twitterApi.accounts(), twitterApi.lists()]);
@@ -27,12 +29,12 @@ export function TwitterSettings({ initialAccounts, initialLists }: { initialAcco
 
   const change: Change = async (run) => {
     setBusy(true);
-    const message = await access.withToken(run);
-    if (message !== undefined) access.say(message);
+    const message = await changes.run(run);
+    if (message !== undefined) changes.say(message);
     try {
       await reload();
     } catch (err) {
-      access.say(`Changed, but the page could not read the result: ${(err as Error).message}`);
+      changes.say(`Changed, but the page could not read the result: ${(err as Error).message}`);
     }
     setBusy(false);
   };
@@ -59,11 +61,12 @@ export function TwitterSettings({ initialAccounts, initialLists }: { initialAcco
         </span>
       </div>
 
-      <WriteAccessBar access={access} />
+      {!canChange && <p className="st-token muted">You can see the accounts and lists. Only an administrator can change them.</p>}
+      <ChangeNotice changes={changes} />
       {view === 'accounts' ? (
-        <AccountsView accounts={accounts} lists={lists} change={change} busy={busy} say={access.say} />
+        <AccountsView accounts={accounts} lists={lists} change={change} busy={busy || !canChange} say={changes.say} />
       ) : (
-        <ListsView lists={lists} change={change} busy={busy} say={access.say} />
+        <ListsView lists={lists} change={change} busy={busy || !canChange} say={changes.say} />
       )}
     </section>
   );

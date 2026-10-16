@@ -19,8 +19,8 @@ export function ListsView({ lists, change, busy, say }: { lists: List[]; change:
     const name = editing.isNew ? listNameOf(newName) : editing.name;
     if (!name) return say('Give the list a name.');
     if (editing.isNew && lists.some((l) => l.name === name)) return say(`There is already a list called ${name}: edit that one.`);
-    return change(async (token) => {
-      const r = await twitterApi.replaceList(token, name, editing.text);
+    return change(async () => {
+      const r = await twitterApi.replaceList(name, editing.text);
       setEditing(null);
       setNewName('');
       return [
@@ -35,8 +35,8 @@ export function ListsView({ lists, change, busy, say }: { lists: List[]; change:
 
   function remove(l: List) {
     if (!window.confirm(`Delete the list ${l.name}? Its ${f.plural(l.count, 'account')} stay followed, without the list.`)) return;
-    return change(async (token) => {
-      await twitterApi.deleteList(token, l.name);
+    return change(async () => {
+      await twitterApi.deleteList(l.name);
       if (editing?.name === l.name) setEditing(null);
       return `Deleted the list ${l.name}. Its accounts are still followed.`;
     });

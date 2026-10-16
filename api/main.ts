@@ -1,13 +1,20 @@
 // Start the reading API. Run: pnpm api:dev (restarts on changes) or pnpm api:start.
-// Stories and the Daily/Weekly reports are mock data for now (api/mock/source.ts). The digests (/digests, /weekly-digests) are real:
-// they are read from the digests and weekly_digests tables.
+// Stories and the Daily/Weekly reports are mock data for now (api/mock/source.ts). The digests (/digests, /weekly-digests), the Twitter settings and
+// asks and the stored items are real: they are read from the database.
+// The login (Better Auth, api/auth/) is on unless AUTH_MODE=off on a machine that also says NODE_ENV=development (pnpm api:dev does): then
+// everyone is an administrator, as before the login existed.
 import 'dotenv/config';
+import { toNodeHandler } from 'better-auth/node';
+import { everyone } from './auth/access';
+import { createAuth } from './auth/auth';
+import { betterAuthenticate } from './auth/better';
+import { authDisabled, readPolicy } from './auth/policy';
 import { createApp } from './app';
 import { dbDigests } from './digests';
+import { dbItems } from './items';
 import { mockSource } from './mock/source';
 import { dbTwitter } from './twitter-accounts';
 import { dbAsks } from './twitter-asks';
-import { dbItems } from './items';
 import { dbWeeklyDigests } from './weekly-digests';
 
 const port = Number(process.env.API_PORT ?? 3006);
@@ -15,7 +22,26 @@ const port = Number(process.env.API_PORT ?? 3006);
 // container can reach it; compose doesn't publish its port, so it stays off the host's network.
 const host = process.env.API_HOST ?? '127.0.0.1';
 
-createApp(mockSource, dbDigests, dbWeeklyDigests, dbTwitter, process.env.API_WRITE_TOKEN || undefined, dbAsks, dbItems).listen(port, host, () => {
+const off = authDisabled();
+const auth = off ? null : createAuth(); // throws without BETTER_AUTH_SECRET in production: the API does not start open
+const publicUrl = process.env.BETTER_AUTH_URL;
+
+createApp(mockSource, {
+  authenticate: auth ? betterAuthenticate(auth, readPolicy()) : everyone,
+  authRoutes: auth ? toNodeHandler(auth) : undefined,
+  // With the login on, a change from a browser must come from our own address.
+  allowedOrigins: auth ? (publicUrl ? [new URL(publicUrl).origin] : []) : undefined,
+  digests: dbDigests,
+  weekly: dbWeeklyDigests,
+  twitter: dbTwitter,
+  asks: dbAsks,
+  items: dbItems,
+}).listen(port, host, () => {
   console.log(`reading API (stories: ${mockSource.name}, digests: database) on http://${host}:${port}`);
-  if (!process.env.API_WRITE_TOKEN) console.log('API_WRITE_TOKEN is not set: the settings routes (/twitter) can be read but not changed');
+  if (off) console.log('LOGIN OFF (AUTH_MODE=off, NODE_ENV=development): everyone is an administrator');
+  else {
+    const p = readPolicy();
+    if (!p.domains.length && !p.emails.length) console.log('AUTH_ALLOWED_DOMAINS and AUTH_ALLOWED_EMAILS are empty: nobody can sign in');
+    if (!publicUrl) console.log('BETTER_AUTH_URL is not set: the Google sign-in cannot work, and no change from a browser is accepted');
+  }
 });

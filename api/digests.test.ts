@@ -2,6 +2,7 @@
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './app';
+import { everyone } from './auth/access';
 import { Digest, DigestList, type Digest as DigestType } from './contract';
 import type { DigestStore } from './digests';
 import { toSummary } from './digests';
@@ -29,7 +30,7 @@ const store: DigestStore = {
 let server: ReturnType<ReturnType<typeof createApp>['listen']>;
 let base = '';
 beforeAll(async () => {
-  server = createApp(mockSource, store).listen(0, '127.0.0.1');
+  server = createApp(mockSource, { authenticate: everyone, digests: store }).listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -65,7 +66,7 @@ describe('digest routes', () => {
   });
 
   it('with no store (the mock server) the list is empty and "latest" is a 404', async () => {
-    const bare = createApp(mockSource).listen(0, '127.0.0.1');
+    const bare = createApp(mockSource, { authenticate: everyone }).listen(0, '127.0.0.1');
     await new Promise((resolve) => bare.once('listening', resolve));
     const url = `http://127.0.0.1:${(bare.address() as AddressInfo).port}`;
     expect(await (await fetch(`${url}/digests`)).json()).toEqual({ digests: [] });

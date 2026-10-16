@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { REPORTS, type ReportKey } from '../lib/urls';
+import { UserMenu } from '../auth/UserMenu';
 import { ReportsMenu } from './ReportsMenu';
 
 // The Reports menu (Daily, Weekly, AI daily, AI weekly) opens the stories-based pages, which still show mock data: stories are no
@@ -44,6 +45,7 @@ export function Header({ place, reportLinks, children }: {
               Explore
             </Link>
           )}
+          <UserMenu />
         </nav>
       </div>
       {children}

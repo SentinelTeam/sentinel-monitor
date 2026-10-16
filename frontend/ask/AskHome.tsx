@@ -1,19 +1,19 @@
 'use client';
-// The Ask page below its header: the write token, the form, and the asks made before.
+// The Ask page below its header: the form, and the asks made before.
 import Link from 'next/link';
 import type { TwitterAskSummary } from '../../api/contract';
 import * as f from '../lib/format';
-import { useWriteAccess, WriteAccessBar } from '../lib/writeAccess';
+import { ChangeNotice, useChanges } from '../lib/changes';
 import type { List } from '../settings/twitter';
 import { AskForm } from './AskForm';
 import { isLive, STATUS_TEXT } from './ask';
 
 export function AskHome({ asks, lists }: { asks: TwitterAskSummary[]; lists: List[] }) {
-  const access = useWriteAccess();
+  const changes = useChanges();
   return (
     <>
-      <WriteAccessBar access={access} />
-      <AskForm lists={lists} access={access} />
+      <ChangeNotice changes={changes} />
+      <AskForm lists={lists} changes={changes} />
       {asks.length > 0 && (
         <>
           <h3 className="st-sub">Earlier asks</h3>
