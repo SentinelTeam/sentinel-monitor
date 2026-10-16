@@ -56,8 +56,20 @@ Don't point any of this at a database that other tools use. Migrations create ta
 | `arxiv` | arXiv collector (`collect/news/arxiv`): the papers of cs.AI, cs.LG, cs.CL, cs.CV and stat.ML not stored yet, every 30 minutes | no keys: arXiv's API is public |
 | `hn` | Hacker News collector (`collect/news/hackernews`): stories with 10+ points, once an hour | no keys: Algolia's HN search is public |
 | `analyze` | Analysis pipeline (`analyze/`). Calls the LLM, so it costs money | `OPENROUTER_API_KEY`; optional `ANALYSIS_DAILY_CAP_USD` (default 20) |
-| `api` | Reading API (`api/`): reports and story pages as JSON. **Mock data for now** (the week ending 2026-10-05, `api/mock/source.ts`) until it reads the database. Not published: only `report` reaches it, at `http://api:3006` | nothing; compose sets `API_HOST`. No database yet |
-| `report` | Reading pages (`frontend/`, `next start`): Daily, Weekly and story pages, with their data from `api`. Published on `127.0.0.1:3005` only, so it needs a reverse proxy for HTTPS and login | nothing; compose sets `API_URL`. No database |
+| `asks` | Asks over a list of Twitter accounts (`analyze/asks-run.ts`): judges the tweets of an ask with a cheap model and writes one answer. Calls the LLM, so it costs money, counted toward the same daily cap as `analyze`. **Needs migration `0007_asks` applied before it starts** | `OPENROUTER_API_KEY`, `ANALYSIS_DAILY_CAP_USD` (shared with `analyze`); optional `MODEL_ASK_FILTER`, `MODEL_ASK_SUMMARY`. Built without review (docs/status.md) |
+| `api` | Reading API (`api/`): the daily and weekly digests from the database, the Twitter settings (`/twitter/...`), and story and report pages that are **still mock data** (`api/mock/source.ts`). Not published: only `report` reaches it, at `http://api:3006` | the database (global settings); `API_WRITE_TOKEN`, a secret you make (`openssl rand -hex 24`): without it the settings can be read but not changed |
+| `report` | Reading pages (`frontend/`, `next start`): Digest, Weekly and Settings, with their data from `api` (the browser reaches it through the page's own proxy). Published on `127.0.0.1:3005` only, so it needs a reverse proxy for HTTPS and login | nothing; compose sets `API_URL`. No database |
+
+## Deploying the Twitter settings and asks (first time)
+
+The Settings page (`/settings`) and the asks need four things, in this order:
+
+1. **Migration `0007_asks`** (two new tables, nothing existing is touched): `pnpm db:migrate` with the direct connection string, as in "Database" above.
+2. **`API_WRITE_TOKEN` in `.env`**: a secret you make with `openssl rand -hex 24`. Whoever has it can add and remove accounts and start asks (which cost money); you paste it once into the page, and the browser keeps it. Without it the page can read but not change anything.
+3. **Start the services**: `docker compose -f deploy/docker-compose.yml up -d --build api report asks`. The page's proxy is part of `report`, so `report` must be rebuilt too.
+4. **Check**: open `/settings` (the accounts and lists must load), then `docker compose -f deploy/docker-compose.yml logs asks` (it prints "Asks worker started", then stays quiet until an ask is made).
+
+Until there is a real login, anyone who can reach the page can read the accounts, tweets and asks; only changes need the token.
 
 ## Commands
 
@@ -68,7 +80,7 @@ Don't point any of this at a database that other tools use. Migrations create ta
 | deploy a new version | `git pull`, then `docker compose -f deploy/docker-compose.yml up -d --build` |
 | start only one service | `docker compose -f deploy/docker-compose.yml up -d --build gdelt` (any service name; `report` needs `api` too: `… up -d --build api report`) |
 | see what's running | `docker compose -f deploy/docker-compose.yml ps` |
-| follow logs | `docker compose -f deploy/docker-compose.yml logs -f reddit` (or `twitter`, `rss`, `gdelt`, `hn`, `arxiv`, `wikinews`, `gmw`, `anthropic`, `swpc`, `chan`, `analyze`, `api`, `report`) |
+| follow logs | `docker compose -f deploy/docker-compose.yml logs -f reddit` (or `twitter`, `rss`, `gdelt`, `hn`, `arxiv`, `wikinews`, `gmw`, `anthropic`, `swpc`, `chan`, `analyze`, `asks`, `api`, `report`) |
 | restart one service | `docker compose -f deploy/docker-compose.yml restart rss` |
 | stop one service | `docker compose -f deploy/docker-compose.yml stop analyze` |
 | stop everything | `docker compose -f deploy/docker-compose.yml down` (ours only: the compose project is `sentinel`) |
