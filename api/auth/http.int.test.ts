@@ -3,6 +3,7 @@
 import { toNodeHandler } from 'better-auth/node';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { client as sql } from '../../store/db';
 import { signedToken } from '../../test/auth';
 import { resetData } from '../../test/db';
 import { createApp } from '../app';
@@ -37,8 +38,9 @@ beforeAll(async () => {
 afterAll(() => new Promise((resolve) => server.close(resolve)));
 beforeEach(resetData);
 
-async function cookieOf(email: string): Promise<string> {
+async function cookieOf(email: string, role?: string): Promise<string> {
   const made = await ctx.internalAdapter.createOAuthUser({ email, name: email, emailVerified: true }, { accountId: `g-${email}`, providerId: 'google' });
+  if (role) await sql`UPDATE auth_user SET role = ${role} WHERE id = ${made.user.id}`;
   const session = await ctx.internalAdapter.createSession(made.user.id);
   return `${ctx.authCookies.sessionToken.name}=${await signedToken(session.token, SECRET)}`;
 }
@@ -51,7 +53,7 @@ const call = async (method: string, path: string, headers: Record<string, string
 
 describe('the login over HTTP', () => {
   it('says who is signed in at /me, and refuses nobody, a forged cookie and a cookie of a session that does not exist', async () => {
-    expect((await call('GET', '/me', { cookie: await cookieOf('ana@sentinel-team.org') })).body).toEqual({ email: 'ana@sentinel-team.org', name: 'ana@sentinel-team.org', role: 'analyst', admin: false });
+    expect((await call('GET', '/me', { cookie: await cookieOf('ana@sentinel-team.org') })).body).toEqual({ email: 'ana@sentinel-team.org', name: 'ana@sentinel-team.org', role: 'reader', admin: false });
     expect((await call('GET', '/me', { cookie: await cookieOf('boss@sentinel-team.org') })).body).toMatchObject({ role: 'admin', admin: true });
     expect((await call('GET', '/me')).status).toBe(401);
     expect((await call('GET', '/me', { cookie: `${ctx.authCookies.sessionToken.name}=abc.def` })).status).toBe(401);
@@ -91,7 +93,7 @@ describe('who may change the accounts and lists, over HTTP', () => {
   const add = { usernames: 'Alice' };
 
   it('an administrator may, another person may not, and nobody may not', async () => {
-    const analyst = await cookieOf('ana@sentinel-team.org');
+    const analyst = await cookieOf('ana@sentinel-team.org', 'analyst');
     const boss = await cookieOf('boss@sentinel-team.org');
     expect((await call('POST', '/twitter/accounts', { origin: ORIGIN }, add)).status).toBe(401);
     const refused = await call('POST', '/twitter/accounts', { cookie: analyst, origin: ORIGIN }, add);
@@ -109,5 +111,31 @@ describe('who may change the accounts and lists, over HTTP', () => {
     expect(r.status).toBe(403);
     expect(r.body.error).toBe('this request does not come from our site');
     expect((await call('GET', '/twitter/accounts', { cookie: boss })).body.accounts).toEqual([]);
+  });
+});
+
+describe('what each role reaches, over HTTP, with real sessions', () => {
+  const status = async (cookie: string, path: string) => (await call('GET', path, { cookie })).status;
+
+  it('a reader gets the Digest and not Browse, Ask or Settings; an analyst gets Browse and Ask and not Settings; a person who was promoted gets more at once', async () => {
+    const reader = await cookieOf('r@sentinel-team.org');
+    const analyst = await cookieOf('a@sentinel-team.org', 'analyst');
+    expect(await status(reader, '/digests')).toBe(200);
+    expect(await status(reader, '/items')).toBe(403);
+    expect(await status(reader, '/twitter/asks')).toBe(403);
+    expect(await status(analyst, '/items')).toBe(200);
+    expect(await status(analyst, '/twitter/asks')).toBe(200);
+    expect(await status(analyst, '/twitter/accounts')).toBe(403);
+    expect(await status(analyst, '/users')).toBe(403);
+    await sql`UPDATE auth_user SET role = 'analyst' WHERE email = 'r@sentinel-team.org'`;
+    expect(await status(reader, '/items')).toBe(200); // the same cookie
+  });
+
+  it('a banned person is nobody at once, on every route', async () => {
+    const cookie = await cookieOf('a@sentinel-team.org', 'analyst');
+    expect(await status(cookie, '/items')).toBe(200);
+    await sql`UPDATE auth_user SET banned = true WHERE email = 'a@sentinel-team.org'`;
+    expect(await status(cookie, '/items')).toBe(401);
+    expect(await status(cookie, '/digests')).toBe(401);
   });
 });

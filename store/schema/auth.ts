@@ -3,7 +3,8 @@ import { boolean, index, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 // ── login: the tables of Better Auth (frontend/lib/auth.ts) ─────────────────────────────────────────
 // Better Auth reads and writes these itself, with its own column names (camelCase, quoted); this file only tells drizzle-kit that they
 // exist, so that it does not try to drop them. The shape is what `npx auth@latest generate` produced for Better Auth 1.7 with the table names
-// prefixed auth_: when Better Auth is upgraded, generate again and change this file, with a migration, if it differs.
+// prefixed auth_ (the columns after updatedAt of auth_user are ours): when Better Auth is upgraded, generate again and change this file, with a
+// migration, if it differs.
 
 export const authUser = pgTable('auth_user', {
   id: text('id').primaryKey(),
@@ -13,6 +14,11 @@ export const authUser = pgTable('auth_user', {
   image: text('image'),
   createdAt: timestamp('createdAt', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updatedAt', { withTimezone: true }).notNull().defaultNow(),
+  // Ours, declared to Better Auth as custom fields (api/auth/auth.ts): the role (api/auth/roles.ts: reader, analyst or admin), and whether
+  // an admin has banned the person, and why. A new person is a reader.
+  role: text('role').notNull().default('reader'),
+  banned: boolean('banned').notNull().default(false),
+  banReason: text('banReason'),
 });
 
 export const authSession = pgTable(
