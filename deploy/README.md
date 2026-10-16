@@ -88,10 +88,10 @@ ID → Web application*, with the authorised redirect URI `<BETTER_AUTH_URL>/api
 **The reverse proxy** (nginx) must pass the address and the scheme on, or the login redirects to the wrong place:
 `proxy_set_header Host $host; proxy_set_header X-Forwarded-Proto $scheme; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`
 
-**On a developer's machine** the login is off on purpose, in both places, and only there:
-`pnpm api:dev` starts the API with `AUTH_MODE=off` and `NODE_ENV=development` (try the real login with `AUTH_MODE=on pnpm api:dev`), and
-`frontend/.env.local` has `AUTH_MODE=off` (git ignores it; `next dev` sets `NODE_ENV=development`). Then everyone is one administrator, as before
-the login existed. It needs both settings, so an `AUTH_MODE=off` left in a server's `.env` changes nothing (the services there set no `NODE_ENV`).
+**On a developer's machine** the login is on too: `pnpm api:dev` and `pnpm frontend:dev` need you signed in, like the server. Put the login settings
+(above) in your own `.env`, with `BETTER_AUTH_URL=http://localhost:3005` and the redirect URI `http://localhost:3005/api/auth/callback/google` in the
+Google client. To work without signing in, say so explicitly: `AUTH_MODE=off pnpm api:dev` and `AUTH_MODE=off pnpm frontend:dev`. It needs
+`NODE_ENV=development` as well, which both dev commands set, so an `AUTH_MODE=off` left in a server's `.env` changes nothing.
 
 **Not done:** `report` is still handed the whole `.env` (compose's `env_file`), secrets it does not use included; a separate small env file for
 it would end that. Nothing in the app records who changed what.
