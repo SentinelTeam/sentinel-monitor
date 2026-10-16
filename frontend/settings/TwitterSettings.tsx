@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { AccountsView } from './AccountsView';
 import { ApiError, twitterApi } from './client';
 import { ListsView } from './ListsView';
+import { TweetsView } from './TweetsView';
 import type { Account, List } from './twitter';
 
 export type Say = (message: string) => void;
@@ -34,7 +35,7 @@ function useToken() {
 export function TwitterSettings({ initialAccounts, initialLists }: { initialAccounts: Account[]; initialLists: List[] }) {
   const [accounts, setAccounts] = useState(initialAccounts);
   const [lists, setLists] = useState(initialLists);
-  const [view, setView] = useState<'accounts' | 'lists'>('accounts');
+  const [view, setView] = useState<'accounts' | 'lists' | 'tweets'>('accounts');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [token, setToken] = useToken();
@@ -72,9 +73,9 @@ export function TwitterSettings({ initialAccounts, initialLists }: { initialAcco
       <div className="head-title">
         <h2 className="st-title">Twitter</h2>
         <div className="segmented st-views" role="group" aria-label="View">
-          {(['accounts', 'lists'] as const).map((v) => (
+          {(['accounts', 'lists', 'tweets'] as const).map((v) => (
             <button key={v} type="button" aria-current={view === v} className={view === v ? 'on' : undefined} onClick={() => setView(v)}>
-              {v === 'accounts' ? 'Accounts' : 'Lists'}
+              {v === 'accounts' ? 'Accounts' : v === 'lists' ? 'Lists' : 'Tweets'}
             </button>
           ))}
         </div>
@@ -84,7 +85,7 @@ export function TwitterSettings({ initialAccounts, initialLists }: { initialAcco
             The accounts whose tweets we collect. A new account is checked within minutes, then on a schedule that follows its lists:
             accounts in signal, whitehouse or osint every few minutes, in a topic list every few hours, in no list or only in a
             personal one at most once a day. Pausing stops the checks and keeps the tweets already stored. An account whose tweets are
-            stored cannot be removed, only paused.
+            stored cannot be removed, only paused. Tweets shows what was stored, newest first, to check that an account is being collected.
           </span>
         </span>
       </div>
@@ -102,11 +103,9 @@ export function TwitterSettings({ initialAccounts, initialLists }: { initialAcco
       )}
 
       <p className="st-notice" role="status" aria-live="polite">{notice}</p>
-      {view === 'accounts' ? (
-        <AccountsView accounts={accounts} lists={lists} change={change} busy={busy} say={setNotice} />
-      ) : (
-        <ListsView lists={lists} change={change} busy={busy} say={setNotice} />
-      )}
+      {view === 'accounts' && <AccountsView accounts={accounts} lists={lists} change={change} busy={busy} say={setNotice} />}
+      {view === 'lists' && <ListsView lists={lists} change={change} busy={busy} say={setNotice} />}
+      {view === 'tweets' && <TweetsView lists={lists} />}
     </section>
   );
 }

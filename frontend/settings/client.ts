@@ -1,5 +1,5 @@
 // What the settings page asks of the API, through the proxy in app/settings/api. Reading needs nothing; changing needs the write token.
-import type { TwitterAddResult, TwitterReplaceResult } from '../../api/contract';
+import type { TwitterAddResult, TwitterReplaceResult, TwitterTweet } from '../../api/contract';
 import type { Account, AccountStatus, List } from './twitter';
 
 export class ApiError extends Error {
@@ -22,7 +22,20 @@ async function call<T>(method: string, path: string, token: string | null, body?
 
 const who = (username: string) => `accounts/${encodeURIComponent(username)}`;
 
+export interface TweetFilter {
+  list?: string;
+  user?: string;
+  since?: string; // ISO time
+  before?: string; // ISO time: older than this
+  limit?: number;
+}
+
 export const twitterApi = {
+  tweets: (q: TweetFilter) => {
+    const params = new URLSearchParams();
+    for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== '') params.set(k, String(v));
+    return call<{ tweets: TwitterTweet[] }>('GET', `tweets?${params}`, null).then((r) => r.tweets);
+  },
   accounts: () => call<{ accounts: Account[] }>('GET', 'accounts', null).then((r) => r.accounts),
   lists: () => call<{ lists: List[] }>('GET', 'lists', null).then((r) => r.lists),
   add: (token: string, usernames: string, list: string) => call<TwitterAddResult>('POST', 'accounts', token, { usernames, ...(list && { list }) }),

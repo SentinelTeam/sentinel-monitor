@@ -146,3 +146,44 @@ describe('remove', () => {
     expect(await store.remove('ghost')).toBe('unknown');
   });
 });
+
+describe('tweets', () => {
+  async function tweet(username: string, id: string, at: string, over: { retweet?: boolean; author?: string; body?: string } = {}) {
+    const [a] = await sql<{ id: number }[]>`SELECT id::int FROM twitter_accounts WHERE username = ${username}`;
+    await sql`
+      INSERT INTO tweets (external_id, author, body, url, published_at, account_id, timeline_username, is_retweet, lang)
+      VALUES (${id}, ${over.author ?? username}, ${over.body ?? `tweet ${id}`}, ${`https://x.com/${username}/status/${id}`}, ${at}, ${a!.id}, ${username}, ${over.retweet ?? false}, 'en')`;
+  }
+
+  beforeEach(async () => {
+    await seed('Alice', ['signal']);
+    await seed('Bob', ['econ']);
+    await tweet('Alice', '1', '2026-10-15 08:00:00+00');
+    await tweet('Bob', '2', '2026-10-15 09:00:00+00');
+    await tweet('Alice', '3', '2026-10-15 10:00:00+00', { retweet: true, author: 'Carol', body: 'the original text' });
+    await tweet('Bob', '4', '2026-10-15 10:00:00+00'); // the same second as 3
+  });
+
+  it('gives the newest first, with who wrote a retweet and who retweeted it', async () => {
+    const all = await store.tweets({ limit: 10 });
+    expect(all.map((t) => t.id)).toEqual(['4', '3', '2', '1']); // the tie is broken by the row id, newest row first
+    expect(all[1]).toMatchObject({ account: 'Alice', author: 'Carol', body: 'the original text', isRetweet: true, publishedAt: '2026-10-15T10:00:00.000Z' });
+  });
+
+  it('narrows by list, by account (whatever the capitalisation) and by time', async () => {
+    expect((await store.tweets({ limit: 10, list: 'signal' })).map((t) => t.id)).toEqual(['3', '1']);
+    expect((await store.tweets({ limit: 10, user: 'bob' })).map((t) => t.id)).toEqual(['4', '2']);
+    expect((await store.tweets({ limit: 10, since: new Date('2026-10-15T09:00:00Z') })).map((t) => t.id)).toEqual(['4', '3', '2']);
+    expect((await store.tweets({ limit: 10, list: 'econ', user: 'Alice' }))).toEqual([]);
+  });
+
+  it('pages with before, which is inclusive: the page after repeats the tweets of that second', async () => {
+    expect((await store.tweets({ limit: 2 })).map((t) => t.id)).toEqual(['4', '3']);
+    expect((await store.tweets({ limit: 2, before: new Date('2026-10-15T10:00:00Z') })).map((t) => t.id)).toEqual(['4', '3']); // the same second
+    expect((await store.tweets({ limit: 10, before: new Date('2026-10-15T09:59:59Z') })).map((t) => t.id)).toEqual(['2', '1']);
+  });
+
+  it('stops at the limit', async () => {
+    expect(await store.tweets({ limit: 1 })).toHaveLength(1);
+  });
+});

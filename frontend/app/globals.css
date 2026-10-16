@@ -459,3 +459,8 @@ a.wk-cite:hover { background: var(--kind, var(--rule)); color: var(--bg); }
   .st-grid, .st-lhead, .st-lline { grid-template-columns: 1fr auto; gap: 4px 12px; }
   .st-head, .st-lhead { display: none; }
 }
+.st-tweet { padding: 10px 0; border-bottom: 1px solid var(--rule2); max-width: 80ch; }
+.st-tweet-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-size: 13px; }
+.st-tweet-time { font-size: 12px; margin-left: auto; }
+.st-tweet-link { font-size: 12px; }
+.st-tweet-body { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; text-wrap: pretty; }

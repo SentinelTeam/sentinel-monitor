@@ -4,9 +4,19 @@
 import type { TransactionSql } from 'postgres';
 import { client as sql } from '../store/db';
 import { clampInterval, INTERVAL_SECONDS, tierOf } from '../collect/twitter/rules';
-import type { TwitterAccount, TwitterAddResult, TwitterList, TwitterReplaceResult } from './contract';
+import type { TwitterAccount, TwitterAddResult, TwitterList, TwitterReplaceResult, TwitterTweet } from './contract';
+
+// What GET /twitter/tweets asks for. Every field narrows the answer; `limit` is already inside 1–500.
+export interface TweetQuery {
+  list?: string; // a clean list name: tweets of accounts that are in it
+  user?: string; // tweets from this account's timeline
+  since?: Date; // published at or after
+  before?: Date; // published at or before: the way to the next, older page (the last tweet of the page before comes again: tweets share seconds)
+  limit: number;
+}
 
 export interface TwitterStore {
+  tweets(q: TweetQuery): Promise<TwitterTweet[]>;
   accounts(): Promise<TwitterAccount[]>;
   lists(): Promise<TwitterList[]>;
   // `usernames` are valid and distinct; `list` is a clean list name or null.
@@ -46,6 +56,23 @@ const sorted = (names: string[]) => [...new Set(names)].sort();
 const lower = (names: string[]) => names.map((n) => n.toLowerCase());
 
 export const dbTwitter: TwitterStore = {
+  async tweets(q) {
+    const rows = await sql<{ id: string; account: string; author: string | null; body: string | null; url: string | null; published_at: string; is_retweet: boolean; lang: string | null }[]>`
+      SELECT t.external_id AS id, a.username AS account, t.author, t.body, t.url, t.published_at::text, t.is_retweet, t.lang
+      FROM tweets t JOIN twitter_accounts a ON a.id = t.account_id
+      WHERE true
+        ${q.list ? sql`AND ${q.list} = ANY(a.lists)` : sql``}
+        ${q.user ? sql`AND lower(a.username) = ${q.user.toLowerCase()}` : sql``}
+        ${q.since ? sql`AND t.published_at >= ${q.since.toISOString()}::timestamptz` : sql``}
+        ${q.before ? sql`AND t.published_at <= ${q.before.toISOString()}::timestamptz` : sql``}
+      ORDER BY t.published_at DESC, t.id DESC
+      LIMIT ${q.limit}`;
+    return rows.map((r) => ({
+      id: r.id, account: r.account, author: r.author, body: r.body, url: r.url,
+      publishedAt: new Date(r.published_at).toISOString(), isRetweet: r.is_retweet, lang: r.lang,
+    }));
+  },
+
   async accounts() {
     const rows = await sql<Row[]>`SELECT ${COLUMNS} FROM twitter_accounts ORDER BY lower(username)`;
     return rows.map(toAccount);
@@ -162,6 +189,7 @@ async function setLists(tx: TransactionSql, row: Row, lists: string[]): Promise<
 
 // For a server with no database (the mock source) and for tests that do not care.
 export const noTwitter: TwitterStore = {
+  tweets: async () => [],
   accounts: async () => [],
   lists: async () => [],
   add: async () => ({ added: [], existing: [] }),

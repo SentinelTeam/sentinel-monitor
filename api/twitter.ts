@@ -4,6 +4,8 @@
 //   PATCH  /twitter/accounts/:username            { status: "active" | "paused" }                               (needs the token)
 //   DELETE /twitter/accounts/:username            stop following; only if no tweet of it is stored              (needs the token)
 //   GET    /twitter/lists                         every list with its members
+//   GET    /twitter/tweets?list=&user=&since=&before=&limit=   the tweets stored, newest first (limit 1–500, default 100).
+//          since and before are inclusive; to page, pass the last tweet's time as before and skip the ids you already have
 //   PUT    /twitter/lists/:name                   { usernames } the list holds exactly these accounts           (needs the token)
 //   DELETE /twitter/lists/:name                   the accounts stay followed, without the list                   (needs the token)
 // `usernames` is an array or one pasted text (one per line, commas or spaces; @name and x.com/name links are read).
@@ -12,13 +14,21 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import express, { type RequestHandler, type Response, Router } from 'express';
 import { z } from 'zod';
 import { listNameOf, parseUsernames } from '../collect/twitter/rules';
-import { TwitterAccountList, TwitterAddResult, TwitterListList, TwitterReplaceResult } from './contract';
+import { TwitterAccountList, TwitterAddResult, TwitterListList, TwitterReplaceResult, TwitterTweetList } from './contract';
 import type { TwitterStore } from './twitter-accounts';
 
 const Usernames = z.union([z.string(), z.array(z.string())]);
 const AddBody = z.strictObject({ usernames: Usernames, list: z.string().optional() });
 const StatusBody = z.strictObject({ status: z.enum(['active', 'paused']) });
 const ListBody = z.strictObject({ usernames: Usernames });
+
+const TweetsQuery = z.object({
+  list: z.string().optional(),
+  user: z.string().optional(),
+  since: z.coerce.date().optional(),
+  before: z.coerce.date().optional(),
+  limit: z.coerce.number().int().min(1).max(500).default(100),
+});
 
 const MAX_USERNAMES = 2_000; // one request: the whole seed is 2,800
 
@@ -41,6 +51,15 @@ export function twitterRouter(store: TwitterStore, writeToken: string | undefine
 
   router.get('/lists', async (_req, res) => {
     res.json(TwitterListList.parse({ lists: await store.lists() }));
+  });
+
+  router.get('/tweets', async (req, res) => {
+    const q = TweetsQuery.safeParse(req.query);
+    if (!q.success) return bad(res, z.prettifyError(q.error));
+    const { list, user, ...rest } = q.data;
+    if (list !== undefined && listNameOf(list) !== list) return bad(res, `"${list}" is not a list name: lowercase letters, digits, dashes and underscores`);
+    if (user !== undefined && parseUsernames(user).valid[0] !== user) return bad(res, `"${user}" is not a username`);
+    res.json(TwitterTweetList.parse({ tweets: await store.tweets({ ...rest, ...(list && { list }), ...(user && { user }) }) }));
   });
 
   router.post('/accounts', needToken, async (req, res) => {
