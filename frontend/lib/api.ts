@@ -1,6 +1,6 @@
 // The reading pages get everything from the reading API (api/, `pnpm api:dev`), never from the database.
 // Shapes come from api/contract.ts; the API checks its responses against it before sending them.
-import type { Digest, DigestSummary, Period, Report, StoryDetail, TwitterAccount, TwitterList, WeeklyDigest, WeeklyDigestSummary } from '../../api/contract';
+import type { Digest, DigestSummary, Period, Report, StoryDetail, TwitterAccount, TwitterAsk, TwitterAskSummary, TwitterList, WeeklyDigest, WeeklyDigestSummary } from '../../api/contract';
 
 const API_URL = process.env.API_URL ?? 'http://127.0.0.1:3006';
 
@@ -68,6 +68,20 @@ export async function getTwitterLists(): Promise<TwitterList[]> {
   const res = await call('/twitter/lists');
   if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
   return (await res.json()).lists;
+}
+
+// The asks made over the tweets of a list (the Ask pages), newest first; and one of them, or null when there is none with that id.
+export async function getTwitterAsks(): Promise<TwitterAskSummary[]> {
+  const res = await call('/twitter/asks');
+  if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
+  return (await res.json()).asks;
+}
+
+export async function getTwitterAsk(id: number): Promise<TwitterAsk | null> {
+  const res = await call(`/twitter/asks/${id}`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
+  return res.json();
 }
 
 async function call(path: string): Promise<Response> {
