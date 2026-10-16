@@ -3,7 +3,7 @@
 // same accounts: the accounts, and the lists. After every change both are read again, so what is shown is what the server has.
 import { useEffect, useState } from 'react';
 import { AccountsView } from './AccountsView';
-import { ApiError, twitterApi } from './client';
+import { ApiError, twitterApi } from '../lib/browserApi';
 import { ListsView } from './ListsView';
 import { AskView } from './AskView';
 import { TweetsView } from './TweetsView';

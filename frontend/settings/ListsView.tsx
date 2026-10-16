@@ -2,7 +2,7 @@
 // The lists: what is in each, edit one by replacing its members, or start a new one. A list is only a name that accounts carry.
 import { useState } from 'react';
 import * as f from '../lib/format';
-import { twitterApi } from './client';
+import { twitterApi } from '../lib/browserApi';
 import type { Change, Say } from './TwitterSettings';
 import { everyLabel, listNameOf, type List } from './twitter';
 

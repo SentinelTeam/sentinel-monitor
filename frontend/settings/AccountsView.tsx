@@ -2,7 +2,7 @@
 // The accounts: add some by pasting usernames, find one, pause or remove it. Every change goes to the API; the server answers.
 import { useState } from 'react';
 import * as f from '../lib/format';
-import { twitterApi } from './client';
+import { twitterApi } from '../lib/browserApi';
 import type { Change, Say } from './TwitterSettings';
 import { everyLabel, filterAccounts, NO_LIST, type Account, type AccountStatus, type List } from './twitter';
 

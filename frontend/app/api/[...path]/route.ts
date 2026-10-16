@@ -1,8 +1,8 @@
-// The settings page's way to the reading API, which the browser cannot reach (it only exists on the server's network).
-// /settings/api/accounts, /lists, /tweets and /asks are forwarded to the same paths under /twitter, with the method, the query, the body and
-// the token the browser sent. The API decides who may change what; this adds nothing and keeps nothing.
+// The pages' way to the reading API, which the browser cannot reach (it only exists on the server's network).
+// /api/twitter/... and /api/items are forwarded to the same paths on the API, with the method, the query, the body and the token the
+// browser sent. The API decides who may change what; this adds nothing and keeps nothing.
 const API_URL = process.env.API_URL ?? 'http://127.0.0.1:3006';
-const ALLOWED = new Set(['accounts', 'lists', 'tweets', 'asks']);
+const ALLOWED = new Set(['twitter', 'items']);
 
 async function forward(req: Request, ctx: { params: Promise<{ path: string[] }> }): Promise<Response> {
   const { path } = await ctx.params;
@@ -14,7 +14,7 @@ async function forward(req: Request, ctx: { params: Promise<{ path: string[] }> 
   }
   const hasBody = req.method !== 'GET' && req.method !== 'DELETE';
   try {
-    const res = await fetch(`${API_URL}/twitter/${path.map(encodeURIComponent).join('/')}${new URL(req.url).search}`, {
+    const res = await fetch(`${API_URL}/${path.map(encodeURIComponent).join('/')}${new URL(req.url).search}`, {
       method: req.method,
       headers,
       body: hasBody ? await req.text() : undefined,

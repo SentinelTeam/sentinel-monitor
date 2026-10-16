@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TwitterTweet } from '../../api/contract';
 import * as f from '../lib/format';
-import { twitterApi } from './client';
+import { twitterApi } from '../lib/browserApi';
 import type { List } from './twitter';
 
 const PAGE = 50;

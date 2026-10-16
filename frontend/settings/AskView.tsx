@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { TwitterAsk, TwitterAskSummary } from '../../api/contract';
 import * as f from '../lib/format';
 import { blocksOf, citationNumbers, isLive, partsOf, STATUS_TEXT } from './ask';
-import { twitterApi } from './client';
+import { twitterApi } from '../lib/browserApi';
 import type { Say, WithToken } from './TwitterSettings';
 import type { List } from './twitter';
 
