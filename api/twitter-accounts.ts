@@ -100,12 +100,13 @@ export const dbTwitter: TwitterStore = {
           if (list && !row.lists.includes(list)) await setLists(tx, row, [...row.lists, list]);
           continue;
         }
-        const lists = list ? [list] : [];
-        const tier = tierOf(lists);
-        await tx`
-          INSERT INTO twitter_accounts (username, lists, tier, status, added_via, interval_seconds, next_poll_at)
-          VALUES (${username}, ${lists}, ${tier}, 'active', 'settings', ${INTERVAL_SECONDS[tier]!}, now())`;
-        added.push(username);
+        if (await insertNew(tx, username, list ? [list] : [])) added.push(username);
+        else {
+          // Another request added it between our look and our insert: it is there now, so treat it as followed already.
+          const [row] = await tx<Row[]>`SELECT ${COLUMNS} FROM twitter_accounts WHERE lower(username) = ${username.toLowerCase()} FOR UPDATE`;
+          existing.push(row!.username);
+          if (list && !row!.lists.includes(list)) await setLists(tx, row!, [...row!.lists, list]);
+        }
       }
       return { added, existing };
     });
@@ -154,12 +155,15 @@ export const dbTwitter: TwitterStore = {
         }
       }
       const known = new Set(rows.map((r) => r.username.toLowerCase()));
-      const added = usernames.filter((u) => !known.has(u.toLowerCase()));
-      const tier = tierOf([name]);
-      for (const username of added) {
-        await tx`
-          INSERT INTO twitter_accounts (username, lists, tier, status, added_via, interval_seconds, next_poll_at)
-          VALUES (${username}, ${[name]}, ${tier}, 'active', 'settings', ${INTERVAL_SECONDS[tier]!}, now())`;
+      const added: string[] = [];
+      for (const username of usernames.filter((u) => !known.has(u.toLowerCase()))) {
+        if (await insertNew(tx, username, [name])) added.push(username);
+        else {
+          // Another request created it between our look and our insert: it only needs the list.
+          const [row] = await tx<Row[]>`SELECT ${COLUMNS} FROM twitter_accounts WHERE lower(username) = ${username.toLowerCase()} FOR UPDATE`;
+          if (!row!.lists.includes(name)) await setLists(tx, row!, [...row!.lists, name]);
+          joined.push(row!.username);
+        }
       }
       return { added, joined, left };
     });
@@ -173,6 +177,18 @@ export const dbTwitter: TwitterStore = {
     });
   },
 };
+
+// A new account, active and due now, in the tier its lists give. False when the username is already there (another request got there
+// first: the unique index is on lower(username), so the capitalisation does not matter).
+async function insertNew(tx: TransactionSql, username: string, lists: string[]): Promise<boolean> {
+  const tier = tierOf(lists);
+  const rows = await tx`
+    INSERT INTO twitter_accounts (username, lists, tier, status, added_via, interval_seconds, next_poll_at)
+    VALUES (${username}, ${lists}, ${tier}, 'active', 'settings', ${INTERVAL_SECONDS[tier]!}, now())
+    ON CONFLICT ((lower(username))) DO NOTHING
+    RETURNING id`;
+  return rows.length > 0;
+}
 
 // New lists, new tier, and the poll interval moved into the new tier's range (an account that becomes tier 0 would otherwise
 // wait out a 6-hour interval first). The next poll is not moved, except to bring it forward when the new interval is shorter.

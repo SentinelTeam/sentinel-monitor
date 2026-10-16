@@ -41,6 +41,23 @@ describe('add', () => {
   });
 });
 
+describe('two requests that add the same new account at the same moment', () => {
+  it('add: one adds it, the others find it there, and nobody gets an error', async () => {
+    const results = await Promise.all(Array.from({ length: 8 }, (_, i) => store.add([i % 2 ? 'racer' : 'Racer'], 'signal')));
+    expect(results.flatMap((r) => r.added)).toHaveLength(1);
+    expect(results.flatMap((r) => r.existing)).toHaveLength(7);
+    expect((await sql`SELECT 1 FROM twitter_accounts`).length).toBe(1);
+    expect(await row('Racer')).toMatchObject({ lists: ['signal'], tier: 0 });
+  });
+
+  it('replaceList: the account ends up in the list once, whoever creates it', async () => {
+    const results = await Promise.all(Array.from({ length: 8 }, () => store.replaceList('econ', ['Racer'])));
+    expect((await sql`SELECT 1 FROM twitter_accounts`).length).toBe(1);
+    expect(results.flatMap((r) => r.added)).toHaveLength(1);
+    expect(await row('Racer')).toMatchObject({ lists: ['econ'], tier: 1 });
+  });
+});
+
 describe('a list changes how often an account is polled', () => {
   it('moving into signal brings the poll forward, into the tier 0 range', async () => {
     await seed('Alice', [], { tier: 2, interval: 21_600, hoursUntilPoll: 6 });
