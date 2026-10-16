@@ -4,11 +4,11 @@ import type { ApiUser } from '../../api/contract';
 export interface RowRights {
   role: boolean; // the role can be changed
   ban: boolean; // the person can be banned (or unbanned)
-  why: string | null; // when not: why
+  you: boolean; // the row is the administrator's own
 }
 
+// Nobody changes or bans themselves: that is what keeps at least one administrator.
 export function rightsOn(user: ApiUser, myEmail: string): RowRights {
-  if (user.email.toLowerCase() === myEmail.toLowerCase()) return { role: false, ban: false, why: 'you' };
-  if (user.fixedAdmin) return { role: false, ban: false, why: 'an administrator set in .env (AUTH_ADMIN_EMAILS)' };
-  return { role: true, ban: true, why: null };
+  const you = user.email.toLowerCase() === myEmail.toLowerCase();
+  return { role: !you, ban: !you, you };
 }

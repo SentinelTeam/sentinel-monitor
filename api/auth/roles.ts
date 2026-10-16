@@ -2,7 +2,8 @@
 //   reader   anyone who signed in and nobody has said otherwise about: the Digest and the Weekly
 //   analyst  also Browse and Ask
 //   admin    also Settings (the Twitter accounts and lists) and the Users screen (who has which role)
-// A role is a word stored on the user (auth_user.role). The addresses in AUTH_ADMIN_EMAILS are admins whatever is stored.
+// A role is a word stored on the user (auth_user.role): the only place roles live. An administrator changes them in Settings → Users; the first one is made
+// with `pnpm user:role` (set-role-cli.ts).
 export const ROLES = ['reader', 'analyst', 'admin'] as const;
 export type Role = (typeof ROLES)[number];
 

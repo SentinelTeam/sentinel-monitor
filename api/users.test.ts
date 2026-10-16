@@ -20,8 +20,8 @@ const EMAILS: Record<string, string> = { u1: 'ana@example.org', me: 'admin@examp
 const store: UserStore = {
   ...noUsers,
   list: async () => [
-    { id: 'u1', email: 'ana@example.org', name: 'Ana', role: 'reader', banned: false, banReason: null, createdAt: '2026-10-16T10:00:00.000Z', fixedAdmin: false },
-    { id: 'me', email: 'admin@example.org', name: 'Boss', role: 'admin', banned: false, banReason: null, createdAt: '2026-10-15T10:00:00.000Z', fixedAdmin: true },
+    { id: 'u1', email: 'ana@example.org', name: 'Ana', role: 'reader', banned: false, banReason: null, createdAt: '2026-10-16T10:00:00.000Z' },
+    { id: 'me', email: 'admin@example.org', name: 'Boss', role: 'admin', banned: false, banReason: null, createdAt: '2026-10-15T10:00:00.000Z' },
   ],
   setRole: async (...a) => (calls.push(['setRole', ...a]), setRoleResult),
   ban: async (...a) => (calls.push(['ban', ...a]), banResult),
@@ -62,10 +62,10 @@ describe('who may', () => {
 });
 
 describe('GET /users', () => {
-  it('lists the people, in the contract, with who is fixed in .env', async () => {
+  it('lists the people, in the contract', async () => {
     const r = await send('GET', '/users');
     expect(r.status).toBe(200);
-    expect(ApiUserList.parse(r.body).users.map((u) => [u.email, u.role, u.fixedAdmin])).toEqual([['ana@example.org', 'reader', false], ['admin@example.org', 'admin', true]]);
+    expect(ApiUserList.parse(r.body).users.map((u) => [u.email, u.role])).toEqual([['ana@example.org', 'reader'], ['admin@example.org', 'admin']]);
   });
 });
 
@@ -82,14 +82,10 @@ describe('PATCH /users/:id', () => {
     expect(calls).toEqual([]);
   });
 
-  it('refuses a bad id, says 404 for nobody, and 409 for an address that is fixed in .env', async () => {
+  it('refuses a bad id, and says 404 for nobody', async () => {
     expect((await send('PATCH', '/users/bad%20id', { role: 'analyst' })).status).toBe(400);
     setRoleResult = 'unknown';
     expect((await send('PATCH', '/users/nope', { role: 'analyst' })).status).toBe(404);
-    setRoleResult = 'fixed';
-    const r = await send('PATCH', '/users/u1', { role: 'reader' });
-    expect(r.status).toBe(409);
-    expect(r.body.error).toContain('AUTH_ADMIN_EMAILS');
   });
 
   it('does not let an administrator change their own role', async () => {
@@ -107,12 +103,10 @@ describe('ban and unban', () => {
     expect(calls).toEqual([['ban', 'u1', 'spam'], ['ban', 'u1', null]]);
   });
 
-  it('refuses a reason that is too long, 404 for nobody, 409 for an address of .env, and 409 for oneself', async () => {
+  it('refuses a reason that is too long, says 404 for nobody, and 409 for oneself', async () => {
     expect((await send('POST', '/users/u1/ban', { reason: 'x'.repeat(301) })).status).toBe(400);
     banResult = 'unknown';
     expect((await send('POST', '/users/nope/ban', {})).status).toBe(404);
-    banResult = 'fixed';
-    expect((await send('POST', '/users/u1/ban', {})).status).toBe(409);
     calls = [];
     const self = await send('POST', '/users/me/ban', {});
     expect(self.status).toBe(409);

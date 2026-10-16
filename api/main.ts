@@ -8,7 +8,7 @@ import { toNodeHandler } from 'better-auth/node';
 import { everyone } from './auth/access';
 import { createAuth } from './auth/auth';
 import { betterAuthenticate } from './auth/better';
-import { authDisabled, readPolicy } from './auth/policy';
+import { authDisabled } from './auth/mode';
 import { createApp } from './app';
 import { dbDigests } from './digests';
 import { dbItems } from './items';
@@ -28,7 +28,7 @@ const auth = off ? null : createAuth(); // throws without BETTER_AUTH_SECRET in 
 const publicUrl = process.env.BETTER_AUTH_URL;
 
 createApp(mockSource, {
-  authenticate: auth ? betterAuthenticate(auth, readPolicy()) : everyone,
+  authenticate: auth ? betterAuthenticate(auth) : everyone,
   authRoutes: auth ? toNodeHandler(auth) : undefined,
   // With the login on, a change from a browser must come from our own address.
   allowedOrigins: auth ? (publicUrl ? [new URL(publicUrl).origin] : []) : undefined,
@@ -37,13 +37,9 @@ createApp(mockSource, {
   twitter: dbTwitter,
   asks: dbAsks,
   items: dbItems,
-  users: dbUsers(readPolicy()),
+  users: dbUsers(),
 }).listen(port, host, () => {
   console.log(`reading API (stories: ${mockSource.name}, digests: database) on http://${host}:${port}`);
   if (off) console.log('LOGIN OFF (AUTH_MODE=off, NODE_ENV=development): everyone is an administrator');
-  else {
-    const p = readPolicy();
-    if (!p.domains.length && !p.emails.length) console.log('AUTH_ALLOWED_DOMAINS and AUTH_ALLOWED_EMAILS are empty: nobody can sign in');
-    if (!publicUrl) console.log('BETTER_AUTH_URL is not set: the Google sign-in cannot work, and no change from a browser is accepted');
-  }
+  else if (!publicUrl) console.log('BETTER_AUTH_URL is not set: the Google sign-in cannot work, and no change from a browser is accepted');
 });

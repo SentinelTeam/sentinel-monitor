@@ -36,7 +36,7 @@ export function UsersTable({ initial, myEmail }: { initial: ApiUser[]; myEmail: 
           <button type="button" className="info-icon" aria-label="About this section">i</button>
           <span className="info-tip" role="tooltip">
             Everyone who signed in with Google. A new person is a reader. {ROLES.map((r) => `${r}: ${ROLE_HELP[r]}.`).join(' ')} A change takes effect at the person's next
-            click. A banned person cannot sign in. The addresses in AUTH_ADMIN_EMAILS (in .env) are administrators whatever is stored here, and you cannot change yourself.
+            click. A banned person cannot sign in. You cannot change or ban yourself, so there is always one administrator left.
           </span>
         </span>
         <span className="mono muted st-count">{f.plural(users.length, 'person', 'people')}</span>
@@ -60,7 +60,7 @@ export function UsersTable({ initial, myEmail }: { initial: ApiUser[]; myEmail: 
                   {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
                 </select>
               ) : (
-                <span title={rights.why ?? undefined}>{u.role} <span className="muted">· {rights.why === 'you' ? 'you' : 'fixed'}</span></span>
+                <span>{u.role} <span className="muted">· you</span></span>
               )}
             </span>
             <span className="mono muted">{f.dayMonthTime(u.createdAt)}</span>

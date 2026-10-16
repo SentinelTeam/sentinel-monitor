@@ -1,4 +1,5 @@
-// The login (Better Auth), in the API: Google sign-in for the people allowed in (policy.ts), sessions kept in our own database
+// The login (Better Auth), in the API: Google sign-in, open to anyone whose Google account has a verified address (what a person may then do is
+// their role: roles.ts), sessions kept in our own database
 // (store/schema/auth.ts, migration 0009_auth). The pages' server forwards the browser's requests to /api/auth/* here, so the cookies are
 // ours and the browser never talks to the API.
 //   BETTER_AUTH_URL      the address people use, e.g. https://monitor.sentinel-team.org (not the API's own): it makes the Google redirect,
@@ -11,10 +12,8 @@ import { APIError } from 'better-auth/api';
 import { eq } from 'drizzle-orm';
 import { db } from '../../store/db';
 import { authAccount, authSession, authUser, authVerification } from '../../store/schema';
-import { googleDomainHint, isAdmin, isAllowed, readPolicy } from './policy';
 
 export function createAuth(env: Record<string, string | undefined> = process.env) {
-  const policy = readPolicy(env);
   return betterAuth({
     baseURL: env.BETTER_AUTH_URL,
     secret: env.BETTER_AUTH_SECRET,
@@ -34,19 +33,16 @@ export function createAuth(env: Record<string, string | undefined> = process.env
       google: {
         clientId: env.GOOGLE_CLIENT_ID ?? '',
         clientSecret: env.GOOGLE_CLIENT_SECRET ?? '',
-        hd: googleDomainHint(policy),
       },
     },
     databaseHooks: {
       user: {
         create: {
-          // Nobody outside the policy gets an account, and Google must vouch for the address. A new person is a reader; the addresses of
-          // AUTH_ADMIN_EMAILS start as admins (they are admins whatever is stored: api/auth/better.ts). Whatever the profile says, nobody starts banned.
+          // Anyone may make an account, if Google vouches for the address. A new person is a reader, and not banned, whatever the profile says;
+          // an administrator gives more in Settings → Users, and the first administrator is made with `pnpm user:role` (set-role-cli.ts).
           before: async (user) => {
-            if (!user.emailVerified || !isAllowed(user.email, policy)) {
-              throw new APIError('FORBIDDEN', { message: 'This account is not allowed in.' });
-            }
-            return { data: { ...user, role: isAdmin(user.email, policy) ? 'admin' : 'reader', banned: false } };
+            if (!user.emailVerified) throw new APIError('FORBIDDEN', { message: 'Google has not verified this address.' });
+            return { data: { ...user, role: 'reader', banned: false } };
           },
         },
       },

@@ -11,14 +11,10 @@ import { mockSource } from '../mock/source';
 import { dbUsers } from '../users';
 import { createAuth } from './auth';
 import { betterAuthenticate } from './better';
-import { readPolicy } from './policy';
 
 const SECRET = 'a-secret-for-the-tests-only-0123456789abcdef';
 const ORIGIN = 'http://localhost:3105';
-const env = {
-  BETTER_AUTH_SECRET: SECRET, BETTER_AUTH_URL: ORIGIN, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret',
-  AUTH_ALLOW_ANY_GOOGLE_ACCOUNT: 'true', AUTH_ADMIN_EMAILS: 'boss@sentinel-team.org,chief@sentinel-team.org',
-};
+const env = { BETTER_AUTH_SECRET: SECRET, BETTER_AUTH_URL: ORIGIN, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret' };
 const auth = createAuth(env);
 
 let server: ReturnType<ReturnType<typeof createApp>['listen']>;
@@ -27,7 +23,7 @@ let ctx: Awaited<typeof auth.$context>;
 beforeAll(async () => {
   ctx = await auth.$context;
   server = createApp(mockSource, {
-    authenticate: betterAuthenticate(auth, readPolicy(env)), authRoutes: toNodeHandler(auth), allowedOrigins: [ORIGIN], users: dbUsers(readPolicy(env)),
+    authenticate: betterAuthenticate(auth), authRoutes: toNodeHandler(auth), allowedOrigins: [ORIGIN], users: dbUsers(),
   }).listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -50,21 +46,21 @@ const call = async (method: string, path: string, who: Person | null, body?: unk
 };
 
 describe('listing', () => {
-  it('shows everyone, newest first, with the role, the ban and who is fixed in .env', async () => {
-    const boss = await person('boss@sentinel-team.org');
+  it('shows everyone, newest first, with the role and the ban', async () => {
+    const boss = await person('boss@sentinel-team.org', 'admin');
     await person('ana@gmail.com', 'analyst');
     const r = await call('GET', '/users', boss);
     expect(r.status).toBe(200);
-    expect(r.body.users.map((u: { email: string; role: string; fixedAdmin: boolean; banned: boolean }) => [u.email, u.role, u.fixedAdmin, u.banned])).toEqual([
-      ['ana@gmail.com', 'analyst', false, false],
-      ['boss@sentinel-team.org', 'admin', true, false],
+    expect(r.body.users.map((u: { email: string; role: string; banned: boolean }) => [u.email, u.role, u.banned])).toEqual([
+      ['ana@gmail.com', 'analyst', false],
+      ['boss@sentinel-team.org', 'admin', false],
     ]);
   });
 });
 
 describe('changing a role', () => {
   it('takes effect at the next request of the person, with the same cookie, both ways', async () => {
-    const boss = await person('boss@sentinel-team.org');
+    const boss = await person('boss@sentinel-team.org', 'admin');
     const ana = await person('ana@gmail.com'); // a reader
     expect((await call('GET', '/items', ana)).status).toBe(403);
     expect((await call('PATCH', `/users/${ana.id}`, boss, { role: 'analyst' })).body).toEqual({ id: ana.id, role: 'analyst' });
@@ -79,7 +75,7 @@ describe('changing a role', () => {
   });
 
   it('is for administrators: a reader or an analyst is refused, and so is a request from another site', async () => {
-    const boss = await person('boss@sentinel-team.org');
+    const boss = await person('boss@sentinel-team.org', 'admin');
     const ana = await person('ana@gmail.com', 'analyst');
     const reader = await person('reader@gmail.com');
     expect((await call('PATCH', `/users/${reader.id}`, ana, { role: 'analyst' })).status).toBe(403);
@@ -88,20 +84,19 @@ describe('changing a role', () => {
     expect((await sql`SELECT role FROM auth_user WHERE id = ${reader.id}`)[0]!.role).toBe('reader');
   });
 
-  it('does not let an administrator change their own role, nor demote an address of .env', async () => {
-    const boss = await person('boss@sentinel-team.org');
-    const chief = await person('chief@sentinel-team.org');
+  it('does not let an administrator change their own role, but lets one demote another administrator', async () => {
+    const boss = await person('boss@sentinel-team.org', 'admin');
+    const chief = await person('chief@sentinel-team.org', 'admin');
     expect((await call('PATCH', `/users/${boss.id}`, boss, { role: 'reader' })).body.error).toBe('you cannot change your own role');
-    const r = await call('PATCH', `/users/${chief.id}`, boss, { role: 'reader' });
-    expect(r.status).toBe(409);
-    expect(r.body.error).toContain('AUTH_ADMIN_EMAILS');
-    expect((await call('GET', '/users', chief)).status).toBe(200); // still an administrator
+    expect((await call('GET', '/users', boss)).status).toBe(200); // still an administrator: there is always one left
+    expect((await call('PATCH', `/users/${chief.id}`, boss, { role: 'reader' })).body).toEqual({ id: chief.id, role: 'reader' });
+    expect((await call('GET', '/users', chief)).status).toBe(403);
   });
 });
 
 describe('banning', () => {
   it('ends the sessions, makes the person nobody at once, and can be undone', async () => {
-    const boss = await person('boss@sentinel-team.org');
+    const boss = await person('boss@sentinel-team.org', 'admin');
     const ana = await person('ana@gmail.com', 'analyst');
     expect((await call('GET', '/items', ana)).status).toBe(200);
     expect((await call('POST', `/users/${ana.id}/ban`, boss, { reason: 'spam' })).body).toEqual({ id: ana.id, banned: true });
@@ -117,18 +112,19 @@ describe('banning', () => {
     expect((await sql`SELECT banned, "banReason" FROM auth_user WHERE id = ${ana.id}`)[0]).toEqual({ banned: false, banReason: null });
   });
 
-  it('does not ban an administrator of .env, nor oneself, and nobody who is not an administrator bans anyone', async () => {
-    const boss = await person('boss@sentinel-team.org');
-    const chief = await person('chief@sentinel-team.org');
+  it('does not ban oneself, may ban another administrator, and nobody who is not an administrator bans anyone', async () => {
+    const boss = await person('boss@sentinel-team.org', 'admin');
+    const chief = await person('chief@sentinel-team.org', 'admin');
     const ana = await person('ana@gmail.com', 'analyst');
-    expect((await call('POST', `/users/${chief.id}/ban`, boss, {})).status).toBe(409);
     expect((await call('POST', `/users/${boss.id}/ban`, boss, {})).body.error).toBe('you cannot ban yourself');
     expect((await call('POST', `/users/${boss.id}/ban`, ana, {})).status).toBe(403);
-    expect((await call('GET', '/users', chief)).status).toBe(200);
+    expect((await call('POST', `/users/${chief.id}/ban`, boss, {})).status).toBe(200);
+    expect((await call('GET', '/users', chief)).status).toBe(401); // banned: nobody
+    expect((await call('GET', '/users', boss)).status).toBe(200);
   });
 
   it('says 404 for a person who does not exist', async () => {
-    const boss = await person('boss@sentinel-team.org');
+    const boss = await person('boss@sentinel-team.org', 'admin');
     expect((await call('PATCH', '/users/nobody-here', boss, { role: 'analyst' })).status).toBe(404);
     expect((await call('POST', '/users/nobody-here/ban', boss, {})).status).toBe(404);
     expect((await call('POST', '/users/nobody-here/unban', boss, {})).status).toBe(404);

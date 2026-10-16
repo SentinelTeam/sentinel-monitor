@@ -341,8 +341,6 @@ export const ApiUser = z.strictObject({
   banned: z.boolean(),
   banReason: z.string().nullable(),
   createdAt: Time,
-  // The address is in AUTH_ADMIN_EMAILS: an administrator whatever is stored, so it cannot be demoted or banned from the app.
-  fixedAdmin: z.boolean(),
 });
 export const ApiUserList = z.strictObject({ users: z.array(ApiUser) });
 export type ApiUser = z.infer<typeof ApiUser>;

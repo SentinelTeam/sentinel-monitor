@@ -1,19 +1,12 @@
-// Better Auth against our tables (migration 0009_auth) on a real database, through the Drizzle adapter: the shape matches, sessions
-// can be found, and nobody outside the policy gets an account. Google itself is not called, so what happens in its callback (the
+// Better Auth against our tables (migrations 0009 and 0010) on a real database, through the Drizzle adapter: the shape matches, sessions
+// can be found, anyone with a verified address gets an account (as a reader), and nobody starts banned or with a role of their own choosing. Google itself is not called, so what happens in its callback (the
 // encryption of the tokens it hands over, account.encryptOAuthTokens) is not covered here.
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { client as sql } from '../../store/db';
 import { resetData } from '../../test/db';
 import { createAuth } from './auth';
 
-const env = {
-  BETTER_AUTH_SECRET: 'a-secret-for-the-tests-only-0123456789abcdef',
-  BETTER_AUTH_URL: 'http://localhost:3105',
-  AUTH_ALLOWED_DOMAINS: 'sentinel-team.org',
-  AUTH_ALLOWED_EMAILS: 'guest@gmail.com',
-  AUTH_ADMIN_EMAILS: 'boss@sentinel-team.org',
-};
-const auth = createAuth(env);
+const auth = createAuth({ BETTER_AUTH_SECRET: 'a-secret-for-the-tests-only-0123456789abcdef', BETTER_AUTH_URL: 'http://localhost:3105' });
 const profile = (email: string, over: Record<string, unknown> = {}) => ({ email, name: 'Ana', emailVerified: true, ...over });
 const google = (accountId: string) => ({ accountId, providerId: 'google', accessToken: 'plain-access-token', refreshToken: 'plain-refresh-token', idToken: 'plain-id-token' });
 
@@ -37,15 +30,15 @@ describe('Better Auth on our tables', () => {
     expect(found?.session.userId).toBe(made.user.id);
   });
 
-  it('lets in a single address that is allowed, and a domain address in any capitalisation', async () => {
+  it('lets in anyone whose address Google has verified, whatever the domain, as a reader', async () => {
     await adapter.createOAuthUser(profile('guest@gmail.com'), google('g-2'));
     await adapter.createOAuthUser(profile('Bo@SENTINEL-team.org'), google('g-3'));
-    expect((await sql`SELECT 1 FROM auth_user`).length).toBe(2);
+    await adapter.createOAuthUser(profile('stranger@example.org'), google('g-4'));
+    expect((await sql`SELECT role FROM auth_user`).map((r) => r.role)).toEqual(['reader', 'reader', 'reader']);
   });
 
-  it('refuses an address outside the policy, and one Google has not verified, and stores nothing', async () => {
-    await expect(adapter.createOAuthUser(profile('mallory@evil.com'), google('g-4'))).rejects.toThrow();
-    await expect(adapter.createOAuthUser(profile('ana@sentinel-team.org', { emailVerified: false }), google('g-5'))).rejects.toThrow();
+  it('refuses an address Google has not verified, and stores nothing', async () => {
+    await expect(adapter.createOAuthUser(profile('liar@example.org', { emailVerified: false }), google('g-5'))).rejects.toThrow();
     expect((await sql`SELECT 1 FROM auth_user`).length).toBe(0);
     expect((await sql`SELECT 1 FROM auth_account`).length).toBe(0);
   });
@@ -66,11 +59,6 @@ describe('roles and bans on the user', () => {
     expect(u).toEqual({ role: 'reader', banned: false, banReason: null });
   });
 
-  it('the addresses of AUTH_ADMIN_EMAILS start as admins', async () => {
-    await adapter.createOAuthUser(profile('Boss@sentinel-team.org'), google('g-11'));
-    expect((await sql`SELECT role FROM auth_user`)[0]!.role).toBe('admin');
-  });
-
   it('a new person starts as a reader and not banned, whatever the profile says', async () => {
     await adapter.createOAuthUser(profile('ana@sentinel-team.org', { role: 'admin', banned: true }), google('g-12'));
     expect((await sql`SELECT role, banned FROM auth_user`)[0]).toEqual({ role: 'reader', banned: false });
@@ -83,14 +71,5 @@ describe('roles and bans on the user', () => {
     expect((await sql`SELECT 1 FROM auth_session`).length).toBe(0);
     await sql`UPDATE auth_user SET banned = false WHERE id = ${made.user.id}`;
     expect((await adapter.createSession(made.user.id)).userId).toBe(made.user.id);
-  });
-});
-
-describe('open sign-in', () => {
-  it('lets in any verified address when the switch is on, and still refuses an unverified one', async () => {
-    const open = (await createAuth({ ...env, AUTH_ALLOW_ANY_GOOGLE_ACCOUNT: 'true' }).$context).internalAdapter;
-    await open.createOAuthUser(profile('stranger@example.org'), google('g-14'));
-    await expect(open.createOAuthUser(profile('liar@example.org', { emailVerified: false }), google('g-15'))).rejects.toThrow();
-    expect((await sql`SELECT email FROM auth_user`).map((r) => r.email)).toEqual(['stranger@example.org']);
   });
 });

@@ -11,14 +11,10 @@ import { mockSource } from '../mock/source';
 import { dbTwitter } from '../twitter-accounts';
 import { createAuth } from './auth';
 import { betterAuthenticate } from './better';
-import { readPolicy } from './policy';
 
 const SECRET = 'a-secret-for-the-tests-only-0123456789abcdef';
 const ORIGIN = 'http://localhost:3105';
-const env = {
-  BETTER_AUTH_SECRET: SECRET, BETTER_AUTH_URL: ORIGIN, GOOGLE_CLIENT_ID: 'test-client-id', GOOGLE_CLIENT_SECRET: 'test-client-secret',
-  AUTH_ALLOWED_DOMAINS: 'sentinel-team.org', AUTH_ADMIN_EMAILS: 'boss@sentinel-team.org',
-};
+const env = { BETTER_AUTH_SECRET: SECRET, BETTER_AUTH_URL: ORIGIN, GOOGLE_CLIENT_ID: 'test-client-id', GOOGLE_CLIENT_SECRET: 'test-client-secret' };
 const auth = createAuth(env);
 
 let server: ReturnType<ReturnType<typeof createApp>['listen']>;
@@ -27,7 +23,7 @@ let ctx: Awaited<typeof auth.$context>;
 beforeAll(async () => {
   ctx = await auth.$context;
   server = createApp(mockSource, {
-    authenticate: betterAuthenticate(auth, readPolicy(env)),
+    authenticate: betterAuthenticate(auth),
     authRoutes: toNodeHandler(auth),
     allowedOrigins: [ORIGIN],
     twitter: dbTwitter,
@@ -54,7 +50,7 @@ const call = async (method: string, path: string, headers: Record<string, string
 describe('the login over HTTP', () => {
   it('says who is signed in at /me, and refuses nobody, a forged cookie and a cookie of a session that does not exist', async () => {
     expect((await call('GET', '/me', { cookie: await cookieOf('ana@sentinel-team.org') })).body).toEqual({ email: 'ana@sentinel-team.org', name: 'ana@sentinel-team.org', role: 'reader', admin: false });
-    expect((await call('GET', '/me', { cookie: await cookieOf('boss@sentinel-team.org') })).body).toMatchObject({ role: 'admin', admin: true });
+    expect((await call('GET', '/me', { cookie: await cookieOf('boss@sentinel-team.org', 'admin') })).body).toMatchObject({ role: 'admin', admin: true });
     expect((await call('GET', '/me')).status).toBe(401);
     expect((await call('GET', '/me', { cookie: `${ctx.authCookies.sessionToken.name}=abc.def` })).status).toBe(401);
     expect((await call('GET', '/me', { cookie: `${ctx.authCookies.sessionToken.name}=${await signedToken('nobody-has-this', SECRET)}` })).status).toBe(401);
@@ -66,13 +62,13 @@ describe('the login over HTTP', () => {
     expect(r.body.user.email).toBe('ana@sentinel-team.org');
   });
 
-  it('starts the Google sign-in: the address it would send the browser to, with our redirect', async () => {
+  it('starts the Google sign-in: the address it would send the browser to, with our redirect and no domain asked', async () => {
     const r = await call('POST', '/api/auth/sign-in/social', { origin: ORIGIN }, { provider: 'google', callbackURL: '/digest' });
     expect(r.status).toBe(200);
     const url = new URL(r.body.url);
     expect(url.host).toBe('accounts.google.com');
     expect(url.searchParams.get('redirect_uri')).toBe(`${ORIGIN}/api/auth/callback/google`);
-    expect(url.searchParams.get('hd')).toBe('sentinel-team.org'); // one domain is the whole rule: Google refuses the others itself
+    expect(url.searchParams.has('hd')).toBe(false); // no domain is asked of Google: anyone with a verified Google address may sign in
   });
 
   it('refuses a sign-out asked for from another site, and the person stays signed in (our lock on the origin; Better Auth\'s own is relaxed under test)', async () => {
@@ -94,7 +90,7 @@ describe('who may change the accounts and lists, over HTTP', () => {
 
   it('an administrator may, another person may not, and nobody may not', async () => {
     const analyst = await cookieOf('ana@sentinel-team.org', 'analyst');
-    const boss = await cookieOf('boss@sentinel-team.org');
+    const boss = await cookieOf('boss@sentinel-team.org', 'admin');
     expect((await call('POST', '/twitter/accounts', { origin: ORIGIN }, add)).status).toBe(401);
     const refused = await call('POST', '/twitter/accounts', { cookie: analyst, origin: ORIGIN }, add);
     expect(refused.status).toBe(403);
@@ -106,7 +102,7 @@ describe('who may change the accounts and lists, over HTTP', () => {
   });
 
   it('even an administrator\'s cookie does not change anything from another site', async () => {
-    const boss = await cookieOf('boss@sentinel-team.org');
+    const boss = await cookieOf('boss@sentinel-team.org', 'admin');
     const r = await call('POST', '/twitter/accounts', { cookie: boss, origin: 'https://evil.test' }, add);
     expect(r.status).toBe(403);
     expect(r.body.error).toBe('this request does not come from our site');
