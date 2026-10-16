@@ -2,14 +2,25 @@
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from './app';
-import { TwitterAccountList, TwitterAddResult, TwitterListList, TwitterReplaceResult, TwitterTweetList } from './contract';
+import { TwitterAccountList, TwitterAddResult, TwitterAsk, TwitterAskCreated, TwitterAskList, TwitterListList, TwitterReplaceResult, TwitterTweetList } from './contract';
 import { mockSource } from './mock/source';
 import { noTwitter, type TwitterStore } from './twitter-accounts';
+import { noAsks, type AskStore, type CreateResult, type NewAsk } from './twitter-asks';
 
 const TOKEN = 'a-long-secret';
 let calls: [string, ...unknown[]][] = [];
 let removal: Awaited<ReturnType<TwitterStore['remove']>> = 'removed';
 let deleted = 1;
+let created: CreateResult = { id: 7, total: 120, estimateUsd: 0.31 };
+let cancelled: Awaited<ReturnType<AskStore['cancel']>> = 'cancelled';
+const askSummary = { id: 7, createdAt: '2026-10-16T08:00:00.000Z', filterQuestion: 'Is it about oil?', summaryQuestion: 'What is said?', list: 'econ', usernames: [], windowStart: '2026-10-09T08:00:00.000Z', windowEnd: '2026-10-16T08:00:00.000Z', status: 'filtering' as const, total: 120, processed: 25, passed: 4, estimateUsd: 0.31, costUsd: 0.0016, error: null };
+const asks: AskStore = {
+  ...noAsks,
+  create: async (a: NewAsk) => (calls.push(['createAsk', a]), created),
+  list: async () => [askSummary],
+  get: async (id) => (id === 7 ? { ...askSummary, result: null, matches: [] } : null),
+  cancel: async (id) => (calls.push(['cancelAsk', id]), cancelled),
+};
 
 const store: TwitterStore = {
   ...noTwitter,
@@ -27,7 +38,7 @@ let server: ReturnType<ReturnType<typeof createApp>['listen']>;
 let base = '';
 
 async function start(token: string | undefined) {
-  server = createApp(mockSource, undefined, undefined, store, token).listen(0, '127.0.0.1');
+  server = createApp(mockSource, undefined, undefined, store, token, asks).listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 }
@@ -38,6 +49,8 @@ beforeEach(() => {
   calls = [];
   removal = 'removed';
   deleted = 1;
+  created = { id: 7, total: 120, estimateUsd: 0.31 };
+  cancelled = 'cancelled';
 });
 
 async function send(method: string, path: string, body?: unknown, token: string | null = TOKEN) {
@@ -66,6 +79,8 @@ describe('who may change things', () => {
     ['DELETE', '/twitter/accounts/a', undefined],
     ['PUT', '/twitter/lists/econ', { usernames: ['a'] }],
     ['DELETE', '/twitter/lists/econ', undefined],
+    ['POST', '/twitter/asks', { filter: 'Is it about oil?', summary: 'What is said?', list: 'econ' }],
+    ['DELETE', '/twitter/asks/7', undefined],
   ];
 
   it.each(changes)('%s %s without a token is refused, and nothing is changed', async (method, path, body) => {
@@ -75,7 +90,7 @@ describe('who may change things', () => {
   });
 
   it.each(changes)('%s %s with the token goes through', async (method, path, body) => {
-    expect((await send(method, path, body)).status).toBe(200);
+    expect((await send(method, path, body)).status).toBe(method === 'POST' && path === '/twitter/asks' ? 201 : 200);
     expect(calls).toHaveLength(1);
   });
 
@@ -198,5 +213,63 @@ describe('GET /twitter/tweets', () => {
     expect(r.status).toBe(400);
     expect(r.body.error).toContain(why);
     expect(calls).toEqual([]);
+  });
+});
+
+describe('asks', () => {
+  const body = { filter: 'Is it about oil prices?', summary: 'What is said about oil?', list: 'econ' };
+
+  it('can be read without a token', async () => {
+    expect(TwitterAskList.parse((await send('GET', '/twitter/asks', undefined, null)).body).asks[0]!.id).toBe(7);
+    expect(TwitterAsk.parse((await send('GET', '/twitter/asks/7', undefined, null)).body).status).toBe('filtering');
+    expect((await send('GET', '/twitter/asks/8', undefined, null)).status).toBe(404);
+    expect((await send('GET', '/twitter/asks/abc', undefined, null)).status).toBe(400);
+  });
+
+  it('makes an ask from a list, with seven days unless told otherwise', async () => {
+    const r = await send('POST', '/twitter/asks', body);
+    expect(r.status).toBe(201);
+    expect(TwitterAskCreated.parse(r.body)).toEqual({ id: 7, total: 120, estimateUsd: 0.31 });
+    expect(calls).toEqual([['createAsk', { filterQuestion: 'Is it about oil prices?', summaryQuestion: 'What is said about oil?', list: 'econ', usernames: [], days: 7 }]]);
+  });
+
+  it('makes an ask from accounts, read from pasted text', async () => {
+    await send('POST', '/twitter/asks', { filter: body.filter, summary: body.summary, usernames: '@Alice, x.com/Bob', days: 30 });
+    expect(calls).toEqual([['createAsk', { filterQuestion: body.filter, summaryQuestion: body.summary, list: null, usernames: ['Alice', 'Bob'], days: 30 }]]);
+  });
+
+  it.each([
+    [{ ...body, filter: 'x' }, 'too short'],
+    [{ ...body, summary: ' ' }, 'too short'],
+    [{ ...body, days: 0 }, 'days'],
+    [{ ...body, days: 31 }, 'days'],
+    [{ ...body, list: undefined }, 'either a list or some accounts'],
+    [{ ...body, usernames: 'Alice' }, 'either a list or some accounts'],
+    [{ ...body, list: 'Not Clean' }, 'not a list name'],
+    [{ ...body, list: undefined, usernames: 'bad!' }, 'not usernames'],
+    [{ ...body, other: 1 }, 'other'],
+  ])('rejects %j', async (b, why) => {
+    const r = await send('POST', '/twitter/asks', b);
+    expect(r.status).toBe(400);
+    expect(r.body.error).toContain(why);
+    expect(calls).toEqual([]);
+  });
+
+  it('says how many tweets there are when there are too many, and what is wrong with a scope with none', async () => {
+    created = { tooMany: 12_345 };
+    const many = await send('POST', '/twitter/asks', body);
+    expect(many.status).toBe(400);
+    expect(many.body.error).toContain('12,345');
+    expect(many.body.error).toContain('10,000');
+    created = { noScope: 'there is no list called econ' };
+    expect((await send('POST', '/twitter/asks', body)).body.error).toBe('there is no list called econ');
+  });
+
+  it('cancels an ask, and says when it is unknown or already over', async () => {
+    expect((await send('DELETE', '/twitter/asks/7')).body).toEqual({ id: 7, status: 'cancelled' });
+    cancelled = 'finished';
+    expect((await send('DELETE', '/twitter/asks/7')).status).toBe(409);
+    cancelled = 'unknown';
+    expect((await send('DELETE', '/twitter/asks/9')).status).toBe(404);
   });
 });

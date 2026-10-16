@@ -464,3 +464,18 @@ a.wk-cite:hover { background: var(--kind, var(--rule)); color: var(--bg); }
 .st-tweet-time { font-size: 12px; margin-left: auto; }
 .st-tweet-link { font-size: 12px; }
 .st-tweet-body { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; text-wrap: pretty; }
+.st-ask-form textarea { display: block; width: 100%; max-width: 640px; resize: vertical; margin-bottom: 10px; }
+.st-sub { margin: 26px 0 6px; font: 600 13px var(--sans); letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink2); }
+.st-ask-row { display: grid; grid-template-columns: 48px minmax(0, 2fr) minmax(0, 1fr) 190px 110px; gap: 14px; align-items: baseline; width: 100%; padding: 8px 0; border-bottom: 1px solid var(--rule2); text-align: left; }
+.st-ask-row.on, .st-ask-row:hover { background: var(--panel); }
+.st-ask-q { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-ask-detail { margin-top: 22px; max-width: 80ch; }
+.st-ask-meta { font-size: 12px; margin: 0 0 6px; }
+.st-progress { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 12px 0; font-size: 12px; }
+.st-bar { width: 220px; height: 6px; background: var(--rule); border-radius: 3px; overflow: hidden; }
+.st-bar span { display: block; height: 100%; background: var(--accent); }
+.st-answer { margin-top: 4px; }
+.st-answer p, .st-answer li { text-wrap: pretty; }
+.st-cite { font: 11px var(--mono); color: var(--accent); vertical-align: super; margin: 0 1px; }
+a.st-cite:hover { text-decoration: underline; }
+@media (max-width: 760px) { .st-ask-row { grid-template-columns: 1fr auto; } .st-ask-row > :nth-child(3), .st-ask-row > :nth-child(5) { display: none; } }

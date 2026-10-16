@@ -19,6 +19,7 @@ import { WEEKLY_TOPICS } from '../analyze/config';
 import { noWeeklyDigests, type WeeklyDigestStore } from './weekly-digests';
 import type { Source } from './source';
 import { noTwitter, type TwitterStore } from './twitter-accounts';
+import { noAsks, type AskStore } from './twitter-asks';
 import { twitterRouter } from './twitter';
 
 const ReportQuery = z.object({
@@ -33,6 +34,7 @@ export function createApp(
   weekly: WeeklyDigestStore = noWeeklyDigests,
   twitter: TwitterStore = noTwitter,
   writeToken?: string, // API_WRITE_TOKEN: what a request needs to change settings
+  asks: AskStore = noAsks,
 ) {
   const app = express();
   app.disable('x-powered-by');
@@ -94,7 +96,7 @@ export function createApp(
     res.json(WeeklyDigest.parse(found));
   });
 
-  app.use('/twitter', twitterRouter(twitter, writeToken));
+  app.use('/twitter', twitterRouter(twitter, writeToken, asks));
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'not found' });

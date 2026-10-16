@@ -1,8 +1,8 @@
 // The settings page's way to the reading API, which the browser cannot reach (it only exists on the server's network).
-// /settings/api/accounts, /lists and /tweets are forwarded to /twitter/accounts, /lists and /tweets, with the method, the query, the body and
+// /settings/api/accounts, /lists, /tweets and /asks are forwarded to the same paths under /twitter, with the method, the query, the body and
 // the token the browser sent. The API decides who may change what; this adds nothing and keeps nothing.
 const API_URL = process.env.API_URL ?? 'http://127.0.0.1:3006';
-const ALLOWED = new Set(['accounts', 'lists', 'tweets']);
+const ALLOWED = new Set(['accounts', 'lists', 'tweets', 'asks']);
 
 async function forward(req: Request, ctx: { params: Promise<{ path: string[] }> }): Promise<Response> {
   const { path } = await ctx.params;

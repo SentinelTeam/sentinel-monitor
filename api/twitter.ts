@@ -4,6 +4,10 @@
 //   PATCH  /twitter/accounts/:username            { status: "active" | "paused" }                               (needs the token)
 //   DELETE /twitter/accounts/:username            stop following; only if no tweet of it is stored              (needs the token)
 //   GET    /twitter/lists                         every list with its members
+//   POST   /twitter/asks                          { filter, summary, list | usernames, days? } a question over the tweets of a list     (needs the token)
+//   GET    /twitter/asks                          the asks made, newest first
+//   GET    /twitter/asks/:id                      one ask: progress, the answer when done, the tweets that passed
+//   DELETE /twitter/asks/:id                      cancel it                                                                       (needs the token)
 //   GET    /twitter/tweets?list=&user=&since=&before=&limit=   the tweets stored, newest first (limit 1–500, default 100).
 //          since and before are inclusive; to page, pass the last tweet's time as before and skip the ids you already have
 //   PUT    /twitter/lists/:name                   { usernames } the list holds exactly these accounts           (needs the token)
@@ -14,7 +18,9 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import express, { type RequestHandler, type Response, Router } from 'express';
 import { z } from 'zod';
 import { listNameOf, parseUsernames } from '../collect/twitter/rules';
-import { TwitterAccountList, TwitterAddResult, TwitterListList, TwitterReplaceResult, TwitterTweetList } from './contract';
+import { TwitterAccountList, TwitterAddResult, TwitterAsk, TwitterAskCreated, TwitterAskList, TwitterListList, TwitterReplaceResult, TwitterTweetList } from './contract';
+import { ASK } from '../analyze/config';
+import type { AskStore } from './twitter-asks';
 import type { TwitterStore } from './twitter-accounts';
 
 const Usernames = z.union([z.string(), z.array(z.string())]);
@@ -30,11 +36,19 @@ const TweetsQuery = z.object({
   limit: z.coerce.number().int().min(1).max(500).default(100),
 });
 
+const AskBody = z.strictObject({
+  filter: z.string().trim().min(5, 'the filter question is too short').max(1000),
+  summary: z.string().trim().min(5, 'the summary question is too short').max(1000),
+  list: z.string().optional(),
+  usernames: Usernames.optional(),
+  days: z.number().int().min(1).max(ASK.maxDays).default(ASK.defaultDays),
+});
+
 const MAX_USERNAMES = 2_000; // one request: the whole seed is 2,800
 
 const digest = (s: string) => createHash('sha256').update(s).digest();
 
-export function twitterRouter(store: TwitterStore, writeToken: string | undefined): Router {
+export function twitterRouter(store: TwitterStore, writeToken: string | undefined, asks: AskStore): Router {
   const router = Router();
   router.use(express.json({ limit: '256kb' }));
 
@@ -60,6 +74,45 @@ export function twitterRouter(store: TwitterStore, writeToken: string | undefine
     if (list !== undefined && listNameOf(list) !== list) return bad(res, `"${list}" is not a list name: lowercase letters, digits, dashes and underscores`);
     if (user !== undefined && parseUsernames(user).valid[0] !== user) return bad(res, `"${user}" is not a username`);
     res.json(TwitterTweetList.parse({ tweets: await store.tweets({ ...rest, ...(list && { list }), ...(user && { user }) }) }));
+  });
+
+  router.get('/asks', async (_req, res) => {
+    res.json(TwitterAskList.parse({ asks: await asks.list(50) }));
+  });
+
+  router.get('/asks/:id', async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) return bad(res, `bad ask id "${req.params.id}"`);
+    const found = await asks.get(id);
+    if (!found) return void res.status(404).json({ error: `no ask ${id}` });
+    res.json(TwitterAsk.parse(found));
+  });
+
+  router.post('/asks', needToken, async (req, res) => {
+    const body = AskBody.safeParse(req.body);
+    if (!body.success) return bad(res, z.prettifyError(body.error));
+    const { filter, summary, days } = body.data;
+    const list = body.data.list === undefined || body.data.list.trim() === '' ? null : listNameOf(body.data.list);
+    if (body.data.list?.trim() && list !== body.data.list) return bad(res, `"${body.data.list}" is not a list name: lowercase letters, digits, dashes and underscores`);
+    const names = body.data.usernames === undefined ? { valid: [], invalid: [] } : readNames(body.data.usernames);
+    if (names.invalid.length) return bad(res, `not usernames: ${names.invalid.join(', ')}`);
+    if (names.valid.length > MAX_USERNAMES) return bad(res, `at most ${MAX_USERNAMES} usernames`);
+    if (!list === !names.valid.length) return bad(res, 'give either a list or some accounts, not both and not neither');
+    const made = await asks.create({ filterQuestion: filter, summaryQuestion: summary, list, usernames: names.valid, days });
+    if ('tooMany' in made) {
+      return bad(res, `${made.tooMany.toLocaleString('en-US')} distinct tweets are in scope; the limit is ${ASK.maxTweets.toLocaleString('en-US')}. Narrow the list or the window`);
+    }
+    if ('noScope' in made) return bad(res, made.noScope);
+    res.status(201).json(TwitterAskCreated.parse(made));
+  });
+
+  router.delete('/asks/:id', needToken, async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) return bad(res, `bad ask id "${req.params.id}"`);
+    const r = await asks.cancel(id);
+    if (r === 'unknown') return void res.status(404).json({ error: `no ask ${id}` });
+    if (r === 'finished') return void res.status(409).json({ error: `ask ${id} is already finished` });
+    res.json({ id, status: 'cancelled' });
   });
 
   router.post('/accounts', needToken, async (req, res) => {
