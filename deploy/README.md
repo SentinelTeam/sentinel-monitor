@@ -57,19 +57,53 @@ Don't point any of this at a database that other tools use. Migrations create ta
 | `hn` | Hacker News collector (`collect/news/hackernews`): stories with 10+ points, once an hour | no keys: Algolia's HN search is public |
 | `analyze` | Analysis pipeline (`analyze/`). Calls the LLM, so it costs money | `OPENROUTER_API_KEY`; optional `ANALYSIS_DAILY_CAP_USD` (default 20) and `ANALYSIS_CHAN=on` (4chan posts are analysed only with it; see [designs/analysis-chan.md](../docs/designs/analysis-chan.md)) |
 | `asks` | Asks over a list of Twitter accounts (`analyze/asks-run.ts`): judges the tweets of an ask with a cheap model and writes one answer. Calls the LLM, so it costs money, counted toward the same daily cap as `analyze`. **Needs migration `0007_asks` applied before it starts** | `OPENROUTER_API_KEY`, `ANALYSIS_DAILY_CAP_USD` (shared with `analyze`); optional `MODEL_ASK_FILTER`, `MODEL_ASK_SUMMARY`. Built without review (docs/status.md) |
-| `api` | Reading API (`api/`): the daily and weekly digests from the database, the Twitter settings (`/twitter/...`), and story and report pages that are **still mock data** (`api/mock/source.ts`). Not published: only `report` reaches it, at `http://api:3006` | the database (global settings); `API_WRITE_TOKEN`, a secret you make (`openssl rand -hex 24`): without it the settings can be read but not changed |
-| `report` | Reading pages (`frontend/`, `next start`): Digest, Weekly, Browse, Ask and Settings, with their data from `api` (the browser reaches it through the page's own proxy). Published on `127.0.0.1:3005` only, so it needs a reverse proxy for HTTPS and login | nothing; compose sets `API_URL`. No database |
+| `api` | Reading API (`api/`): the digests, the Twitter settings and asks, and the stored items, from the database; story and report pages are **still mock data** (`api/mock/source.ts`). **It hosts the login** (Better Auth: sign in with Google, the sessions) and checks every request: no cookie of a person who is allowed in, no answer. Not published: only `report` reaches it, at `http://api:3006` | the database (global settings) and the login settings below (`BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `GOOGLE_*`, `AUTH_*`). Without the secret it does not start in production |
+| `report` | Reading pages (`frontend/`, `next start`): Digest, Weekly, Browse, Ask and Settings, and the sign-in page. It has **no database and no secrets of its own**: it passes the browser's cookie to `api` and shows what comes back. Published on `127.0.0.1:3005` only, so it needs a reverse proxy for HTTPS (see "Login" below) | `API_URL` (compose sets it) and `BETTER_AUTH_URL`, the public address, to send people to the sign-in page. (It is also handed the whole `.env`, see "Login") |
 
-## Deploying the Twitter settings and asks (first time)
+## Login
 
-The Settings (`/settings`), Browse (`/browse`) and Ask (`/ask`) pages need four things, in this order:
+Every page and every call to the API needs a person who signed in with Google ([Better Auth](https://better-auth.com)). The login lives in the
+**API** (`api/auth/`): `api` keeps the sessions in our database (tables `auth_*`, migration `0009_auth`), reads the cookie of every request and
+decides what the person may do. `report` only passes the browser's requests and cookies on (`frontend/lib/forward.ts`), so it needs no database
+and no secrets, and the API refuses anything that arrives without a valid cookie, even from inside the network. Who may come in is set in the
+`.env` that `api` reads:
 
-1. **Migration `0007_asks`** (two new tables, nothing existing is touched): `pnpm db:migrate` with the direct connection string, as in "Database" above.
-2. **`API_WRITE_TOKEN` in `.env`**: a secret you make with `openssl rand -hex 24`. Whoever has it can add and remove accounts and start asks (which cost money); you paste it once into the page, and the browser keeps it. Without it the page can read but not change anything.
-3. **Start the services**: `docker compose -f deploy/docker-compose.yml up -d --build api report asks`. The page's proxy is part of `report`, so `report` must be rebuilt too.
-4. **Check**: open `/settings` (the accounts and lists must load) and `/browse` (items must appear), then `docker compose -f deploy/docker-compose.yml logs asks` (it prints "Asks worker started", then stays quiet until an ask is made).
+| Variable | |
+|---|---|
+| `AUTH_ALLOWED_DOMAINS` | email domains whose Google accounts may sign in, comma-separated: `sentinel-team.org` |
+| `AUTH_ALLOWED_EMAILS` | single addresses that may sign in as well (a contractor's gmail) |
+| `AUTH_ADMIN_EMAILS` | who may also **change the Twitter accounts and lists** (Settings). They must be allowed in too. Everyone else who is let in can read, browse and ask |
+| `BETTER_AUTH_URL` | the address people use, with `https://`: `https://monitor.sentinel-team.org`. The Google redirect, the cookies and the origin that may make changes depend on it. `report` needs it too (in the same `.env`) |
+| `BETTER_AUTH_SECRET` | a secret for the session cookies: `openssl rand -base64 32`. Without it `api` does not start in production. Do not change it casually: everyone is signed out |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | the Google OAuth client, below |
 
-Until there is a real login, anyone who can reach the page can read the accounts, tweets and asks; only changes need the token.
+With no `AUTH_ALLOWED_*`, nobody can sign in. An address removed from the lists loses access at its next request, even with a session.
+If exactly one domain is allowed and no single addresses, Google itself also refuses other accounts. A change made from a browser must come
+from `BETTER_AUTH_URL` (the `Origin` header), as a second lock besides the cookie's `SameSite=Lax`.
+
+**The Google client** (once, in the Google Cloud console, in the project of the organisation): *APIs & Services → OAuth consent screen*
+(type *Internal* if the team is a Workspace, so only the domain can ever sign in), then *Credentials → Create credentials → OAuth client
+ID → Web application*, with the authorised redirect URI `<BETTER_AUTH_URL>/api/auth/callback/google` (exactly that, with `https://`).
+
+**The reverse proxy** (nginx) must pass the address and the scheme on, or the login redirects to the wrong place:
+`proxy_set_header Host $host; proxy_set_header X-Forwarded-Proto $scheme; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`
+
+**On a developer's machine** the login is off on purpose, in both places, and only there:
+`pnpm api:dev` starts the API with `AUTH_MODE=off` and `NODE_ENV=development` (try the real login with `AUTH_MODE=on pnpm api:dev`), and
+`frontend/.env.local` has `AUTH_MODE=off` (git ignores it; `next dev` sets `NODE_ENV=development`). Then everyone is one administrator, as before
+the login existed. It needs both settings, so an `AUTH_MODE=off` left in a server's `.env` changes nothing (the services there set no `NODE_ENV`).
+
+**Not done:** `report` is still handed the whole `.env` (compose's `env_file`), secrets it does not use included; a separate small env file for
+it would end that. Nothing in the app records who changed what.
+
+## Deploying the Twitter settings, Browse, Ask and the login (first time)
+
+1. **Migrations `0007_asks` and `0009_auth`** (new tables only; nothing existing is touched): `pnpm db:migrate` with the direct connection string, as in "Database" above. (`0008` is the analysis of 4chan.)
+2. **`.env`**: the login settings above. There is no other secret to make: the pages prove nothing to the API but the person's cookie.
+3. **Start the services**: `docker compose -f deploy/docker-compose.yml up -d --build api report asks`. `api` now needs the secret to start; `report` carries the pages and the sign-in, so it must be rebuilt too.
+4. **Check**: open the address: it must send you to the sign-in page. Sign in with an allowed account: Digest, `/browse` (items must appear) and `/settings` (the accounts and lists must load) work; as someone not in `AUTH_ADMIN_EMAILS` Settings is read-only. Then `docker compose -f deploy/docker-compose.yml logs asks` (it prints "Asks worker started", then stays quiet until an ask is made), and `... logs api` (it must not say that nobody can sign in).
+
+The login was tested with real signed sessions on a test database, and end to end through both servers, but **not with a real Google sign-in** (that needs the client above).
 
 ## Commands
 

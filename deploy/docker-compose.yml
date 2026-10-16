@@ -136,8 +136,10 @@ services:
     expose: ['3006']
 
   # The reading pages (frontend/: Daily, Weekly, story pages), which get their data from `api`.
+  # The sign-in page and the login's pass-through: the login itself is in `api` (deploy/README.md "Login"). This service needs no database and no
+  # secrets, only API_URL and BETTER_AUTH_URL (the public address); it is handed the whole ../.env anyway, with the rest.
   # Published on this machine only (127.0.0.1): a reverse proxy on the host (nginx on the shared server,
-  # deploy/README.md) adds HTTPS and the login.
+  # deploy/README.md) adds HTTPS.
   report:
     <<: *app
     build: { context: .., dockerfile: deploy/Dockerfile, target: report } # the only image with the Next.js build

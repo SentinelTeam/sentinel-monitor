@@ -33,7 +33,7 @@ The digest is read item by item, so the asks are about moving quickly and taking
 
 | Ask | Open |
 |---|---|
-| Host it on a Sentinel subdomain, e.g. `monitor.sentinel-team.org` | A DNS record pointing at the droplet and HTTPS (the deploy guide already lists a DNS record and a login password hash as things it waits on). Login before anything is public: nothing in the pages is protected today. Who controls the `sentinel-team.org` DNS |
+| Host it on a Sentinel subdomain, e.g. `monitor.sentinel-team.org` | A DNS record pointing at the droplet and HTTPS (the deploy guide lists the DNS record). **The login is built (2026-10-16, Google sign-in with Better Auth, not yet tried with a real Google client: see "Login" in the deploy guide and status.md)**, so the pages are protected; what it still needs is the Google OAuth client, which needs the subdomain, and the nginx headers. Who controls the `sentinel-team.org` DNS |
 | Coordinate to shut down the past infra | List what runs elsewhere that this replaces (the old Go Twitter worker on Nuño's host, the old reddit tool and its database, the old twitter DB on the `defaultdb` cluster that other tools still use). Shutting down needs the data worth keeping to be moved first: the old reddit `post_snapshots` are not imported yet (a decision pending in status.md), and `defaultdb` also serves usul and dredge4us, so it can't just be dropped |
 | Coordinate to post it on GitHub after a few weeks of usage | Before posting: rotate the database passwords (status.md item 9), scrub the git history of anything pasted in chat, check that no `.env` or key is committed, and write the root `README.md` for outsiders (status.md item 8). Who owns the GitHub organization and the license |
 
