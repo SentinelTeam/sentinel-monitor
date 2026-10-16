@@ -50,3 +50,19 @@ export function summaryNote(passed: number): string {
     ? `${passed} tweets passed; you are shown the newest ${ASK.summaryMax}. Say in your answer that older ones were left out.`
     : `${passed} tweets passed; you are shown all of them.`;
 }
+
+// The ASKS lines of `pnpm analyze:status`: the asks by status, the ones still running with how far they are, and why recent ones failed.
+export function describeAsks(
+  byStatus: { status: string; n: number }[],
+  live: { id: number; status: string; processed: number; total: number }[],
+  failed: { id: number; error: string | null }[],
+): string[] {
+  if (!byStatus.length) return ['ASKS    none yet'];
+  const order = ['queued', 'filtering', 'summarizing', 'done', 'failed', 'cancelled'];
+  const n = new Map(byStatus.map((r) => [r.status, r.n]));
+  const lines = ['ASKS    ' + order.filter((s) => n.has(s)).map((s) => `${s} ${n.get(s)!.toLocaleString('en-US')}`).join(' · ')];
+  if (live.length) lines.push('        running: ' + live.map((a) => `#${a.id} ${a.status} ${a.processed.toLocaleString('en-US')}/${a.total.toLocaleString('en-US')}`).join(' · '));
+  if (failed.length) lines.push('        failed lately: ' + failed.map((a) => `#${a.id} ${a.error ?? '(no error)'}`).join(' | '));
+  if (live.some((a) => a.status === 'queued')) lines.push('        a queued ask waits for the worker: is the `asks` service running? (make logs s=asks)');
+  return lines;
+}

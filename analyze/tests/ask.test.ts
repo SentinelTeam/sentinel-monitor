@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ASK } from '../config';
-import { cleanCitations, estimateUsd, summaryNote } from '../lib/ask';
+import { cleanCitations, describeAsks, estimateUsd, summaryNote } from '../lib/ask';
 
 describe('estimateUsd', () => {
   it('is one filter call per batch of 25 plus the summary', () => {
@@ -39,5 +39,25 @@ describe('summaryNote', () => {
   it('says when older tweets are left out', () => {
     expect(summaryNote(10)).toContain('all of them');
     expect(summaryNote(ASK.summaryMax + 1)).toContain(`newest ${ASK.summaryMax}`);
+  });
+});
+
+describe('describeAsks', () => {
+  it('says none when there are none', () => {
+    expect(describeAsks([], [], [])).toEqual(['ASKS    none yet']);
+  });
+
+  it('counts by status in the order of their life, and shows how far the running ones are', () => {
+    const lines = describeAsks(
+      [{ status: 'done', n: 12 }, { status: 'filtering', n: 1 }, { status: 'failed', n: 2 }],
+      [{ id: 14, status: 'filtering', processed: 1250, total: 4000 }],
+      [{ id: 9, error: 'not JSON' }],
+    );
+    expect(lines).toEqual(['ASKS    filtering 1 · done 12 · failed 2', '        running: #14 filtering 1,250/4,000', '        failed lately: #9 not JSON']);
+  });
+
+  it('points at the worker when an ask is queued', () => {
+    const lines = describeAsks([{ status: 'queued', n: 1 }], [{ id: 3, status: 'queued', processed: 0, total: 80 }], []);
+    expect(lines.at(-1)).toContain('`asks` service');
   });
 });

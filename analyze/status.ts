@@ -2,6 +2,7 @@
 // Run: pnpm analyze:status   (on the server: make status)
 import { client as sql } from '../store/db';
 import { COLLECTORS, describe, lastCollected } from './lib/collect-health';
+import { describeAsks } from './lib/ask';
 
 const n = (x: number) => x.toLocaleString('en-US');
 const usd = (x: number | string | null) => `$${Number(x ?? 0).toFixed(2)}`;
@@ -36,6 +37,19 @@ try {
 
   const failed = await sql<{ error: string | null; n: number }[]>`SELECT left(last_error, 80) AS error, count(*)::int AS n FROM analyzable_items WHERE state = 'failed' GROUP BY 1 ORDER BY 2 DESC LIMIT 3`;
   if (failed.length) console.log('FAILED  ' + failed.map((f) => `${n(f.n)} × ${f.error ?? '(no error)'}`).join(' | '));
+
+  // Asks (docs/designs/twitter-ask.html). The tables come with migration 0007: before it is applied, say so instead of failing.
+  try {
+    const byStatus = await sql<{ status: string; n: number }[]>`SELECT status, count(*)::int AS n FROM ask_jobs GROUP BY 1`;
+    const live = await sql<{ id: number; status: string; processed: number; total: number }[]>`
+      SELECT id::int, status, processed, total FROM ask_jobs WHERE status IN ('queued', 'filtering', 'summarizing') ORDER BY id LIMIT 5`;
+    const failedAsks = await sql<{ id: number; error: string | null }[]>`
+      SELECT id::int, left(error, 80) AS error FROM ask_jobs WHERE status = 'failed' AND created_at > now() - interval '7 days' ORDER BY id DESC LIMIT 3`;
+    for (const line of describeAsks(byStatus, live, failedAsks)) console.log(line);
+  } catch (e) {
+    if ((e as { code?: string }).code !== '42P01') throw e;
+    console.log('ASKS    not set up: migration 0007_asks is not applied to this database');
+  }
 } finally {
   await sql.end();
 }
