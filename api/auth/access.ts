@@ -1,5 +1,6 @@
 // What a person may do once the API knows who they are. The API is the one place that decides: the pages' server only forwards the
-// cookie. Everything needs a person signed in, except what app.ts opens on purpose (/health and Better Auth's own routes).
+// cookie. Everything needs a person signed in, except what app.ts opens on purpose (/health and Better Auth's own routes) and what a person who is
+// not signed in may read: what a reader reads (openToAnyone).
 import { atLeast, type Role } from './roles';
 
 export interface Me {
@@ -33,8 +34,16 @@ export function requiredRole(method: string, path: string): Role | null {
   return 'reader'; // /me, the digests, the reports, the stories; and whatever does not exist, which will answer 404
 }
 
+// What a person who is not signed in may read: what a reader reads (the Digest and the Weekly), listed by name so that /me and a page that
+// does not exist still answer 401, as they say nothing about the site to a stranger.
+const OPEN_AREAS = ['digests', 'weekly-digests', 'reports', 'stories'];
+export function openToAnyone(method: string, path: string): boolean {
+  const [area] = path.split('/').filter(Boolean);
+  return (method === 'GET' || method === 'HEAD') && area !== undefined && OPEN_AREAS.includes(area);
+}
+
 export function authorize(me: Me | null, method: string, path: string): Verdict {
-  if (!me) return 401;
+  if (!me) return openToAnyone(method, path) ? 'ok' : 401;
   const minimum = requiredRole(method, path);
   return minimum && atLeast(me.role, minimum) ? 'ok' : 403;
 }

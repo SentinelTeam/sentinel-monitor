@@ -45,8 +45,13 @@ describe('what is open', () => {
 });
 
 describe('what needs a person', () => {
-  it.each(['/items', '/digests', '/digests/latest', '/weekly-digests', '/reports/daily', '/stories/1', '/twitter/accounts', '/twitter/asks', '/users', '/me', '/nothing-here'])('GET %s: nobody is refused with a 401', async (path) => {
+  it.each(['/items', '/twitter/accounts', '/twitter/asks', '/users', '/me', '/nothing-here'])('GET %s: nobody is refused with a 401', async (path) => {
     expect(await call(base, 'GET', path)).toEqual({ status: 401, body: { error: 'sign in first' } });
+  });
+
+  it.each(['/digests', '/digests/latest', '/weekly-digests', '/reports/daily', '/stories/1'])('GET %s: a stranger reads it, as a reader does', async (path) => {
+    expect((await call(base, 'GET', path)).status).not.toBe(401);
+    expect((await call(base, 'GET', path)).status).not.toBe(403);
   });
 
   it('lets in a person who is signed in, and says who they are at /me', async () => {

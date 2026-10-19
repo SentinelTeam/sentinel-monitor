@@ -36,8 +36,13 @@ describe('requiredRole', () => {
 });
 
 describe('authorize', () => {
-  it('asks nobody who is not signed in', () => {
-    for (const [m, p] of TABLE) expect(authorize(null, m, p)).toBe(401);
+  it('lets a stranger read what a reader reads, and nothing else', () => {
+    for (const [m, p, needs] of TABLE) {
+      const open = m === 'GET' && needs === 'reader' && p !== '/me';
+      expect(authorize(null, m, p), `${m} ${p}`).toBe(open ? 'ok' : 401);
+    }
+    expect(authorize(null, 'GET', '/nothing-here')).toBe(401);
+    expect(authorize(null, 'POST', '/digests/latest')).toBe(401);
   });
 
   it.each(ROLES)('lets a %s do exactly what its role is enough for', (role) => {

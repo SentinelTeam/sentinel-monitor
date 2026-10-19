@@ -96,7 +96,7 @@ export function createApp(source: Source, options: AppOptions) {
       if (verdict === 401) return void res.status(401).json({ error: 'sign in first' });
       if (verdict === 403) return void res.status(403).json({ error: refusal(req.method, req.path) });
       if (notOurs(req)) return void res.status(403).json({ error: 'this request does not come from our site' });
-      res.locals.me = me as Me;
+      res.locals.me = me; // null for a stranger reading what openToAnyone allows
       next();
     } catch (err) {
       next(err);
@@ -104,7 +104,8 @@ export function createApp(source: Source, options: AppOptions) {
   });
 
   app.get('/me', (_req, res) => {
-    const me = res.locals.me as Me;
+    const me = res.locals.me as Me | null;
+    if (!me) return void res.status(401).json({ error: 'sign in first' });
     res.json(MeResponse.parse({ ...me, admin: me.role === 'admin' }));
   });
 
