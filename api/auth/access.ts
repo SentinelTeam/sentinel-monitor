@@ -16,7 +16,7 @@ export type Verdict = 'ok' | 401 | 403;
 
 // The least role that may make a request, or null when nobody may (a change that nobody has opened). `path` is the path of the request,
 // without its query: /twitter/accounts/Alice. Reading is by page:
-//   reader   who is asking (/me), the Digest and the Weekly (the digests, the weekly digests, the reports, the stories)
+//   reader   who is asking (/me), the Digest and the Weekly (the digests, the weekly digests, the reports, the stories) and the Map
 //   analyst  Browse (/items), Ask (/twitter/asks: read, start, cancel) and the lists of Twitter accounts, which the pickers of Browse and Ask need
 //   admin    Settings (the Twitter accounts, and changing the lists) and the Users screen (/users)
 // Anything else that changes something is refused, so a new kind of change is closed until someone opens it here.
@@ -36,7 +36,7 @@ export function requiredRole(method: string, path: string): Role | null {
 
 // What a person who is not signed in may read: what a reader reads (the Digest and the Weekly), listed by name so that /me and a page that
 // does not exist still answer 401, as they say nothing about the site to a stranger.
-const OPEN_AREAS = ['digests', 'weekly-digests', 'reports', 'stories'];
+const OPEN_AREAS = ['digests', 'weekly-digests', 'reports', 'stories', 'map'];
 export function openToAnyone(method: string, path: string): boolean {
   const [area] = path.split('/').filter(Boolean);
   return (method === 'GET' || method === 'HEAD') && area !== undefined && OPEN_AREAS.includes(area);

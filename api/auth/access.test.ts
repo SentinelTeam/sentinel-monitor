@@ -10,6 +10,7 @@ const TABLE: [string, string, Role][] = [
   ['GET', '/digests', 'reader'], ['GET', '/digests/latest', 'reader'], ['GET', '/digests/2026-10-15', 'reader'],
   ['GET', '/weekly-digests', 'reader'], ['GET', '/weekly-digests/latest', 'reader'],
   ['GET', '/reports/daily', 'reader'], ['GET', '/stories/60', 'reader'],
+  ['GET', '/map', 'reader'], ['GET', '/map/IRN', 'reader'],
   ['GET', '/items', 'analyst'],
   ['GET', '/twitter/asks', 'analyst'], ['GET', '/twitter/asks/14', 'analyst'], ['POST', '/twitter/asks', 'analyst'], ['DELETE', '/twitter/asks/14', 'analyst'],
   ['GET', '/twitter/lists', 'analyst'],

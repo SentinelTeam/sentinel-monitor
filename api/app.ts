@@ -13,13 +13,15 @@
 //   GET /weekly-digests/2026-10-09   the week whose last daily report is that date; /weekly-digests/latest is the newest
 //   both take ?topic=ai for the weekly about a topic; without it, only the general weekly
 //   GET /items?kind=&source=&q=&list=&since=&before=&limit=   the items we store, of every source, newest first (see ItemsQuery below)
+//   GET /map?days=7               the countries the analysis found items about, with how many and how important
+//   GET /map/IRN?days=7           the top items about one country
 //   /twitter/...                  the accounts and lists we follow, and the asks (see api/twitter.ts); the changes are for administrators
 // Every response is checked against api/contract.ts before it's sent.
 import { fromNodeHeaders } from 'better-auth/node';
 import express, { type ErrorRequestHandler, type RequestHandler, type Response } from 'express';
 import { z } from 'zod';
 import { authorize, originAllowed, refusal, type Authenticate, type Me } from './auth/access';
-import { BrowseItemList, Digest, DigestList, ItemKind, MeResponse, Period, Report, StoryDetail, WeeklyDigest, WeeklyDigestList } from './contract';
+import { BrowseItemList, Digest, DigestList, ItemKind, MapCountryResponse, MapResponse, MeResponse, Period, Report, StoryDetail, WeeklyDigest, WeeklyDigestList } from './contract';
 import { noDigests, type DigestStore } from './digests';
 import { buildReport, storyDetail, windowFor } from './reports';
 import { WEEKLY_TOPICS } from '../analyze/config';
@@ -29,6 +31,8 @@ import type { Source } from './source';
 import { noTwitter, type TwitterStore } from './twitter-accounts';
 import { noAsks, type AskStore } from './twitter-asks';
 import { noItems, type ItemStore } from './items';
+import { noMap, type MapStore } from './map';
+import { tagLabel } from './tags';
 import { twitterRouter } from './twitter';
 import { noUsers, usersRouter, type UserStore } from './users';
 
@@ -42,6 +46,10 @@ const ItemsQuery = z.object({
   before: z.coerce.date().optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
 });
+
+const MAP_MAX_DAYS = 30;
+const MapQuery = z.object({ days: z.coerce.number().int().min(1).max(MAP_MAX_DAYS).default(7) });
+const CountryCode = z.string().regex(/^[A-Z]{3}$/);
 
 const ReportQuery = z.object({
   date: z.iso.date().optional(),
@@ -62,6 +70,7 @@ export interface AppOptions {
   twitter?: TwitterStore;
   asks?: AskStore;
   items?: ItemStore;
+  map?: MapStore; // the map: countries over the last days
   users?: UserStore; // the Users screen: who has which role (administrators only)
 }
 
@@ -72,6 +81,7 @@ export function createApp(source: Source, options: AppOptions) {
   const twitter = options.twitter ?? noTwitter;
   const asks = options.asks ?? noAsks;
   const items = options.items ?? noItems;
+  const map = options.map ?? noMap;
   const users = options.users ?? noUsers;
   const app = express();
   app.disable('x-powered-by');
@@ -160,6 +170,21 @@ export function createApp(source: Source, options: AppOptions) {
     const found = await weekly.get(date, topic);
     if (!found) return void res.status(404).json({ error: date === 'latest' ? 'no weekly digest yet' : `no weekly digest for the week ending ${date}` });
     res.json(WeeklyDigest.parse(found));
+  });
+
+  app.get('/map', async (req, res) => {
+    const query = MapQuery.safeParse(req.query);
+    if (!query.success) return badRequest(res, z.prettifyError(query.error));
+    res.json(MapResponse.parse({ days: query.data.days, countries: await map.countries(query.data.days) }));
+  });
+
+  app.get('/map/:code', async (req, res) => {
+    const code = CountryCode.safeParse(req.params.code);
+    if (!code.success) return badRequest(res, `bad country code "${req.params.code}": use three capital letters, like IRN`);
+    const query = MapQuery.safeParse(req.query);
+    if (!query.success) return badRequest(res, z.prettifyError(query.error));
+    const found = await map.items(code.data, query.data.days, 20);
+    res.json(MapCountryResponse.parse({ days: query.data.days, country: code.data, name: tagLabel(`country:${code.data}`), items: found }));
   });
 
   app.get('/items', async (req, res) => {

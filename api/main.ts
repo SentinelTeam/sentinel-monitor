@@ -12,6 +12,7 @@ import { authDisabled } from './auth/mode';
 import { createApp } from './app';
 import { dbDigests } from './digests';
 import { dbItems } from './items';
+import { dbMap } from './map';
 import { mockSource } from './mock/source';
 import { dbTwitter } from './twitter-accounts';
 import { dbAsks } from './twitter-asks';
@@ -37,6 +38,7 @@ createApp(mockSource, {
   twitter: dbTwitter,
   asks: dbAsks,
   items: dbItems,
+  map: dbMap,
   users: dbUsers(),
 }).listen(port, host, () => {
   console.log(`reading API (stories: ${mockSource.name}, digests: database) on http://${host}:${port}`);

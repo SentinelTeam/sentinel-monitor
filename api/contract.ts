@@ -325,6 +325,34 @@ export const BrowseItem = z.strictObject({
 export const BrowseItemList = z.strictObject({ items: z.array(BrowseItem) });
 export type BrowseItem = z.infer<typeof BrowseItem>;
 
+// ── the map: GET /map, the countries the analysis found items about; GET /map/:code, the top items of one ─────────
+
+export const MapCountry = z.strictObject({
+  code: z.string(), // ISO 3166 alpha-3, as the analysis tags it: "IRN"
+  numeric: z.string().nullable(), // the ISO number the map's outlines are drawn with ("364"); null for a code with no outline
+  name: z.string(),
+  items: z.number().int(), // items that passed stage 2 in the period
+  important: z.number().int(), // how many of them are rated 7 or more (of 10): the highest importance is 9 or 10 in nearly every country, a count tells them apart
+});
+export const MapResponse = z.strictObject({ days: z.number().int(), countries: z.array(MapCountry) });
+export type MapCountry = z.infer<typeof MapCountry>;
+export type MapResponse = z.infer<typeof MapResponse>;
+
+export const MapCountryItem = z.strictObject({
+  id: z.number().int(), // the analysis queue's id of the item
+  kind: ItemKind,
+  source: z.string(),
+  title: z.string().nullable(),
+  summary: z.string(),
+  importance: z.number().int(),
+  publishedAt: Time,
+  url: z.string().nullable(),
+  discussionUrl: z.string().nullable(),
+});
+export const MapCountryResponse = z.strictObject({ days: z.number().int(), country: z.string(), name: z.string(), items: z.array(MapCountryItem) });
+export type MapCountryItem = z.infer<typeof MapCountryItem>;
+export type MapCountryResponse = z.infer<typeof MapCountryResponse>;
+
 // ── the login: GET /me, who the cookie of the request belongs to ──────────────────────────────────────
 
 // `admin` is role === 'admin', for the pages' convenience.
