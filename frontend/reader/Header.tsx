@@ -12,7 +12,7 @@ const SHOW_REPORTS_MENU = false;
 const SHOW_EXPLORE = false;
 
 // Where the reader is: a report (Reports menu), Explore, or neither (a story page).
-export type Place = { section: 'digest' } | { section: 'reports'; report: ReportKey } | { section: 'explore' } | { section: 'browse' } | { section: 'ask' } | { section: 'settings' } | null;
+export type Place = { section: 'digest' } | { section: 'reports'; report: ReportKey } | { section: 'explore' } | { section: 'map' } | { section: 'browse' } | { section: 'ask' } | { section: 'settings' } | null;
 
 // The menu shows what the person's role opens (lib/roles.ts); the rest is not offered, and the API refuses it anyway.
 export async function Header({ place, reportLinks, children }: {
@@ -36,6 +36,9 @@ export async function Header({ place, reportLinks, children }: {
               current={place?.section === 'reports' ? place.report : null}
             />
           )}
+          <Link href="/map" className={`nav-item${place?.section === 'map' ? ' active' : ''}`} aria-current={place?.section === 'map' ? 'page' : undefined}>
+            Map
+          </Link>
           {canOpen(role, 'browse') && (
             <Link href="/browse" className={`nav-item${place?.section === 'browse' ? ' active' : ''}`} aria-current={place?.section === 'browse' ? 'page' : undefined}>
               Browse

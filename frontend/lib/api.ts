@@ -1,6 +1,6 @@
 // The reading pages get everything from the reading API (api/, `pnpm api:dev`), never from the database.
 // Shapes come from api/contract.ts; the API checks its responses against it before sending them.
-import type { ApiUser, Digest, DigestSummary, Period, Report, StoryDetail, TwitterAccount, TwitterAsk, TwitterAskSummary, TwitterList, WeeklyDigest, WeeklyDigestSummary } from '../../api/contract';
+import type { ApiUser, Digest, DigestSummary, MapCountryResponse, MapResponse, Period, Report, StoryDetail, TwitterAccount, TwitterAsk, TwitterAskSummary, TwitterList, WeeklyDigest, WeeklyDigestSummary } from '../../api/contract';
 
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -90,6 +90,19 @@ export async function getTwitterAsk(id: number): Promise<TwitterAsk | null> {
 
 // Every read of the pages goes through here, with the cookie of the person who asked: the API reads it, and refuses a request that has none
 // (a 401), so a page that forgot to check still shows nothing. A person who is not signed in goes to the login.
+// The map: the countries the items of the last `days` days are about, and the top items of one of them. Open to anyone, like the Digest.
+export async function getMap(days: number): Promise<MapResponse> {
+  const res = await call(`/map?days=${days}`);
+  if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
+  return res.json();
+}
+
+export async function getMapCountry(code: string, days: number): Promise<MapCountryResponse> {
+  const res = await call(`/map/${code}?days=${days}`);
+  if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
+  return res.json();
+}
+
 // The people who have signed in, with their roles (the Users screen: administrators only).
 export async function getUsers(): Promise<ApiUser[]> {
   const res = await call('/users');

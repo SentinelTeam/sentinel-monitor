@@ -14,17 +14,17 @@ describe('roles', () => {
     expect(atLeast('analyst', 'analyst')).toBe(true);
   });
 
-  it('canOpen: a reader the Digest only, an analyst also Browse and Ask, an admin also Settings', () => {
+  it('canOpen: a reader the Digest and the Map, an analyst also Browse and Ask, an admin also Settings', () => {
     const open = (role: (typeof ROLES)[number]) => (Object.keys(SECTION_NEEDS) as Section[]).filter((s) => canOpen(role, s));
-    expect(open('reader')).toEqual(['digest']);
-    expect(open('analyst')).toEqual(['digest', 'browse', 'ask']);
-    expect(open('admin')).toEqual(['digest', 'browse', 'ask', 'settings']);
+    expect(open('reader')).toEqual(['digest', 'map']);
+    expect(open('analyst')).toEqual(['digest', 'map', 'browse', 'ask']);
+    expect(open('admin')).toEqual(['digest', 'map', 'browse', 'ask', 'settings']);
   });
 });
 
 // The page of each section reads something from the API; the API says who may. The two tables must agree.
 describe('agrees with the API about each page', () => {
-  const READS: Record<Section, string> = { digest: '/digests', browse: '/items', ask: '/twitter/asks', settings: '/twitter/accounts' };
+  const READS: Record<Section, string> = { digest: '/digests', map: '/map', browse: '/items', ask: '/twitter/asks', settings: '/twitter/accounts' };
 
   it.each(Object.entries(READS) as [Section, string][])('%s (reads %s)', (section, path) => {
     expect(requiredRole('GET', path)).toBe(SECTION_NEEDS[section]);
