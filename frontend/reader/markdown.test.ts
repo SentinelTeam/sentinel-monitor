@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Digest, WeeklyDigest } from '../../api/contract';
-import { markdownFileName, pointMarkdown, storylineMarkdown } from './markdown';
+import { markdownFileName, pointMarkdown, storylineMarkdown, topSources } from './markdown';
 
 type Report = Digest['report'];
 type Point = Report['sections'][number]['points'][number];
@@ -37,8 +37,28 @@ describe('pointMarkdown', () => {
     c: item({ kind: 'tweet', source: '@acct', title: '', url: null, summary: 'Said something', importance: 6 }),
   };
 
-  it('writes the headline, the desk, the text, then the sources, most important first', () => {
-    expect(pointMarkdown(point, items, 'Iran')).toBe(
+  it('plain, the default: the headline, the text, the threat, then each source as a line and its bare address', () => {
+    const expected = [
+      'A headline',
+      'The text.',
+      'Threat: Iran',
+      '',
+      'A thread about it (r/worldnews, Reddit post, 7 Oct 01:05 UTC)',
+      'https://reddit.com/x',
+      'discussion: https://reddit.com/x/d',
+      '',
+      'Said something (@acct, tweet, 7 Oct 01:05 UTC)',
+      '',
+      'Title A (bbc, news, 7 Oct 01:05 UTC)',
+      'https://bbc.com/a',
+      '',
+    ].join('\n');
+    expect(pointMarkdown(point, items, 'Iran')).toBe(expected);
+    expect(pointMarkdown(point, items, 'Iran', 'plain')).toBe(expected);
+  });
+
+  it('markdown: the same content with a heading and links, no facts line', () => {
+    expect(pointMarkdown(point, items, 'Iran', 'markdown')).toBe(
       [
         '### A headline',
         '',
@@ -55,8 +75,42 @@ describe('pointMarkdown', () => {
     );
   });
 
-  it('skips a source that is not in the report, and writes no Sources line when none are left', () => {
-    expect(pointMarkdown({ ...point, items: ['gone'] }, items, 'Iran')).toBe('### A headline\n\n*Iran*\n\nThe text.\n');
+  it('lists only the three best sources, in either format', () => {
+    const many: Report['items'] = Object.fromEntries(
+      [4, 9, 6, 8, 5].map((importance, n) => [
+        `i${n}`,
+        item({ importance, title: `T${importance}`, url: `https://x/${importance}` }),
+      ]),
+    );
+    const five = { ...point, items: Object.keys(many) } as Point;
+    const plain = pointMarkdown(five, many, 'Iran');
+    expect(plain.match(/^https:\/\/x\/\d$/gm)).toEqual(['https://x/9', 'https://x/8', 'https://x/6']);
+    expect(pointMarkdown(five, many, 'Iran', 'markdown').match(/^- /gm)).toHaveLength(3);
+  });
+
+  it('skips a source that is not in the report, and lists none when none are left', () => {
+    const gone = { ...point, items: ['gone'] };
+    expect(pointMarkdown(gone, items, 'Iran')).toBe('A headline\nThe text.\nThreat: Iran\n');
+    expect(pointMarkdown(gone, items, 'Iran', 'markdown')).toBe('### A headline\n\n*Iran*\n\nThe text.\n');
+  });
+});
+
+describe('topSources', () => {
+  const s = (importance: number, publishedAt: string, id: string) => ({ importance, publishedAt, id });
+  it('puts the most important first and the newest first among equals, and cuts at the limit', () => {
+    const list = [
+      s(7, '2026-10-07T01:00:00Z', 'old7'),
+      s(9, '2026-10-06T01:00:00Z', 'nine'),
+      s(7, '2026-10-07T09:00:00Z', 'new7'),
+      s(3, '2026-10-08T01:00:00Z', 'three'),
+    ];
+    expect(topSources(list).map((x) => x.id)).toEqual(['nine', 'new7', 'old7']);
+    expect(topSources(list, 1).map((x) => x.id)).toEqual(['nine']);
+  });
+  it('does not change the list it is given', () => {
+    const list = [s(1, '2026-10-07T01:00:00Z', 'a'), s(9, '2026-10-07T01:00:00Z', 'b')];
+    topSources(list);
+    expect(list.map((x) => x.id)).toEqual(['a', 'b']);
   });
 });
 
@@ -79,7 +133,10 @@ describe('storylineMarkdown', () => {
       date: '2026-10-08',
       headline: 'Day three',
       sources: { news: 0, tweets: 1, reddit: 0 },
-      items: [src({ key: '1/2', kind: 'tweet', source: '@acct', title: 'A tweet', url: null })],
+      items: [
+        src({ key: '1/2', kind: 'tweet', source: '@acct', title: 'A tweet', url: null, importance: 9 }),
+        src({ key: '1/1' }), // the same item as in day one
+      ],
     },
   } as unknown as WeeklyDigest['points'];
   const line = {
@@ -97,24 +154,34 @@ describe('storylineMarkdown', () => {
     ],
   } as unknown as Parameters<typeof storylineMarkdown>[0];
 
-  it('writes the facts, the text, and the sources under the daily point they come from', () => {
+  it('plain: the best sources of the whole storyline, an item behind two days once, and no severity, dates or regions', () => {
     expect(storylineMarkdown(line, points, 'Iran')).toBe(
+      [
+        'A storyline',
+        'What happened.',
+        'Threat: Iran',
+        '',
+        'A tweet (@acct, tweet, 7 Oct 01:05 UTC)',
+        '',
+        'Title A (bbc, news, 7 Oct 01:05 UTC)',
+        'https://bbc.com/a',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('markdown: the same, without the facts line and without the grouping by day', () => {
+    expect(storylineMarkdown(line, points, 'Iran', 'markdown')).toBe(
       [
         '### A storyline',
         '',
-        '*Iran · severity 8 · 6 Oct · 8 Oct · Iran*',
+        '*Iran*',
         '',
         'What happened.',
         '',
         'Sources:',
-        '',
-        '**Day one** (6 Oct)',
-        '',
-        '- [Title A](https://bbc.com/a) (bbc, news, 7 Oct 01:05 UTC)',
-        '',
-        '**Day three** (8 Oct)',
-        '',
         '- A tweet (@acct, tweet, 7 Oct 01:05 UTC)',
+        '- [Title A](https://bbc.com/a) (bbc, news, 7 Oct 01:05 UTC)',
         '',
       ].join('\n'),
     );

@@ -1,5 +1,7 @@
-// Digest text as markdown, for pasting into notes or a message or saving as a file: the headline, the text, then every source as a
-// link. The daily page writes a point, the weekly pages write a storyline with the daily points behind it.
+// Digest text for pasting into notes or a message or saving as a file: the headline, the text, the threat (the desk) and the best few
+// sources. The daily page writes a point, the weekly pages write a storyline built from the daily points.
+// Two formats. `plain` is what the old eye-of-sauron notes file looked like: lines of text and bare URLs, easy to edit by hand (replace
+// a URL, delete a line). `markdown` has the same content with headings and links. Plain is the default; Settings → Export changes it.
 import type { Digest, WeeklyDigest } from '../../api/contract';
 import * as f from '../lib/format';
 
@@ -7,55 +9,85 @@ type Report = Digest['report'];
 type Point = Report['sections'][number]['points'][number];
 type Storyline = WeeklyDigest['report']['sections'][number]['storylines'][number];
 
+export type ExportFormat = 'plain' | 'markdown';
+export const DEFAULT_FORMAT: ExportFormat = 'plain';
+export const isExportFormat = (v: unknown): v is ExportFormat => v === 'plain' || v === 'markdown';
+
+// How many sources an item lists. The page shows all of them; the copy is for editing, and ten links per item was too much.
+export const SOURCES_COPIED = 3;
+
 // What a source line needs; a daily item and a weekly source both have it.
 type Source = {
+  key?: string; // weekly sources only: the same item can be behind more than one daily point
   kind: keyof typeof f.ITEM_KIND_LABEL;
   source: string;
   title: string;
   url: string | null;
   discussionUrl?: string | null;
   publishedAt: string;
+  importance: number;
 };
 
-function sourceLine(it: Source): string {
-  const title = it.title.replace(/\s+/g, ' ').trim();
-  const link = it.url ? `[${title}](${it.url})` : title;
-  const where = `${f.sourceName(it.source)}, ${f.ITEM_KIND_LABEL[it.kind]}, ${f.dayMonthTime(it.publishedAt)} UTC`;
-  return `- ${link} (${where})${it.discussionUrl ? ` · [discussion](${it.discussionUrl})` : ''}`;
+// The best few: the most important first, the newest first among equals.
+export function topSources<T extends { importance: number; publishedAt: string }>(list: T[], n = SOURCES_COPIED): T[] {
+  return [...list]
+    .sort((a, b) => b.importance - a.importance || Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
+    .slice(0, n);
 }
 
-export function pointMarkdown(point: Point, items: Report['items'], desk: string): string {
+const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim();
+const where = (it: Source) =>
+  `${f.sourceName(it.source)}, ${f.ITEM_KIND_LABEL[it.kind]}, ${f.dayMonthTime(it.publishedAt)} UTC`;
+
+function markdownSource(it: Source): string {
+  const title = oneLine(it.title);
+  const link = it.url ? `[${title}](${it.url})` : title;
+  return `- ${link} (${where(it)})${it.discussionUrl ? ` · [discussion](${it.discussionUrl})` : ''}`;
+}
+
+// Title (where, kind, time), then the address on its own line, so it is the one thing to replace; a source with no address has no line.
+function plainSource(it: Source): string[] {
+  return [
+    `${oneLine(it.title)} (${where(it)})`,
+    ...(it.url ? [it.url] : []),
+    ...(it.discussionUrl ? [`discussion: ${it.discussionUrl}`] : []),
+  ];
+}
+
+function write(format: ExportFormat, headline: string, text: string, desk: string, sources: Source[]): string {
+  if (format === 'markdown') {
+    const lines = [`### ${headline}`, '', `*${desk}*`, '', text];
+    if (sources.length > 0) lines.push('', 'Sources:', ...sources.map(markdownSource));
+    return lines.join('\n') + '\n';
+  }
+  const lines = [headline, text, `Threat: ${desk}`];
+  for (const s of sources) lines.push('', ...plainSource(s));
+  return lines.join('\n') + '\n';
+}
+
+export function pointMarkdown(
+  point: Point,
+  items: Report['items'],
+  desk: string,
+  format: ExportFormat = DEFAULT_FORMAT,
+): string {
   const sources = point.items
     .map((id) => items[id])
     .filter((it) => it !== undefined)
-    .sort((a, b) => b.importance - a.importance);
-  const lines = [`### ${point.headline}`, '', `*${desk}*`, '', point.text];
-  if (sources.length > 0) {
-    lines.push('', 'Sources:');
-    for (const it of sources) lines.push(sourceLine({ ...it, title: it.title || it.summary.slice(0, 100) }));
-  }
-  return lines.join('\n') + '\n';
+    .map((it) => ({ ...it, title: it.title || it.summary.slice(0, 100) }));
+  return write(format, point.headline, point.text, desk, topSources(sources));
 }
 
-// A weekly storyline: its headline, desk, severity and days, the text, then the sources grouped under the daily point they come from.
-export function storylineMarkdown(l: Storyline, points: WeeklyDigest['points'], desk: string): string {
-  const facts = [
-    desk,
-    l.severity ? `severity ${l.severity}` : '',
-    l.dates.map(f.dayMonth).join(' · '),
-    ...(l.regions ?? []),
-  ].filter(Boolean);
-  const lines = [`### ${l.headline}`, '', `*${facts.join(' · ')}*`, '', l.text];
-  const behind = l.points.flatMap((p) => points[`${p.digestId}/${p.pointId}`] ?? []);
-  if (behind.some((p) => p.items.length > 0)) {
-    lines.push('', 'Sources:');
-    for (const p of behind) {
-      if (p.items.length === 0) continue;
-      lines.push('', `**${p.headline}** (${f.dayMonth(p.date)})`, '');
-      for (const it of p.items) lines.push(sourceLine(it));
-    }
-  }
-  return lines.join('\n') + '\n';
+// A weekly storyline: its best sources come from all the daily points behind it, not a few for each day.
+export function storylineMarkdown(
+  l: Storyline,
+  points: WeeklyDigest['points'],
+  desk: string,
+  format: ExportFormat = DEFAULT_FORMAT,
+): string {
+  const byKey = new Map<string, Source>();
+  for (const p of l.points) for (const it of points[`${p.digestId}/${p.pointId}`]?.items ?? []) byKey.set(it.key, it);
+  return write(format, l.headline, l.text, desk, topSources([...byKey.values()]));
 }
 
 // A file name from a headline: "Iran's talks stall, again" → "irans-talks-stall-again.md".
