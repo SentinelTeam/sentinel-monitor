@@ -5,8 +5,7 @@ import type { GeometryCollection, Topology } from 'topojson-specification';
 import { feature } from 'topojson-client';
 import atlas from 'world-atlas/countries-110m.json';
 
-export const MAP_WIDTH = 960;
-export const MAP_HEIGHT = 500;
+import { MAP_HEIGHT, MAP_WIDTH } from './size';
 
 export interface Shape {
   numeric: string; // the ISO 3166 number, as the API's /map gives it ("364")

@@ -40,21 +40,19 @@ export async function MapPage({ view }: { view: View }) {
           </div>
         </div>
       </div>
-      <div className="page st-main map-page">
-        <div className="map-board">
-          {map.countries.length === 0 ? (
-            <p className="muted">Nothing kept in this period yet.</p>
-          ) : (
-            <MapView countries={map.countries} measure={measure} days={days} picked={country} />
-          )}
-        </div>
-        <aside className="map-side">
+      <div className="map-full">
+        {map.countries.length === 0 ? (
+          <p className="muted map-empty">Nothing kept in this period yet.</p>
+        ) : (
+          <MapView countries={map.countries} measure={measure} days={days} picked={country} />
+        )}
+        <details className="map-panel" open>
+          <summary>
+            <h2>{picked ? picked.name : 'Most covered'}</h2>
+          </summary>
           {picked ? (
             <>
-              <div className="map-side-head">
-                <h2>{picked.name}</h2>
-                <Link href={mapHref({ ...view, country: null })} className="muted">All countries</Link>
-              </div>
+              <Link href={mapHref({ ...view, country: null })} className="muted map-back">← All countries</Link>
               {picked.items.length === 0 && <p className="muted">Nothing kept about this country in this period.</p>}
               <ol className="map-items">
                 {picked.items.map((it) => (
@@ -76,7 +74,6 @@ export async function MapPage({ view }: { view: View }) {
             </>
           ) : (
             <>
-              <h2>Most covered</h2>
               <ol className="map-rank">
                 {ranked.slice(0, 15).map((c) => (
                   <li key={c.code}>
@@ -90,7 +87,7 @@ export async function MapPage({ view }: { view: View }) {
               <p className="muted map-legend">items · rated 7 or more (of 10)</p>
             </>
           )}
-        </aside>
+        </details>
       </div>
     </>
   );
