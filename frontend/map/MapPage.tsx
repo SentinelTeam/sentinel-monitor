@@ -6,17 +6,20 @@ import { getMap, getMapCountry } from '../lib/api';
 import * as f from '../lib/format';
 import { reportLinks } from '../lib/urls';
 import { Header } from '../reader/Header';
+import { LEVELS } from '../../api/map-level';
+import { worldShapes } from './geo';
 import { MapFrame } from './MapFrame';
 import { MapLegend } from './MapLegend';
 import { MapView } from './MapView';
-import { mapHref, PERIODS, type View } from './params';
+import { mapHref, PERIODS, toggleLevel, type View } from './params';
 import { buildShading } from './scale';
 
 export async function MapPage({ view }: { view: View }) {
   await connection();
-  const { days, country } = view;
+  const { days, country, levels } = view;
   const [map, picked] = await Promise.all([getMap(days), country ? getMapCountry(country, days) : null]);
-  const shading = buildShading(map);
+  const shading = buildShading(map, levels, new Set(worldShapes().map((s) => s.numeric)));
+  const hrefs = Object.fromEntries(LEVELS.map((l) => [l, mapHref({ ...view, levels: toggleLevel(levels, l) })])) as Record<(typeof LEVELS)[number], string>;
   return (
     <>
       <Header place={{ section: 'map' }} reportLinks={reportLinks({})} />
@@ -30,7 +33,7 @@ export async function MapPage({ view }: { view: View }) {
               a country is one the analysis tagged on the item, so an item about two countries counts in both. A country is Critical when
               several independent sources (outlets, subreddits, accounts) rated an item 9 or 10 in the last days, High for a 9 or 10 that fewer
               say or that is older, Medium for 7 or 8, Low for 6. Nothing below 6 is kept. A lone 10 does not make a country Critical, and blank means
-              nothing was kept about it, not that it is safe. Click a country to see its most important items.
+              nothing was kept about it, not that it is safe. Click a level in the legend to show only that one. Click a country to see its most important items.
             </span>
           </span>
           <div className="segmented" role="group" aria-label="Period">
@@ -45,8 +48,8 @@ export async function MapPage({ view }: { view: View }) {
           <p className="muted map-empty">Nothing kept in this period yet.</p>
         ) : (
           <>
-            <MapView countries={map.countries} shading={shading} days={days} picked={country} />
-            <MapLegend legend={shading.legend} />
+            <MapView countries={map.countries} shading={shading} view={view} />
+            <MapLegend legend={shading.legend} shown={levels} hrefs={hrefs} clear={mapHref({ ...view, levels: [] })} />
           </>
         )}
         {picked && (

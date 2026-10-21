@@ -534,6 +534,8 @@ a.st-side-item:hover { color: var(--accent); }
 .map-land { vector-effect: non-scaling-stroke; stroke: var(--bg); stroke-width: 0.6px; fill: var(--bg); transition: fill 0.1s; }
 /* Nothing to show: no fill, just the outline, so "a little" and "nothing" cannot be taken for each other. */
 .map-land.none { stroke: var(--rule); }
+/* Left out by the filter: pale, so the map still shows where it is, and no link. */
+.map-land.dim { fill: var(--rule2); }
 .map-land.lv-low, .map-swatch.lv-low { fill: var(--lv-low); background: var(--lv-low); }
 .map-land.lv-medium, .map-swatch.lv-medium { fill: var(--lv-medium); background: var(--lv-medium); }
 .map-land.lv-high, .map-swatch.lv-high { fill: var(--lv-high); background: var(--lv-high); }
@@ -543,8 +545,16 @@ a:hover .map-land { stroke: var(--ink); stroke-width: 1.4px; }
 .map-key { position: absolute; left: 62px; bottom: 14px; padding: 10px 12px; font-size: 12px; background: color-mix(in oklch, var(--bg) 92%, transparent); border: 1px solid var(--rule); border-radius: 3px; max-width: 270px; }
 .map-key-title { font-weight: 500; margin-bottom: 6px; }
 .map-key-steps { list-style: none; margin: 0; padding: 0; }
-.map-key-steps li { display: flex; align-items: flex-start; gap: 8px; line-height: 1.5; padding: 2px 0; }
+.map-key-steps li { padding: 0; }
+.map-key-steps a, .map-key-row { display: flex; align-items: flex-start; gap: 8px; line-height: 1.5; padding: 3px 6px; margin: 0 -6px; border-radius: 3px; }
+.map-key-steps a:hover { background: var(--panel); }
 .map-key-steps .map-swatch { margin-top: 3px; }
+.map-key-text { flex: 1; }
+.map-key-count { font-variant-numeric: tabular-nums; }
+/* With a filter on, the levels that are not shown are faint, so what is shown stands out. */
+.map-key.filtering li:not(.on) a { opacity: 0.5; }
+.map-key.filtering li.on a { background: var(--panel); }
+.map-key-clear { display: inline-block; margin-top: 6px; }
 .map-swatch { flex: none; width: 22px; height: 12px; border-radius: 2px; }
 .map-swatch.none { background: var(--bg); border: 1px solid var(--rule); }
 .map-zoom { position: absolute; left: 14px; bottom: 58px; display: flex; flex-direction: column; border: 1px solid var(--rule); border-radius: 3px; background: var(--bg); overflow: hidden; }
