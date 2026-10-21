@@ -11,6 +11,9 @@
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
     "typecheck": "tsc --noEmit && pnpm --filter frontend typecheck",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "collect:rss:probe": "tsx collect/news/rss/probe.ts",
     "collect:rss": "tsx collect/news/rss/main.ts",
     "collect:gdelt": "tsx collect/news/gdelt/main.ts",
@@ -65,12 +68,21 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@next/eslint-plugin-next": "^16.4.2",
     "@types/adm-zip": "^0.5.8",
     "@types/express": "^5.0.6",
     "@types/node": "^24.19.1",
+    "@typescript/native": "npm:typescript@^7.0.2",
     "drizzle-kit": "^0.31.11",
+    "eslint": "^10.13.0",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.13.0",
+    "prettier": "^3.9.10",
     "tsx": "^4.23.15",
-    "typescript": "^7.0.2",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "typescript-eslint": "^8.72.0",
     "vitest": "^5.0.3"
   }
 }
