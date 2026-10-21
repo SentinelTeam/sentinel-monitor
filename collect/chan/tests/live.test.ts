@@ -59,9 +59,11 @@ function fakeStore() {
     savePosts: async (list) => {
       saves.push(list.length);
       let added = 0;
-      for (const r of list)
-        if (!rows.has(r.externalId))
-          (rows.set(r.externalId, { board: r.board, threadNo: r.threadNo, postNo: r.postNo }), added++);
+      for (const r of list) {
+        if (rows.has(r.externalId)) continue;
+        rows.set(r.externalId, { board: r.board, threadNo: r.threadNo, postNo: r.postNo });
+        added++;
+      }
       return { posts: added };
     },
   };

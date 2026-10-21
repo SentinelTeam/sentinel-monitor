@@ -133,6 +133,7 @@ async function call(path: string): Promise<Response> {
   } catch (err) {
     throw new Error(
       `can't reach the reading API at ${API_URL} (is it running? pnpm api:dev): ${(err as Error).message}`,
+      { cause: err },
     );
   }
   if (res.status === 401 && !authDisabled()) redirect('/login');

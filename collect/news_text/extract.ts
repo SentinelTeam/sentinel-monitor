@@ -16,7 +16,7 @@ export function extractText(html: string, url: string, maxChars: number): string
   if (!text) return null;
 
   const clean = text
-    .replace(/[ \t ]+/g, ' ')
+    .replace(/[ \t\u00a0]+/g, ' ')
     .replace(/ ?\n ?/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();

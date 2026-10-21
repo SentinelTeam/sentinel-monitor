@@ -23,7 +23,7 @@ describe('rateLimiter', () => {
   });
 
   it('the first caller does not wait, the second waits one gap, the third two', () => {
-    let now = 5_000;
+    const now = 5_000;
     const wait = rateLimiter(30, () => now); // one every 2 s
     const delays: number[] = [];
     const real = globalThis.setTimeout;

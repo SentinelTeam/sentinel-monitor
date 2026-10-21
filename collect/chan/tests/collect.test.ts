@@ -17,7 +17,11 @@ function fakeStore() {
     saveThread: async (board, no, rows) => {
       calls.saveThread++;
       let added = 0;
-      for (const r of rows) if (!posts.has(r.externalId)) (posts.set(r.externalId, r), added++);
+      for (const r of rows) {
+        if (posts.has(r.externalId)) continue;
+        posts.set(r.externalId, r);
+        added++;
+      }
       ledger.set(`${board}/${no}`, 'fetched');
       return { posts: added };
     },
