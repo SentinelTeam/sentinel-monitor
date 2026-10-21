@@ -107,6 +107,20 @@ describe('topSources', () => {
     expect(topSources(list).map((x) => x.id)).toEqual(['nine', 'new7', 'old7']);
     expect(topSources(list, 1).map((x) => x.id)).toEqual(['nine']);
   });
+  it('lists an address once, the best source of it, and fills the place with the next one', () => {
+    const u = (importance: number, url: string | null, id: string) => ({
+      ...s(importance, '2026-10-07T01:00:00Z', id),
+      url,
+    });
+    const list = [
+      u(8, 'https://g.test/a', 'first'),
+      u(9, 'https://g.test/a', 'best'),
+      u(5, 'https://other.test/b', 'next'),
+      u(4, null, 'x'),
+      u(3, null, 'y'),
+    ];
+    expect(topSources(list).map((x) => x.id)).toEqual(['best', 'next', 'x']);
+  });
   it('does not change the list it is given', () => {
     const list = [s(1, '2026-10-07T01:00:00Z', 'a'), s(9, '2026-10-07T01:00:00Z', 'b')];
     topSources(list);

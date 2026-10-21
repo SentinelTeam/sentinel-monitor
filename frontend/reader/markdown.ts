@@ -28,10 +28,16 @@ type Source = {
   importance: number;
 };
 
-// The best few: the most important first, the newest first among equals.
-export function topSources<T extends { importance: number; publishedAt: string }>(list: T[], n = SOURCES_COPIED): T[] {
+// The best few: the most important first, the newest first among equals. A source whose address is already listed is skipped: two
+// comments under one article link to the same article, and listing it twice would use up two of the places.
+export function topSources<T extends { importance: number; publishedAt: string; url?: string | null }>(
+  list: T[],
+  n = SOURCES_COPIED,
+): T[] {
+  const seen = new Set<string>();
   return [...list]
     .sort((a, b) => b.importance - a.importance || Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
+    .filter((it) => !it.url || (!seen.has(it.url) && !!seen.add(it.url)))
     .slice(0, n);
 }
 
