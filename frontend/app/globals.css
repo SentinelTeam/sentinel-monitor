@@ -517,7 +517,6 @@ a.st-side-item:hover { color: var(--accent); }
 /* The map is the page: it fills what is left under the header and the controls, and the list floats over its right side (a <details>, so it
    folds away without a script). Under 900px the list sits at the bottom instead. */
 .map-full { position: relative; height: calc(100dvh - 132px); min-height: 420px; margin-top: 14px; border-top: 1px solid var(--rule2); overflow: hidden; }
-.map-measure { margin-left: 0; }
 /* The full window: over the header and everything else. */
 .map-full.is-full { position: fixed; inset: 0; z-index: 100; height: auto; min-height: 0; margin: 0; border: 0; background: var(--bg); }
 .map-fs { position: absolute; left: 14px; bottom: 14px; width: 34px; height: 34px; font-size: 17px; line-height: 1; color: var(--ink2); background: var(--bg); border: 1px solid var(--rule); border-radius: 3px; }
@@ -528,22 +527,24 @@ a.st-side-item:hover { color: var(--accent); }
 @media (min-width: 901px) { .map-full:has(.map-panel[open]) .map-svg { width: calc(100% - 374px); } }
 .map-empty { padding: 24px var(--gutter); }
 .map-full {
-  /* A heat scale for a count, as a threat scale reads: green, yellow, orange, red, deep red (the least to the most). Adjacent steps pass the
-     color-blindness separation check (deutan ΔE 12 at the closest pair); the legend and the hover text carry the numbers. */
-  --s1: #3aa65f; --s2: #fcc92a; --s3: #f0703f; --s4: #d32f2f; --s5: #8a1010;
+  /* The colors of a threat scale, from Low to Critical. Neighbours pass the color-blindness separation check (deutan ΔE 17 at the closest
+     pair, 22 for normal vision); the hover text and the legend carry the words. */
+  --lv-low: #3aa65f; --lv-medium: #fcc92a; --lv-high: #f0703f; --lv-critical: #8a1010;
 }
 .map-land { vector-effect: non-scaling-stroke; stroke: var(--bg); stroke-width: 0.6px; fill: var(--bg); transition: fill 0.1s; }
 /* Nothing to show: no fill, just the outline, so "a little" and "nothing" cannot be taken for each other. */
 .map-land.none { stroke: var(--rule); }
-.map-land.s1, .map-swatch.s1 { fill: var(--s1); background: var(--s1); } .map-land.s2, .map-swatch.s2 { fill: var(--s2); background: var(--s2); }
-.map-land.s3, .map-swatch.s3 { fill: var(--s3); background: var(--s3); } .map-land.s4, .map-swatch.s4 { fill: var(--s4); background: var(--s4); }
-.map-land.s5, .map-swatch.s5 { fill: var(--s5); background: var(--s5); }
+.map-land.lv-low, .map-swatch.lv-low { fill: var(--lv-low); background: var(--lv-low); }
+.map-land.lv-medium, .map-swatch.lv-medium { fill: var(--lv-medium); background: var(--lv-medium); }
+.map-land.lv-high, .map-swatch.lv-high { fill: var(--lv-high); background: var(--lv-high); }
+.map-land.lv-critical, .map-swatch.lv-critical { fill: var(--lv-critical); background: var(--lv-critical); }
 a:hover .map-land { stroke: var(--ink); stroke-width: 1.4px; }
 .map-land.picked { stroke: var(--ink); stroke-width: 2px; }
 .map-key { position: absolute; left: 62px; bottom: 14px; padding: 10px 12px; font-size: 12px; background: color-mix(in oklch, var(--bg) 92%, transparent); border: 1px solid var(--rule); border-radius: 3px; max-width: 270px; }
 .map-key-title { font-weight: 500; margin-bottom: 6px; }
 .map-key-steps { list-style: none; margin: 0; padding: 0; }
-.map-key-steps li { display: flex; align-items: center; gap: 8px; line-height: 1.6; }
+.map-key-steps li { display: flex; align-items: flex-start; gap: 8px; line-height: 1.5; padding: 2px 0; }
+.map-key-steps .map-swatch { margin-top: 3px; }
 .map-swatch { flex: none; width: 22px; height: 12px; border-radius: 2px; }
 .map-swatch.none { background: var(--bg); border: 1px solid var(--rule); }
 .map-zoom { position: absolute; left: 14px; bottom: 58px; display: flex; flex-direction: column; border: 1px solid var(--rule); border-radius: 3px; background: var(--bg); overflow: hidden; }

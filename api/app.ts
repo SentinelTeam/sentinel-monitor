@@ -13,7 +13,7 @@
 //   GET /weekly-digests/2026-10-09   the week whose last daily report is that date; /weekly-digests/latest is the newest
 //   both take ?topic=ai for the weekly about a topic; without it, only the general weekly
 //   GET /items?kind=&source=&q=&list=&since=&before=&limit=   the items we store, of every source, newest first (see ItemsQuery below)
-//   GET /map?days=7               the countries the analysis found items about, with how many and how important
+//   GET /map?days=7               the countries the analysis found items about, with how severe each is (api/map-level.ts)
 //   GET /map/IRN?days=7           the top items about one country
 //   /twitter/...                  the accounts and lists we follow, and the asks (see api/twitter.ts); the changes are for administrators
 // Every response is checked against api/contract.ts before it's sent.
@@ -32,6 +32,7 @@ import { noTwitter, type TwitterStore } from './twitter-accounts';
 import { noAsks, type AskStore } from './twitter-asks';
 import { noItems, type ItemStore } from './items';
 import { noMap, type MapStore } from './map';
+import { CRITICAL_SOURCES, recentDays } from './map-level';
 import { tagLabel } from './tags';
 import { twitterRouter } from './twitter';
 import { noUsers, usersRouter, type UserStore } from './users';
@@ -175,7 +176,7 @@ export function createApp(source: Source, options: AppOptions) {
   app.get('/map', async (req, res) => {
     const query = MapQuery.safeParse(req.query);
     if (!query.success) return badRequest(res, z.prettifyError(query.error));
-    res.json(MapResponse.parse({ days: query.data.days, countries: await map.countries(query.data.days) }));
+    res.json(MapResponse.parse({ days: query.data.days, criticalSources: CRITICAL_SOURCES, criticalDays: recentDays(query.data.days), countries: await map.countries(query.data.days) }));
   });
 
   app.get('/map/:code', async (req, res) => {

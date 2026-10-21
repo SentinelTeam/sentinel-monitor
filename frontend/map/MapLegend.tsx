@@ -1,4 +1,4 @@
-// What the shades mean, in numbers: the steps from the most at the top, each a swatch and what it stands for, and a blank one for "nothing".
+// What the colors mean: the levels from the most severe at the top, each a swatch, its name and the rule in words, and a blank one for "nothing".
 // In the map's corner, by the buttons. Drawn on the server from the same Shading the map is.
 import type { Legend } from './scale';
 
@@ -10,12 +10,14 @@ export function MapLegend({ legend }: { legend: Legend }) {
         {[...legend.steps].reverse().map((s) => (
           <li key={s.cls}>
             <span className={`map-swatch ${s.cls}`} />
-            <span>{s.label}</span>
+            <span>
+              <strong>{s.label}</strong> <span className="muted">{s.detail}</span>
+            </span>
           </li>
         ))}
         <li>
           <span className="map-swatch none" />
-          <span>none</span>
+          <span className="muted">nothing kept</span>
         </li>
       </ol>
     </div>

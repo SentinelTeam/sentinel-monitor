@@ -1,13 +1,13 @@
-// The map itself: every country an SVG path, shaded by the measure (map/scale.ts), and a link to the same page with that country picked.
+// The map itself: every country an SVG path, shaded by its severity level (map/scale.ts), and a link to the same page with that country picked.
 // Drawn on the server; ZoomableMap, which holds the paths, only lets the browser zoom and move them. The title of each path is the hover text.
 import Link from 'next/link';
 import type { MapCountry } from '../../api/contract';
 import { worldShapes } from './geo';
-import { mapHref, type Measure } from './params';
+import { mapHref } from './params';
 import type { Shading } from './scale';
 import { ZoomableMap } from './ZoomableMap';
 
-export function MapView({ countries, shading, measure, days, picked }: { countries: MapCountry[]; shading: Shading; measure: Measure; days: number; picked: string | null }) {
+export function MapView({ countries, shading, days, picked }: { countries: MapCountry[]; shading: Shading; days: number; picked: string | null }) {
   const byNumeric = new Map(countries.flatMap((c) => (c.numeric ? [[c.numeric, c] as const] : [])));
   return (
     <ZoomableMap>
@@ -20,10 +20,8 @@ export function MapView({ countries, shading, measure, days, picked }: { countri
             <title>{shading.text(c)}</title>
           </path>
         );
-        // A country with nothing to show is not a link: there is nothing behind it.
-        if (c.items === 0) return <g key={s.numeric}>{path}</g>;
         return (
-          <Link key={s.numeric} href={mapHref({ days, measure, country: picked === c.code ? null : c.code })} aria-label={shading.text(c)}>
+          <Link key={s.numeric} href={mapHref({ days, country: picked === c.code ? null : c.code })} aria-label={shading.label(c)}>
             {path}
           </Link>
         );

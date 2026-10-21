@@ -9,14 +9,14 @@ import { Header } from '../reader/Header';
 import { MapFrame } from './MapFrame';
 import { MapLegend } from './MapLegend';
 import { MapView } from './MapView';
-import { mapHref, MEASURES, PERIODS, type View } from './params';
+import { mapHref, PERIODS, type View } from './params';
 import { buildShading } from './scale';
 
 export async function MapPage({ view }: { view: View }) {
   await connection();
-  const { days, measure, country } = view;
+  const { days, country } = view;
   const [map, picked] = await Promise.all([getMap(days), country ? getMapCountry(country, days) : null]);
-  const shading = buildShading(map.countries, measure, days);
+  const shading = buildShading(map);
   return (
     <>
       <Header place={{ section: 'map' }} reportLinks={reportLinks({})} />
@@ -26,20 +26,16 @@ export async function MapPage({ view }: { view: View }) {
           <span className="info">
             <button type="button" className="info-icon" aria-label="About this page">i</button>
             <span className="info-tip" role="tooltip">
-              The countries the items of the last days are about. Only items the analysis kept (the ones the digests are made of) count, and
-              a country is one the analysis tagged on the item, so an item about two countries counts in both. How many and how
-              serious go from green (a little) through yellow and orange to deep red (the most), and each step is several times the one before so
-              that a few big countries do not make everything else look alike (the legend says what each step is). Click a country to see its most important items.
+              How severe each country is, from the items of the last days. Only items the analysis kept (the ones the digests are made of) count, and
+              a country is one the analysis tagged on the item, so an item about two countries counts in both. A country is Critical when
+              several independent sources (outlets, subreddits, accounts) rated an item 9 or 10 in the last days, High for a 9 or 10 that fewer
+              say or that is older, Medium for 7 or 8, Low for 6. Nothing below 6 is kept. A lone 10 does not make a country Critical, and blank means
+              nothing was kept about it, not that it is safe. Click a country to see its most important items.
             </span>
           </span>
           <div className="segmented" role="group" aria-label="Period">
             {PERIODS.map((d) => (
               <Link key={d} href={mapHref({ ...view, days: d })} aria-current={d === days}>{d === 1 ? 'Today' : `${d} days`}</Link>
-            ))}
-          </div>
-          <div className="segmented map-measure" role="group" aria-label="Shade by">
-            {MEASURES.map((m) => (
-              <Link key={m.key} href={mapHref({ ...view, measure: m.key })} aria-current={m.key === measure}>{m.label}</Link>
             ))}
           </div>
         </div>
@@ -49,7 +45,7 @@ export async function MapPage({ view }: { view: View }) {
           <p className="muted map-empty">Nothing kept in this period yet.</p>
         ) : (
           <>
-            <MapView countries={map.countries} shading={shading} measure={measure} days={days} picked={country} />
+            <MapView countries={map.countries} shading={shading} days={days} picked={country} />
             <MapLegend legend={shading.legend} />
           </>
         )}

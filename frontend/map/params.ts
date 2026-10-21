@@ -1,15 +1,11 @@
-// What the address of the map page says: the period, what the shade means, and the country picked. The address holds all of it, so a view
-// can be shared and the back button works.
+// What the address of the map page says: the period and the country picked. The address holds all of it, so a view can be shared and the
+// back button works.
 
 export const PERIODS = [1, 3, 7, 30] as const;
 export const DEFAULT_DAYS = 7;
-export type Measure = 'items' | 'serious';
-export const MEASURES: { key: Measure; label: string }[] = [{ key: 'items', label: 'How many' }, { key: 'serious', label: 'How serious' }];
-
 
 export interface View {
   days: number;
-  measure: Measure;
   country: string | null;
 }
 
@@ -20,7 +16,6 @@ export function parseView(sp: Record<string, string | string[] | undefined>): Vi
   const country = one(sp.country);
   return {
     days: (PERIODS as readonly number[]).includes(days) ? days : DEFAULT_DAYS,
-    measure: one(sp.by) === 'serious' ? 'serious' : 'items',
     country: country && /^[A-Z]{3}$/.test(country) ? country : null,
   };
 }
@@ -29,7 +24,6 @@ export function parseView(sp: Record<string, string | string[] | undefined>): Vi
 export function mapHref(v: View): string {
   const q = new URLSearchParams();
   if (v.days !== DEFAULT_DAYS) q.set('days', String(v.days));
-  if (v.measure !== 'items') q.set('by', v.measure);
   if (v.country) q.set('country', v.country);
   const s = q.toString();
   return s ? `/map?${s}` : '/map';

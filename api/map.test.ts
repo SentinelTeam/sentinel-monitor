@@ -11,7 +11,10 @@ let asked: { code?: string; days: number; limit?: number }[] = [];
 const store: MapStore = {
   countries: async (days) => {
     asked.push({ days });
-    return [{ code: 'IRN', numeric: '364', name: 'Iran', items: 12, important: 5 }, { code: 'XKX', numeric: null, name: 'XKX', items: 1, important: 0 }];
+    return [
+      { code: 'IRN', numeric: '364', name: 'Iran', items: 12, level: 'critical', maxImportance: 10, sources: 7, headline: 'Talks stall' },
+      { code: 'XKX', numeric: null, name: 'XKX', items: 1, level: 'low', maxImportance: 6, sources: 0, headline: null },
+    ];
   },
   items: async (code, days, limit) => {
     asked.push({ code, days, limit });
@@ -40,8 +43,14 @@ describe('GET /map', () => {
   it('answers in the contract, for the last 7 days unless told otherwise', async () => {
     const r = await get('/map');
     expect(r.status).toBe(200);
-    expect(MapResponse.parse(r.body).countries[0]).toMatchObject({ code: 'IRN', numeric: '364', items: 12 });
+    expect(MapResponse.parse(r.body).countries[0]).toMatchObject({ code: 'IRN', numeric: '364', items: 12, level: 'critical' });
+    expect(MapResponse.parse(r.body)).toMatchObject({ criticalSources: 5, criticalDays: 3 });
     expect(asked).toEqual([{ days: 7 }]);
+  });
+
+  it('says the days that count as recent: the period when it is shorter than 3 days', async () => {
+    expect((await get('/map?days=1')).body).toMatchObject({ criticalDays: 1 });
+    expect((await get('/map?days=30')).body).toMatchObject({ criticalDays: 3 });
   });
 
   it('keeps a country that has no outline, with a null number', async () => {

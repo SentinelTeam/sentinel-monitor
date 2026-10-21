@@ -17,15 +17,15 @@ describe('worldShapes', () => {
 });
 
 describe('the address of the map', () => {
-  it('reads the period, the measure and the country, and falls back to the defaults for anything else', () => {
-    expect(parseView({})).toEqual({ days: 7, measure: 'items', country: null });
-    expect(parseView({ days: '30', by: 'serious', country: 'IRN' })).toEqual({ days: 30, measure: 'serious', country: 'IRN' });
-    expect(parseView({ days: '5', by: 'x', country: 'iran' })).toEqual({ days: 7, measure: 'items', country: null });
+  it('reads the period and the country, and falls back to the defaults for anything else (an old ?by= is ignored)', () => {
+    expect(parseView({})).toEqual({ days: 7, country: null });
+    expect(parseView({ days: '30', country: 'IRN' })).toEqual({ days: 30, country: 'IRN' });
+    expect(parseView({ days: '5', by: 'serious', country: 'iran' })).toEqual({ days: 7, country: null });
     expect(parseView({ days: ['3', '7'] }).days).toBe(3);
   });
 
   it('writes only what is not the default, so the plain page keeps its plain address', () => {
-    expect(mapHref({ days: 7, measure: 'items', country: null })).toBe('/map');
-    expect(mapHref({ days: 3, measure: 'serious', country: 'IRN' })).toBe('/map?days=3&by=serious&country=IRN');
+    expect(mapHref({ days: 7, country: null })).toBe('/map');
+    expect(mapHref({ days: 3, country: 'IRN' })).toBe('/map?days=3&country=IRN');
   });
 });

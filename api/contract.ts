@@ -332,9 +332,17 @@ export const MapCountry = z.strictObject({
   numeric: z.string().nullable(), // the ISO number the map's outlines are drawn with ("364"); null for a code with no outline
   name: z.string(),
   items: z.number().int(), // items that passed stage 2 in the period
-  important: z.number().int(), // how many of them are rated 7 or more (of 10): the highest importance is 9 or 10 in nearly every country, a count tells them apart
+  level: z.enum(['low', 'medium', 'high', 'critical']), // how severe, by the rules of api/map-level.ts
+  maxImportance: z.number().int(), // the highest importance among its items, 1–10
+  sources: z.number().int(), // independent sources that rated an item 9 or 10 in the recent days
+  headline: z.string().nullable(), // its most important item: the title, or the start of the summary
 });
-export const MapResponse = z.strictObject({ days: z.number().int(), countries: z.array(MapCountry) });
+export const MapResponse = z.strictObject({
+  days: z.number().int(),
+  criticalSources: z.number().int(), // the rule of Critical: this many independent sources rating 9–10 ...
+  criticalDays: z.number().int(), // ... in these last days
+  countries: z.array(MapCountry),
+});
 export type MapCountry = z.infer<typeof MapCountry>;
 export type MapResponse = z.infer<typeof MapResponse>;
 
