@@ -97,8 +97,8 @@ export async function getMap(days: number): Promise<MapResponse> {
   return res.json();
 }
 
-export async function getMapCountry(code: string, days: number): Promise<MapCountryResponse> {
-  const res = await call(`/map/${code}?days=${days}`);
+export async function getMapCountry(code: string, days: number, place?: string | null): Promise<MapCountryResponse> {
+  const res = await call(`/map/${code}?days=${days}${place ? `&place=${encodeURIComponent(place)}` : ''}`);
   if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
   return res.json();
 }

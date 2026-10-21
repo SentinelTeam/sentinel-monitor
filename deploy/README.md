@@ -57,6 +57,7 @@ Don't point any of this at a database that other tools use. Migrations create ta
 | `hn` | Hacker News collector (`collect/news/hackernews`): stories with 10+ points, once an hour | no keys: Algolia's HN search is public |
 | `analyze` | Analysis pipeline (`analyze/`). Calls the LLM, so it costs money | `OPENROUTER_API_KEY`; optional `ANALYSIS_DAILY_CAP_USD` (default 20) and `ANALYSIS_CHAN=on` (4chan posts are analysed only with it; see [designs/analysis-chan.md](../docs/designs/analysis-chan.md)) |
 | `asks` | Asks over a list of Twitter accounts (`analyze/asks-run.ts`): judges the tweets of an ask with a cheap model and writes one answer. Calls the LLM, so it costs money, counted toward the same daily cap as `analyze`. **Needs migration `0007_asks` applied before it starts** | `OPENROUTER_API_KEY`, `ANALYSIS_DAILY_CAP_USD` (shared with `analyze`); optional `MODEL_ASK_FILTER`, `MODEL_ASK_SUMMARY`. Built without review (docs/status.md) |
+| `places` | The places the kept items name below country level (`analyze/places-run.ts`, [docs/designs/map-places.md](../docs/designs/map-places.md)): reads each item's title and summary, one call of the cheap model per 10 items (about $0.0001 an item), and stores them for the map's panel. Calls the LLM, so it costs money, counted toward the same daily cap as `analyze`. **Off unless `PLACES=on`** (it starts and waits). **Needs migration `0011_places` applied before it starts.** One instance only | `OPENROUTER_API_KEY`, `ANALYSIS_DAILY_CAP_USD`; `PLACES=on`; optional `PLACES_LOOKBACK_DAYS` (default 30), `MODEL_PLACES`. Built 2026-10-21, not deployed, and the prompt is not graded yet (the design doc says how) |
 | `api` | Reading API (`api/`): the digests, the Twitter settings and asks, and the stored items, from the database; story and report pages are **still mock data** (`api/mock/source.ts`). **It hosts the login** (Better Auth: sign in with Google, the sessions) and checks every request: no cookie of a person who is allowed in, no answer. Not published: only `report` reaches it, at `http://api:3006` | the database (global settings) and the login settings below (`BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `GOOGLE_*`, `AUTH_*`). Without the secret it does not start in production |
 | `report` | Reading pages (`frontend/`, `next start`): Digest, Weekly, Browse, Ask and Settings, and the sign-in page. It has **no database and no secrets of its own**: it passes the browser's cookie to `api` and shows what comes back. Published on `127.0.0.1:3005` only, so it needs a reverse proxy for HTTPS (see "Login" below) | `API_URL` (compose sets it) and `BETTER_AUTH_URL`, the public address, to send people to the sign-in page. (It is also handed the whole `.env`, see "Login") |
 
@@ -118,6 +119,16 @@ Google client. To work without signing in, say so explicitly: `AUTH_MODE=off pnp
 **Not done:** `report` is still handed the whole `.env` (compose's `env_file`), secrets it does not use included; a separate small env file for
 it would end that. Nothing in the app records who changed what. Roles cannot be given per page or per source, only the three above, and a person cannot be given a role before they sign in.
 
+## Deploying the places on the map (first time)
+
+Built 2026-10-21; nothing of it is deployed. The order matters a little, and nothing breaks if it is wrong (the API says "no places yet" until the table exists).
+
+1. **Migration `0011_places`**: `pnpm db:migrate` with the direct connection string. It adds three columns to `analyzable_items` (cheap: no row is rewritten), the table `item_places`, and a partial index that reads `analyzable_items` once and blocks writes to it for those seconds. To avoid even that, build the index by hand first, as the header of `store/migrations/0011_places.sql` says (`CREATE INDEX CONCURRENTLY IF NOT EXISTS`).
+2. **Deploy `api` and `report`** (`make deploy s="api report"`): the panel lists the places once they exist.
+3. **Grade the prompt before turning it on**: about 100 items read by hand (is each place right, is each "event" right, what was missed), with the result written in [docs/designs/map-places.md](../docs/designs/map-places.md). Cents.
+4. **Turn it on**: `PLACES=on` in the server's `.env`, then `make deploy s=places`. It works through the kept items of the last 30 days, newest first: about **$4 to $5** for the backfill, then about $0.15 a day. Watch the first day: `make logs s=places`, `make status`, and the spend.
+5. **Turn it off**: remove the line and recreate the service. What is stored stays.
+
 ## Deploying the Twitter settings, Browse, Ask and the login (first time)
 
 1. **Migrations `0007_asks`, `0009_auth` and `0010_roles`** (new tables, and three new columns with defaults on the new `auth_user`; nothing existing is touched): `pnpm db:migrate` with the direct connection string, as in "Database" above. (`0008` is the analysis of 4chan.)
@@ -136,7 +147,7 @@ The login was tested with real signed sessions on a test database, and end to en
 | deploy a new version | `git pull`, then `docker compose -f deploy/docker-compose.yml up -d --build` |
 | start only one service | `docker compose -f deploy/docker-compose.yml up -d --build gdelt` (any service name; `report` needs `api` too: `… up -d --build api report`) |
 | see what's running | `docker compose -f deploy/docker-compose.yml ps` |
-| follow logs | `docker compose -f deploy/docker-compose.yml logs -f reddit` (or `twitter`, `rss`, `gdelt`, `hn`, `arxiv`, `wikinews`, `gmw`, `anthropic`, `swpc`, `chan`, `analyze`, `asks`, `api`, `report`) |
+| follow logs | `docker compose -f deploy/docker-compose.yml logs -f reddit` (or `twitter`, `rss`, `gdelt`, `hn`, `arxiv`, `wikinews`, `gmw`, `anthropic`, `swpc`, `chan`, `analyze`, `asks`, `places`, `api`, `report`) |
 | restart one service | `docker compose -f deploy/docker-compose.yml restart rss` |
 | stop one service | `docker compose -f deploy/docker-compose.yml stop analyze` |
 | stop everything | `docker compose -f deploy/docker-compose.yml down` (ours only: the compose project is `sentinel`) |

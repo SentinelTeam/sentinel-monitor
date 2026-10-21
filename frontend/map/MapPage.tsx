@@ -17,7 +17,7 @@ import { buildShading } from './scale';
 export async function MapPage({ view }: { view: View }) {
   await connection();
   const { days, country, levels } = view;
-  const [map, picked] = await Promise.all([getMap(days), country ? getMapCountry(country, days) : null]);
+  const [map, picked] = await Promise.all([getMap(days), country ? getMapCountry(country, days, view.place) : null]);
   const shading = buildShading(map, levels, new Set(worldShapes().map((s) => s.numeric)));
   const hrefs = Object.fromEntries(LEVELS.map((l) => [l, mapHref({ ...view, levels: toggleLevel(levels, l) })])) as Record<(typeof LEVELS)[number], string>;
   return (
@@ -57,7 +57,34 @@ export async function MapPage({ view }: { view: View }) {
             <summary>
               <h2>{picked.name}</h2>
             </summary>
-            <Link href={mapHref({ ...view, country: null })} className="muted map-back">← All countries</Link>
+            <Link href={mapHref({ ...view, country: null, place: null })} className="muted map-back">← All countries</Link>
+            {picked.places.length > 0 && (
+              <div className="map-places">
+                <div className="muted map-places-head">Places named</div>
+                <ul>
+                  {picked.places.map((pl) => (
+                    <li key={pl.key}>
+                      <Link
+                        href={mapHref({ ...view, place: view.place === pl.key ? null : pl.key })}
+                        className={`map-chip${view.place === pl.key ? ' on' : ''}`}
+                        title={`${pl.name} (${pl.kind}${pl.country ? `, ${pl.country}` : ''}): ${pl.items} ${pl.items === 1 ? 'item' : 'items'}`}
+                      >
+                        <span>{pl.name}</span>
+                        {pl.country && pl.country !== picked.country && <span className="map-chip-country">{pl.country}</span>}
+                        <span className="map-chip-n">{pl.items}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {view.place && (
+              <p className="map-place-note">
+                Only items about <strong>{picked.places.find((pl) => pl.key === view.place)?.name ?? view.place.slice(view.place.indexOf(':') + 1)}</strong> ·{' '}
+                <Link href={mapHref({ ...view, place: null })} className="muted">All places</Link>
+              </p>
+            )}
+            {picked.places.length === 0 && !view.place && <p className="muted map-place-note">No places named in these items yet.</p>}
             {picked.items.length === 0 && <p className="muted">Nothing kept about this country in this period.</p>}
             <ol className="map-items">
               {picked.items.map((it) => (

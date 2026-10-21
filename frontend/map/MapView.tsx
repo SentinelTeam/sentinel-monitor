@@ -22,7 +22,7 @@ export function MapView({ countries, shading, view }: { countries: MapCountry[];
         // A country the filter leaves out is only on the map to show where it is: no link.
         if (!shading.shown(c)) return <g key={s.numeric}>{path}</g>;
         return (
-          <Link key={s.numeric} href={mapHref({ ...view, country: view.country === c.code ? null : c.code })} aria-label={shading.label(c)}>
+          <Link key={s.numeric} href={mapHref({ ...view, country: view.country === c.code ? null : c.code, place: null })} aria-label={shading.label(c)}>
             {path}
           </Link>
         );
