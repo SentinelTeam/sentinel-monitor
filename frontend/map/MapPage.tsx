@@ -7,13 +7,17 @@ import * as f from '../lib/format';
 import { reportLinks } from '../lib/urls';
 import { Header } from '../reader/Header';
 import { MapFrame } from './MapFrame';
+import { MapLegend } from './MapLegend';
 import { MapView } from './MapView';
 import { mapHref, MEASURES, PERIODS, type View } from './params';
+import { buildShading, canCompare } from './scale';
 
 export async function MapPage({ view }: { view: View }) {
   await connection();
   const { days, measure, country } = view;
-  const [map, picked] = await Promise.all([getMap(days), country ? getMapCountry(country, days) : null]);
+  const [map, picked] = await Promise.all([getMap(days, measure === 'change'), country ? getMapCountry(country, days) : null]);
+  const comparable = measure !== 'change' || canCompare(map.countries); // the analysis has not run long enough to have a period before this one
+  const shading = buildShading(map.countries, measure, days);
   return (
     <>
       <Header place={{ section: 'map' }} reportLinks={reportLinks({})} />
@@ -24,8 +28,10 @@ export async function MapPage({ view }: { view: View }) {
             <button type="button" className="info-icon" aria-label="About this page">i</button>
             <span className="info-tip" role="tooltip">
               The countries the items of the last days are about. Only items the analysis kept (the ones the digests are made of) count, and
-              a country is one the analysis tagged on the item, so an item about two countries counts in both. Darker means more items, or
-              more items rated 7 or more out of 10 (how serious), whichever you pick. Click a country to see its most important items.
+              a country is one the analysis tagged on the item, so an item about two countries counts in both. How many and how
+              serious go from green (a little) through yellow and orange to deep red (the most), and each step is several times the one before so
+              that a few big countries do not make everything else look alike (the legend says what each step is). What's new compares with the
+              same number of days just before: red for more items, green for fewer, gray for about the same, blank where there are too few to say. Click a country to see its most important items.
             </span>
           </span>
           <div className="segmented" role="group" aria-label="Period">
@@ -43,8 +49,15 @@ export async function MapPage({ view }: { view: View }) {
       <MapFrame>
         {map.countries.length === 0 ? (
           <p className="muted map-empty">Nothing kept in this period yet.</p>
+        ) : !comparable ? (
+          <p className="muted map-empty">
+            There is no earlier period to compare with: the analysis has not been running long enough to have {days === 1 ? 'a day' : `${days} days`} before these. Try a shorter period.
+          </p>
         ) : (
-          <MapView countries={map.countries} measure={measure} days={days} picked={country} />
+          <>
+            <MapView countries={map.countries} shading={shading} measure={measure} days={days} picked={country} />
+            <MapLegend legend={shading.legend} count={measure !== 'change'} />
+          </>
         )}
         {picked && (
           <details className="map-panel" open>

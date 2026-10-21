@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shade, worldShapes } from './geo';
+import { worldShapes } from './geo';
 import { mapHref, parseView } from './params';
 
 describe('worldShapes', () => {
@@ -13,19 +13,6 @@ describe('worldShapes', () => {
 
   it('leaves out Antarctica', () => {
     expect(shapes.some((s) => s.name === 'Antarctica')).toBe(false);
-  });
-});
-
-describe('shade', () => {
-  it('is 0 for nothing, 5 for the highest, and never 0 for something', () => {
-    expect(shade(0, 10)).toBe(0);
-    expect(shade(10, 10)).toBe(5);
-    expect(shade(1, 1000)).toBe(1);
-    expect(shade(5, 0)).toBe(0);
-  });
-
-  it('lifts the small ones: a quarter of the highest is already the middle of the scale', () => {
-    expect(shade(25, 100)).toBe(3);
   });
 });
 

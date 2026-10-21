@@ -527,14 +527,33 @@ a.st-side-item:hover { color: var(--accent); }
 /* The map has the whole width. A country picked brings its items in a panel, and then the map takes what is left beside it, so nothing is hidden under it; fold the panel away and it has the whole width again. */
 @media (min-width: 901px) { .map-full:has(.map-panel[open]) .map-svg { width: calc(100% - 374px); } }
 .map-empty { padding: 24px var(--gutter); }
-.map-land { vector-effect: non-scaling-stroke; stroke: var(--bg); stroke-width: 0.6px; fill: var(--rule2); transition: fill 0.1s; }
-.map-land.m-1 { fill: color-mix(in oklch, var(--accent) 18%, var(--rule2)); }
-.map-land.m-2 { fill: color-mix(in oklch, var(--accent) 38%, var(--rule2)); }
-.map-land.m-3 { fill: color-mix(in oklch, var(--accent) 58%, var(--rule2)); }
-.map-land.m-4 { fill: color-mix(in oklch, var(--accent) 78%, var(--rule2)); }
-.map-land.m-5 { fill: var(--accent); }
+.map-full {
+  /* A heat scale for a count, as a threat scale reads: green, yellow, orange, red, deep red (the least to the most). Adjacent steps pass the
+     color-blindness separation check (deutan ΔE 12 at the closest pair); the legend and the hover text carry the numbers. */
+  --s1: #3aa65f; --s2: #fcc92a; --s3: #f0703f; --s4: #d32f2f; --s5: #8a1010;
+  /* A change: red for more, green for fewer, gray for about the same, three steps each way. The green arm is lighter than the red one, so
+     that someone who cannot tell red from green still sees which way a country moved. */
+  --dn3: #47944c; --dn2: #7cca7f; --dn1: #beedbe; --d0: #f0efec; --dp1: #f4c3be; --dp2: #dd716a; --dp3: #892c2a;
+}
+.map-land { vector-effect: non-scaling-stroke; stroke: var(--bg); stroke-width: 0.6px; fill: var(--bg); transition: fill 0.1s; }
+/* Nothing to show: no fill, just the outline, so "a little" and "nothing" cannot be taken for each other. */
+.map-land.none { stroke: var(--rule); }
+.map-land.s1, .map-swatch.s1 { fill: var(--s1); background: var(--s1); } .map-land.s2, .map-swatch.s2 { fill: var(--s2); background: var(--s2); }
+.map-land.s3, .map-swatch.s3 { fill: var(--s3); background: var(--s3); } .map-land.s4, .map-swatch.s4 { fill: var(--s4); background: var(--s4); }
+.map-land.s5, .map-swatch.s5 { fill: var(--s5); background: var(--s5); }
+.map-land.dn3, .map-swatch.dn3 { fill: var(--dn3); background: var(--dn3); } .map-land.dn2, .map-swatch.dn2 { fill: var(--dn2); background: var(--dn2); }
+.map-land.dn1, .map-swatch.dn1 { fill: var(--dn1); background: var(--dn1); } .map-land.d0, .map-swatch.d0 { fill: var(--d0); background: var(--d0); }
+.map-land.dp1, .map-swatch.dp1 { fill: var(--dp1); background: var(--dp1); } .map-land.dp2, .map-swatch.dp2 { fill: var(--dp2); background: var(--dp2); }
+.map-land.dp3, .map-swatch.dp3 { fill: var(--dp3); background: var(--dp3); }
 a:hover .map-land { stroke: var(--ink); stroke-width: 1.4px; }
 .map-land.picked { stroke: var(--ink); stroke-width: 2px; }
+.map-key { position: absolute; left: 62px; bottom: 14px; padding: 10px 12px; font-size: 12px; background: color-mix(in oklch, var(--bg) 92%, transparent); border: 1px solid var(--rule); border-radius: 3px; max-width: 270px; }
+.map-key-title { font-weight: 500; margin-bottom: 6px; }
+.map-key-steps { list-style: none; margin: 0; padding: 0; }
+.map-key-steps li { display: flex; align-items: center; gap: 8px; line-height: 1.6; }
+.map-swatch { flex: none; width: 22px; height: 12px; border-radius: 2px; }
+.map-swatch.none { background: var(--bg); border: 1px solid var(--rule); }
+.map-key-note { margin-top: 6px; }
 .map-zoom { position: absolute; left: 14px; bottom: 58px; display: flex; flex-direction: column; border: 1px solid var(--rule); border-radius: 3px; background: var(--bg); overflow: hidden; }
 .map-zoom button { width: 34px; height: 34px; font-size: 18px; line-height: 1; color: var(--ink2); }
 .map-zoom button + button { border-top: 1px solid var(--rule2); }
@@ -558,4 +577,5 @@ a:hover .map-land { stroke: var(--ink); stroke-width: 1.4px; }
   .map-panel { top: auto; right: 0; left: 0; bottom: 0; width: auto; max-height: 45%; border-radius: 4px 4px 0 0; }
   .map-fs { bottom: auto; top: 14px; }
   .map-zoom { bottom: auto; top: 58px; }
+  .map-key { left: auto; right: 14px; bottom: auto; top: 14px; }
 }

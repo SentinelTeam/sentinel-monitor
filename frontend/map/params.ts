@@ -1,13 +1,11 @@
 // What the address of the map page says: the period, what the shade means, and the country picked. The address holds all of it, so a view
 // can be shared and the back button works.
-import type { MapCountry } from '../../api/contract';
 
 export const PERIODS = [1, 3, 7, 30] as const;
 export const DEFAULT_DAYS = 7;
-export type Measure = 'items' | 'serious';
-export const MEASURES: { key: Measure; label: string }[] = [{ key: 'items', label: 'How many' }, { key: 'serious', label: 'How serious' }];
+export type Measure = 'items' | 'serious' | 'change';
+export const MEASURES: { key: Measure; label: string }[] = [{ key: 'items', label: 'How many' }, { key: 'serious', label: 'How serious' }, { key: 'change', label: "What's new" }];
 
-export const valueOf = (c: MapCountry, measure: Measure): number => (measure === 'serious' ? c.important : c.items);
 
 export interface View {
   days: number;
@@ -22,7 +20,7 @@ export function parseView(sp: Record<string, string | string[] | undefined>): Vi
   const country = one(sp.country);
   return {
     days: (PERIODS as readonly number[]).includes(days) ? days : DEFAULT_DAYS,
-    measure: one(sp.by) === 'serious' ? 'serious' : 'items',
+    measure: one(sp.by) === 'serious' ? 'serious' : one(sp.by) === 'change' ? 'change' : 'items',
     country: country && /^[A-Z]{3}$/.test(country) ? country : null,
   };
 }

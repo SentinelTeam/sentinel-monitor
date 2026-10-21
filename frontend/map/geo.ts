@@ -28,10 +28,3 @@ export function worldShapes(): Shape[] {
   });
   return shapes;
 }
-
-// How dark a country is, 0 (no items) to 5, from its value against the highest. The root makes a country with a few items visible next to
-// one with a hundred: on a straight scale most of the map would be the palest shade.
-export function shade(value: number, max: number): number {
-  if (value <= 0 || max <= 0) return 0;
-  return Math.max(1, Math.min(5, Math.ceil(Math.sqrt(value / max) * 5)));
-}
