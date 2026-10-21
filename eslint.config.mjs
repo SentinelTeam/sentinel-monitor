@@ -11,6 +11,15 @@ export default tseslint.config(
   tseslint.configs.recommended,
   { languageOptions: { globals: globals.node } },
   {
+    // A name starting with _ says "required here, not used" (a callback's argument, a field left out of a copy).
+    rules: {
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_', destructuredArrayIgnorePattern: '^_' },
+      ],
+    },
+  },
+  {
     files: ['frontend/**/*.{ts,tsx}'],
     plugins: { '@next/next': nextPlugin },
     rules: { ...nextPlugin.configs['core-web-vitals'].rules },
