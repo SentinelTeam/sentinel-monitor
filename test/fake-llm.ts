@@ -13,6 +13,7 @@ export const fake = {
   relevant: true, // stage 1: the verdict for every item
   score: 8, // stage 1
   importance: 8, // stage 2
+  oldNews: false, // stage 2: whether the model calls every item old
   cost: 0.001, // reported to onUsage for each call
   // One entry per call, in order: an error to throw (a scripted provider outage or bad answer), or null to answer normally.
   failures: [] as (LlmError | null)[],
@@ -40,6 +41,7 @@ export function resetFake() {
   fake.relevant = true;
   fake.score = 8;
   fake.importance = 8;
+  fake.oldNews = false;
   fake.cost = 0.001;
   fake.failures = [];
   fake.sectionPoints = null;
@@ -158,6 +160,7 @@ export async function callJson(opts: CallOptions<never>): Promise<unknown> {
         summary: 'A short summary of the article.',
         importance: fake.importance,
         reason: 'test',
+        old_news: fake.oldNews,
       })),
     };
   }

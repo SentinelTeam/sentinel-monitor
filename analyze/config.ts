@@ -33,7 +33,7 @@ export const PROMPTS = {
   triage: 'triage.v1',
   attach: 'attach.v1',
   update: 'update.v2',
-  review: 'review.v1',
+  review: 'review.v2',
   reportSection: 'report-section.v1',
   reportSummary: 'report-summary.v1',
   weeklySection: 'weekly-section.v1',

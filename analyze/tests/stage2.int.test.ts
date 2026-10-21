@@ -25,8 +25,13 @@ describe('stage 2', () => {
     await seedQueue(1, 'pending_2');
     expect(await stage2Once('w1')).toBe(1);
     expect(await states()).toEqual({ ready: 1 });
-    const [row] = await sql`SELECT summary, importance, text_chars, model_2, prompt_2 FROM analyzable_items`;
-    expect(row).toMatchObject({ summary: 'A short summary of the article.', importance: 8, prompt_2: 'review.v1' });
+    const [row] = await sql`SELECT summary, importance, text_chars, model_2, prompt_2, old_news FROM analyzable_items`;
+    expect(row).toMatchObject({
+      summary: 'A short summary of the article.',
+      importance: 8,
+      prompt_2: 'review.v2',
+      old_news: false,
+    });
     expect(row!.text_chars).toBe('Details of the report.'.length);
   });
 
@@ -36,6 +41,19 @@ describe('stage 2', () => {
     await stage2Once('w1');
     expect(await states()).toEqual({ rejected_2: 1 });
     expect((await sql`SELECT summary FROM analyzable_items`)[0]!.summary).toBeTruthy();
+  });
+
+  it('rejects an item the model calls old, whatever its importance, keeping the summary and the flag', async () => {
+    await seedQueue(1, 'pending_2');
+    fake.importance = 9;
+    fake.oldNews = true;
+    await stage2Once('w1');
+    expect(await states()).toEqual({ rejected_2: 1 });
+    expect((await sql`SELECT summary, importance, old_news FROM analyzable_items`)[0]).toMatchObject({
+      summary: 'A short summary of the article.',
+      importance: 9,
+      old_news: true,
+    });
   });
 
   it('sends the full text, cut at the configured length', async () => {
@@ -77,7 +95,7 @@ describe('stage 2, 4chan posts', () => {
     expect(last.system).toMatch(/anonymous imageboard/);
     expect((await sql`SELECT state, prompt_2 FROM analyzable_items`)[0]).toMatchObject({
       state: 'ready',
-      prompt_2: 'review.v1+review-chan.v1',
+      prompt_2: 'review.v2+review-chan.v1',
     });
   });
 

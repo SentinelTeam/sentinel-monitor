@@ -15,6 +15,7 @@ const Answer = z.strictObject({
       summary: z.string(),
       importance: z.number().int().min(1).max(10),
       reason: z.string(),
+      old_news: z.boolean(),
     }),
   ),
 });
@@ -111,6 +112,7 @@ export async function stage2Once(owner: string, dailyCapUsd?: number): Promise<n
         importance: r.importance,
         reason: r.reason.slice(0, 300),
         textChars: Math.min(item.text.length, PIPELINE.stage2Chars),
+        oldNews: r.old_news,
       },
       owner,
       MODELS.review,
