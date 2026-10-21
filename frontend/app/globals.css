@@ -424,6 +424,7 @@ a.wk-cite:hover { background: var(--kind, var(--rule)); color: var(--bg); }
 .st-token { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0 0; font-size: 12px; }
 .st-token input { width: 220px; }
 .st-token .link { font-size: 12px; text-decoration: underline; }
+.st-sample { margin: 14px 0 0; padding: 10px 12px; border: 1px solid var(--rule2); border-radius: 3px; font: 12px/1.5 var(--mono); color: var(--ink2); white-space: pre-wrap; overflow-wrap: anywhere; max-width: 640px; }
 .st-notice { min-height: 20px; margin: 8px 0 0; font-size: 13px; color: var(--ink2); }
 .st-label { display: block; margin-bottom: 5px; font-size: 13px; font-weight: 600; }
 .st-main input, .st-main textarea, .st-main select { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--rule); border-radius: 3px; padding: 6px 9px; }

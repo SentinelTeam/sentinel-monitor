@@ -8,7 +8,7 @@ import { Header } from '../reader/Header';
 // Set to true to show them again when one of them gets a section.
 const SHOW_OTHER_SOURCES = false;
 
-export type SettingsSection = 'twitter' | 'users';
+export type SettingsSection = 'twitter' | 'export' | 'users';
 
 export function SettingsShell({ active, children }: { active: SettingsSection; children: React.ReactNode }) {
   const item = (section: SettingsSection, href: string, label: string) =>
@@ -32,6 +32,7 @@ export function SettingsShell({ active, children }: { active: SettingsSection; c
       <div className="page st-page">
         <nav className="st-side" aria-label="Sections">
           {item('twitter', '/settings', 'Twitter')}
+          {item('export', '/settings/export', 'Export')}
           {item('users', '/settings/users', 'Users')}
           {SHOW_OTHER_SOURCES && (
             <>
