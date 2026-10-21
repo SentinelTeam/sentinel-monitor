@@ -1,4 +1,4 @@
-# Checks every push to main and every pull request: types, unit tests, integration tests.
+# Checks every push to main and every pull request: types, migrations vs schema, frontend build, unit tests, integration tests.
 # Integration tests use a throwaway Postgres started by GitHub (same image as deploy/test-db.yml),
 # never the shared cluster. Nothing here needs secrets or calls an outside API.
 name: CI
@@ -48,5 +48,8 @@ jobs:
             git status --short store/migrations
             exit 1
           fi
+      # Typecheck does not catch what only `next build` does (page data, static generation).
+      # It needs no env vars: every page reads them at request time.
+      - run: pnpm frontend:build
       - run: pnpm test
       - run: pnpm test:integration
