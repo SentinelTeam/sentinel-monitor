@@ -161,3 +161,11 @@ export const llmSpend = pgTable(
   },
   (t) => [index('llm_spend_at_idx').on(t.at)],
 );
+
+// Where a link in a tweet leads (analyze/lib/links.ts): tweets carry short links (t.co, reut.rs, wapo.st) and the report links to the
+// article. A cache, so a link seen twice is followed once. A null final_url: it could not be followed; it is tried again after a day.
+export const resolvedLinks = pgTable('resolved_links', {
+  url: text('url').primaryKey(),
+  finalUrl: text('final_url'),
+  resolvedAt: timestamp('resolved_at', { withTimezone: true }).notNull().defaultNow(),
+});

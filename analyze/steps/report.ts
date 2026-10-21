@@ -3,11 +3,13 @@
 // in digests and marks the items 'reported'. If anything fails before that transaction, nothing is saved and the items are
 // still 'ready' for the next attempt. (docs/designs/analysis-pipeline.md, "The report".)
 import { z } from 'zod';
+import { errorText } from '../../collect/_shared/util';
 import { tagLabel } from '../../api/tags';
 import { client as sql } from '../../store/db';
 import { EFFORT, MODELS, PIPELINE, PROMPTS, TOPIC_SCOPES } from '../config';
 import { clip, loadPrompt } from '../items';
 import { isAnswerError } from '../lib/llm-error';
+import { firstLink, isTwitterAddress, resolveLinks } from '../lib/links';
 import { callJson } from '../lib/openrouter';
 import { dropLease, takeLease } from '../lib/queue';
 import { overBudget, recordSpend } from '../lib/spend';
@@ -58,7 +60,7 @@ const absolute = (u: string | null | undefined): string | null =>
 
 // An address without the parts that only say where a visitor came from (utm_*, referring_host, fbclid...): Reddit's own share of an
 // article adds them, and a link copied into notes should be the article's. An address with none of them is returned unchanged.
-const TRACKING = /^(utm_.*|referring_host|fbclid|gclid|igshid|mc_cid|mc_eid)$/i;
+const TRACKING = /^(utm_.*|referring_host|fbclid|gclid|igshid|mc_cid|mc_eid|taid|ftag|linkid)$/i;
 export function cleanLink(u: string): string {
   try {
     const x = new URL(u);
@@ -74,18 +76,20 @@ export function cleanLink(u: string): string {
 // Reddit's own pages and media: what a post links to when it has nothing outside Reddit to link to.
 const isReddit = (u: string) => /^https?:\/\/([a-z0-9-]+\.)*(reddit\.com|redd\.it|redditmedia\.com)\//i.test(u);
 
-// `threadUrl` is what the post a comment was made under links to. A comment under a link post stands for that link (the article is
-// the source, the comment's page the discussion); under a text post it has nothing outside Reddit and keeps its own page.
+// `linkedUrl` is what an item points at outside its own site: for a comment, what the post it was made under links to; for a tweet,
+// where the link in its text leads. Such an item stands for that link (the article is the source, the item's own page the
+// discussion). Under a text post, or with a link that leads back to Reddit or Twitter, it has nothing outside and keeps its own page.
 export function itemLinks(
   kind: string,
   url: string | null,
   permalink: string | null,
-  threadUrl?: string | null,
+  linkedUrl?: string | null,
 ): { url: string | null; discussionUrl: string | null } {
-  if (kind === 'reddit_comment') {
+  if (kind === 'reddit_comment' || kind === 'tweet') {
     const own = absolute(url);
-    const thread = absolute(threadUrl);
-    return thread && !isReddit(thread) ? { url: thread, discussionUrl: own } : { url: own, discussionUrl: null };
+    const linked = absolute(linkedUrl);
+    const outside = linked && !(kind === 'tweet' ? isTwitterAddress(linked) : isReddit(linked));
+    return outside ? { url: linked, discussionUrl: own } : { url: own, discussionUrl: null };
   }
   if (kind !== 'reddit_post') return { url: absolute(url), discussionUrl: null };
   const link = absolute(url) ?? absolute(permalink);
@@ -103,6 +107,7 @@ async function readReady(limit: number, window?: { start: Date; end: Date }): Pr
       url: string | null;
       permalink: string | null;
       thread_url: string | null;
+      tweet_body: string | null;
       state: string;
     })[]
   >`
@@ -113,7 +118,7 @@ async function readReady(limit: number, window?: { start: Date; end: Date }): Pr
              -- a 4chan post, first or reply, is titled by its thread's subject: the thread is what a reader opens
              CASE q.kind WHEN 'news_article' THEN n.title WHEN 'reddit_post' THEN p.title WHEN 'reddit_comment' THEN cp.title
                          WHEN 'chan_post' THEN ch.thread_subject END AS title,
-             coalesce(n.url, p.url, c.url, t.url, ch.url) AS url, p.permalink, cp.url AS thread_url,
+             coalesce(n.url, p.url, c.url, t.url, ch.url) AS url, p.permalink, cp.url AS thread_url, CASE q.kind WHEN 'tweet' THEN t.body END AS tweet_body,
              coalesce(n.published_at, p.published_at, c.published_at, t.published_at, ch.published_at)::text AS published_at
       FROM analyzable_items q
       LEFT JOIN news_articles n ON n.id = q.news_article_id
@@ -125,9 +130,20 @@ async function readReady(limit: number, window?: { start: Date; end: Date }): Pr
       WHERE ${window ? sql`q.state IN ('ready', 'reported') AND ${published} >= ${window.start.toISOString()}::timestamptz AND ${published} < ${window.end.toISOString()}::timestamptz` : sql`q.state = 'ready'`}) ready
     ORDER BY importance DESC, published_at DESC
     LIMIT ${limit}`;
-  return rows.map(({ published_at, url, permalink, thread_url, ...r }) => ({
+  // A tweet links to where the link in its text leads. The report must never fail for want of the network: a link that could not be
+  // followed leaves the tweet linking to itself.
+  const tweetLinks = new Map(
+    rows.flatMap((r) => (r.kind === 'tweet' ? [[r.id, firstLink(r.tweet_body)] as const] : [])),
+  );
+  let followed = new Map<string, string | null>();
+  try {
+    followed = await resolveLinks([...tweetLinks.values()].filter((l): l is string => !!l));
+  } catch (e) {
+    console.warn(`links not followed: ${errorText(e)}`);
+  }
+  return rows.map(({ published_at, url, permalink, thread_url, tweet_body: _body, ...r }) => ({
     ...r,
-    ...itemLinks(r.kind, url, permalink, thread_url),
+    ...itemLinks(r.kind, url, permalink, r.kind === 'tweet' ? followed.get(tweetLinks.get(r.id) ?? '') : thread_url),
     publishedAt: new Date(published_at).toISOString(),
     summary: r.summary ?? '',
     reason: r.reason ?? undefined,

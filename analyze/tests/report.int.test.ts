@@ -88,6 +88,43 @@ describe('report', () => {
     });
   });
 
+  it('links a tweet to where the link in its text leads, and keeps its own page when the link cannot be followed', async () => {
+    const [acct] = await sql<{ id: number }[]>`
+      INSERT INTO twitter_accounts (username, lists, added_via, interval_seconds, next_poll_at) VALUES ('Reuters', ${['news']}, 'test', 900, now()) RETURNING id::int`;
+    const tweet = async (id: string, body: string) => {
+      const [t] = await sql<{ id: number }[]>`
+        INSERT INTO tweets (external_id, url, author, body, published_at, account_id, timeline_username, is_retweet)
+        VALUES (${id}, ${`https://x.com/Reuters/status/${id}`}, 'Reuters', ${body}, now(), ${acct!.id}, 'Reuters', false) RETURNING id::int`;
+      const [q] = await sql<{ id: number }[]>`
+        INSERT INTO analyzable_items (kind, tweet_id, state, summary, importance, scopes, enqueued_at)
+        VALUES ('tweet', ${t!.id}, 'ready', 'Summary of the tweet', 8, ${['military']}::text[], now()) RETURNING id::int`;
+      return q!.id;
+    };
+    const linked = await tweet('1', 'Missiles hit Aden https://reut.rs/3VLIx44');
+    const dead = await tweet('2', 'Something else https://dead.test/gone');
+    const plain = await tweet('3', 'No link in this one');
+    vi.stubGlobal('fetch', async (url: string) =>
+      url === 'https://reut.rs/3VLIx44'
+        ? new Response(null, {
+            status: 301,
+            headers: { location: 'https://www.reuters.com/world/a/?utm_source=twitter' },
+          })
+        : new Response(null, { status: 404 }),
+    );
+    try {
+      await reportOnce('r1', { now: NOW });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    const items = ReportContent.parse((await digests())[0]!.content).items;
+    expect(items[String(linked)]).toMatchObject({
+      url: 'https://www.reuters.com/world/a/',
+      discussionUrl: 'https://x.com/Reuters/status/1',
+    });
+    expect(items[String(dead)]).toMatchObject({ url: 'https://x.com/Reuters/status/2', discussionUrl: null });
+    expect(items[String(plain)]).toMatchObject({ url: 'https://x.com/Reuters/status/3', discussionUrl: null });
+  });
+
   it('puts 4chan posts in the report, named by their board and titled by their thread, and the report stays valid', async () => {
     // The first version of the report query gave a 4chan item no source: the report failed its own validation and was retried for ever.
     await ready(1, ['military']);

@@ -1,0 +1,79 @@
+// Where a link in a tweet leads. Tweets carry short links (t.co, reut.rs, wapo.st, bloom.bg); the report should link to the article.
+// A short link answers a plain request with a redirect, so no page is downloaded: only the Location header of each hop is read.
+// Results are kept in resolved_links, so a link seen again costs nothing.
+import { client as sql } from '../../store/db';
+import { isPublicHttpUrl } from '../../collect/news_text/fetch'; // the same guard: a link must not point this process at the private network
+import { mapLimited } from '../../collect/_shared/util';
+import { LINKS } from '../config';
+
+// Twitter's own addresses lead nowhere outside it (t.co is its shortener: it has to be followed, but where it ends is the answer).
+const TWITTER_PAGE = /^https?:\/\/([a-z0-9-]+\.)*(x\.com|twitter\.com)\//i;
+const TWITTER_ANY = /^https?:\/\/([a-z0-9-]+\.)*(x\.com|twitter\.com|t\.co|twimg\.com)\//i;
+export const isTwitterAddress = (u: string) => TWITTER_ANY.test(u);
+
+// The first address in a tweet that is not a page of Twitter itself (a quote of another tweet), without the punctuation after it.
+export function firstLink(body: string | null): string | null {
+  for (const m of body?.matchAll(/https?:\/\/[^\s<>"]+/gi) ?? []) {
+    const link = m[0].replace(/[.,;:!?)\]}'”’]+$/, '');
+    if (!TWITTER_PAGE.test(link)) return link;
+  }
+  return null;
+}
+
+// One request: the status and, for a redirect, where it points. Replaceable, so tests need no network.
+export type Fetcher = (url: string, signal: AbortSignal) => Promise<{ status: number; location: string | null }>;
+const real: Fetcher = async (url, signal) => {
+  const res = await fetch(url, {
+    redirect: 'manual',
+    headers: { 'user-agent': LINKS.userAgent, accept: '*/*' },
+    signal,
+  });
+  await res.body?.cancel();
+  return { status: res.status, location: res.headers.get('location') };
+};
+
+// The address the link ends at, or null when it cannot be followed: an error, a timeout, too many hops, a private address, or a link
+// that is itself dead. The last page is not judged: a news site that refuses us (401, 403) after the redirect has still told us where
+// the article is.
+export async function followLink(start: string, get: Fetcher = real): Promise<string | null> {
+  const signal = AbortSignal.timeout(LINKS.timeoutMs);
+  let url = start;
+  try {
+    for (let hop = 0; hop <= LINKS.maxHops; hop++) {
+      if (!isPublicHttpUrl(url)) return null;
+      const { status, location } = await get(url, signal);
+      if (status >= 300 && status < 400 && location) {
+        url = new URL(location, url).toString();
+        continue;
+      }
+      return hop > 0 || status < 400 ? url : null;
+    }
+    return null; // too many hops
+  } catch {
+    return null;
+  }
+}
+
+// Each address with where it leads (null: not followed). Known results come from the table; the others are followed, a few at a time.
+export async function resolveLinks(urls: string[], get: Fetcher = real): Promise<Map<string, string | null>> {
+  const unique = [...new Set(urls)];
+  const out = new Map<string, string | null>();
+  if (unique.length === 0) return out;
+  const known = await sql<{ url: string; final_url: string | null }[]>`
+    SELECT url, final_url FROM resolved_links
+    WHERE url = ANY(${unique}::text[])
+      AND (final_url IS NOT NULL OR resolved_at > now() - make_interval(hours => ${LINKS.retryFailedAfterHours}))`;
+  for (const k of known) out.set(k.url, k.final_url);
+  await mapLimited(
+    unique.filter((u) => !out.has(u)),
+    LINKS.concurrency,
+    async (u) => {
+      const final = await followLink(u, get);
+      out.set(u, final);
+      await sql`
+        INSERT INTO resolved_links (url, final_url) VALUES (${u}, ${final})
+        ON CONFLICT (url) DO UPDATE SET final_url = excluded.final_url, resolved_at = now()`;
+    },
+  );
+  return out;
+}

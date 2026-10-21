@@ -143,6 +143,30 @@ describe('itemLinks, comments', () => {
   });
 });
 
+describe('itemLinks, tweets', () => {
+  const own = 'https://x.com/Reuters/status/1';
+  it('a tweet whose link leads to an article: the article is the source, the tweet the discussion', () => {
+    expect(itemLinks('tweet', own, null, 'https://www.reuters.com/world/a')).toEqual({
+      url: 'https://www.reuters.com/world/a',
+      discussionUrl: own,
+    });
+  });
+  it("the tracking parameters of a short link's target are dropped", () => {
+    const target = 'https://www.reuters.com/world/a/?taid=6ad2&utm_campaign=trueAnthem&utm_source=twitter';
+    expect(itemLinks('tweet', own, null, target).url).toBe('https://www.reuters.com/world/a/');
+    expect(itemLinks('tweet', own, null, 'https://www.cbsnews.com/news/a/?ftag=CNM-00&linkId=1').url).toBe(
+      'https://www.cbsnews.com/news/a/',
+    );
+  });
+  it('a tweet with no link, a link that could not be followed, or one that leads back to Twitter keeps its own page', () => {
+    const expected = { url: own, discussionUrl: null };
+    expect(itemLinks('tweet', own, null, null)).toEqual(expected);
+    expect(itemLinks('tweet', own, null, undefined)).toEqual(expected);
+    expect(itemLinks('tweet', own, null, 'https://t.co/abc')).toEqual(expected);
+    expect(itemLinks('tweet', own, null, 'https://x.com/other/status/2')).toEqual(expected);
+  });
+});
+
 describe('cleanLink', () => {
   it('drops only the parameters that say where the visitor came from, and keeps the others', () => {
     expect(cleanLink('https://a.test/p?id=7&utm_source=x&fbclid=1&page=2')).toBe('https://a.test/p?id=7&page=2');

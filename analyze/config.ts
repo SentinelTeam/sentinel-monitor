@@ -192,3 +192,13 @@ export const ASK = {
   filterCallUsd: 0.00155,
   summaryUsd: 0.12,
 };
+
+// Links in tweets (analyze/lib/links.ts): the report follows the short links of the tweets it publishes, to link to the article.
+export const LINKS = {
+  maxHops: 5, // redirects followed (t.co leads to a shortener that leads to the article)
+  timeoutMs: 8_000, // for one link, all its hops
+  concurrency: 8, // links followed at the same time (they are on different sites)
+  retryFailedAfterHours: 24, // a link that could not be followed is tried again after this
+  // Not a browser's: shorteners answer a browser with a page that redirects by script, and a plain client with a 301.
+  userAgent: 'curl/8.5.0',
+};
