@@ -9,16 +9,21 @@ export type Claim = { text: string; sources: string[] };
 export type SourceItem = WeeklyDigest['points'][string]['items'][number];
 
 export function Claims({ claims, items }: { claims: Claim[]; items: Map<string, SourceItem> }) {
+  // Numbered first, so rendering only reads the numbers and never changes anything.
   let n = 0;
+  const numbered = claims.map((c) => ({
+    text: c.text,
+    cites: c.sources.flatMap((key) => {
+      const it = items.get(key);
+      return it ? [{ key, it, n: ++n }] : [];
+    }),
+  }));
   return (
     <>
-      {claims.map((c, i) => (
+      {numbered.map((c, i) => (
         <span key={i}>
           {c.text}
-          {c.sources.map((key) => {
-            const it = items.get(key);
-            if (!it) return null;
-            n += 1;
+          {c.cites.map(({ key, it, n }) => {
             const title = `${it.title} · ${f.sourceName(it.source)} (${f.ITEM_KIND_LABEL[it.kind]})`;
             return it.url ? (
               <a
