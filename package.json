@@ -33,6 +33,7 @@
     "collect:twitter:backfill": "tsx collect/twitter/legacy-main.ts",
     "analyze": "tsx analyze/run.ts",
     "analyze:asks": "tsx analyze/asks-run.ts",
+    "analyze:places": "tsx analyze/places-run.ts",
     "analyze:report": "tsx analyze/report-cli.ts",
     "analyze:weekly": "tsx analyze/weekly-cli.ts",
     "analyze:cite": "tsx analyze/weekly-cite-cli.ts",

@@ -88,6 +88,12 @@ A provider failure saves nothing and is tried again a minute later. By hand: `ma
 
 **Deploy order:** run `pnpm db:migrate` (migration `0004`, adds `weekly_digests.topic`) before or together with the deploy. If the code runs first, the general weekly keeps working (it detects the missing column), and a topic weekly fails with a message saying to migrate.
 
+## Places ([steps/places.ts](steps/places.ts), design: [map-places.md](../docs/designs/map-places.md))
+
+A worker of its own, `pnpm analyze:places` (compose service `places`), that is **not part of the stages**: it reads the title and summary of each **kept** item (`ready` or `reported`) that has no places yet, newest first, and asks the cheap model (`MODELS.places`, prompt [places.v1.md](prompts/places.v1.md)) which places below country level it names: cities, regions, straits and seas, facilities. They go to `item_places` (name, a comparable `name_key`, kind, the country the place is in, and whether the item is *about* the place, `event`, or only mentions it); the item is marked in `analyzable_items.places_at`, **also when it has no places**. About half of the items name one. The map's panel lists them for the country picked.
+
+Off unless `PLACES=on`; one worker only (a second would only repeat work: the insert is idempotent). Cost about $0.0001 an item, counted toward the same daily cap under the stage `places`; `PLACES_LOOKBACK_DAYS` (30) bounds how far back it reads. A bad answer or an item the model skipped counts an attempt (`places_attempts`; three and it is left alone); the provider failing counts nothing. To redo items with a better prompt: `UPDATE analyzable_items SET places_at = NULL, places_attempts = 0 WHERE places_prompt = 'places.v1'` (and delete their rows in `item_places`). Needs migration `0011`.
+
 ## Looking at it
 
 `make status` on the server (or `pnpm analyze:status`) prints the queue by state, how long ago each collector stored its last row (a `STALE` flag and a warning when one has been silent too long: Reddit 30 min, news and tweets 3 h; thresholds in [lib/collect-health.ts](lib/collect-health.ts)), what is waiting by kind, the spend, the latest digests and what failed. For more:

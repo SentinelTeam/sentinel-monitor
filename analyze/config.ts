@@ -12,11 +12,13 @@ export const MODELS = {
   // Asks over a list of accounts (docs/designs/twitter-ask.html): a yes or no per tweet, then one summary.
   askFilter: process.env.MODEL_ASK_FILTER ?? 'openai/gpt-5.6-luna',
   askSummary: process.env.MODEL_ASK_SUMMARY ?? 'openai/gpt-5.6-sol',
+  // The places an item names below country level (docs/designs/map-places.md): a list from a title and a summary, so the cheap model.
+  places: process.env.MODEL_PLACES ?? 'openai/gpt-5.6-luna',
 };
 
-export const EFFORT: Record<keyof typeof MODELS, Effort> = { triage: 'low', attach: 'low', update: 'low', review: 'low', report: 'medium', askFilter: 'low', askSummary: 'low' };
+export const EFFORT: Record<keyof typeof MODELS, Effort> = { triage: 'low', attach: 'low', update: 'low', review: 'low', report: 'medium', askFilter: 'low', askSummary: 'low', places: 'low' };
 
-export const PROMPTS = { triageChan: 'triage-chan.v1', reviewChan: 'review-chan.v1', triage: 'triage.v1', attach: 'attach.v1', update: 'update.v2', review: 'review.v1', reportSection: 'report-section.v1', reportSummary: 'report-summary.v1', weeklySection: 'weekly-section.v1', weeklyGrouping: 'weekly-grouping.v1', weeklyStoryline: 'weekly-storyline.v1', weeklySummary: 'weekly-summary.v2', weeklyCited: 'weekly-cited-storyline.v1', weeklyBrief: 'weekly-brief.v1', weeklyTopicGrouping: 'weekly-topic-grouping.v1', weeklyTopicSummary: 'weekly-topic-summary.v1', weeklyTopicBrief: 'weekly-topic-brief.v1', askFilter: 'ask-filter.v1', askSummary: 'ask-summary.v1' };
+export const PROMPTS = { triageChan: 'triage-chan.v1', reviewChan: 'review-chan.v1', triage: 'triage.v1', attach: 'attach.v1', update: 'update.v2', review: 'review.v1', reportSection: 'report-section.v1', reportSummary: 'report-summary.v1', weeklySection: 'weekly-section.v1', weeklyGrouping: 'weekly-grouping.v1', weeklyStoryline: 'weekly-storyline.v1', weeklySummary: 'weekly-summary.v2', weeklyCited: 'weekly-cited-storyline.v1', weeklyBrief: 'weekly-brief.v1', weeklyTopicGrouping: 'weekly-topic-grouping.v1', weeklyTopicSummary: 'weekly-topic-summary.v1', weeklyTopicBrief: 'weekly-topic-brief.v1', askFilter: 'ask-filter.v1', askSummary: 'ask-summary.v1', places: 'places.v1' };
 
 // Desks. Every relevant item is tagged with one or more of these; each desk groups its own stories.
 export const TOPIC_SCOPES: Record<string, string> = {
@@ -46,6 +48,17 @@ export const WEEKLY_TOPICS: Record<string, { label: string; scope: string; subca
       sentiment: { label: 'Sentiment', about: 'public opinion, backlash, trust and culture around AI' },
     },
   },
+};
+
+// Places (docs/designs/map-places.md). OFF unless PLACES=on in .env: the code and the migration can be deployed everywhere first and the switch
+// turned on after, and turned off again (what is stored stays). The numbers are first guesses, from a sample of 200 items on 2026-10-21.
+export const PLACES = {
+  enabled: process.env.PLACES === 'on',
+  lookbackDays: Number(process.env.PLACES_LOOKBACK_DAYS ?? 30), // kept items that entered the analysis longer ago are left alone (about $4 to $5 for 30 days)
+  batch: 10, // items per call
+  itemChars: 900, // title and summary of one item sent to the model
+  maxAttempts: 3, // bad answers for an item before it is given up (the partial index analyzable_items_places_idx says the same number)
+  maxPlaces: 12, // places kept per item: more than this is a list, not a place
 };
 
 export const COUNTRY_SCOPE = /^country:[A-Z]{3}$/; // ISO 3166-1 alpha-3, e.g. country:CHN

@@ -20,6 +20,9 @@ export const fake = {
   askPass: (_text: string): boolean => true,
   // ask_summary: the answer, given the keys of the tweets it was shown (default: cites the first one and one it was not shown).
   askSummary: (keys: string[]): string => `The tweets say something [${keys[0] ?? 't0'}][t999999]. A second sentence.`,
+  // item_places: the places the fake names for an item, given its text (default: none), and the item ids it leaves out of its answer.
+  places: ((_text: string) => []) as (text: string) => { name: string; kind: string; country: string; role: string }[],
+  skipPlaces: [] as number[],
   // report_section: build the points from the item refs the model was given (default: one point with all of them).
   sectionPoints: null as null | ((refs: string[]) => { headline: string; text: string; items: string[] }[]),
   // story_assignments: return a story ref ("S12" or "NEW-1") for each item key, given the desk and the cards.
@@ -41,6 +44,8 @@ export function resetFake() {
   fake.failures = [];
   fake.sectionPoints = null;
   fake.askPass = () => true;
+  fake.places = () => [];
+  fake.skipPlaces = [];
   fake.askSummary = (keys) => `The tweets say something [${keys[0] ?? 't0'}][t999999]. A second sentence.`;
   fake.assign = () => 'NEW-1';
 }
@@ -55,6 +60,10 @@ export async function callJson(opts: CallOptions<never>): Promise<unknown> {
   await opts.onUsage?.({ costUsd: fake.cost, inputTokens: 100, outputTokens: 20 });
   if (opts.schemaName === 'triage_labels') {
     return { labels: keysIn(opts.user).map((id) => ({ id, relevant: fake.relevant, score: fake.score, scopes: fake.relevant ? fake.scopes : [], reason: 'test' })) };
+  }
+  if (opts.schemaName === 'item_places') {
+    const blocks = opts.user.split(/\n\n(?=id \d+ \()/).map((b) => /^id (\d+) \([a-z_]+\): ([\s\S]*)$/.exec(b)).filter((m): m is RegExpExecArray => m !== null);
+    return { items: blocks.filter((m) => !fake.skipPlaces.includes(Number(m[1]))).map((m) => ({ id: Number(m[1]), places: fake.places(m[2]!) })) };
   }
   if (opts.schemaName === 'ask_filter') {
     const tweets = [...opts.user.matchAll(/^\[(t\d+)\] .*\nTEXT: (.*)$/gm)];
