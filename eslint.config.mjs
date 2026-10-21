@@ -22,6 +22,7 @@ export default tseslint.config(
   {
     files: ['frontend/**/*.{ts,tsx}'],
     plugins: { '@next/next': nextPlugin },
+    settings: { next: { rootDir: 'frontend' } },
     rules: { ...nextPlugin.configs['core-web-vitals'].rules },
   },
   { ...reactHooks.configs.flat.recommended, files: ['frontend/**/*.{ts,tsx}'] },
