@@ -1,0 +1,4 @@
+# Commits that only change layout; blame skips them.
+# Use: git blame --ignore-revs-file .git-blame-ignore-revs  (GitHub reads this file by itself)
+# style: format the whole repo with Prettier
+eec8b7ee69577619a80d164c3081c903c84a0387
