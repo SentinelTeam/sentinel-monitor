@@ -36,7 +36,11 @@ interface Row {
 
 // Characters that mean something to LIKE are plain here.
 const like = (s: string) => `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-const bare = (s: string) => s.trim().replace(/^(r\/|@|4chan\/|\/)/i, '').replace(/\/$/, '');
+const bare = (s: string) =>
+  s
+    .trim()
+    .replace(/^(r\/|@|4chan\/|\/)/i, '')
+    .replace(/\/$/, '');
 
 export const dbItems: ItemStore = {
   async items(q) {

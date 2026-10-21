@@ -22,14 +22,17 @@ const get = async (path: string) => {
 };
 
 describe('reading API on mock data', () => {
-  it.each(['/reports/daily', '/reports/weekly', '/reports/daily?tag=ai&weak=1', '/reports/weekly?tag=ai&weak=1'])('%s', async (path) => {
-    const { status, body } = await get(path);
-    expect(status).toBe(200);
-    const report = Report.parse(body);
-    expect(report.date).toBe('2026-10-05'); // the mock's latest date
-    expect(report.latest).toBe('2026-10-05');
-    expect(report.sections.length).toBeGreaterThan(0);
-  });
+  it.each(['/reports/daily', '/reports/weekly', '/reports/daily?tag=ai&weak=1', '/reports/weekly?tag=ai&weak=1'])(
+    '%s',
+    async (path) => {
+      const { status, body } = await get(path);
+      expect(status).toBe(200);
+      const report = Report.parse(body);
+      expect(report.date).toBe('2026-10-05'); // the mock's latest date
+      expect(report.latest).toBe('2026-10-05');
+      expect(report.sections.length).toBeGreaterThan(0);
+    },
+  );
 
   it('the France story page is the real story 60', async () => {
     const { status, body } = await get('/stories/60');

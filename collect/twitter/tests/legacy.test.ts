@@ -42,18 +42,37 @@ describe('toLegacyRow: a tweet', () => {
 });
 
 describe('toLegacyRow: a retweet', () => {
-  const rt = (text: string, over: Partial<LegacyTweet> = {}) => toLegacyRow(old({ text, ...over }), account, importedAt);
+  const rt = (text: string, over: Partial<LegacyTweet> = {}) =>
+    toLegacyRow(old({ text, ...over }), account, importedAt);
 
   it('takes the original author and the text without "RT @x: ", and keeps the retweet\'s own id and time', () => {
     const r = rt('RT @Meaningness: Nobility is the wise and just use of power…', { tweetId: '1922284985953783856' });
-    expect(r).toMatchObject({ isRetweet: true, author: 'Meaningness', body: 'Nobility is the wise and just use of power…', externalId: '1922284985953783856', timelineUsername: 'osint_tw' });
+    expect(r).toMatchObject({
+      isRetweet: true,
+      author: 'Meaningness',
+      body: 'Nobility is the wise and just use of power…',
+      externalId: '1922284985953783856',
+      timelineUsername: 'osint_tw',
+    });
     expect(r.url).toBe('https://x.com/osint_tw/status/1922284985953783856'); // the retweet's page
   });
 
   it('gives the same key to the same tweet retweeted by different accounts, so analysis counts it once', () => {
-    const a = toLegacyRow(old({ text: 'RT @Grimezsz: MUSIC VIDEO 01 FRIDAY', tweetId: '1' }), { id: 1, username: 'a' }, importedAt);
-    const b = toLegacyRow(old({ text: 'RT @Grimezsz: MUSIC VIDEO 01 FRIDAY', tweetId: '2' }), { id: 2, username: 'b' }, importedAt);
-    const c = toLegacyRow(old({ text: 'RT @grimezsz: MUSIC VIDEO 01 FRIDAY', tweetId: '3' }), { id: 3, username: 'c' }, importedAt);
+    const a = toLegacyRow(
+      old({ text: 'RT @Grimezsz: MUSIC VIDEO 01 FRIDAY', tweetId: '1' }),
+      { id: 1, username: 'a' },
+      importedAt,
+    );
+    const b = toLegacyRow(
+      old({ text: 'RT @Grimezsz: MUSIC VIDEO 01 FRIDAY', tweetId: '2' }),
+      { id: 2, username: 'b' },
+      importedAt,
+    );
+    const c = toLegacyRow(
+      old({ text: 'RT @grimezsz: MUSIC VIDEO 01 FRIDAY', tweetId: '3' }),
+      { id: 3, username: 'c' },
+      importedAt,
+    );
     expect(a.retweetedExternalId).toBe(b.retweetedExternalId);
     expect(a.retweetedExternalId).toBe(c.retweetedExternalId); // Twitter handles are not case sensitive
     expect(a.retweetedExternalId).toMatch(/^legacy-rt:[0-9a-f]{32}$/);

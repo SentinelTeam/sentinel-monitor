@@ -49,15 +49,27 @@ describe('describeAsks', () => {
 
   it('counts by status in the order of their life, and shows how far the running ones are', () => {
     const lines = describeAsks(
-      [{ status: 'done', n: 12 }, { status: 'filtering', n: 1 }, { status: 'failed', n: 2 }],
+      [
+        { status: 'done', n: 12 },
+        { status: 'filtering', n: 1 },
+        { status: 'failed', n: 2 },
+      ],
       [{ id: 14, status: 'filtering', processed: 1250, total: 4000 }],
       [{ id: 9, error: 'not JSON' }],
     );
-    expect(lines).toEqual(['ASKS    filtering 1 · done 12 · failed 2', '        running: #14 filtering 1,250/4,000', '        failed lately: #9 not JSON']);
+    expect(lines).toEqual([
+      'ASKS    filtering 1 · done 12 · failed 2',
+      '        running: #14 filtering 1,250/4,000',
+      '        failed lately: #9 not JSON',
+    ]);
   });
 
   it('points at the worker when an ask is queued', () => {
-    const lines = describeAsks([{ status: 'queued', n: 1 }], [{ id: 3, status: 'queued', processed: 0, total: 80 }], []);
+    const lines = describeAsks(
+      [{ status: 'queued', n: 1 }],
+      [{ id: 3, status: 'queued', processed: 0, total: 80 }],
+      [],
+    );
     expect(lines.at(-1)).toContain('`asks` service');
   });
 });

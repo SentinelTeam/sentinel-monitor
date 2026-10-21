@@ -20,7 +20,9 @@ export async function AskOnePage({ id }: { id: number }) {
         <div className="head-title">
           <h1>Ask</h1>
           <span className="period">#{ask.id}</span>
-          <Link href="/ask" className="accent">← all asks</Link>
+          <Link href="/ask" className="accent">
+            ← all asks
+          </Link>
         </div>
       </div>
       <div className="page st-main">

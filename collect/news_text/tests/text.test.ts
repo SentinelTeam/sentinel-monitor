@@ -3,8 +3,10 @@ import { decide } from '../decide';
 import { extractText } from '../extract';
 import { isPublicHttpUrl } from '../fetch';
 
-const para = 'The ministry said on Tuesday that the convoy had crossed the border at dawn and that talks would resume. ';
-const page = (inner: string) => `<html><head><title>t</title></head><body><nav>Home | World | Sport</nav>${inner}<footer>Subscribe to our newsletter</footer></body></html>`;
+const para =
+  'The ministry said on Tuesday that the convoy had crossed the border at dawn and that talks would resume. ';
+const page = (inner: string) =>
+  `<html><head><title>t</title></head><body><nav>Home | World | Sport</nav>${inner}<footer>Subscribe to our newsletter</footer></body></html>`;
 
 describe('extractText', () => {
   it('returns the article and leaves out the page furniture', () => {
@@ -53,7 +55,19 @@ describe('isPublicHttpUrl', () => {
     expect(isPublicHttpUrl('http://example.org/a?b=1')).toBe(true);
   });
   it('refuses the local machine and private networks', () => {
-    for (const u of ['http://localhost:3000', 'http://127.0.0.1/x', 'http://10.1.2.3/', 'http://192.168.0.5/', 'http://172.20.0.1/', 'http://169.254.169.254/latest', 'http://[::1]/', 'http://db.internal/', 'file:///etc/passwd', 'ftp://example.com/', 'not a url']) {
+    for (const u of [
+      'http://localhost:3000',
+      'http://127.0.0.1/x',
+      'http://10.1.2.3/',
+      'http://192.168.0.5/',
+      'http://172.20.0.1/',
+      'http://169.254.169.254/latest',
+      'http://[::1]/',
+      'http://db.internal/',
+      'file:///etc/passwd',
+      'ftp://example.com/',
+      'not a url',
+    ]) {
       expect(isPublicHttpUrl(u), u).toBe(false);
     }
   });

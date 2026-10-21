@@ -77,10 +77,23 @@ export interface LegacyResult {
 export async function runLegacyImport(opts: LegacyOptions): Promise<LegacyResult> {
   const log = opts.log ?? (() => {});
   const pageSize = opts.pageSize ?? 5000;
-  const result: LegacyResult = { scanned: 0, inRange: 0, retweets: 0, unknownAccount: 0, unknownNames: [], inserted: 0, alreadyThere: 0 };
+  const result: LegacyResult = {
+    scanned: 0,
+    inRange: 0,
+    retweets: 0,
+    unknownAccount: 0,
+    unknownNames: [],
+    inserted: 0,
+    alreadyThere: 0,
+  };
   const importedAt = new Date();
 
-  const accounts = new Map((await db.select({ id: twitterAccounts.id, username: twitterAccounts.username }).from(twitterAccounts)).map((a) => [a.username.toLowerCase(), a]));
+  const accounts = new Map(
+    (await db.select({ id: twitterAccounts.id, username: twitterAccounts.username }).from(twitterAccounts)).map((a) => [
+      a.username.toLowerCase(),
+      a,
+    ]),
+  );
   const unknown = new Set<string>();
   let after = await opts.source.findStartId(opts.from);
   log(`starting after old id ${after}`);
@@ -110,7 +123,11 @@ export async function runLegacyImport(opts: LegacyOptions): Promise<LegacyResult
       batch.push(row);
     }
     if (batch.length) {
-      const stored = await db.insert(tweets).values(batch).onConflictDoNothing({ target: tweets.externalId }).returning({ id: tweets.id });
+      const stored = await db
+        .insert(tweets)
+        .values(batch)
+        .onConflictDoNothing({ target: tweets.externalId })
+        .returning({ id: tweets.id });
       result.inserted += stored.length;
       result.alreadyThere += batch.length - stored.length;
     }

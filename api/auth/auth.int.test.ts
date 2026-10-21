@@ -6,9 +6,23 @@ import { client as sql } from '../../store/db';
 import { resetData } from '../../test/db';
 import { createAuth } from './auth';
 
-const auth = createAuth({ BETTER_AUTH_SECRET: 'a-secret-for-the-tests-only-0123456789abcdef', BETTER_AUTH_URL: 'http://localhost:3105' });
-const profile = (email: string, over: Record<string, unknown> = {}) => ({ email, name: 'Ana', emailVerified: true, ...over });
-const google = (accountId: string) => ({ accountId, providerId: 'google', accessToken: 'plain-access-token', refreshToken: 'plain-refresh-token', idToken: 'plain-id-token' });
+const auth = createAuth({
+  BETTER_AUTH_SECRET: 'a-secret-for-the-tests-only-0123456789abcdef',
+  BETTER_AUTH_URL: 'http://localhost:3105',
+});
+const profile = (email: string, over: Record<string, unknown> = {}) => ({
+  email,
+  name: 'Ana',
+  emailVerified: true,
+  ...over,
+});
+const google = (accountId: string) => ({
+  accountId,
+  providerId: 'google',
+  accessToken: 'plain-access-token',
+  refreshToken: 'plain-refresh-token',
+  idToken: 'plain-id-token',
+});
 
 let adapter: Awaited<typeof auth.$context>['internalAdapter'];
 beforeAll(async () => {
@@ -38,12 +52,14 @@ describe('Better Auth on our tables', () => {
   });
 
   it('refuses an address Google has not verified, and stores nothing', async () => {
-    await expect(adapter.createOAuthUser(profile('liar@example.org', { emailVerified: false }), google('g-5'))).rejects.toThrow();
+    await expect(
+      adapter.createOAuthUser(profile('liar@example.org', { emailVerified: false }), google('g-5')),
+    ).rejects.toThrow();
     expect((await sql`SELECT 1 FROM auth_user`).length).toBe(0);
     expect((await sql`SELECT 1 FROM auth_account`).length).toBe(0);
   });
 
-  it('deletes a person\'s sessions and accounts with the person', async () => {
+  it("deletes a person's sessions and accounts with the person", async () => {
     const made = await adapter.createOAuthUser(profile('ana@sentinel-team.org'), google('g-6'));
     await adapter.createSession(made.user.id);
     await sql`DELETE FROM auth_user WHERE id = ${made.user.id}`;

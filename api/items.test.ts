@@ -13,7 +13,20 @@ const store: ItemStore = {
   items: async (q) => {
     asked.push(q);
     if (failWith) throw failWith;
-    return [{ key: 't5', kind: 'tweet', source: '@WhiteHouse', title: null, body: 'A statement', author: 'WhiteHouse', context: null, url: 'https://x.com/a/status/5', publishedAt: '2026-10-16T08:00:00.000Z', lang: 'en' }];
+    return [
+      {
+        key: 't5',
+        kind: 'tweet',
+        source: '@WhiteHouse',
+        title: null,
+        body: 'A statement',
+        author: 'WhiteHouse',
+        context: null,
+        url: 'https://x.com/a/status/5',
+        publishedAt: '2026-10-16T08:00:00.000Z',
+        lang: 'en',
+      },
+    ];
   },
 };
 
@@ -49,7 +62,14 @@ describe('GET /items', () => {
 
   it('passes on the kinds, the source, the words, the times and the limit', async () => {
     await get('?kind=tweet,news_article&source=%40Alice&q=oil&since=2026-10-10T00:00:00Z&before=2026-10-15&limit=20');
-    expect(asked[0]).toMatchObject({ kinds: ['tweet', 'news_article'], source: '@Alice', q: 'oil', since: new Date('2026-10-10T00:00:00Z'), before: new Date('2026-10-15'), limit: 20 });
+    expect(asked[0]).toMatchObject({
+      kinds: ['tweet', 'news_article'],
+      source: '@Alice',
+      q: 'oil',
+      since: new Date('2026-10-10T00:00:00Z'),
+      before: new Date('2026-10-15'),
+      limit: 20,
+    });
   });
 
   it('a list means tweets, and refuses other kinds with it', async () => {

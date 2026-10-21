@@ -29,7 +29,11 @@ const BATCH = 500;
 
 export const dbStore: Store = {
   async hasBoard(board) {
-    const [row] = await db.select({ one: sql<number>`1` }).from(chanThreads).where(eq(chanThreads.board, board)).limit(1);
+    const [row] = await db
+      .select({ one: sql<number>`1` })
+      .from(chanThreads)
+      .where(eq(chanThreads.board, board))
+      .limit(1);
     return row !== undefined;
   },
 
@@ -47,7 +51,10 @@ export const dbStore: Store = {
 
   async markBaseline(board, threadNos) {
     for (const part of chunk(threadNos, 2000)) {
-      await db.insert(chanThreads).values(part.map((threadNo) => ({ board, threadNo, status: 'baseline' }))).onConflictDoNothing();
+      await db
+        .insert(chanThreads)
+        .values(part.map((threadNo) => ({ board, threadNo, status: 'baseline' })))
+        .onConflictDoNothing();
     }
   },
 

@@ -18,11 +18,13 @@ export async function BrowsePage() {
         <div className="head-title">
           <h1>Browse</h1>
           <span className="info">
-            <button type="button" className="info-icon" aria-label="About this page">i</button>
+            <button type="button" className="info-icon" aria-label="About this page">
+              i
+            </button>
             <span className="info-tip" role="tooltip">
-              Every item we have stored, newest first, whether or not the analysis ever judged it. Pick a kind, name a source (part of a feed,
-              subreddit, account or board is enough), or search the words. Searching a big source over a long period can take too long: shorten
-              the period or name a source.
+              Every item we have stored, newest first, whether or not the analysis ever judged it. Pick a kind, name a
+              source (part of a feed, subreddit, account or board is enough), or search the words. Searching a big
+              source over a long period can take too long: shorten the period or name a source.
             </span>
           </span>
         </div>

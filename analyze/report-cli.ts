@@ -27,9 +27,11 @@ function datesToMake(): string[] {
     return [date];
   }
   if (from !== undefined || to !== undefined) {
-    if (!isDate(from) || !isDate(to) || from > to) throw new Error('--from and --to want YYYY-MM-DD, and from must not be after to');
+    if (!isDate(from) || !isDate(to) || from > to)
+      throw new Error('--from and --to want YYYY-MM-DD, and from must not be after to');
     const out: string[] = [];
-    for (let d = new Date(`${from}T00:00:00Z`); d <= new Date(`${to}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 1)) out.push(d.toISOString().slice(0, 10));
+    for (let d = new Date(`${from}T00:00:00Z`); d <= new Date(`${to}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 1))
+      out.push(d.toISOString().slice(0, 10));
     return out;
   }
   return [reportWindow(new Date()).date]; // the day that last ended

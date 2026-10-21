@@ -3,7 +3,11 @@
 import * as f from '../lib/format';
 
 // "country:IRN" is not a nice thing to put in a link: "desk-country-irn".
-export const deskId = (desk: string) => `desk-${desk.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`;
+export const deskId = (desk: string) =>
+  `desk-${desk
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')}`;
 
 type Group = { title?: string; desks: { desk: string; label: string; count: number }[] };
 

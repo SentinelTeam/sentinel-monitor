@@ -15,10 +15,16 @@ async function collectOnce(): Promise<void> {
   const parsed = alerts.map(parseAlert);
   const unknown = parsed.filter((p) => p === null).length;
   // Some messages we cannot read are possible; all of them is not a quiet day, it is a format that changed.
-  if (alerts.length > 0 && unknown === alerts.length) throw new Error('none of the alerts could be read: the message format may have changed');
-  const rows: NewsArticleInsert[] = parsed.filter((p) => p !== null).filter((p) => isRecent(p, fetchedAt)).map((p) => toArticle(p, fetchedAt));
+  if (alerts.length > 0 && unknown === alerts.length)
+    throw new Error('none of the alerts could be read: the message format may have changed');
+  const rows: NewsArticleInsert[] = parsed
+    .filter((p) => p !== null)
+    .filter((p) => isRecent(p, fetchedAt))
+    .map((p) => toArticle(p, fetchedAt));
   const added = await save(rows);
-  console.log(`${fetchedAt.toISOString()} ${alerts.length} alerts in the file · ${rows.length} recent · ${unknown} unreadable · ${added} new · ${((Date.now() - started) / 1000).toFixed(1)}s`);
+  console.log(
+    `${fetchedAt.toISOString()} ${alerts.length} alerts in the file · ${rows.length} recent · ${unknown} unreadable · ${added} new · ${((Date.now() - started) / 1000).toFixed(1)}s`,
+  );
 }
 
 let stopping = false;
@@ -39,7 +45,9 @@ const stop = () => {
 process.on('SIGTERM', stop);
 process.on('SIGINT', stop);
 
-console.log(`NOAA space weather collector: every ${SWPC_CONFIG.pollMinutes} min, the alerts of the last ${SWPC_CONFIG.maxAgeDays} days`);
+console.log(
+  `NOAA space weather collector: every ${SWPC_CONFIG.pollMinutes} min, the alerts of the last ${SWPC_CONFIG.maxAgeDays} days`,
+);
 try {
   while (!stopping) {
     let wait = SWPC_CONFIG.pollMinutes;

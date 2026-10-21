@@ -12,14 +12,39 @@ vi.mock('../lib/openrouter', () => import('../../test/fake-llm'));
 const NOW = new Date('2026-10-10T08:00:00Z');
 
 async function daily(date: string): Promise<number> {
-  const [run] = await sql<{ id: number }[]>`INSERT INTO runs (pipeline, window_start, window_end, status) VALUES ('report', now(), now(), 'done') RETURNING id::int`;
-  const item = { kind: 'news_article', source: 'rss:x', title: 'T', url: null, publishedAt: `${date}T01:00:00.000Z`, summary: 's', importance: 8, scopes: ['country:IRN'] };
-  const content = {
-    version: 1, date, window: { start: `${date}T00:00:00.000Z`, end: `${date}T06:00:00.000Z` }, generatedAt: `${date}T07:00:00.000Z`, summary: 'd', top: [],
-    sections: [{ desk: 'military', label: 'Military', points: [{ id: 'military.1', headline: 'A point', text: 'What happened.', items: ['1'] }] }],
-    items: { '1': item }, counts: { items: 1, points: 1, sections: 1 },
+  const [run] = await sql<
+    { id: number }[]
+  >`INSERT INTO runs (pipeline, window_start, window_end, status) VALUES ('report', now(), now(), 'done') RETURNING id::int`;
+  const item = {
+    kind: 'news_article',
+    source: 'rss:x',
+    title: 'T',
+    url: null,
+    publishedAt: `${date}T01:00:00.000Z`,
+    summary: 's',
+    importance: 8,
+    scopes: ['country:IRN'],
   };
-  const [d] = await sql<{ id: number }[]>`INSERT INTO digests (date, run_id, content) VALUES (${date}::date, ${run!.id}, ${JSON.stringify(content)}::jsonb) RETURNING id::int`;
+  const content = {
+    version: 1,
+    date,
+    window: { start: `${date}T00:00:00.000Z`, end: `${date}T06:00:00.000Z` },
+    generatedAt: `${date}T07:00:00.000Z`,
+    summary: 'd',
+    top: [],
+    sections: [
+      {
+        desk: 'military',
+        label: 'Military',
+        points: [{ id: 'military.1', headline: 'A point', text: 'What happened.', items: ['1'] }],
+      },
+    ],
+    items: { '1': item },
+    counts: { items: 1, points: 1, sections: 1 },
+  };
+  const [d] = await sql<
+    { id: number }[]
+  >`INSERT INTO digests (date, run_id, content) VALUES (${date}::date, ${run!.id}, ${JSON.stringify(content)}::jsonb) RETURNING id::int`;
   return d!.id;
 }
 const weeklies = async () => sql`SELECT id::int, content FROM weekly_digests ORDER BY id`;
@@ -33,7 +58,10 @@ async function weeklyWithoutCitations(): Promise<number> {
     ...content,
     summary: 'The plain summary.',
     summaryClaims: undefined,
-    sections: content.sections.map((s) => ({ ...s, storylines: s.storylines.map((l) => ({ ...l, text: 'Plain text.', claims: undefined })) })),
+    sections: content.sections.map((s) => ({
+      ...s,
+      storylines: s.storylines.map((l) => ({ ...l, text: 'Plain text.', claims: undefined })),
+    })),
   };
   await sql`UPDATE weekly_digests SET content = ${JSON.stringify(plain)}::jsonb WHERE id = ${w!.id}`;
   return w!.id;

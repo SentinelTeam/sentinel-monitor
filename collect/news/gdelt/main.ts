@@ -37,7 +37,9 @@ const stop = () => {
 process.on('SIGTERM', stop);
 process.on('SIGINT', stop);
 
-console.log(`GDELT collector: every ${GDELT_CONFIG.pollMinutes} min, >${GDELT_CONFIG.minKilled} killed or >${GDELT_CONFIG.minWounded} wounded`);
+console.log(
+  `GDELT collector: every ${GDELT_CONFIG.pollMinutes} min, >${GDELT_CONFIG.minKilled} killed or >${GDELT_CONFIG.minWounded} wounded`,
+);
 try {
   while (!stopping) {
     let wait = GDELT_CONFIG.pollMinutes;

@@ -18,7 +18,11 @@ async function ready(n: number, scopes: string[] = ['military']): Promise<number
   await sql`UPDATE analyzable_items SET summary = 'Summary of the item', importance = 8, scopes = ${scopes}::text[] WHERE id = ANY(${ids}::bigint[])`;
   return ids;
 }
-const states = async () => (await sql`SELECT state, count(*)::int AS n FROM analyzable_items GROUP BY state`).reduce<Record<string, number>>((m, r) => ((m[r.state as string] = r.n as number), m), {});
+const states = async () =>
+  (await sql`SELECT state, count(*)::int AS n FROM analyzable_items GROUP BY state`).reduce<Record<string, number>>(
+    (m, r) => ((m[r.state as string] = r.n as number), m),
+    {},
+  );
 const digests = async () => sql`SELECT id::int, date::text, content FROM digests`;
 
 describe('report', () => {
@@ -45,20 +49,32 @@ describe('report', () => {
     // every item points at the digest, and the run is recorded
     expect((await sql`SELECT count(*)::int AS n FROM analyzable_items WHERE report_id = ${d!.id}`)[0]!.n).toBe(5);
     expect((await sql`SELECT pipeline, status FROM runs`)[0]).toMatchObject({ pipeline: 'report', status: 'done' });
-    expect(Number((await sql`SELECT sum(cost_usd)::float AS c FROM llm_spend WHERE stage = 'report'`)[0]!.c)).toBeGreaterThan(0);
+    expect(
+      Number((await sql`SELECT sum(cost_usd)::float AS c FROM llm_spend WHERE stage = 'report'`)[0]!.c),
+    ).toBeGreaterThan(0);
   });
 
   it('puts 4chan posts in the report, named by their board and titled by their thread, and the report stays valid', async () => {
     // The first version of the report query gave a 4chan item no source: the report failed its own validation and was retried for ever.
     await ready(1, ['military']);
-    const t = await seedChanThread({ board: 'g', subject: 'Anthropic weights thread', queue: { op: 'ready', replies: 'ready' }, replies: [{ text: 'It is real, the hash matches the lab’s.' }] });
+    const t = await seedChanThread({
+      board: 'g',
+      subject: 'Anthropic weights thread',
+      queue: { op: 'ready', replies: 'ready' },
+      replies: [{ text: 'It is real, the hash matches the lab’s.' }],
+    });
     await sql`UPDATE analyzable_items SET summary = 'An anonymous poster says it is real', importance = 7, scopes = ${['ai']}::text[] WHERE chan_post_id IS NOT NULL`;
     expect(await reportOnce('r1', { now: NOW })).toMatchObject({ status: 'done', items: 3 });
     const content = ReportContent.parse((await digests())[0]!.content); // every item has a source, and every link goes somewhere
     const chan = Object.values(content.items).filter((i) => i.kind === 'chan_post');
     expect(chan).toHaveLength(2);
     expect(chan.every((i) => i.source === '4chan/g' && i.title === 'Anthropic weights thread')).toBe(true);
-    expect(chan.map((i) => i.url).sort()).toEqual([`https://boards.4chan.org/g/thread/${t.postNos[0]}#p${t.postNos[0]}`, `https://boards.4chan.org/g/thread/${t.postNos[0]}#p${t.postNos[1]}`].sort());
+    expect(chan.map((i) => i.url).sort()).toEqual(
+      [
+        `https://boards.4chan.org/g/thread/${t.postNos[0]}#p${t.postNos[0]}`,
+        `https://boards.4chan.org/g/thread/${t.postNos[0]}#p${t.postNos[1]}`,
+      ].sort(),
+    );
     expect(await states()).toEqual({ reported: 3 });
   });
 
@@ -177,7 +193,8 @@ describe('report', () => {
     expect(made.window.start).toBe('2026-10-06T06:00:00.000Z');
     expect(Object.keys(made.items)).toHaveLength(3);
     // the two already reported keep their first report; the late one moved on to the new one; the outside one is untouched
-    const reportIds = (ids: number[]) => sql`SELECT state, report_id::int AS report_id FROM analyzable_items WHERE id = ANY(${ids}::bigint[]) ORDER BY id`;
+    const reportIds = (ids: number[]) =>
+      sql`SELECT state, report_id::int AS report_id FROM analyzable_items WHERE id = ANY(${ids}::bigint[]) ORDER BY id`;
     expect((await reportIds(first)).every((r) => r.state === 'reported' && r.report_id === firstDigest!.id)).toBe(true);
     expect((await reportIds(late))[0]).toMatchObject({ state: 'reported' });
     expect((await reportIds(late))[0]!.report_id).not.toBe(firstDigest!.id);

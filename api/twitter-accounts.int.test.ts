@@ -5,13 +5,27 @@ import { resetData } from '../test/db';
 import { dbTwitter as store } from './twitter-accounts';
 
 const row = async (username: string) => {
-  const [r] = await sql<{ lists: string[]; tier: number; status: string; interval_seconds: number; due: boolean; added_via: string; consecutive_errors: number }[]>`
+  const [r] = await sql<
+    {
+      lists: string[];
+      tier: number;
+      status: string;
+      interval_seconds: number;
+      due: boolean;
+      added_via: string;
+      consecutive_errors: number;
+    }[]
+  >`
     SELECT lists, tier, status, interval_seconds, next_poll_at <= now() + interval '5 seconds' AS due, added_via, consecutive_errors
     FROM twitter_accounts WHERE username = ${username}`;
   return r;
 };
 
-async function seed(username: string, lists: string[], over: { tier?: number; status?: string; interval?: number; hoursUntilPoll?: number; errors?: number } = {}) {
+async function seed(
+  username: string,
+  lists: string[],
+  over: { tier?: number; status?: string; interval?: number; hoursUntilPoll?: number; errors?: number } = {},
+) {
   await sql`
     INSERT INTO twitter_accounts (username, lists, tier, status, added_via, interval_seconds, next_poll_at, consecutive_errors)
     VALUES (${username}, ${lists}, ${over.tier ?? 2}, ${over.status ?? 'active'}, 'test', ${over.interval ?? 21_600}, now() + make_interval(hours => ${over.hoursUntilPoll ?? 6}), ${over.errors ?? 0})`;
@@ -23,7 +37,14 @@ describe('add', () => {
   it('follows new accounts, due now, in the tier of their list', async () => {
     const r = await store.add(['WhiteHouse', 'someone'], 'signal');
     expect(r).toEqual({ added: ['WhiteHouse', 'someone'], existing: [] });
-    expect(await row('WhiteHouse')).toMatchObject({ lists: ['signal'], tier: 0, status: 'active', interval_seconds: 900, due: true, added_via: 'settings' });
+    expect(await row('WhiteHouse')).toMatchObject({
+      lists: ['signal'],
+      tier: 0,
+      status: 'active',
+      interval_seconds: 900,
+      due: true,
+      added_via: 'settings',
+    });
     expect(await row('someone')).toMatchObject({ tier: 0 });
   });
 
@@ -43,7 +64,9 @@ describe('add', () => {
 
 describe('two requests that add the same new account at the same moment', () => {
   it('add: one adds it, the others find it there, and nobody gets an error', async () => {
-    const results = await Promise.all(Array.from({ length: 8 }, (_, i) => store.add([i % 2 ? 'racer' : 'Racer'], 'signal')));
+    const results = await Promise.all(
+      Array.from({ length: 8 }, (_, i) => store.add([i % 2 ? 'racer' : 'Racer'], 'signal')),
+    );
     expect(results.flatMap((r) => r.added)).toHaveLength(1);
     expect(results.flatMap((r) => r.existing)).toHaveLength(7);
     expect((await sql`SELECT 1 FROM twitter_accounts`).length).toBe(1);
@@ -63,7 +86,9 @@ describe('a list changes how often an account is polled', () => {
     await seed('Alice', [], { tier: 2, interval: 21_600, hoursUntilPoll: 6 });
     await store.add(['Alice'], 'signal');
     expect(await row('Alice')).toMatchObject({ tier: 0, interval_seconds: 1800 }); // 6 h clamped to the tier's 30 min
-    const [r] = await sql<{ minutes: number }[]>`SELECT extract(epoch FROM next_poll_at - now())::float / 60 AS minutes FROM twitter_accounts`;
+    const [r] = await sql<
+      { minutes: number }[]
+    >`SELECT extract(epoch FROM next_poll_at - now())::float / 60 AS minutes FROM twitter_accounts`;
     expect(r!.minutes).toBeLessThanOrEqual(30.1);
   });
 
@@ -73,7 +98,7 @@ describe('a list changes how often an account is polled', () => {
     expect(await row('Alice')).toMatchObject({ lists: [], tier: 2, interval_seconds: 1800 }); // 15 min is below tier 2's 30 min minimum
   });
 
-  it('does not touch a paused account\'s schedule', async () => {
+  it("does not touch a paused account's schedule", async () => {
     await seed('Alice', [], { status: 'paused', hoursUntilPoll: 6 });
     await store.add(['Alice'], 'signal');
     expect(await row('Alice')).toMatchObject({ status: 'paused', tier: 0, due: false });

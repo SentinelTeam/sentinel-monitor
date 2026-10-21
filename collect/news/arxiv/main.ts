@@ -12,7 +12,12 @@ import { fetchPage } from './fetch';
 const storedIds = async (ids: string[]) =>
   new Set(
     ids.length
-      ? (await db.select({ id: newsArticles.externalId }).from(newsArticles).where(and(eq(newsArticles.origin, 'arxiv'), inArray(newsArticles.externalId, ids)))).map((r) => r.id)
+      ? (
+          await db
+            .select({ id: newsArticles.externalId })
+            .from(newsArticles)
+            .where(and(eq(newsArticles.origin, 'arxiv'), inArray(newsArticles.externalId, ids)))
+        ).map((r) => r.id)
       : [],
   );
 const pause = () => new Promise<void>((resolve) => setTimeout(resolve, ARXIV_CONFIG.delayBetweenPagesMs));
@@ -44,7 +49,9 @@ const stop = () => {
 process.on('SIGTERM', stop);
 process.on('SIGINT', stop);
 
-console.log(`arXiv collector: every ${ARXIV_CONFIG.pollMinutes} min, the newest papers of ${ARXIV_CONFIG.categories.join(', ')}, until one is already stored (at most ${ARXIV_CONFIG.pageSize * ARXIV_CONFIG.maxPages})`);
+console.log(
+  `arXiv collector: every ${ARXIV_CONFIG.pollMinutes} min, the newest papers of ${ARXIV_CONFIG.categories.join(', ')}, until one is already stored (at most ${ARXIV_CONFIG.pageSize * ARXIV_CONFIG.maxPages})`,
+);
 try {
   while (!stopping) {
     let wait = ARXIV_CONFIG.pollMinutes;

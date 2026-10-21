@@ -15,18 +15,48 @@ const NOW = new Date('2026-10-10T08:00:00Z');
 // A daily digest with 6 points about AI (their item is tagged ai and country:USA, and sits in the military desk, as happens when a
 // bigger tag wins) and one point about finance.
 async function daily(date: string): Promise<number> {
-  const [run] = await sql<{ id: number }[]>`INSERT INTO runs (pipeline, window_start, window_end, status) VALUES ('report', now(), now(), 'done') RETURNING id::int`;
-  const base = { kind: 'news_article', source: 'rss:x', title: 'T', url: null, publishedAt: `${date}T01:00:00.000Z`, summary: 's', importance: 8 };
+  const [run] = await sql<
+    { id: number }[]
+  >`INSERT INTO runs (pipeline, window_start, window_end, status) VALUES ('report', now(), now(), 'done') RETURNING id::int`;
+  const base = {
+    kind: 'news_article',
+    source: 'rss:x',
+    title: 'T',
+    url: null,
+    publishedAt: `${date}T01:00:00.000Z`,
+    summary: 's',
+    importance: 8,
+  };
   const content = {
-    version: 1, date, window: { start: `${date}T00:00:00.000Z`, end: `${date}T06:00:00.000Z` }, generatedAt: `${date}T07:00:00.000Z`, summary: 'd', top: [],
+    version: 1,
+    date,
+    window: { start: `${date}T00:00:00.000Z`, end: `${date}T06:00:00.000Z` },
+    generatedAt: `${date}T07:00:00.000Z`,
+    summary: 'd',
+    top: [],
     sections: [
-      { desk: 'military', label: 'Military', points: Array.from({ length: 6 }, (_, i) => ({ id: `military.${i + 1}`, headline: `AI point ${i + 1}`, text: 'What happened.', items: ['1'] })) },
-      { desk: 'finance', label: 'Finance', points: [{ id: 'finance.1', headline: 'A finance point', text: 'Money.', items: ['2'] }] },
+      {
+        desk: 'military',
+        label: 'Military',
+        points: Array.from({ length: 6 }, (_, i) => ({
+          id: `military.${i + 1}`,
+          headline: `AI point ${i + 1}`,
+          text: 'What happened.',
+          items: ['1'],
+        })),
+      },
+      {
+        desk: 'finance',
+        label: 'Finance',
+        points: [{ id: 'finance.1', headline: 'A finance point', text: 'Money.', items: ['2'] }],
+      },
     ],
     items: { '1': { ...base, scopes: ['ai', 'country:USA'] }, '2': { ...base, scopes: ['finance'] } },
     counts: { items: 2, points: 7, sections: 2 },
   };
-  const [d] = await sql<{ id: number }[]>`INSERT INTO digests (date, run_id, content) VALUES (${date}::date, ${run!.id}, ${JSON.stringify(content)}::jsonb) RETURNING id::int`;
+  const [d] = await sql<
+    { id: number }[]
+  >`INSERT INTO digests (date, run_id, content) VALUES (${date}::date, ${run!.id}, ${JSON.stringify(content)}::jsonb) RETURNING id::int`;
   return d!.id;
 }
 const rows = async () => sql`SELECT id::int, topic, content FROM weekly_digests ORDER BY id`;

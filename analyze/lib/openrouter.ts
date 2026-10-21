@@ -63,11 +63,14 @@ export async function callJson<T extends z.ZodType>(opts: CallOptions<T>): Promi
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(180_000),
       });
-      if (res.status === 429 || res.status >= 500) throw new LlmError(`OpenRouter ${res.status}: ${(await res.text()).slice(0, 200)}`, 'provider');
+      if (res.status === 429 || res.status >= 500)
+        throw new LlmError(`OpenRouter ${res.status}: ${(await res.text()).slice(0, 200)}`, 'provider');
       if (!res.ok) {
         // 401/402/403/404: our key, our credit or the model name, not the item. Other 4xx: the request itself.
         const kind = [401, 402, 403, 404].includes(res.status) ? 'provider' : 'answer';
-        throw Object.assign(new LlmError(`OpenRouter ${res.status}: ${(await res.text()).slice(0, 300)}`, kind), { fatal: true });
+        throw Object.assign(new LlmError(`OpenRouter ${res.status}: ${(await res.text()).slice(0, 300)}`, kind), {
+          fatal: true,
+        });
       }
 
       const data = (await res.json()) as {
@@ -79,7 +82,11 @@ export async function callJson<T extends z.ZodType>(opts: CallOptions<T>): Promi
       spend.usd += data.usage?.cost ?? 0;
       spend.inputTokens += data.usage?.prompt_tokens ?? 0;
       spend.outputTokens += data.usage?.completion_tokens ?? 0;
-      await opts.onUsage?.({ costUsd: data.usage?.cost ?? 0, inputTokens: data.usage?.prompt_tokens ?? 0, outputTokens: data.usage?.completion_tokens ?? 0 });
+      await opts.onUsage?.({
+        costUsd: data.usage?.cost ?? 0,
+        inputTokens: data.usage?.prompt_tokens ?? 0,
+        outputTokens: data.usage?.completion_tokens ?? 0,
+      });
       if (data.error) throw new LlmError(`OpenRouter error: ${data.error.message}`, 'provider');
 
       const content = data.choices?.[0]?.message?.content;
@@ -91,7 +98,8 @@ export async function callJson<T extends z.ZodType>(opts: CallOptions<T>): Promi
         throw new LlmError(`Answer for ${opts.schemaName} is not JSON`, 'answer');
       }
       const parsed = opts.schema.safeParse(json);
-      if (!parsed.success) throw new LlmError(`Answer did not match ${opts.schemaName}: ${parsed.error.message.slice(0, 300)}`, 'answer');
+      if (!parsed.success)
+        throw new LlmError(`Answer did not match ${opts.schemaName}: ${parsed.error.message.slice(0, 300)}`, 'answer');
       return parsed.data;
     } catch (e) {
       // fetch() itself failing (no network, timeout) is the provider's, not the item's.

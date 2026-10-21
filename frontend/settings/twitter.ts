@@ -11,7 +11,12 @@ export const NO_LIST = '(no list)';
 // The same rule as collect/twitter/rules.ts: the page names a list in the address of a request, and the API only accepts a clean name.
 // collect/twitter/tests/rules.test.ts fails if the two disagree.
 export function listNameOf(text: string): string | null {
-  const name = text.trim().toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9_-]/g, '').replace(/^[-_]+|[-_]+$/g, '');
+  const name = text
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '-')
+    .replace(/[^a-z0-9_-]/g, '')
+    .replace(/^[-_]+|[-_]+$/g, '');
   return name || null;
 }
 

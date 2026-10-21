@@ -20,7 +20,10 @@ beforeEach(resetData);
 
 // `stored` is what an admin has set as the person's role; the default of a new person is a reader.
 async function signIn(email: string, name = 'Ana', stored?: string): Promise<Headers> {
-  const made = await ctx.internalAdapter.createOAuthUser({ email, name, emailVerified: true }, { accountId: `g-${email}`, providerId: 'google' });
+  const made = await ctx.internalAdapter.createOAuthUser(
+    { email, name, emailVerified: true },
+    { accountId: `g-${email}`, providerId: 'google' },
+  );
   if (stored !== undefined) await sql`UPDATE auth_user SET role = ${stored} WHERE id = ${made.user.id}`;
   const session = await ctx.internalAdapter.createSession(made.user.id);
   return new Headers({ cookie: `${ctx.authCookies.sessionToken.name}=${await signedToken(session.token, SECRET)}` });
@@ -28,7 +31,11 @@ async function signIn(email: string, name = 'Ana', stored?: string): Promise<Hea
 
 describe('betterAuthenticate', () => {
   it('knows a person who signed in, and the role stored for them: a new person, whoever, is a reader', async () => {
-    expect(await authenticate(await signIn('ana@sentinel-team.org', 'Ana'))).toEqual({ email: 'ana@sentinel-team.org', name: 'Ana', role: 'reader' });
+    expect(await authenticate(await signIn('ana@sentinel-team.org', 'Ana'))).toEqual({
+      email: 'ana@sentinel-team.org',
+      name: 'Ana',
+      role: 'reader',
+    });
     expect((await authenticate(await signIn('bo@sentinel-team.org', 'Bo', 'analyst')))?.role).toBe('analyst');
     expect((await authenticate(await signIn('cy@sentinel-team.org', 'Cy', 'admin')))?.role).toBe('admin');
     expect((await authenticate(await signIn('stranger@example.org')))?.role).toBe('reader'); // anyone is let in, as a reader
@@ -60,8 +67,20 @@ describe('betterAuthenticate', () => {
     expect(await authenticate(new Headers())).toBeNull();
     const good = await signIn('ana@sentinel-team.org');
     const token = decodeURIComponent(good.get('cookie')!.split('=')[1]!).split('.')[0]!;
-    expect(await authenticate(new Headers({ cookie: `${ctx.authCookies.sessionToken.name}=${encodeURIComponent(`${token}.bm90LWEtc2lnbmF0dXJl`)}` }))).toBeNull(); // the token is real, the signature is not
-    expect(await authenticate(new Headers({ cookie: `${ctx.authCookies.sessionToken.name}=${await signedToken('a-token-nobody-has', SECRET)}` }))).toBeNull();
+    expect(
+      await authenticate(
+        new Headers({
+          cookie: `${ctx.authCookies.sessionToken.name}=${encodeURIComponent(`${token}.bm90LWEtc2lnbmF0dXJl`)}`,
+        }),
+      ),
+    ).toBeNull(); // the token is real, the signature is not
+    expect(
+      await authenticate(
+        new Headers({
+          cookie: `${ctx.authCookies.sessionToken.name}=${await signedToken('a-token-nobody-has', SECRET)}`,
+        }),
+      ),
+    ).toBeNull();
   });
 
   it('knows nobody once the session has run out', async () => {

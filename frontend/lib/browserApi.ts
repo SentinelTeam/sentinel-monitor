@@ -1,10 +1,20 @@
 // What the pages ask of the API from the browser, through the proxy in app/api, as the person who is signed in. A session that ran out
 // sends the person to the login; a change the person may not make comes back as the server's message.
-import type { ApiUser, BrowseItem, TwitterAddResult, TwitterAsk, TwitterAskSummary, TwitterReplaceResult } from '../../api/contract';
+import type {
+  ApiUser,
+  BrowseItem,
+  TwitterAddResult,
+  TwitterAsk,
+  TwitterAskSummary,
+  TwitterReplaceResult,
+} from '../../api/contract';
 import type { Account, AccountStatus, List } from '../settings/twitter';
 
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
     super(message);
   }
 }
@@ -51,10 +61,13 @@ export const twitterApi = {
   cancelAsk: (id: number) => call<unknown>('DELETE', `twitter/asks/${id}`),
   accounts: () => call<{ accounts: Account[] }>('GET', 'twitter/accounts').then((r) => r.accounts),
   lists: () => call<{ lists: List[] }>('GET', 'twitter/lists').then((r) => r.lists),
-  add: (usernames: string, list: string) => call<TwitterAddResult>('POST', 'twitter/accounts', { usernames, ...(list && { list }) }),
-  setStatus: (username: string, status: Exclude<AccountStatus, 'not_found'>) => call<unknown>('PATCH', who(username), { status }),
+  add: (usernames: string, list: string) =>
+    call<TwitterAddResult>('POST', 'twitter/accounts', { usernames, ...(list && { list }) }),
+  setStatus: (username: string, status: Exclude<AccountStatus, 'not_found'>) =>
+    call<unknown>('PATCH', who(username), { status }),
   remove: (username: string) => call<unknown>('DELETE', who(username)),
-  replaceList: (name: string, usernames: string) => call<TwitterReplaceResult>('PUT', `twitter/lists/${encodeURIComponent(name)}`, { usernames }),
+  replaceList: (name: string, usernames: string) =>
+    call<TwitterReplaceResult>('PUT', `twitter/lists/${encodeURIComponent(name)}`, { usernames }),
   deleteList: (name: string) => call<{ accounts: number }>('DELETE', `twitter/lists/${encodeURIComponent(name)}`),
 };
 
@@ -70,6 +83,7 @@ export const itemsApi = {
 export const usersApi = {
   list: () => call<{ users: ApiUser[] }>('GET', 'users').then((r) => r.users),
   setRole: (id: string, role: string) => call<unknown>('PATCH', `users/${encodeURIComponent(id)}`, { role }),
-  ban: (id: string, reason: string) => call<unknown>('POST', `users/${encodeURIComponent(id)}/ban`, reason.trim() ? { reason: reason.trim() } : {}),
+  ban: (id: string, reason: string) =>
+    call<unknown>('POST', `users/${encodeURIComponent(id)}/ban`, reason.trim() ? { reason: reason.trim() } : {}),
   unban: (id: string) => call<unknown>('POST', `users/${encodeURIComponent(id)}/unban`, {}),
 };

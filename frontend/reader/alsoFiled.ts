@@ -15,7 +15,10 @@ type Items = Record<string, { scopes: string[] } | undefined>;
 export type Shown<P> = { point: P; home?: string; alsoIn: string[] };
 
 export function fileInBoth<P extends PointIn>(sections: SectionIn<P>[], items: Items): SectionIn<Shown<P>>[] {
-  const out: SectionIn<Shown<P>>[] = sections.map((s) => ({ ...s, points: s.points.map((point) => ({ point, alsoIn: [] })) }));
+  const out: SectionIn<Shown<P>>[] = sections.map((s) => ({
+    ...s,
+    points: s.points.map((point) => ({ point, alsoIn: [] })),
+  }));
   for (const topic of ALSO_FILED) {
     const copies: Shown<P>[] = [];
     for (const s of out) {

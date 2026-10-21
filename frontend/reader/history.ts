@@ -18,7 +18,15 @@ export interface HistoryLine {
 
 export type HistoryEntry =
   | ({ type: 'item' } & HistoryLine)
-  | { type: 'thread'; key: string; time: string; source: string; title: string; url: string | null; comments: HistoryLine[] };
+  | {
+      type: 'thread';
+      key: string;
+      time: string;
+      source: string;
+      title: string;
+      url: string | null;
+      comments: HistoryLine[];
+    };
 
 export interface HistoryDay {
   date: string; // YYYY-MM-DD (UTC)
@@ -42,7 +50,8 @@ export function historyDays(items: StoryItem[]): HistoryDay[] {
       const sorted = dayItems.slice().sort((a, b) => a.publishedAt.localeCompare(b.publishedAt));
       // Evidence comments per thread; a thread with one comment that day stays a plain item.
       const threads = new Map<string, StoryItem[]>();
-      for (const i of sorted) if (i.thread && i.role === 'evidence') threads.set(i.thread.id, [...(threads.get(i.thread.id) ?? []), i]);
+      for (const i of sorted)
+        if (i.thread && i.role === 'evidence') threads.set(i.thread.id, [...(threads.get(i.thread.id) ?? []), i]);
 
       const entries: HistoryEntry[] = [];
       for (const i of sorted) {

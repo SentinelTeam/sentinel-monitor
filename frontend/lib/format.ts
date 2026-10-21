@@ -36,7 +36,13 @@ export function sourceName(source: string): string {
 }
 
 export function sourceKind(source: string): 'Reddit' | 'X' | '4chan' | 'news' {
-  return source.startsWith('r/') ? 'Reddit' : source.startsWith('@') ? 'X' : source.startsWith('4chan/') ? '4chan' : 'news';
+  return source.startsWith('r/')
+    ? 'Reddit'
+    : source.startsWith('@')
+      ? 'X'
+      : source.startsWith('4chan/')
+        ? '4chan'
+        : 'news';
 }
 
 export const ITEM_KIND_LABEL = {

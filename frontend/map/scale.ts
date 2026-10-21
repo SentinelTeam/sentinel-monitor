@@ -29,9 +29,14 @@ export const LEVEL_LABEL: Record<Level, string> = { low: 'Low', medium: 'Medium'
 export const periodName = (days: number): string => (days === 1 ? 'today' : `the last ${days} days`);
 
 // `levels`: the ones shown (none: all). `drawn`: the ISO numbers the map has an outline for, so the counts are of what can be seen.
-export function buildShading(map: Pick<MapResponse, 'days' | 'criticalSources' | 'criticalDays' | 'countries'>, levels: Level[] = [], drawn?: ReadonlySet<string>): Shading {
+export function buildShading(
+  map: Pick<MapResponse, 'days' | 'criticalSources' | 'criticalDays' | 'countries'>,
+  levels: Level[] = [],
+  drawn?: ReadonlySet<string>,
+): Shading {
   const shown = (c: MapCountry) => levels.length === 0 || levels.includes(c.level);
-  const count = (level: Level) => map.countries.filter((c) => c.level === level && (!drawn || (c.numeric !== null && drawn.has(c.numeric)))).length;
+  const count = (level: Level) =>
+    map.countries.filter((c) => c.level === level && (!drawn || (c.numeric !== null && drawn.has(c.numeric)))).length;
   const recent = map.criticalDays === 1 ? 'today' : `in the last ${map.criticalDays} days`;
   const label = (c: MapCountry) => `${c.name}: ${LEVEL_LABEL[c.level]}`;
   return {
@@ -52,7 +57,12 @@ export function buildShading(map: Pick<MapResponse, 'days' | 'criticalSources' |
         level,
         cls: `lv-${level}`,
         label: LEVEL_LABEL[level],
-        detail: { low: 'highest item rated 6', medium: 'highest item rated 7–8', high: 'an item rated 9–10', critical: `${map.criticalSources}+ sources rate one 9–10 ${recent}` }[level],
+        detail: {
+          low: 'highest item rated 6',
+          medium: 'highest item rated 7–8',
+          high: 'an item rated 9–10',
+          critical: `${map.criticalSources}+ sources rate one 9–10 ${recent}`,
+        }[level],
         count: count(level),
       })),
     },

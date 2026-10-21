@@ -23,7 +23,10 @@ describe('parseSitemap', () => {
 
   it('reads the address, the slug and the modified time', () => {
     const e = entries.find((x) => x.slug === 'claude-discovers-novel-enzyme-system')!;
-    expect(e).toMatchObject({ url: 'https://www.anthropic.com/news/claude-discovers-novel-enzyme-system', section: 'news' });
+    expect(e).toMatchObject({
+      url: 'https://www.anthropic.com/news/claude-discovers-novel-enzyme-system',
+      section: 'news',
+    });
     expect(e.modified.toISOString()).toBe('2026-10-13T00:18:23.000Z');
     expect(externalId(e)).toBe('news/claude-discovers-novel-enzyme-system');
   });
@@ -41,7 +44,12 @@ describe('candidates', () => {
   });
 
   it('leaves out a post modified in the future', () => {
-    const future = { url: 'https://www.anthropic.com/news/x', section: 'news', slug: 'x', modified: new Date('2026-10-20T00:00:00Z') };
+    const future = {
+      url: 'https://www.anthropic.com/news/x',
+      section: 'news',
+      slug: 'x',
+      modified: new Date('2026-10-20T00:00:00Z'),
+    };
     expect(candidates([future], now)).toEqual([]);
   });
 });
@@ -50,7 +58,8 @@ describe('parsePage', () => {
   it('reads the title, the description and both dates', () => {
     expect(parsePage(read('news-enzyme.html'))).toEqual({
       title: 'Claude discovers a novel enzyme system',
-      description: 'In early results from our new life sciences research lab, Claude agents found an enzyme system whose function is still unknown.',
+      description:
+        'In early results from our new life sciences research lab, Claude agents found an enzyme system whose function is still unknown.',
       published: new Date('2026-09-23T16:06:00.000Z'),
       modified: new Date('2026-10-13T00:18:23.000Z'),
     });

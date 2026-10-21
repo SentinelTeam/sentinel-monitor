@@ -7,17 +7,31 @@ const as = (role: Role): Me => ({ email: `${role}@sentinel-team.org`, name: role
 // Every request the pages make, and the least role that may make it.
 const TABLE: [string, string, Role][] = [
   ['GET', '/me', 'reader'],
-  ['GET', '/digests', 'reader'], ['GET', '/digests/latest', 'reader'], ['GET', '/digests/2026-10-15', 'reader'],
-  ['GET', '/weekly-digests', 'reader'], ['GET', '/weekly-digests/latest', 'reader'],
-  ['GET', '/reports/daily', 'reader'], ['GET', '/stories/60', 'reader'],
-  ['GET', '/map', 'reader'], ['GET', '/map/IRN', 'reader'],
+  ['GET', '/digests', 'reader'],
+  ['GET', '/digests/latest', 'reader'],
+  ['GET', '/digests/2026-10-15', 'reader'],
+  ['GET', '/weekly-digests', 'reader'],
+  ['GET', '/weekly-digests/latest', 'reader'],
+  ['GET', '/reports/daily', 'reader'],
+  ['GET', '/stories/60', 'reader'],
+  ['GET', '/map', 'reader'],
+  ['GET', '/map/IRN', 'reader'],
   ['GET', '/items', 'analyst'],
-  ['GET', '/twitter/asks', 'analyst'], ['GET', '/twitter/asks/14', 'analyst'], ['POST', '/twitter/asks', 'analyst'], ['DELETE', '/twitter/asks/14', 'analyst'],
+  ['GET', '/twitter/asks', 'analyst'],
+  ['GET', '/twitter/asks/14', 'analyst'],
+  ['POST', '/twitter/asks', 'analyst'],
+  ['DELETE', '/twitter/asks/14', 'analyst'],
   ['GET', '/twitter/lists', 'analyst'],
   ['GET', '/twitter/accounts', 'admin'],
-  ['POST', '/twitter/accounts', 'admin'], ['PATCH', '/twitter/accounts/Alice', 'admin'], ['DELETE', '/twitter/accounts/Alice', 'admin'],
-  ['PUT', '/twitter/lists/econ', 'admin'], ['DELETE', '/twitter/lists/econ', 'admin'],
-  ['GET', '/users', 'admin'], ['PATCH', '/users/u1', 'admin'], ['POST', '/users/u1/ban', 'admin'], ['POST', '/users/u1/unban', 'admin'],
+  ['POST', '/twitter/accounts', 'admin'],
+  ['PATCH', '/twitter/accounts/Alice', 'admin'],
+  ['DELETE', '/twitter/accounts/Alice', 'admin'],
+  ['PUT', '/twitter/lists/econ', 'admin'],
+  ['DELETE', '/twitter/lists/econ', 'admin'],
+  ['GET', '/users', 'admin'],
+  ['PATCH', '/users/u1', 'admin'],
+  ['POST', '/users/u1/ban', 'admin'],
+  ['POST', '/users/u1/unban', 'admin'],
 ];
 
 describe('requiredRole', () => {
@@ -26,7 +40,13 @@ describe('requiredRole', () => {
   });
 
   it('refuses to everyone a change that nobody has opened', () => {
-    for (const [m, p] of [['POST', '/items'], ['PUT', '/twitter/something'], ['DELETE', '/'], ['POST', '/digests/latest'], ['PATCH', '/me']] as const) {
+    for (const [m, p] of [
+      ['POST', '/items'],
+      ['PUT', '/twitter/something'],
+      ['DELETE', '/'],
+      ['POST', '/digests/latest'],
+      ['PATCH', '/me'],
+    ] as const) {
       expect(requiredRole(m, p)).toBeNull();
     }
   });
@@ -79,7 +99,13 @@ describe('originAllowed', () => {
     expect(originAllowed(undefined, ours)).toBe(true);
   });
   it('refuses any other origin, look-alikes included', () => {
-    for (const o of ['https://evil.test', 'http://monitor.sentinel-team.org', 'https://monitor.sentinel-team.org.evil.test', 'null']) expect(originAllowed(o, ours)).toBe(false);
+    for (const o of [
+      'https://evil.test',
+      'http://monitor.sentinel-team.org',
+      'https://monitor.sentinel-team.org.evil.test',
+      'null',
+    ])
+      expect(originAllowed(o, ours)).toBe(false);
   });
 });
 

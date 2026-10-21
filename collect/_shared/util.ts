@@ -72,7 +72,9 @@ export function errorText(e: unknown): string {
 // doing nothing. Call the returned function when the step ends.
 export function exitIfHung(label: string, minutes: number): () => void {
   const timer = setTimeout(() => {
-    console.error(`${new Date().toISOString()} ${label} has not finished in ${minutes} min: exiting so Docker restarts it`);
+    console.error(
+      `${new Date().toISOString()} ${label} has not finished in ${minutes} min: exiting so Docker restarts it`,
+    );
     process.exit(1);
   }, minutes * 60_000);
   return () => clearTimeout(timer);

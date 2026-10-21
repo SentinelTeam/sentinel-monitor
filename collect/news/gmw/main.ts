@@ -16,7 +16,9 @@ async function collectOnce(): Promise<void> {
   if (links.length === 0) throw new Error('no article links on the front page: the layout may have changed');
   const kept = recent(links, fetchedAt);
   const added = await save(kept.map((l) => toArticle(l, fetchedAt)));
-  console.log(`${fetchedAt.toISOString()} ${links.length} links · ${kept.length} recent · ${added} new · ${((Date.now() - started) / 1000).toFixed(1)}s`);
+  console.log(
+    `${fetchedAt.toISOString()} ${links.length} links · ${kept.length} recent · ${added} new · ${((Date.now() - started) / 1000).toFixed(1)}s`,
+  );
 }
 
 let stopping = false;
@@ -37,7 +39,9 @@ const stop = () => {
 process.on('SIGTERM', stop);
 process.on('SIGINT', stop);
 
-console.log(`GMW collector: every ${GMW_CONFIG.pollMinutes / 60} h, the articles of the last ${GMW_CONFIG.maxAgeDays} days`);
+console.log(
+  `GMW collector: every ${GMW_CONFIG.pollMinutes / 60} h, the articles of the last ${GMW_CONFIG.maxAgeDays} days`,
+);
 try {
   while (!stopping) {
     let wait = GMW_CONFIG.pollMinutes;

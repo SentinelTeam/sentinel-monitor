@@ -22,7 +22,10 @@ export function AskHome({ asks, lists }: { asks: TwitterAskSummary[]; lists: Lis
               <span className="mono muted">#{a.id}</span>
               <span className="st-ask-q">{a.filterQuestion}</span>
               <span className="muted">{a.list ?? a.usernames.join(', ')}</span>
-              <span className={`st-status ${a.status}`}>{STATUS_TEXT[a.status]}{isLive(a.status) && a.total ? ` ${f.num(a.processed)}/${f.num(a.total)}` : ''}</span>
+              <span className={`st-status ${a.status}`}>
+                {STATUS_TEXT[a.status]}
+                {isLive(a.status) && a.total ? ` ${f.num(a.processed)}/${f.num(a.total)}` : ''}
+              </span>
               <span className="mono muted">{f.dayMonthTime(a.createdAt)}</span>
             </Link>
           ))}

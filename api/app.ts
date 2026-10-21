@@ -21,7 +21,20 @@ import { fromNodeHeaders } from 'better-auth/node';
 import express, { type ErrorRequestHandler, type RequestHandler, type Response } from 'express';
 import { z } from 'zod';
 import { authorize, originAllowed, refusal, type Authenticate, type Me } from './auth/access';
-import { BrowseItemList, Digest, DigestList, ItemKind, MapCountryResponse, MapResponse, MeResponse, Period, Report, StoryDetail, WeeklyDigest, WeeklyDigestList } from './contract';
+import {
+  BrowseItemList,
+  Digest,
+  DigestList,
+  ItemKind,
+  MapCountryResponse,
+  MapResponse,
+  MeResponse,
+  Period,
+  Report,
+  StoryDetail,
+  WeeklyDigest,
+  WeeklyDigestList,
+} from './contract';
 import { noDigests, type DigestStore } from './digests';
 import { buildReport, storyDetail, windowFor } from './reports';
 import { WEEKLY_TOPICS } from '../analyze/config';
@@ -96,9 +109,17 @@ export function createApp(source: Source, options: AppOptions) {
   });
   // The lock on changes made from a browser (see below) covers these routes too: Better Auth has its own check of the origin, but this one does
   // not depend on it. The Google callback is a GET, so it is not touched.
-  const notOurs = (req: express.Request) => !['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !!allowedOrigins && !originAllowed(req.get('origin'), allowedOrigins);
+  const notOurs = (req: express.Request) =>
+    !['GET', 'HEAD', 'OPTIONS'].includes(req.method) &&
+    !!allowedOrigins &&
+    !originAllowed(req.get('origin'), allowedOrigins);
   if (authRoutes) {
-    app.all('/api/auth/*splat', (req, res, next) => (notOurs(req) ? void res.status(403).json({ error: 'this request does not come from our site' }) : next()), authRoutes);
+    app.all(
+      '/api/auth/*splat',
+      (req, res, next) =>
+        notOurs(req) ? void res.status(403).json({ error: 'this request does not come from our site' }) : next(),
+      authRoutes,
+    );
   }
 
   // Everything after this needs a person, and the person has to be allowed to do what they ask (api/auth/access.ts).
@@ -147,9 +168,11 @@ export function createApp(source: Source, options: AppOptions) {
 
   app.get('/digests/:date', async (req, res) => {
     const date = req.params.date;
-    if (date !== 'latest' && !z.iso.date().safeParse(date).success) return badRequest(res, `bad date "${date}": use YYYY-MM-DD or latest`);
+    if (date !== 'latest' && !z.iso.date().safeParse(date).success)
+      return badRequest(res, `bad date "${date}": use YYYY-MM-DD or latest`);
     const found = await digests.get(date);
-    if (!found) return void res.status(404).json({ error: date === 'latest' ? 'no digest yet' : `no digest for ${date}` });
+    if (!found)
+      return void res.status(404).json({ error: date === 'latest' ? 'no digest yet' : `no digest for ${date}` });
     res.json(Digest.parse(found));
   });
 
@@ -167,49 +190,87 @@ export function createApp(source: Source, options: AppOptions) {
 
   app.get('/weekly-digests/:date', async (req, res) => {
     const date = req.params.date;
-    if (date !== 'latest' && !z.iso.date().safeParse(date).success) return badRequest(res, `bad date "${date}": use YYYY-MM-DD or latest`);
+    if (date !== 'latest' && !z.iso.date().safeParse(date).success)
+      return badRequest(res, `bad date "${date}": use YYYY-MM-DD or latest`);
     const topic = topicOf(req.query.topic);
     if (topic === 'bad') return badRequest(res, `unknown topic "${String(req.query.topic)}"`);
     const found = await weekly.get(date, topic);
-    if (!found) return void res.status(404).json({ error: date === 'latest' ? 'no weekly digest yet' : `no weekly digest for the week ending ${date}` });
+    if (!found)
+      return void res
+        .status(404)
+        .json({ error: date === 'latest' ? 'no weekly digest yet' : `no weekly digest for the week ending ${date}` });
     res.json(WeeklyDigest.parse(found));
   });
 
   app.get('/map', async (req, res) => {
     const query = MapQuery.safeParse(req.query);
     if (!query.success) return badRequest(res, z.prettifyError(query.error));
-    res.json(MapResponse.parse({ days: query.data.days, criticalSources: CRITICAL_SOURCES, criticalDays: recentDays(query.data.days), countries: await map.countries(query.data.days) }));
+    res.json(
+      MapResponse.parse({
+        days: query.data.days,
+        criticalSources: CRITICAL_SOURCES,
+        criticalDays: recentDays(query.data.days),
+        countries: await map.countries(query.data.days),
+      }),
+    );
   });
 
   app.get('/map/:code', async (req, res) => {
     const code = CountryCode.safeParse(req.params.code);
-    if (!code.success) return badRequest(res, `bad country code "${req.params.code}": use three capital letters, like IRN`);
+    if (!code.success)
+      return badRequest(res, `bad country code "${req.params.code}": use three capital letters, like IRN`);
     const query = CountryQuery.safeParse(req.query);
     if (!query.success) return badRequest(res, z.prettifyError(query.error));
     const { days, place } = query.data;
-    const [found, places] = await Promise.all([map.items(code.data, days, 20, place ?? null), map.places(code.data, days, 30)]);
-    res.json(MapCountryResponse.parse({ days, country: code.data, name: tagLabel(`country:${code.data}`), place: place ?? null, places, items: found }));
+    const [found, places] = await Promise.all([
+      map.items(code.data, days, 20, place ?? null),
+      map.places(code.data, days, 30),
+    ]);
+    res.json(
+      MapCountryResponse.parse({
+        days,
+        country: code.data,
+        name: tagLabel(`country:${code.data}`),
+        place: place ?? null,
+        places,
+        items: found,
+      }),
+    );
   });
 
   app.get('/items', async (req, res) => {
     const query = ItemsQuery.safeParse(req.query);
     if (!query.success) return badRequest(res, z.prettifyError(query.error));
     const { kind, source, q, list, before, limit } = query.data;
-    const kinds = kind === undefined || kind === '' ? ItemKind.options : kind.split(',').map((k) => ItemKind.safeParse(k.trim()));
-    if (kinds.some((k) => typeof k !== 'string' && !k.success)) return badRequest(res, `unknown kind "${kind}": use ${ItemKind.options.join(', ')}`);
+    const kinds =
+      kind === undefined || kind === '' ? ItemKind.options : kind.split(',').map((k) => ItemKind.safeParse(k.trim()));
+    if (kinds.some((k) => typeof k !== 'string' && !k.success))
+      return badRequest(res, `unknown kind "${kind}": use ${ItemKind.options.join(', ')}`);
     let wanted = kinds.map((k) => (typeof k === 'string' ? k : k.data!));
     if (list !== undefined) {
-      if (listNameOf(list) !== list) return badRequest(res, `"${list}" is not a list name: lowercase letters, digits, dashes and underscores`);
-      if (!wanted.every((k) => k === 'tweet') && kind !== undefined && kind !== '') return badRequest(res, 'a list holds Twitter accounts: use kind=tweet with it');
+      if (listNameOf(list) !== list)
+        return badRequest(res, `"${list}" is not a list name: lowercase letters, digits, dashes and underscores`);
+      if (!wanted.every((k) => k === 'tweet') && kind !== undefined && kind !== '')
+        return badRequest(res, 'a list holds Twitter accounts: use kind=tweet with it');
       wanted = ['tweet'];
     }
     const since = query.data.since ?? new Date(Date.now() - 86_400_000);
-    if (since.getTime() < Date.now() - BROWSE_MAX_DAYS * 86_400_000) return badRequest(res, `since is more than ${BROWSE_MAX_DAYS} days back`);
+    if (since.getTime() < Date.now() - BROWSE_MAX_DAYS * 86_400_000)
+      return badRequest(res, `since is more than ${BROWSE_MAX_DAYS} days back`);
     try {
-      const found = await items.items({ kinds: [...new Set(wanted)], source: source || undefined, list, q, since, before, limit });
+      const found = await items.items({
+        kinds: [...new Set(wanted)],
+        source: source || undefined,
+        list,
+        q,
+        since,
+        before,
+        limit,
+      });
       res.json(BrowseItemList.parse({ items: found }));
     } catch (err) {
-      if ((err as { code?: string }).code === '57014') return badRequest(res, 'that search takes too long: shorten the period, or name a source or a kind');
+      if ((err as { code?: string }).code === '57014')
+        return badRequest(res, 'that search takes too long: shorten the period, or name a source or a kind');
       throw err;
     }
   });
@@ -224,7 +285,8 @@ export function createApp(source: Source, options: AppOptions) {
   // A response that breaks the contract (or any other failure) is a server bug: say so plainly.
   const onError: ErrorRequestHandler = (err, req, res, _next) => {
     console.error(`${req.method} ${req.originalUrl} failed:`, err);
-    const detail = err instanceof z.ZodError ? `response does not match the contract: ${z.prettifyError(err)}` : String(err);
+    const detail =
+      err instanceof z.ZodError ? `response does not match the contract: ${z.prettifyError(err)}` : String(err);
     res.status(500).json({ error: detail });
   };
   app.use(onError);

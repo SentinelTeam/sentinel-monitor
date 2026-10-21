@@ -7,10 +7,17 @@ import { SignOutButton } from './SignOutButton';
 
 export function UserMenu({ me }: { me: Me | null }) {
   if (authDisabled()) return null;
-  if (!me) return <Link href="/login" className="nav-item">Sign in</Link>; // anyone may read the Digest; the rest needs a person
+  if (!me)
+    return (
+      <Link href="/login" className="nav-item">
+        Sign in
+      </Link>
+    ); // anyone may read the Digest; the rest needs a person
   return (
     <span className="user-menu">
-      <span className="muted" title={`${me.role}: ${ROLE_HELP[me.role]}`}>{me.email} · {me.role}</span>
+      <span className="muted" title={`${me.role}: ${ROLE_HELP[me.role]}`}>
+        {me.email} · {me.role}
+      </span>
       <SignOutButton />
     </span>
   );

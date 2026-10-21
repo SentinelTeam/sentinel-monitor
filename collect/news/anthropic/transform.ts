@@ -38,7 +38,9 @@ export function parsePage(html: string): PostPage | null {
   const meta = (name: string) =>
     document.querySelector(`meta[property="${name}"], meta[name="${name}"]`)?.getAttribute('content')?.trim() || null;
 
-  const title = plainText(meta('og:title') ?? document.querySelector('title')?.textContent?.replace(/\s*\\\s*Anthropic\s*$/, '') ?? '');
+  const title = plainText(
+    meta('og:title') ?? document.querySelector('title')?.textContent?.replace(/\s*\\\s*Anthropic\s*$/, '') ?? '',
+  );
   const published = new Date(meta('article:published_time') ?? '');
   if (!title || Number.isNaN(published.getTime())) return null;
 

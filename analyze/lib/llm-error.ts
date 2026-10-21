@@ -6,7 +6,10 @@
 export type LlmErrorKind = 'provider' | 'answer';
 
 export class LlmError extends Error {
-  constructor(message: string, readonly kind: LlmErrorKind) {
+  constructor(
+    message: string,
+    readonly kind: LlmErrorKind,
+  ) {
     super(message);
     this.name = 'LlmError';
   }

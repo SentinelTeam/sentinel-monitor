@@ -21,11 +21,21 @@ export const TEXT_CONFIG = {
   maxPageBytes: 3_000_000,
   lynxTimeoutMs: 25_000,
   // A browser's, as eye-of-sauron sends for its title requests. A bot name is blocked (403) by far more sites.
-  userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+  userAgent:
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
 
   // Open-source frontends that serve the same article without the blocking (eye-of-sauron's ReplaceWithOSFrontend).
   frontends: { 'www.reuters.com': 'neuters.de', 'x.com': 'nitter.net' } as Record<string, string>,
   // Pages that are a video or a social post, never an article: not requested, the row keeps its snippet.
   // (Not in eye-of-sauron, which sends them to lynx; on 2026-10-08 they were 7 of 11 failures we looked at.)
-  skipHosts: ['youtube.com', 'youtu.be', 'facebook.com', 'instagram.com', 'tiktok.com', 'dailymotion.com', 'twitter.com', 'vimeo.com'],
+  skipHosts: [
+    'youtube.com',
+    'youtu.be',
+    'facebook.com',
+    'instagram.com',
+    'tiktok.com',
+    'dailymotion.com',
+    'twitter.com',
+    'vimeo.com',
+  ],
 };

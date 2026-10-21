@@ -12,7 +12,10 @@ suite('collector freshness', () => {
   });
   it('is fine within the allowed time and stale after it', () => {
     expect(describe(ago(10), now, 'reddit comments')).toEqual({ text: 'reddit comments 10 min', stale: false });
-    expect(describe(ago(500), now, 'tweets')).toEqual({ text: 'tweets 8.3 h STALE (expected within 3.0 h)', stale: true });
+    expect(describe(ago(500), now, 'tweets')).toEqual({
+      text: 'tweets 8.3 h STALE (expected within 3.0 h)',
+      stale: true,
+    });
   });
   it('a collector with no rows at all is stale', () => expect(describe(null, now, 'news').stale).toBe(true));
 });

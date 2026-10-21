@@ -5,7 +5,9 @@ import { clip, type Item } from '../items';
 
 // What an ask of `total` tweets is expected to cost: one filter call per batch, and one summary.
 export function estimateUsd(total: number): number {
-  return Math.round((Math.ceil(total / ASK.batch) * ASK.filterCallUsd + (total > 0 ? ASK.summaryUsd : 0)) * 10_000) / 10_000;
+  return (
+    Math.round((Math.ceil(total / ASK.batch) * ASK.filterCallUsd + (total > 0 ? ASK.summaryUsd : 0)) * 10_000) / 10_000
+  );
 }
 
 export const FilterAnswer = z.strictObject({
@@ -19,7 +21,9 @@ const day = (d: Date) => d.toISOString().slice(0, 10);
 export function renderTweets(items: Item[], reasons?: Map<string, string>): string {
   return items
     .map((i) => {
-      const lines = [`[${i.key}] ${i.source} · ${day(i.publishedAt)}${i.lang && i.lang !== 'en' ? ` · lang ${i.lang}` : ''}`];
+      const lines = [
+        `[${i.key}] ${i.source} · ${day(i.publishedAt)}${i.lang && i.lang !== 'en' ? ` · lang ${i.lang}` : ''}`,
+      ];
       const reason = reasons?.get(i.key);
       if (reason) lines.push(`WHY IT PASSED: ${reason}`);
       lines.push(`TEXT: ${clip(i.text, ASK.tweetChars)}`);
@@ -60,9 +64,23 @@ export function describeAsks(
   if (!byStatus.length) return ['ASKS    none yet'];
   const order = ['queued', 'filtering', 'summarizing', 'done', 'failed', 'cancelled'];
   const n = new Map(byStatus.map((r) => [r.status, r.n]));
-  const lines = ['ASKS    ' + order.filter((s) => n.has(s)).map((s) => `${s} ${n.get(s)!.toLocaleString('en-US')}`).join(' · ')];
-  if (live.length) lines.push('        running: ' + live.map((a) => `#${a.id} ${a.status} ${a.processed.toLocaleString('en-US')}/${a.total.toLocaleString('en-US')}`).join(' · '));
-  if (failed.length) lines.push('        failed lately: ' + failed.map((a) => `#${a.id} ${a.error ?? '(no error)'}`).join(' | '));
-  if (live.some((a) => a.status === 'queued')) lines.push('        a queued ask waits for the worker: is the `asks` service running? (make logs s=asks)');
+  const lines = [
+    'ASKS    ' +
+      order
+        .filter((s) => n.has(s))
+        .map((s) => `${s} ${n.get(s)!.toLocaleString('en-US')}`)
+        .join(' · '),
+  ];
+  if (live.length)
+    lines.push(
+      '        running: ' +
+        live
+          .map((a) => `#${a.id} ${a.status} ${a.processed.toLocaleString('en-US')}/${a.total.toLocaleString('en-US')}`)
+          .join(' · '),
+    );
+  if (failed.length)
+    lines.push('        failed lately: ' + failed.map((a) => `#${a.id} ${a.error ?? '(no error)'}`).join(' | '));
+  if (live.some((a) => a.status === 'queued'))
+    lines.push('        a queued ask waits for the worker: is the `asks` service running? (make logs s=asks)');
   return lines;
 }

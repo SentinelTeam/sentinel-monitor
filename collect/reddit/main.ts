@@ -24,14 +24,17 @@ const fmt = (s: number) => (s >= 3600 ? `${(s / 3600).toFixed(1)}h` : `${Math.ro
 async function runJob(job: Claimed): Promise<void> {
   const tag = `[${job.kind.padEnd(8)}] r/${job.name}`.padEnd(40);
   try {
-    const result = job.kind === 'posts' ? await pollPosts(pool, job, new Date()) : await pollComments(pool, job, new Date());
+    const result =
+      job.kind === 'posts' ? await pollPosts(pool, job, new Date()) : await pollComments(pool, job, new Date());
     const next = adaptInterval(job.intervalSeconds, job.tier, result);
     await reschedule(job, next);
     stats.jobs++;
     stats.requests += result.requests;
     stats[job.kind] += result.newItems;
     const change = next === job.intervalSeconds ? '' : ` (was ${fmt(job.intervalSeconds)})`;
-    console.log(`${tag} ${String(result.newItems).padStart(4)} new · ${result.detail}${result.truncated ? ' · TRUNCATED' : ''} · next in ${fmt(next)}${change}`);
+    console.log(
+      `${tag} ${String(result.newItems).padStart(4)} new · ${result.detail}${result.truncated ? ' · TRUNCATED' : ''} · next in ${fmt(next)}${change}`,
+    );
   } catch (e) {
     stats.failed++;
     console.log(`${tag} FAILED · ${await recordFailure(job, e)}`);
@@ -57,7 +60,9 @@ async function worker(): Promise<void> {
   }
 }
 
-console.log(`Reddit collector: ${WORKERS} workers, ${pool.size} keys${RUN_MINUTES ? `, stopping after ${RUN_MINUTES} min` : ''}`);
+console.log(
+  `Reddit collector: ${WORKERS} workers, ${pool.size} keys${RUN_MINUTES ? `, stopping after ${RUN_MINUTES} min` : ''}`,
+);
 const started = Date.now();
 const summary = setInterval(() => {
   const mins = (Date.now() - started) / 60_000;

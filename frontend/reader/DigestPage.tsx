@@ -40,16 +40,26 @@ function Empty({ date, list }: { date?: string; list: DigestSummary[] }) {
   return (
     <>
       <div className="head">
-        <div className="head-title"><h1>Digest</h1></div>
+        <div className="head-title">
+          <h1>Digest</h1>
+        </div>
       </div>
       <div className="page">
         <div className="empty">
-          {date ? `There is no digest for ${f.dayMonth(date)}.` : 'No digest yet.'}{' '}
-          A digest is made once a day, after 06:00 UTC, from the items that passed both checks.
+          {date ? `There is no digest for ${f.dayMonth(date)}.` : 'No digest yet.'} A digest is made once a day, after
+          06:00 UTC, from the items that passed both checks.
           {list.length > 0 && (
-            <p>Digests exist for: {list.map((d, i) => (
-              <span key={d.date}>{i > 0 && ', '}<Link href={`/digest/${d.date}`} className="accent">{f.dayMonth(d.date)}</Link></span>
-            ))}</p>
+            <p>
+              Digests exist for:{' '}
+              {list.map((d, i) => (
+                <span key={d.date}>
+                  {i > 0 && ', '}
+                  <Link href={`/digest/${d.date}`} className="accent">
+                    {f.dayMonth(d.date)}
+                  </Link>
+                </span>
+              ))}
+            </p>
           )}
         </div>
       </div>
@@ -76,18 +86,30 @@ function Body({ digest, list }: { digest: Digest; list: DigestSummary[] }) {
           <span className="period">{f.weekdayDayMonth(digest.date)}</span>
           <DigestToggle current="day" />
           <div className="segmented" role="group" aria-label="Other days">
-            {older ? <Link href={`/digest/${older.date}`}>← {f.dayMonth(older.date)}</Link> : <span className="dg-off">←</span>}
-            {newer ? <Link href={`/digest/${newer.date}`}>{f.dayMonth(newer.date)} →</Link> : <span className="dg-off">→</span>}
+            {older ? (
+              <Link href={`/digest/${older.date}`}>← {f.dayMonth(older.date)}</Link>
+            ) : (
+              <span className="dg-off">←</span>
+            )}
+            {newer ? (
+              <Link href={`/digest/${newer.date}`}>{f.dayMonth(newer.date)} →</Link>
+            ) : (
+              <span className="dg-off">→</span>
+            )}
           </div>
         </div>
         <div className="dg-meta muted">
-          <span>{f.dayMonthTime(r.window.start)} → {f.dayMonthTime(r.window.end)} UTC</span>
+          <span>
+            {f.dayMonthTime(r.window.start)} → {f.dayMonthTime(r.window.end)} UTC
+          </span>
           <span className="mono">{f.plural(r.counts.items, 'item')}</span>
           <span className="mono">{f.plural(r.counts.points, 'point')}</span>
           <span>made {f.dayMonthTime(digest.createdAt)}</span>
           <Info>
-            Made once a day from the items that passed two checks: a quick one on the title and start of the text, then a closer
-            one on the full article. Each point groups the items about one development. A point sits under one desk, and is shown under AI too when an item behind it is about AI (it says "also in"), so the desk counts add up to more than the total. Open a source to check it yourself.
+            Made once a day from the items that passed two checks: a quick one on the title and start of the text, then
+            a closer one on the full article. Each point groups the items about one development. A point sits under one
+            desk, and is shown under AI too when an item behind it is about AI (it says "also in"), so the desk counts
+            add up to more than the total. Open a source to check it yourself.
           </Info>
           <KeysInfo />
         </div>
@@ -96,26 +118,35 @@ function Body({ digest, list }: { digest: Digest; list: DigestSummary[] }) {
       <div className="page">
         <Shortcuts />
         <main className="dg-main wk-main">
-          <DeskIndex groups={[{ desks: sections.map((s) => ({ desk: s.desk, label: s.label, count: s.points.length })) }]} unit="point" />
+          <DeskIndex
+            groups={[{ desks: sections.map((s) => ({ desk: s.desk, label: s.label, count: s.points.length })) }]}
+            unit="point"
+          />
 
           {r.summary && (
             <section>
-              <div className="block-head summary-head"><h2>The day in brief</h2></div>
+              <div className="block-head summary-head">
+                <h2>The day in brief</h2>
+              </div>
               <p className="summary-body">{r.summary}</p>
             </section>
           )}
 
           {r.top.length > 0 && (
             <section className="dg-top">
-              <div className="block-head summary-head"><h2>Don’t miss</h2></div>
+              <div className="block-head summary-head">
+                <h2>Don’t miss</h2>
+              </div>
               <ol>
                 {r.top.map((id) => {
                   const hit = points.get(id);
-                  return hit && (
-                    <li key={id}>
-                      <a href={`#${id}`}>{hit.point.headline}</a>
-                      <span className="muted"> · {hit.desk}</span>
-                    </li>
+                  return (
+                    hit && (
+                      <li key={id}>
+                        <a href={`#${id}`}>{hit.point.headline}</a>
+                        <span className="muted"> · {hit.desk}</span>
+                      </li>
+                    )
                   );
                 })}
               </ol>
@@ -128,7 +159,15 @@ function Body({ digest, list }: { digest: Digest; list: DigestSummary[] }) {
                 <h2 className="section-title label-caps">{s.label}</h2>
                 <span className="section-count">{f.plural(s.points.length, 'point')}</span>
               </div>
-              {s.points.map((p) => <PointView key={p.home ? `${p.point.id}-copy` : p.point.id} filed={p} items={r.items} desk={s.label} date={digest.date} />)}
+              {s.points.map((p) => (
+                <PointView
+                  key={p.home ? `${p.point.id}-copy` : p.point.id}
+                  filed={p}
+                  items={r.items}
+                  desk={s.label}
+                  date={digest.date}
+                />
+              ))}
             </section>
           ))}
         </main>
@@ -137,9 +176,21 @@ function Body({ digest, list }: { digest: Digest; list: DigestSummary[] }) {
   );
 }
 
-function PointView({ filed, items, desk, date }: { filed: Shown<Point>; items: Report['items']; desk: string; date: string }) {
+function PointView({
+  filed,
+  items,
+  desk,
+  date,
+}: {
+  filed: Shown<Point>;
+  items: Report['items'];
+  desk: string;
+  date: string;
+}) {
   const { point, home, alsoIn } = filed;
-  const sources = point.items.map((id) => ({ id, item: items[id]! })).filter((x) => x.item)
+  const sources = point.items
+    .map((id) => ({ id, item: items[id]! }))
+    .filter((x) => x.item)
     .sort((a, b) => b.item.importance - a.item.importance);
   const shown = sources.slice(0, SOURCES_SHOWN);
   const more = sources.slice(SOURCES_SHOWN);
@@ -147,17 +198,39 @@ function PointView({ filed, items, desk, date }: { filed: Shown<Point>; items: R
     <article className="dg-point" data-nav id={home ? `${point.id}-in-${deskId(desk)}` : point.id}>
       <h3 className="story-title">
         {point.headline}
-        {home && <span className="dg-also" title={`Filed under ${home}; shown here too because an item behind it is about ${desk}`}>also in {home}</span>}
-        {alsoIn.map((d) => <span key={d} className="dg-also" title={`Also shown under ${d}, because an item behind it is about ${d}`}>also in {d}</span>)}
+        {home && (
+          <span
+            className="dg-also"
+            title={`Filed under ${home}; shown here too because an item behind it is about ${desk}`}
+          >
+            also in {home}
+          </span>
+        )}
+        {alsoIn.map((d) => (
+          <span key={d} className="dg-also" title={`Also shown under ${d}, because an item behind it is about ${d}`}>
+            also in {d}
+          </span>
+        ))}
       </h3>
       <p className="story-summary">{point.text}</p>
-      <MarkdownActions id={`day:${date}:${point.id}`} headline={point.headline} text={pointMarkdown(point, items, home ?? desk)} fileName={markdownFileName(point.headline)} />
+      <MarkdownActions
+        id={`day:${date}:${point.id}`}
+        headline={point.headline}
+        text={pointMarkdown(point, items, home ?? desk)}
+        fileName={markdownFileName(point.headline)}
+      />
       <div className="dg-sources">
-        {shown.map((x) => <SourceView key={x.id} item={x.item} />)}
+        {shown.map((x) => (
+          <SourceView key={x.id} item={x.item} />
+        ))}
         {more.length > 0 && (
           <details className="dg-more">
-            <summary>{more.length} more {more.length === 1 ? 'source' : 'sources'}</summary>
-            {more.map((x) => <SourceView key={x.id} item={x.item} />)}
+            <summary>
+              {more.length} more {more.length === 1 ? 'source' : 'sources'}
+            </summary>
+            {more.map((x) => (
+              <SourceView key={x.id} item={x.item} />
+            ))}
           </details>
         )}
       </div>
@@ -171,15 +244,27 @@ function SourceView({ item }: { item: Item }) {
   return (
     <div className={`dg-source kind-${KIND_CLASS[item.kind]}`}>
       <div className="dg-source-line">
-        <span className="score" title="Importance, 1 to 10">{item.importance}</span>
+        <span className="score" title="Importance, 1 to 10">
+          {item.importance}
+        </span>
         <span className="src">{name}</span>
-        <span className="muted">{f.ITEM_KIND_LABEL[item.kind]} · {f.dayMonthTime(item.publishedAt)}</span>
-        {item.discussionUrl && <a className="dg-link" href={item.discussionUrl} target="_blank" rel="noopener noreferrer">discussion ↗</a>}
+        <span className="muted">
+          {f.ITEM_KIND_LABEL[item.kind]} · {f.dayMonthTime(item.publishedAt)}
+        </span>
+        {item.discussionUrl && (
+          <a className="dg-link" href={item.discussionUrl} target="_blank" rel="noopener noreferrer">
+            discussion ↗
+          </a>
+        )}
       </div>
       <div className="dg-source-title">
-        {item.url
-          ? <a href={item.url} target="_blank" rel="noopener noreferrer">{title} <span className="dg-arrow">↗</span></a>
-          : <span>{title}</span>}
+        {item.url ? (
+          <a href={item.url} target="_blank" rel="noopener noreferrer">
+            {title} <span className="dg-arrow">↗</span>
+          </a>
+        ) : (
+          <span>{title}</span>
+        )}
       </div>
       <details className="dg-why">
         <summary>Why it’s here</summary>
@@ -195,8 +280,12 @@ function SourceView({ item }: { item: Item }) {
 function Info({ children }: { children: React.ReactNode }) {
   return (
     <span className="info">
-      <button type="button" className="info-icon" aria-label="About this digest">i</button>
-      <span className="info-tip" role="tooltip">{children}</span>
+      <button type="button" className="info-icon" aria-label="About this digest">
+        i
+      </button>
+      <span className="info-tip" role="tooltip">
+        {children}
+      </span>
     </span>
   );
 }

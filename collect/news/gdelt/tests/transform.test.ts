@@ -14,7 +14,9 @@ describe('parseGkg', () => {
 
   it('keeps only the lines over the casualty cut', () => {
     expect(nodes).toHaveLength(4);
-    expect(nodes.map((n) => n.link)).not.toContain('https://wild941.com/2026/10/06/glorilla-has-beauty-acting-and-new-music-on-her-mind/');
+    expect(nodes.map((n) => n.link)).not.toContain(
+      'https://wild941.com/2026/10/06/glorilla-has-beauty-acting-and-new-music-on-her-mind/',
+    );
   });
 
   it('reads counts, UTC date and page title', () => {
@@ -42,7 +44,13 @@ describe('readRecord', () => {
 
   it('returns null for a blank line or one with too few columns', () => {
     expect(readRecord('')).toBeNull();
-    expect(readRecord(Array(GKG_COLUMN_COUNT - 1).fill('x').join('\t'))).toBeNull();
+    expect(
+      readRecord(
+        Array(GKG_COLUMN_COUNT - 1)
+          .fill('x')
+          .join('\t'),
+      ),
+    ).toBeNull();
     expect(readRecord(Array(GKG_COLUMN_COUNT).fill('x').join('\t'))).not.toBeNull();
   });
 });
@@ -73,7 +81,13 @@ describe('filters', () => {
 
 describe('toArticle', () => {
   const fetchedAt = new Date('2026-10-06T17:00:00Z');
-  const node = { title: 'T', link: 'https://aa.com.tr/x?utm_source=a', date: new Date('2026-10-06T16:45:00Z'), killed: 157, wounded: 0 };
+  const node = {
+    title: 'T',
+    link: 'https://aa.com.tr/x?utm_source=a',
+    date: new Date('2026-10-06T16:45:00Z'),
+    killed: 157,
+    wounded: 0,
+  };
 
   it('maps a node: hashed clean URL as id, counts in the body', () => {
     expect(toArticle(node, fetchedAt)).toMatchObject({

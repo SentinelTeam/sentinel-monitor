@@ -82,32 +82,49 @@ export function startPipeline(opts: PipelineOptions = {}): { stop: () => Promise
   }
   const reportOwner = workerName('report');
   loops.push(
-    loop('report', reportCheckMs, async () => {
-      if (!(await reportDue(now()))) return 0;
-      // The report of the day that just ended: the items PUBLISHED in it, not everything that happens to be ready. (Backfilled
-      // days and a backlog make "ready" hold items from many days; each day gets its own report, `analyze:report --date`.)
-      const out = await reportOnce(reportOwner, { now: now(), window: reportWindow(now()), dailyCapUsd: opts.dailyCapUsd, log });
-      if (out.status === 'failed') log(`[report] failed, will try again: ${out.error}`);
-      return out.status === 'done' ? 1 : 0;
-    }, 60), // a big day is many LLM calls, one after another
+    loop(
+      'report',
+      reportCheckMs,
+      async () => {
+        if (!(await reportDue(now()))) return 0;
+        // The report of the day that just ended: the items PUBLISHED in it, not everything that happens to be ready. (Backfilled
+        // days and a backlog make "ready" hold items from many days; each day gets its own report, `analyze:report --date`.)
+        const out = await reportOnce(reportOwner, {
+          now: now(),
+          window: reportWindow(now()),
+          dailyCapUsd: opts.dailyCapUsd,
+          log,
+        });
+        if (out.status === 'failed') log(`[report] failed, will try again: ${out.error}`);
+        return out.status === 'done' ? 1 : 0;
+      },
+      60,
+    ), // a big day is many LLM calls, one after another
   );
   const weeklyOwner = workerName('weekly');
   loops.push(
-    loop('weekly', reportCheckMs, async () => {
-      // The general weekly first, then the weeklies about a topic. Each is due on its own; a failed one is tried again a minute later.
-      let did = 0;
-      for (const topic of [undefined, ...PIPELINE.weeklyTopics]) {
-        if (!(await weeklyDue(now(), topic))) continue;
-        const out = await weeklyOnce(weeklyOwner, { now: now(), dailyCapUsd: opts.dailyCapUsd, topic, log });
-        if (out.status === 'failed') log(`[weekly${topic ? ` ${topic}` : ''}] failed, will try again: ${out.error}`);
-        if (out.status === 'done') did = 1;
-      }
-      return did;
-    }, 60),
+    loop(
+      'weekly',
+      reportCheckMs,
+      async () => {
+        // The general weekly first, then the weeklies about a topic. Each is due on its own; a failed one is tried again a minute later.
+        let did = 0;
+        for (const topic of [undefined, ...PIPELINE.weeklyTopics]) {
+          if (!(await weeklyDue(now(), topic))) continue;
+          const out = await weeklyOnce(weeklyOwner, { now: now(), dailyCapUsd: opts.dailyCapUsd, topic, log });
+          if (out.status === 'failed') log(`[weekly${topic ? ` ${topic}` : ''}] failed, will try again: ${out.error}`);
+          if (out.status === 'done') did = 1;
+        }
+        return did;
+      },
+      60,
+    ),
   );
   loops.push(
     loop('status', statusEveryMs, async () => {
-      const rows = await sql<{ state: string; n: number }[]>`SELECT state, count(*)::int AS n FROM analyzable_items GROUP BY state ORDER BY state`;
+      const rows = await sql<
+        { state: string; n: number }[]
+      >`SELECT state, count(*)::int AS n FROM analyzable_items GROUP BY state ORDER BY state`;
       log(`[queue] ${rows.map((r) => `${r.state} ${r.n}`).join(' · ') || 'empty'}`);
       return 0;
     }),

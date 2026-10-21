@@ -18,8 +18,10 @@ const item = (over: Partial<Item> = {}): Item => ({
 describe('ruleOut', () => {
   it('keeps a normal item', () => expect(ruleOut(item())).toBeNull());
   it('skips bot authors', () => expect(ruleOut(item({ author: 'AutoModerator' }))).toBe('bot author'));
-  it('skips deleted comments', () => expect(ruleOut(item({ kind: 'reddit_comment', title: null, text: '[deleted]' }))).toBe('deleted'));
-  it('skips very short text', () => expect(ruleOut(item({ kind: 'reddit_comment', title: null, text: 'lol same' }))).toBe('too short'));
+  it('skips deleted comments', () =>
+    expect(ruleOut(item({ kind: 'reddit_comment', title: null, text: '[deleted]' }))).toBe('deleted'));
+  it('skips very short text', () =>
+    expect(ruleOut(item({ kind: 'reddit_comment', title: null, text: 'lol same' }))).toBe('too short'));
   it('a removed body does not count toward the length', () =>
     expect(ruleOut(item({ title: 'Short title', text: '[removed]' }))).toBe('too short'));
 
@@ -34,7 +36,9 @@ describe('ruleOut', () => {
 
   it('skips items published more than 7 days ago, whatever their collected_at', () => {
     const now = new Date('2026-10-09T12:00:00Z');
-    expect(ruleOut(item({ publishedAt: new Date('2026-07-14T00:00:00Z'), collectedAt: now }), new Set(), now)).toBe('stale');
+    expect(ruleOut(item({ publishedAt: new Date('2026-07-14T00:00:00Z'), collectedAt: now }), new Set(), now)).toBe(
+      'stale',
+    );
     expect(ruleOut(item({ publishedAt: new Date('2026-10-01T00:00:00Z') }), new Set(), now)).toBe('stale'); // 8 days
     expect(ruleOut(item({ publishedAt: new Date('2026-10-03T00:00:00Z') }), new Set(), now)).toBeNull(); // 6.5 days
   });
@@ -47,10 +51,24 @@ describe('ruleOut', () => {
 });
 
 describe('ruleOut, 4chan posts', () => {
-  const post = (over: Partial<Item> = {}): Item => item({ key: 'x1', kind: 'chan_post', source: '4chan/g', title: null, text: 'The opening post says something real.', author: null, isOp: true, ...over });
+  const post = (over: Partial<Item> = {}): Item =>
+    item({
+      key: 'x1',
+      kind: 'chan_post',
+      source: '4chan/g',
+      title: null,
+      text: 'The opening post says something real.',
+      author: null,
+      isOp: true,
+      ...over,
+    });
   it('keeps a first post and a reply with something to say', () => {
     expect(ruleOut(post())).toBeNull();
-    expect(ruleOut(post({ isOp: false, postKey: 'x1', text: '>>1000001\nThe leaked build is on the usual mirror, hash below.' }))).toBeNull();
+    expect(
+      ruleOut(
+        post({ isOp: false, postKey: 'x1', text: '>>1000001\nThe leaked build is on the usual mirror, hash below.' }),
+      ),
+    ).toBeNull();
   });
   it('the post a reply answers (>>12345678) does not count toward its length', () => {
     expect(ruleOut(post({ isOp: false, text: '>>1000001\nlol' }))).toBe('too short');
@@ -67,4 +85,3 @@ describe('ruleOut, 4chan posts', () => {
     expect(ruleOut(post({ publishedAt: new Date('2026-10-18T00:00:00Z') }), new Set(), now)).toBeNull();
   });
 });
-

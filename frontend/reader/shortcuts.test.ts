@@ -1,11 +1,29 @@
 import { parseHTML } from 'linkedom';
 import { describe, expect, it } from 'vitest';
-import { actionControl, actionFor, firstSourceUrl, foldsOf, HELP, isTypingTarget, startIndex, stepIndex, toggleFolds } from './shortcuts';
+import {
+  actionControl,
+  actionFor,
+  firstSourceUrl,
+  foldsOf,
+  HELP,
+  isTypingTarget,
+  startIndex,
+  stepIndex,
+  toggleFolds,
+} from './shortcuts';
 
 describe('actionFor', () => {
   it('maps each key to its action', () => {
     expect(['j', 'k', 'o', 'm', 'c', 'd', 'e', '?', 'Escape'].map((key) => actionFor({ key }))).toEqual([
-      'next', 'prev', 'open', 'mark', 'copy', 'download', 'expand', 'help', 'escape',
+      'next',
+      'prev',
+      'open',
+      'mark',
+      'copy',
+      'download',
+      'expand',
+      'help',
+      'escape',
     ]);
   });
 
@@ -23,7 +41,8 @@ describe('actionFor', () => {
   });
 
   it('ignores every other key, so arrows, Tab, Enter and space keep working as they do', () => {
-    for (const key of ['ArrowDown', 'ArrowUp', 'Tab', 'Enter', ' ', 'a', 'z', 'PageDown', 'F5']) expect(actionFor({ key })).toBeNull();
+    for (const key of ['ArrowDown', 'ArrowUp', 'Tab', 'Enter', ' ', 'a', 'z', 'PageDown', 'F5'])
+      expect(actionFor({ key })).toBeNull();
   });
 
   it('never takes a key pressed with Ctrl, Cmd or Alt: Ctrl+C is copy and Cmd+D is a bookmark', () => {
@@ -101,16 +120,22 @@ const point = parseHTML(`<html><body>
     <details class="dg-more"><summary>2 more sources</summary></details>
   </article></body></html>`).document.querySelector('article')!;
 const row = parseHTML(`<html><body><details class="wk-row" data-nav><summary>Storyline</summary>
-  <div class="wk-body"><details class="dg-more"><summary>3 sources</summary></details></div></details></body></html>`).document.querySelector('details.wk-row')!;
+  <div class="wk-body"><details class="dg-more"><summary>3 sources</summary></details></div></details></body></html>`).document.querySelector(
+  'details.wk-row',
+)!;
 
 describe('firstSourceUrl', () => {
   it('takes the title of the first source, not the discussion link that comes before it', () => {
     expect(firstSourceUrl(point)).toBe('https://example.com/article');
   });
   it('falls back to another link out when there is no source title, but never to a discussion link', () => {
-    const { document } = parseHTML('<div><a class="dg-link" href="https://x.test/d" target="_blank">discussion</a><a href="https://x.test/a" target="_blank">out</a></div>');
+    const { document } = parseHTML(
+      '<div><a class="dg-link" href="https://x.test/d" target="_blank">discussion</a><a href="https://x.test/a" target="_blank">out</a></div>',
+    );
     expect(firstSourceUrl(document.querySelector('div')!)).toBe('https://x.test/a');
-    const only = parseHTML('<div><a class="dg-link" href="https://x.test/d" target="_blank">discussion</a></div>').document.querySelector('div')!;
+    const only = parseHTML(
+      '<div><a class="dg-link" href="https://x.test/d" target="_blank">discussion</a></div>',
+    ).document.querySelector('div')!;
     expect(firstSourceUrl(only)).toBeNull();
   });
   it('is null for an item with no links yet (the sources of a closed weekly storyline are not in the page)', () => {

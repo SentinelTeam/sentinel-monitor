@@ -25,7 +25,10 @@ const options = { ...range, concurrency: 2, retryWaitMs: 0 };
 describe('GDELT backfill', () => {
   beforeEach(async () => {
     await resetData();
-    vi.stubGlobal('fetch', vi.fn(async (input: string) => BY_STAMP[/(\d{14})\.gkg/.exec(input)![1]!]!()));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => BY_STAMP[/(\d{14})\.gkg/.exec(input)![1]!]!()),
+    );
     vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
@@ -52,20 +55,30 @@ describe('GDELT backfill', () => {
     expect(Number((await sql`SELECT count(*) AS n FROM news_articles`)[0]!.n)).toBe(4);
   });
 
-  it('keeps GDELT\'s own publication time and stamps the collection time as now', async () => {
+  it("keeps GDELT's own publication time and stamps the collection time as now", async () => {
     await runBackfill(options);
-    const [row] = await sql`SELECT published_at::text AS p, collected_at > now() - interval '1 minute' AS fresh FROM news_articles ORDER BY published_at LIMIT 1`;
+    const [row] =
+      await sql`SELECT published_at::text AS p, collected_at > now() - interval '1 minute' AS fresh FROM news_articles ORDER BY published_at LIMIT 1`;
     expect(row!.p).toContain('2026-10-06');
     expect(row!.fresh).toBe(true);
   });
 
   it('retries a file that failed before giving up (the retries are counted, not hidden)', async () => {
     let calls = 0;
-    vi.stubGlobal('fetch', vi.fn(async (input: string) => {
-      if (/20261006163000/.test(input)) calls++;
-      return calls <= 2 ? new Response('', { status: 503 }) : BY_STAMP['20261006163000']!();
-    }));
-    const r = await runBackfill({ from: new Date('2026-10-06T16:30:00Z'), to: new Date('2026-10-06T16:45:00Z'), concurrency: 1, retries: 2, retryWaitMs: 0 });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        if (/20261006163000/.test(input)) calls++;
+        return calls <= 2 ? new Response('', { status: 503 }) : BY_STAMP['20261006163000']!();
+      }),
+    );
+    const r = await runBackfill({
+      from: new Date('2026-10-06T16:30:00Z'),
+      to: new Date('2026-10-06T16:45:00Z'),
+      concurrency: 1,
+      retries: 2,
+      retryWaitMs: 0,
+    });
     expect(r.failed).toEqual([]); // the first attempt (2 addresses) failed, the second worked
     expect(r.downloaded).toBe(1);
   });

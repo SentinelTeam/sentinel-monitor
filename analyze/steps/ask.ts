@@ -40,7 +40,8 @@ export async function asksOnce(owner: string, dailyCapUsd?: number): Promise<num
   const ask = await claim(owner);
   if (!ask) return 0;
   try {
-    if (ask.status === 'queued') await sql`UPDATE ask_jobs SET status = 'filtering' WHERE id = ${ask.id} AND status = 'queued'`;
+    if (ask.status === 'queued')
+      await sql`UPDATE ask_jobs SET status = 'filtering' WHERE id = ${ask.id} AND status = 'queued'`;
     const judged = await filterSlice(ask, owner);
     if (judged !== null) return Math.max(judged, 1);
     await summarize(ask);
@@ -62,7 +63,8 @@ async function badStep(ask: Ask, message: string): Promise<void> {
   }
 }
 
-const addCost = (id: number, usd: number) => sql`UPDATE ask_jobs SET cost_usd = cost_usd + ${usd.toFixed(6)} WHERE id = ${id}`;
+const addCost = (id: number, usd: number) =>
+  sql`UPDATE ask_jobs SET cost_usd = cost_usd + ${usd.toFixed(6)} WHERE id = ${id}`;
 
 // A few batches of tweets in parallel. Null when no tweet is left to judge (the summary is next); otherwise how many were judged.
 async function filterSlice(ask: Ask, owner: string): Promise<number | null> {
@@ -133,13 +135,16 @@ async function filterSlice(ask: Ask, owner: string): Promise<number | null> {
 
 // The one summary call over the newest passed tweets. Returns false when the ask was left for another try.
 async function summarize(ask: Ask): Promise<boolean> {
-  const moved = await sql`UPDATE ask_jobs SET status = 'summarizing' WHERE id = ${ask.id} AND status IN ('filtering', 'summarizing') RETURNING id`;
+  const moved =
+    await sql`UPDATE ask_jobs SET status = 'summarizing' WHERE id = ${ask.id} AND status IN ('filtering', 'summarizing') RETURNING id`;
   if (!moved.length) return false; // cancelled while it was filtering
 
   const rows = await sql<{ id: string; reason: string | null }[]>`
     SELECT i.tweet_id::text AS id, i.reason FROM ask_items i JOIN tweets t ON t.id = i.tweet_id
     WHERE i.ask_id = ${ask.id} AND i.pass ORDER BY t.published_at DESC, t.id DESC LIMIT ${ASK.summaryMax}`;
-  const [{ n: passed } = { n: 0 }] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM ask_items WHERE ask_id = ${ask.id} AND pass`;
+  const [{ n: passed } = { n: 0 }] = await sql<
+    { n: number }[]
+  >`SELECT count(*)::int AS n FROM ask_items WHERE ask_id = ${ask.id} AND pass`;
 
   const finish = (result: unknown, cost = 0) =>
     sql`
@@ -148,11 +153,19 @@ async function summarize(ask: Ask): Promise<boolean> {
       WHERE id = ${ask.id} AND status = 'summarizing'`;
 
   if (!rows.length) {
-    await finish({ summary: 'No tweet passed the filter, so there is nothing to summarize.', used: 0, passed: 0, sources: [] });
+    await finish({
+      summary: 'No tweet passed the filter, so there is nothing to summarize.',
+      used: 0,
+      passed: 0,
+      sources: [],
+    });
     return true;
   }
 
-  const items = await loadItems('tweet', rows.map((r) => Number(r.id)));
+  const items = await loadItems(
+    'tweet',
+    rows.map((r) => Number(r.id)),
+  );
   const order = new Map(rows.map((r, i) => [`t${r.id}`, i]));
   items.sort((a, b) => order.get(a.key)! - order.get(b.key)!);
   const reasons = new Map(rows.map((r) => [`t${r.id}`, r.reason ?? '']));
@@ -174,7 +187,11 @@ async function summarize(ask: Ask): Promise<boolean> {
     const { text, cited } = cleanCitations(answer.summary, offered);
     const byKey = new Map(items.map((i) => [i.key, i]));
     const urls = new Map(
-      (await sql<{ id: string; url: string | null }[]>`SELECT id::text, url FROM tweets WHERE id = ANY(${cited.map((k) => Number(k.slice(1)))}::bigint[])`).map((r) => [`t${r.id}`, r.url]),
+      (
+        await sql<
+          { id: string; url: string | null }[]
+        >`SELECT id::text, url FROM tweets WHERE id = ANY(${cited.map((k) => Number(k.slice(1)))}::bigint[])`
+      ).map((r) => [`t${r.id}`, r.url]),
     );
     await finish(
       {
@@ -183,7 +200,13 @@ async function summarize(ask: Ask): Promise<boolean> {
         passed,
         sources: cited.map((k) => {
           const i = byKey.get(k)!;
-          return { key: k, account: i.source.replace(/^@/, ''), url: urls.get(k) ?? null, publishedAt: i.publishedAt.toISOString(), text: i.text };
+          return {
+            key: k,
+            account: i.source.replace(/^@/, ''),
+            url: urls.get(k) ?? null,
+            publishedAt: i.publishedAt.toISOString(),
+            text: i.text,
+          };
         }),
       },
       cost,

@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { cleanPlaces, nameKey, placesPrompt } from './places';
 
-const raw = (name: string, over: Partial<{ kind: 'city' | 'region' | 'water' | 'facility' | 'other'; country: string; role: 'event' | 'mention' }> = {}) =>
-  ({ name, kind: 'city' as const, country: 'UKR', role: 'event' as const, ...over });
+const raw = (
+  name: string,
+  over: Partial<{
+    kind: 'city' | 'region' | 'water' | 'facility' | 'other';
+    country: string;
+    role: 'event' | 'mention';
+  }> = {},
+) => ({ name, kind: 'city' as const, country: 'UKR', role: 'event' as const, ...over });
 
 describe('nameKey', () => {
   it('makes names comparable: case, accents, punctuation, spaces, a leading "the"', () => {
@@ -23,20 +29,37 @@ describe('nameKey', () => {
 
 describe('cleanPlaces', () => {
   it('keeps the name as written, with its key, kind, country and role', () => {
-    expect(cleanPlaces([raw('Kyiv')])).toEqual([{ name: 'Kyiv', nameKey: 'kyiv', kind: 'city', country: 'UKR', role: 'event' }]);
+    expect(cleanPlaces([raw('Kyiv')])).toEqual([
+      { name: 'Kyiv', nameKey: 'kyiv', kind: 'city', country: 'UKR', role: 'event' },
+    ]);
   });
 
   it('makes one place of the same key and kind, and keeps the event, and a country when only one of them had it', () => {
-    const out = cleanPlaces([raw('The Strait of Hormuz', { kind: 'water', country: '', role: 'mention' }), raw('Strait of Hormuz', { kind: 'water', country: 'IRN', role: 'event' })]);
-    expect(out).toEqual([{ name: 'The Strait of Hormuz', nameKey: 'strait of hormuz', kind: 'water', country: 'IRN', role: 'event' }]);
+    const out = cleanPlaces([
+      raw('The Strait of Hormuz', { kind: 'water', country: '', role: 'mention' }),
+      raw('Strait of Hormuz', { kind: 'water', country: 'IRN', role: 'event' }),
+    ]);
+    expect(out).toEqual([
+      { name: 'The Strait of Hormuz', nameKey: 'strait of hormuz', kind: 'water', country: 'IRN', role: 'event' },
+    ]);
   });
 
   it('keeps two places of one name and different kinds apart (a city and the region named after it)', () => {
-    expect(cleanPlaces([raw('Gaza', { kind: 'city' }), raw('Gaza', { kind: 'region' })]).map((p) => p.kind)).toEqual(['city', 'region']);
+    expect(cleanPlaces([raw('Gaza', { kind: 'city' }), raw('Gaza', { kind: 'region' })]).map((p) => p.kind)).toEqual([
+      'city',
+      'region',
+    ]);
   });
 
   it('blanks a country code the world does not have, and one that is not three capital letters', () => {
-    expect(cleanPlaces([raw('A', { country: 'XXX' }), raw('B', { country: 'ukr' }), raw('C', { country: 'UK' }), raw('D', { country: '' })]).map((p) => p.country)).toEqual(['', '', '', '']);
+    expect(
+      cleanPlaces([
+        raw('A', { country: 'XXX' }),
+        raw('B', { country: 'ukr' }),
+        raw('C', { country: 'UK' }),
+        raw('D', { country: '' }),
+      ]).map((p) => p.country),
+    ).toEqual(['', '', '', '']);
     expect(cleanPlaces([raw('E', { country: 'IRN' })])[0]!.country).toBe('IRN');
   });
 

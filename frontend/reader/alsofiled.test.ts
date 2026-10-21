@@ -19,8 +19,15 @@ describe('fileInBoth', () => {
   it('shows a point with an AI item in the AI section too, tagged on both copies, and leaves the others alone', () => {
     const out = fileInBoth(sections, items);
     expect(out.map((s) => s.desk)).toEqual(['country:USA', 'ai', 'country:RUS']);
-    expect(out[0]!.points.map((s) => [s.point.id, s.alsoIn])).toEqual([['usa.1', ['AI']], ['usa.2', []]]);
-    expect(out[1]!.points.map((s) => [s.point.id, s.home ?? null])).toEqual([['ai.1', null], ['usa.1', 'USA'], ['rus.1', 'Russia']]);
+    expect(out[0]!.points.map((s) => [s.point.id, s.alsoIn])).toEqual([
+      ['usa.1', ['AI']],
+      ['usa.2', []],
+    ]);
+    expect(out[1]!.points.map((s) => [s.point.id, s.home ?? null])).toEqual([
+      ['ai.1', null],
+      ['usa.1', 'USA'],
+      ['rus.1', 'Russia'],
+    ]);
     expect(out[2]!.points[0]!.alsoIn).toEqual(['AI']);
   });
 
@@ -37,12 +44,16 @@ describe('fileInBoth', () => {
 
   it('changes nothing when no item is tagged AI, and does not change what it is given', () => {
     const plain = [{ desk: 'military', label: 'Military', points: [point('m.1', ['b'])] }];
-    expect(fileInBoth(plain, items)).toEqual([{ desk: 'military', label: 'Military', points: [{ point: plain[0]!.points[0], alsoIn: [] }] }]);
+    expect(fileInBoth(plain, items)).toEqual([
+      { desk: 'military', label: 'Military', points: [{ point: plain[0]!.points[0], alsoIn: [] }] },
+    ]);
     fileInBoth(sections, items);
     expect(sections[1]!.points).toHaveLength(1);
   });
 
   it('copes with an item the report does not list', () => {
-    expect(fileInBoth([{ desk: 'x', label: 'X', points: [point('x.1', ['gone'])] }], items)[0]!.points[0]!.alsoIn).toEqual([]);
+    expect(
+      fileInBoth([{ desk: 'x', label: 'X', points: [point('x.1', ['gone'])] }], items)[0]!.points[0]!.alsoIn,
+    ).toEqual([]);
   });
 });

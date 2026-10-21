@@ -36,12 +36,21 @@ export function isPublicHttpUrl(raw: string): boolean {
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
   const host = url.hostname.toLowerCase();
-  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) return false;
+  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal'))
+    return false;
   if (host.includes(':')) return false; // IPv6 literal
   const ip = host.match(/^(\d+)\.(\d+)\.\d+\.\d+$/);
   if (ip) {
     const [a, b] = [Number(ip[1]), Number(ip[2])];
-    if (a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)) return false;
+    if (
+      a === 10 ||
+      a === 127 ||
+      a === 0 ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168)
+    )
+      return false;
   }
   return true;
 }
@@ -51,7 +60,11 @@ export async function fetchHtml(url: string): Promise<string> {
   const res = await fetch(url, {
     redirect: 'follow',
     signal: AbortSignal.timeout(TEXT_CONFIG.requestTimeoutMs),
-    headers: { 'user-agent': TEXT_CONFIG.userAgent, accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5', 'accept-language': 'en;q=0.9,*;q=0.5' },
+    headers: {
+      'user-agent': TEXT_CONFIG.userAgent,
+      accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5',
+      'accept-language': 'en;q=0.9,*;q=0.5',
+    },
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   // A redirect can lead somewhere private too.
@@ -72,7 +85,13 @@ export async function fetchHtml(url: string): Promise<string> {
   }
   await reader.cancel().catch(() => {});
   const bytes = Buffer.concat(chunks);
-  const charset = type.match(/charset=([^;\s]+)/i)?.[1] ?? bytes.subarray(0, 2048).toString('latin1').match(/<meta[^>]+charset=["']?([\w-]+)/i)?.[1] ?? 'utf-8';
+  const charset =
+    type.match(/charset=([^;\s]+)/i)?.[1] ??
+    bytes
+      .subarray(0, 2048)
+      .toString('latin1')
+      .match(/<meta[^>]+charset=["']?([\w-]+)/i)?.[1] ??
+    'utf-8';
   try {
     return new TextDecoder(charset).decode(bytes);
   } catch {

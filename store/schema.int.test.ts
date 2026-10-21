@@ -4,9 +4,12 @@ import { resetData } from '../test/db';
 import { client as sql } from './db';
 
 async function seedStoryAndItems() {
-  const [run] = await sql`INSERT INTO runs (pipeline, window_start, window_end) VALUES ('test', now(), now()) RETURNING id`;
-  const [sub] = await sql`INSERT INTO reddit_subreddits (name, discovered_via) VALUES ('worldnews', 'test') RETURNING id`;
-  const [post] = await sql`INSERT INTO reddit_posts (external_id, subreddit_id, title, permalink, content_hash, published_at)
+  const [run] =
+    await sql`INSERT INTO runs (pipeline, window_start, window_end) VALUES ('test', now(), now()) RETURNING id`;
+  const [sub] =
+    await sql`INSERT INTO reddit_subreddits (name, discovered_via) VALUES ('worldnews', 'test') RETURNING id`;
+  const [post] =
+    await sql`INSERT INTO reddit_posts (external_id, subreddit_id, title, permalink, content_hash, published_at)
                            VALUES ('abc', ${sub!.id}, 'Post', 'https://reddit.com/x', 'h', now()) RETURNING id`;
   const [news] = await sql`INSERT INTO news_articles (external_id, origin, title, published_at)
                            VALUES ('n1', 'rss:rt', 'Article', now()) RETURNING id`;
@@ -20,9 +23,9 @@ describe('schema rules', () => {
 
   it('story_items must point at exactly one item (exclusive arc)', async () => {
     const s = await seedStoryAndItems();
-    await expect(sql`INSERT INTO story_items (story_id, run_id, kind) VALUES (${s.storyId}, ${s.runId}, 'evidence')`).rejects.toThrow(
-      /story_items_exactly_one_item/,
-    );
+    await expect(
+      sql`INSERT INTO story_items (story_id, run_id, kind) VALUES (${s.storyId}, ${s.runId}, 'evidence')`,
+    ).rejects.toThrow(/story_items_exactly_one_item/);
     await expect(
       sql`INSERT INTO story_items (story_id, run_id, reddit_post_id, news_article_id, kind)
           VALUES (${s.storyId}, ${s.runId}, ${s.postId}, ${s.newsId}, 'evidence')`,
@@ -49,7 +52,9 @@ describe('schema rules', () => {
 
   it('subreddit names and Twitter usernames are unique (usernames case-insensitively)', async () => {
     await sql`INSERT INTO reddit_subreddits (name, discovered_via) VALUES ('iran', 'test')`;
-    await expect(sql`INSERT INTO reddit_subreddits (name, discovered_via) VALUES ('iran', 'test')`).rejects.toThrow(/name_key/);
+    await expect(sql`INSERT INTO reddit_subreddits (name, discovered_via) VALUES ('iran', 'test')`).rejects.toThrow(
+      /name_key/,
+    );
     await sql`INSERT INTO twitter_accounts (username, added_via, interval_seconds, next_poll_at) VALUES ('WhiteHouse', 'test', 600, now())`;
     await expect(
       sql`INSERT INTO twitter_accounts (username, added_via, interval_seconds, next_poll_at) VALUES ('whitehouse', 'test', 600, now())`,
@@ -58,9 +63,13 @@ describe('schema rules', () => {
 
   it('chan_threads: a thread is one row per board, only the known statuses, and it needs no posts', async () => {
     await sql`INSERT INTO chan_threads (board, thread_no, status) VALUES ('g', 110062725, 'fetched')`;
-    await expect(sql`INSERT INTO chan_threads (board, thread_no, status) VALUES ('g', 110062725, 'gone')`).rejects.toThrow(/chan_threads_board_thread_no_pk/);
+    await expect(
+      sql`INSERT INTO chan_threads (board, thread_no, status) VALUES ('g', 110062725, 'gone')`,
+    ).rejects.toThrow(/chan_threads_board_thread_no_pk/);
     await sql`INSERT INTO chan_threads (board, thread_no, status) VALUES ('biz', 110062725, 'baseline')`; // the same number on another board
-    await expect(sql`INSERT INTO chan_threads (board, thread_no, status) VALUES ('g', 1, 'failed')`).rejects.toThrow(/chan_threads_status/);
+    await expect(sql`INSERT INTO chan_threads (board, thread_no, status) VALUES ('g', 1, 'failed')`).rejects.toThrow(
+      /chan_threads_status/,
+    );
     const [row] = await sql`SELECT count(*)::int AS n, bool_and(seen_at IS NOT NULL) AS dated FROM chan_threads`;
     expect(row).toEqual({ n: 2, dated: true });
     expect(await sql`SELECT 1 FROM chan_posts`).toHaveLength(0); // the rows above point at no post: there is no foreign key
@@ -69,12 +78,21 @@ describe('schema rules', () => {
   it('analyzable_items: a 4chan post is an item, exactly one arc is set, and a post is queued once', async () => {
     const [post] = await sql`INSERT INTO chan_posts (external_id, published_at, board, thread_no, post_no, is_op, body)
                              VALUES ('g/100', now(), 'g', 100, 100, true, 'An opening post') RETURNING id`;
-    const [news] = await sql`INSERT INTO news_articles (external_id, origin, title, published_at) VALUES ('n1', 'rss:test', 'Article', now()) RETURNING id`;
+    const [news] =
+      await sql`INSERT INTO news_articles (external_id, origin, title, published_at) VALUES ('n1', 'rss:test', 'Article', now()) RETURNING id`;
     await sql`INSERT INTO analyzable_items (kind, chan_post_id) VALUES ('chan_post', ${post!.id})`;
-    await expect(sql`INSERT INTO analyzable_items (kind, chan_post_id) VALUES ('chan_post', ${post!.id})`).rejects.toThrow(/analyzable_items_chan_post_key/);
-    await expect(sql`INSERT INTO analyzable_items (kind, chan_post_id, news_article_id) VALUES ('chan_post', ${post!.id + 1000}, ${news!.id})`).rejects.toThrow(/analyzable_items_exactly_one_item/);
-    await expect(sql`INSERT INTO analyzable_items (kind) VALUES ('chan_post')`).rejects.toThrow(/analyzable_items_exactly_one_item/);
-    await expect(sql`INSERT INTO analyzable_items (kind, chan_post_id) VALUES ('chan_post', 999999)`).rejects.toThrow(/chan_post_id_chan_posts_id_fk/); // the foreign key is enforced too
+    await expect(
+      sql`INSERT INTO analyzable_items (kind, chan_post_id) VALUES ('chan_post', ${post!.id})`,
+    ).rejects.toThrow(/analyzable_items_chan_post_key/);
+    await expect(
+      sql`INSERT INTO analyzable_items (kind, chan_post_id, news_article_id) VALUES ('chan_post', ${post!.id + 1000}, ${news!.id})`,
+    ).rejects.toThrow(/analyzable_items_exactly_one_item/);
+    await expect(sql`INSERT INTO analyzable_items (kind) VALUES ('chan_post')`).rejects.toThrow(
+      /analyzable_items_exactly_one_item/,
+    );
+    await expect(sql`INSERT INTO analyzable_items (kind, chan_post_id) VALUES ('chan_post', 999999)`).rejects.toThrow(
+      /chan_post_id_chan_posts_id_fk/,
+    ); // the foreign key is enforced too
   });
 });
 
@@ -87,19 +105,32 @@ describe('migration 0008 (chan_post in analyzable_items)', () => {
     await sql`DROP INDEX analyzable_items_chan_post_key`;
     await sql`ALTER TABLE analyzable_items DROP COLUMN chan_post_id`;
     await sql`ALTER TABLE analyzable_items ADD CONSTRAINT analyzable_items_exactly_one_item CHECK (num_nonnulls(news_article_id, reddit_post_id, reddit_comment_id, tweet_id) = 1)`;
-    const [news] = await sql`INSERT INTO news_articles (external_id, origin, title, published_at) VALUES ('n1', 'rss:test', 'Article', now()) RETURNING id`;
+    const [news] =
+      await sql`INSERT INTO news_articles (external_id, origin, title, published_at) VALUES ('n1', 'rss:test', 'Article', now()) RETURNING id`;
     await sql`INSERT INTO analyzable_items (kind, news_article_id, state) VALUES ('news_article', ${news!.id}, 'rejected_1')`;
 
     const { readFileSync } = await import('node:fs');
-    const migration = readFileSync(new URL('../store/migrations/0008_analysis_chan_posts.sql', import.meta.url), 'utf8');
+    const migration = readFileSync(
+      new URL('../store/migrations/0008_analysis_chan_posts.sql', import.meta.url),
+      'utf8',
+    );
     for (const statement of migration.split('--> statement-breakpoint')) await sql.unsafe(statement);
 
-    expect(await sql`SELECT kind, state FROM analyzable_items`).toMatchObject([{ kind: 'news_article', state: 'rejected_1' }]);
+    expect(await sql`SELECT kind, state FROM analyzable_items`).toMatchObject([
+      { kind: 'news_article', state: 'rejected_1' },
+    ]);
     // Added without reading the old rows: NOT VALID, but enforced from now on.
-    const rules = await sql`SELECT conname, convalidated FROM pg_constraint WHERE conrelid = 'analyzable_items'::regclass AND conname IN ('analyzable_items_exactly_one_item', 'analyzable_items_chan_post_id_chan_posts_id_fk') ORDER BY conname`;
-    expect(rules.map((r) => [r.conname, r.convalidated])).toEqual([['analyzable_items_chan_post_id_chan_posts_id_fk', false], ['analyzable_items_exactly_one_item', false]]);
-    await expect(sql`INSERT INTO analyzable_items (kind) VALUES ('chan_post')`).rejects.toThrow(/analyzable_items_exactly_one_item/);
-    const [post] = await sql`INSERT INTO chan_posts (external_id, published_at, board, thread_no, post_no, is_op) VALUES ('g/1', now(), 'g', 1, 1, true) RETURNING id`;
+    const rules =
+      await sql`SELECT conname, convalidated FROM pg_constraint WHERE conrelid = 'analyzable_items'::regclass AND conname IN ('analyzable_items_exactly_one_item', 'analyzable_items_chan_post_id_chan_posts_id_fk') ORDER BY conname`;
+    expect(rules.map((r) => [r.conname, r.convalidated])).toEqual([
+      ['analyzable_items_chan_post_id_chan_posts_id_fk', false],
+      ['analyzable_items_exactly_one_item', false],
+    ]);
+    await expect(sql`INSERT INTO analyzable_items (kind) VALUES ('chan_post')`).rejects.toThrow(
+      /analyzable_items_exactly_one_item/,
+    );
+    const [post] =
+      await sql`INSERT INTO chan_posts (external_id, published_at, board, thread_no, post_no, is_op) VALUES ('g/1', now(), 'g', 1, 1, true) RETURNING id`;
     await sql`INSERT INTO analyzable_items (kind, chan_post_id) VALUES ('chan_post', ${post!.id})`;
     // The optional validation the migration's header mentions works on what is there.
     await sql`ALTER TABLE analyzable_items VALIDATE CONSTRAINT analyzable_items_exactly_one_item`;

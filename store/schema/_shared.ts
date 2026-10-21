@@ -16,4 +16,3 @@ export const coreColumns = () => ({
   collectedAt: timestamp('collected_at', { withTimezone: true }).notNull().defaultNow(),
   embedding: vector('embedding', { dimensions: EMBEDDING_DIMENSIONS }),
 });
-

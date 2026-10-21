@@ -15,7 +15,10 @@ export function parseMarked(raw: string | null): Marked[] {
     return [];
   }
   if (!Array.isArray(data)) return [];
-  return data.filter((m): m is Marked => !!m && typeof m.id === 'string' && typeof m.headline === 'string' && typeof m.markdown === 'string');
+  return data.filter(
+    (m): m is Marked =>
+      !!m && typeof m.id === 'string' && typeof m.headline === 'string' && typeof m.markdown === 'string',
+  );
 }
 
 // Marking an item that is already marked unmarks it. New marks go last, so the file follows the order they were marked in.
@@ -27,7 +30,8 @@ export function toggleMarked(list: Marked[], item: Marked): Marked[] {
 export const isDaily = (m: Marked) => m.id.startsWith('day:');
 
 // Only the weekly storylines, or only the daily points, of a list.
-export const onlyKind = (list: Marked[], kind: 'weekly' | 'daily') => list.filter((m) => isDaily(m) === (kind === 'daily'));
+export const onlyKind = (list: Marked[], kind: 'weekly' | 'daily') =>
+  list.filter((m) => isDaily(m) === (kind === 'daily'));
 
 // How many of each, for the bar: "3 weekly · 2 daily".
 export function markedSplit(list: Marked[]): string {
@@ -41,10 +45,19 @@ export function markedSplit(list: Marked[]): string {
 export function joinMarked(list: Marked[], today: string): string {
   const weekly = list.filter((m) => !isDaily(m));
   const daily = list.filter(isDaily);
-  const counts = [weekly.length > 0 && plural(weekly.length, 'weekly storyline', 'weekly storylines'), daily.length > 0 && plural(daily.length, 'daily point', 'daily points')]
-    .filter(Boolean).join(', ');
-  const parts = [`# Marked items\n\n${plural(list.length, 'item', 'items')} (${counts}), from the Sentinel digest, ${today}.\n`];
-  for (const [title, group] of [['Weekly storylines', weekly], ['Daily points', daily]] as const) {
+  const counts = [
+    weekly.length > 0 && plural(weekly.length, 'weekly storyline', 'weekly storylines'),
+    daily.length > 0 && plural(daily.length, 'daily point', 'daily points'),
+  ]
+    .filter(Boolean)
+    .join(', ');
+  const parts = [
+    `# Marked items\n\n${plural(list.length, 'item', 'items')} (${counts}), from the Sentinel digest, ${today}.\n`,
+  ];
+  for (const [title, group] of [
+    ['Weekly storylines', weekly],
+    ['Daily points', daily],
+  ] as const) {
     if (group.length === 0) continue;
     parts.push(`## ${title}\n\n` + group.map((m) => m.markdown.trimEnd() + '\n').join('\n---\n\n'));
   }
@@ -53,4 +66,5 @@ export function joinMarked(list: Marked[], today: string): string {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-export const markedFileName = (today: string, only?: 'weekly' | 'daily') => `sentinel-marked-${only ? `${only}-` : ''}${today}.md`;
+export const markedFileName = (today: string, only?: 'weekly' | 'daily') =>
+  `sentinel-marked-${only ? `${only}-` : ''}${today}.md`;

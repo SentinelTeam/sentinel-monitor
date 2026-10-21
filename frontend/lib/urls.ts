@@ -57,7 +57,8 @@ export function reportTitle(period: Period, tag: { id: string; label: string } |
 // Links for the Reports menu that keep the date and the layout the reader is on.
 export function reportLinks(s: Pick<ReportState, 'date' | 'view' | 'weak'>): Record<ReportKey, string> {
   const links = {} as Record<ReportKey, string>;
-  for (const r of REPORTS) links[r.key] = reportHref(r.period, { date: s.date, view: s.view, weak: s.weak, tag: r.tag });
+  for (const r of REPORTS)
+    links[r.key] = reportHref(r.period, { date: s.date, view: s.view, weak: s.weak, tag: r.tag });
   return links;
 }
 

@@ -54,32 +54,61 @@ export function AskDetail({ initial }: { initial: TwitterAsk }) {
     <section className="st-ask-detail" aria-label={`Ask ${ask.id}`}>
       <ChangeNotice changes={changes} />
       <p className="st-ask-meta muted">
-        {ask.list ?? ask.usernames.join(', ')} · {f.dayMonth(ask.windowStart)} to {f.dayMonth(ask.windowEnd)} · {f.plural(ask.total, 'tweet')} · ${ask.costUsd.toFixed(3)} spent of about ${ask.estimateUsd.toFixed(2)}
+        {ask.list ?? ask.usernames.join(', ')} · {f.dayMonth(ask.windowStart)} to {f.dayMonth(ask.windowEnd)} ·{' '}
+        {f.plural(ask.total, 'tweet')} · ${ask.costUsd.toFixed(3)} spent of about ${ask.estimateUsd.toFixed(2)}
       </p>
-      <p><b>Filter:</b> {ask.filterQuestion}</p>
-      <p><b>Answer wanted:</b> {ask.summaryQuestion}</p>
+      <p>
+        <b>Filter:</b> {ask.filterQuestion}
+      </p>
+      <p>
+        <b>Answer wanted:</b> {ask.summaryQuestion}
+      </p>
 
       {isLive(ask.status) && (
         <div className="st-progress">
-          <div className="st-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${pct}%` }} /></div>
-          <span className="mono">{STATUS_TEXT[ask.status]}: {f.num(ask.processed)} of {f.num(ask.total)} judged, {f.num(ask.passed)} passed</span>
-          <button type="button" className="link" onClick={cancel}>cancel</button>
+          <div className="st-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+            <span style={{ width: `${pct}%` }} />
+          </div>
+          <span className="mono">
+            {STATUS_TEXT[ask.status]}: {f.num(ask.processed)} of {f.num(ask.total)} judged, {f.num(ask.passed)} passed
+          </span>
+          <button type="button" className="link" onClick={cancel}>
+            cancel
+          </button>
         </div>
       )}
-      {ask.status === 'failed' && <p className="warn">It failed: {ask.error ?? 'no reason was kept'}. Judged so far: {f.num(ask.processed)} of {f.num(ask.total)}.</p>}
-      {ask.status === 'cancelled' && <p className="muted">Cancelled after {f.num(ask.processed)} of {f.num(ask.total)} tweets.</p>}
+      {ask.status === 'failed' && (
+        <p className="warn">
+          It failed: {ask.error ?? 'no reason was kept'}. Judged so far: {f.num(ask.processed)} of {f.num(ask.total)}.
+        </p>
+      )}
+      {ask.status === 'cancelled' && (
+        <p className="muted">
+          Cancelled after {f.num(ask.processed)} of {f.num(ask.total)} tweets.
+        </p>
+      )}
 
       {ask.result && <Answer ask={ask} />}
 
       {ask.matches.length > 0 && (
         <>
-          <h3 className="st-sub">{ask.status === 'done' ? `Tweets that passed (${f.num(ask.passed)}${ask.passed > ask.matches.length ? `, the newest ${ask.matches.length} shown` : ''})` : `Passed so far (${f.num(ask.passed)})`}</h3>
+          <h3 className="st-sub">
+            {ask.status === 'done'
+              ? `Tweets that passed (${f.num(ask.passed)}${ask.passed > ask.matches.length ? `, the newest ${ask.matches.length} shown` : ''})`
+              : `Passed so far (${f.num(ask.passed)})`}
+          </h3>
           {ask.matches.map((m) => (
             <article key={m.key} id={`m-${m.key}`} className="st-tweet">
               <div className="st-tweet-head">
-                <a href={`https://x.com/${m.account}`} target="_blank" rel="noreferrer" className="st-name">@{m.account}</a>
+                <a href={`https://x.com/${m.account}`} target="_blank" rel="noreferrer" className="st-name">
+                  @{m.account}
+                </a>
                 <span className="mono muted st-tweet-time">{f.dayMonthTime(m.publishedAt)} UTC</span>
-                {m.url && <a href={m.url} target="_blank" rel="noreferrer" className="muted st-tweet-link">open ↗</a>}
+                {m.url && (
+                  <a href={m.url} target="_blank" rel="noreferrer" className="muted st-tweet-link">
+                    open ↗
+                  </a>
+                )}
               </div>
               <p className="st-tweet-body">{m.body}</p>
               {m.reason && <p className="muted st-hint">Passed because: {m.reason}</p>}
@@ -100,16 +129,43 @@ function Answer({ ask }: { ask: TwitterAsk }) {
       if ('text' in p) return p.text;
       const s = source.get(p.cite);
       const n = numbers.get(p.cite);
-      return s?.url ? <a key={i} href={s.url} target="_blank" rel="noreferrer" className="st-cite" title={`@${s.account}: ${s.text.slice(0, 160)}`}>[{n}]</a> : <span key={i} className="st-cite">[{n}]</span>;
+      return s?.url ? (
+        <a
+          key={i}
+          href={s.url}
+          target="_blank"
+          rel="noreferrer"
+          className="st-cite"
+          title={`@${s.account}: ${s.text.slice(0, 160)}`}
+        >
+          [{n}]
+        </a>
+      ) : (
+        <span key={i} className="st-cite">
+          [{n}]
+        </span>
+      );
     });
   return (
     <div className="st-answer">
       <h3 className="st-sub">Answer</h3>
       {blocksOf(result.summary).map((b, i) =>
-        b.kind === 'ul' ? <ul key={i}>{b.lines.map((l, j) => <li key={j}>{inline(l)}</li>)}</ul> : <p key={i}>{inline(b.lines[0]!)}</p>,
+        b.kind === 'ul' ? (
+          <ul key={i}>
+            {b.lines.map((l, j) => (
+              <li key={j}>{inline(l)}</li>
+            ))}
+          </ul>
+        ) : (
+          <p key={i}>{inline(b.lines[0]!)}</p>
+        ),
       )}
       <p className="muted st-hint">
-        Written from {result.used === result.passed ? `all ${f.num(result.passed)} tweets that passed` : `the newest ${f.num(result.used)} of the ${f.num(result.passed)} tweets that passed`}. A model wrote it: follow the numbers to the tweets.
+        Written from{' '}
+        {result.used === result.passed
+          ? `all ${f.num(result.passed)} tweets that passed`
+          : `the newest ${f.num(result.used)} of the ${f.num(result.passed)} tweets that passed`}
+        . A model wrote it: follow the numbers to the tweets.
       </p>
     </div>
   );

@@ -42,10 +42,14 @@ const workers = num('workers', 4, 1, 8);
 
 const target = new URL(process.env.DATABASE_URL ?? 'postgres://unset/unset');
 const database = target.pathname.replace(/^\//, '');
-if (database === 'defaultdb') throw new Error('DATABASE_URL points at defaultdb, which belongs to other tools. Not writing.');
+if (database === 'defaultdb')
+  throw new Error('DATABASE_URL points at defaultdb, which belongs to other tools. Not writing.');
 
 try {
-  const only = arg('subs')?.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const only = arg('subs')
+    ?.split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
   const all = await client<{ id: number; name: string }[]>`
     SELECT id::int, name FROM reddit_subreddits WHERE status = 'active' ORDER BY tier, name`;
   let subs = only ? all.filter((s) => only.includes(s.name.toLowerCase())) : all;
@@ -75,28 +79,51 @@ try {
 
   const pool = new KeyPool(loadKeys());
   console.log(`Writing to "${database}" on ${target.hostname}`);
-  console.log(`Reddit backfill: ${subs.length} subreddits, posts back to ${cutoff.toISOString().slice(0, 10)}, up to ${MAX_PAGES} pages each, ${rpm} requests/min, ${workers} at once, ${pool.size} keys`);
+  console.log(
+    `Reddit backfill: ${subs.length} subreddits, posts back to ${cutoff.toISOString().slice(0, 10)}, up to ${MAX_PAGES} pages each, ${rpm} requests/min, ${workers} at once, ${pool.size} keys`,
+  );
   const started = Date.now();
   if (done.length) console.log(`resuming: ${done.length} subreddits were finished by an earlier run`);
   const r = await runRedditBackfill({
-    pool, subs, cutoff, workers, maxRpm: rpm,
+    pool,
+    subs,
+    cutoff,
+    workers,
+    maxRpm: rpm,
     skip: new Set(done),
-    onDone: (res) => { done.push(res.name.toLowerCase()); saveState(); },
+    onDone: (res) => {
+      done.push(res.name.toLowerCase());
+      saveState();
+    },
     shouldStop: () => stopping,
     log: (m) => console.log(`${new Date().toISOString()} ${m}`),
   });
 
   console.log(`\ndone in ${((Date.now() - started) / 60_000).toFixed(1)} min`);
-  console.log(`  subreddits         ${r.subreddits}${r.alreadyDone ? `  (+ ${r.alreadyDone} done by an earlier run)` : ''}`);
+  console.log(
+    `  subreddits         ${r.subreddits}${r.alreadyDone ? `  (+ ${r.alreadyDone} done by an earlier run)` : ''}`,
+  );
   console.log(`  requests           ${r.requests}`);
   console.log(`  posts read         ${r.seen}  (newer than the cutoff)`);
   console.log(`  new posts saved    ${r.saved}  (the rest were already there)`);
-  console.log(`  hit the 1,000 cap  ${r.truncated.length}${r.truncated.length ? '  (Reddit gives about 1,000 posts per subreddit; how far each got, the furthest from the cutoff first):' : ''}`);
+  console.log(
+    `  hit the 1,000 cap  ${r.truncated.length}${r.truncated.length ? '  (Reddit gives about 1,000 posts per subreddit; how far each got, the furthest from the cutoff first):' : ''}`,
+  );
   for (const t of r.truncated.slice(0, 15)) console.log(`      ${describeCut(t, cutoff)}`);
   if (r.truncated.length > 15) console.log(`      … and ${r.truncated.length - 15} more`);
   console.log(`  private or gone    ${r.skipped.length}`);
-  console.log(`  failed             ${r.failed.length}${r.failed.length ? `  (${r.failed.slice(0, 5).map((f) => f.name).join(', ')}): run again with --subs` : ''}`);
-  if (r.notStarted) console.log(`\nSTOPPED: ${r.notStarted} subreddits were not started. Run again with --resume to continue.`);
+  console.log(
+    `  failed             ${r.failed.length}${
+      r.failed.length
+        ? `  (${r.failed
+            .slice(0, 5)
+            .map((f) => f.name)
+            .join(', ')}): run again with --subs`
+        : ''
+    }`,
+  );
+  if (r.notStarted)
+    console.log(`\nSTOPPED: ${r.notStarted} subreddits were not started. Run again with --resume to continue.`);
   else if (!r.failed.length) rmSync(STATE_FILE, { force: true }); // finished: nothing to resume
   if (r.failed.length) {
     console.log('\nSome failed: --resume tries only those (and anything not started).');

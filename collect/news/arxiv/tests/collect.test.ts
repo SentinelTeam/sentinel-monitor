@@ -12,7 +12,8 @@ const paper = (n: number): ArxivItem => ({
   cats: [{ $: { term: 'cs.AI' } }],
   primary: { $: { term: 'cs.AI' } },
 });
-const ids = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => `2610.${String(from + i).padStart(5, '0')}`);
+const ids = (from: number, to: number) =>
+  Array.from({ length: to - from }, (_, i) => `2610.${String(from + i).padStart(5, '0')}`);
 
 function setup(world: ArxivItem[], stored: string[]) {
   const db = new Set(stored);
@@ -77,7 +78,12 @@ describe('collectNewest', () => {
   it('keeps the pages it saved when a later page fails', async () => {
     const { deps, db } = setup(papers(0, 500), []);
     const fetchPage = deps.fetchPage;
-    await expect(collectNewest({ ...deps, fetchPage: async (p) => (p === 2 ? Promise.reject(new Error('arXiv API: HTTP 503')) : fetchPage(p)) })).rejects.toThrow('HTTP 503');
+    await expect(
+      collectNewest({
+        ...deps,
+        fetchPage: async (p) => (p === 2 ? Promise.reject(new Error('arXiv API: HTTP 503')) : fetchPage(p)),
+      }),
+    ).rejects.toThrow('HTTP 503');
     expect(db.size).toBe(200);
   });
 

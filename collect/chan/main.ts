@@ -42,7 +42,14 @@ const seconds = (since: number) => ((Date.now() - since) / 1000).toFixed(0);
 
 async function archiveStep(): Promise<void> {
   const started = Date.now();
-  const s = await archivePass({ client: chan, store: dbStore, now: () => new Date(), lastModified: archiveModified, log: (l) => console.log(l), shouldStop: () => stopping });
+  const s = await archivePass({
+    client: chan,
+    store: dbStore,
+    now: () => new Date(),
+    lastModified: archiveModified,
+    log: (l) => console.log(l),
+    shouldStop: () => stopping,
+  });
   console.log(
     `${new Date().toISOString()} archive: ${s.boards} boards · ${s.baselined} skipped as history · ${s.fetched} threads read (${s.posts} posts) · ${s.gone} gone · ${s.errors} errors · ${s.deferred} waiting${
       s.failedBoards.length ? ` · FAILED: ${[...new Set(s.failedBoards)].join(', ')}` : ''
@@ -55,7 +62,14 @@ async function archiveStep(): Promise<void> {
 let lastLiveLine = 0;
 async function liveStep(): Promise<void> {
   const started = Date.now();
-  const s = await liveCycle({ client: chan, store: dbStore, now: () => new Date(), lastModified: catalogModified, log: (l) => console.log(l), shouldStop: () => stopping });
+  const s = await liveCycle({
+    client: chan,
+    store: dbStore,
+    now: () => new Date(),
+    lastModified: catalogModified,
+    log: (l) => console.log(l),
+    shouldStop: () => stopping,
+  });
   const quiet = s.fetched === 0 && s.errors === 0 && s.failedBoards.length === 0 && s.deferred === 0;
   if (!quiet || Date.now() - lastLiveLine > CHAN_CONFIG.liveHeartbeatMinutes * 60_000) {
     lastLiveLine = Date.now();
@@ -69,7 +83,13 @@ async function liveStep(): Promise<void> {
 }
 
 // One loop: a step, then a wait until `everyMs` after it started (or `retryMs` after a failure), under a watchdog.
-async function loop(label: string, step: () => Promise<void>, everyMs: number, retryMs: number, hungAfterMinutes: number): Promise<void> {
+async function loop(
+  label: string,
+  step: () => Promise<void>,
+  everyMs: number,
+  retryMs: number,
+  hungAfterMinutes: number,
+): Promise<void> {
   while (!stopping) {
     const started = Date.now();
     let waitMs = Math.max(0, everyMs - 0);
@@ -92,7 +112,13 @@ console.log(
 );
 try {
   await Promise.all([
-    loop('archive', archiveStep, CHAN_CONFIG.archivePollMinutes * 60_000, CHAN_CONFIG.retryMinutes * 60_000, CHAN_CONFIG.hungAfterMinutes),
+    loop(
+      'archive',
+      archiveStep,
+      CHAN_CONFIG.archivePollMinutes * 60_000,
+      CHAN_CONFIG.retryMinutes * 60_000,
+      CHAN_CONFIG.hungAfterMinutes,
+    ),
     loop('live', liveStep, CHAN_CONFIG.liveCycleSeconds * 1000, 60_000, CHAN_CONFIG.liveHungAfterMinutes),
   ]);
 } finally {

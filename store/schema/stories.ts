@@ -1,5 +1,20 @@
 import { sql } from 'drizzle-orm';
-import { type AnyPgColumn, bigint, boolean, check, index, pgEnum, pgTable, primaryKey, real, smallint, text, timestamp, uniqueIndex, vector } from 'drizzle-orm/pg-core';
+import {
+  type AnyPgColumn,
+  bigint,
+  boolean,
+  check,
+  index,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  real,
+  smallint,
+  text,
+  timestamp,
+  uniqueIndex,
+  vector,
+} from 'drizzle-orm/pg-core';
 import { EMBEDDING_DIMENSIONS } from './_shared';
 import { runs } from './runs';
 import { redditPosts, redditComments, tweets, newsArticles, chanPosts } from './sources';
@@ -24,7 +39,9 @@ export const stories = pgTable(
     firstSeen: timestamp('first_seen', { withTimezone: true }).notNull(), // earliest attached item's published_at
     lastSeen: timestamp('last_seen', { withTimezone: true }).notNull(),
     centroid: vector('centroid', { dimensions: EMBEDDING_DIMENSIONS }), // used to match new items
-    createdRunId: bigint('created_run_id', { mode: 'number' }).references(() => runs.id).notNull(),
+    createdRunId: bigint('created_run_id', { mode: 'number' })
+      .references(() => runs.id)
+      .notNull(),
     mergedInto: bigint('merged_into', { mode: 'number' }).references((): AnyPgColumn => stories.id),
   },
   (t) => [
@@ -37,13 +54,17 @@ export const stories = pgTable(
 export const storyScopes = pgTable(
   'story_scopes',
   {
-    storyId: bigint('story_id', { mode: 'number' }).references(() => stories.id).notNull(),
+    storyId: bigint('story_id', { mode: 'number' })
+      .references(() => stories.id)
+      .notNull(),
     scope: text('scope').notNull(), // country:CN | ai | global-risk | ...
     dossier: text('dossier'),
     ref: text('ref'), // analyst-facing id, e.g. CN-MIL-0412
     relevance: smallint('relevance').notNull(),
     addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(), // "NEW for this desk" is measured from here
-    runId: bigint('run_id', { mode: 'number' }).references(() => runs.id).notNull(),
+    runId: bigint('run_id', { mode: 'number' })
+      .references(() => runs.id)
+      .notNull(),
   },
   (t) => [
     primaryKey({ columns: [t.storyId, t.scope] }),
@@ -64,8 +85,12 @@ export const storyItems = pgTable(
   'story_items',
   {
     id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
-    storyId: bigint('story_id', { mode: 'number' }).references(() => stories.id).notNull(),
-    runId: bigint('run_id', { mode: 'number' }).references(() => runs.id).notNull(),
+    storyId: bigint('story_id', { mode: 'number' })
+      .references(() => stories.id)
+      .notNull(),
+    runId: bigint('run_id', { mode: 'number' })
+      .references(() => runs.id)
+      .notNull(),
     redditPostId: bigint('reddit_post_id', { mode: 'number' }).references(() => redditPosts.id),
     redditCommentId: bigint('reddit_comment_id', { mode: 'number' }).references(() => redditComments.id),
     tweetId: bigint('tweet_id', { mode: 'number' }).references(() => tweets.id),

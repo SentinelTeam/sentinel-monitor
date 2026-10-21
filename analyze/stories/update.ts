@@ -12,7 +12,9 @@ import type { Touched } from './attach';
 const Answer = z.strictObject({
   title: z.string(),
   summary: z.string(),
-  items: z.array(z.strictObject({ item: z.string(), kind: z.enum(['evidence', 'restatement', 'unrelated']), note: z.string() })),
+  items: z.array(
+    z.strictObject({ item: z.string(), kind: z.enum(['evidence', 'restatement', 'unrelated']), note: z.string() }),
+  ),
 });
 
 export interface UpdateResult {
@@ -39,7 +41,11 @@ function render(title: string, summary: string | null, items: Item[]): string {
   return `CURRENT TITLE: ${title}\nCURRENT SUMMARY: ${summary ?? '(none yet)'}\n\nNEW ITEMS\n${lines.join('\n\n')}`;
 }
 
-export async function updateStories(touched: Map<number, Touched>, runId: number, maxCostUsd: number): Promise<UpdateResult> {
+export async function updateStories(
+  touched: Map<number, Touched>,
+  runId: number,
+  maxCostUsd: number,
+): Promise<UpdateResult> {
   const system = loadPrompt(PROMPTS.update);
   let updated = 0;
   let calls = 0;
@@ -49,7 +55,9 @@ export async function updateStories(touched: Map<number, Touched>, runId: number
 
   await mapLimited([...touched.entries()], LIMITS.concurrency, async ([storyId, t]) => {
     if (!t.items.length || spend.usd >= maxCostUsd) return;
-    const [story] = await sql<{ title: string; summary: string | null }[]>`SELECT title, summary FROM stories WHERE id = ${storyId}`;
+    const [story] = await sql<
+      { title: string; summary: string | null }[]
+    >`SELECT title, summary FROM stories WHERE id = ${storyId}`;
     if (!story) return;
     let answer: z.infer<typeof Answer>;
     try {

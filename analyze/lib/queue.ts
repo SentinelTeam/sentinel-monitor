@@ -98,7 +98,13 @@ export interface Stage1Result {
 }
 
 // Stage 1 done: relevant ones go on to stage 2, the others are rejected (label kept).
-export async function finishStage1(r: Stage1Result, owner: string, model: string, prompt: string, passScore: number): Promise<boolean> {
+export async function finishStage1(
+  r: Stage1Result,
+  owner: string,
+  model: string,
+  prompt: string,
+  passScore: number,
+): Promise<boolean> {
   const next = r.relevant && r.score >= passScore ? 'pending_2' : 'rejected_1';
   const rows = await sql`
     UPDATE analyzable_items
@@ -117,7 +123,13 @@ export interface Stage2Result {
   textChars: number;
 }
 
-export async function finishStage2(r: Stage2Result, owner: string, model: string, prompt: string, passImportance: number): Promise<boolean> {
+export async function finishStage2(
+  r: Stage2Result,
+  owner: string,
+  model: string,
+  prompt: string,
+  passImportance: number,
+): Promise<boolean> {
   const next = r.importance >= passImportance ? 'ready' : 'rejected_2';
   const rows = await sql`
     UPDATE analyzable_items

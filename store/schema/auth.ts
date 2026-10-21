@@ -31,7 +31,9 @@ export const authSession = pgTable(
     updatedAt: timestamp('updatedAt', { withTimezone: true }).notNull(),
     ipAddress: text('ipAddress'),
     userAgent: text('userAgent'),
-    userId: text('userId').notNull().references(() => authUser.id, { onDelete: 'cascade' }),
+    userId: text('userId')
+      .notNull()
+      .references(() => authUser.id, { onDelete: 'cascade' }),
   },
   (t) => [index('auth_session_userId_idx').on(t.userId)],
 );
@@ -44,7 +46,9 @@ export const authAccount = pgTable(
     id: text('id').primaryKey(),
     accountId: text('accountId').notNull(),
     providerId: text('providerId').notNull(),
-    userId: text('userId').notNull().references(() => authUser.id, { onDelete: 'cascade' }),
+    userId: text('userId')
+      .notNull()
+      .references(() => authUser.id, { onDelete: 'cascade' }),
     accessToken: text('accessToken'),
     refreshToken: text('refreshToken'),
     idToken: text('idToken'),

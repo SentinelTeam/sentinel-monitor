@@ -19,8 +19,18 @@ describe('worldShapes', () => {
 describe('the address of the map', () => {
   it('reads the period, the levels, the country and its place, and falls back to the defaults for anything else (an old ?by= is ignored)', () => {
     expect(parseView({})).toEqual({ days: 7, levels: [], country: null, place: null });
-    expect(parseView({ days: '30', level: 'high,critical', country: 'IRN', place: 'water:strait of hormuz' })).toEqual({ days: 30, levels: ['high', 'critical'], country: 'IRN', place: 'water:strait of hormuz' });
-    expect(parseView({ days: '5', by: 'serious', country: 'iran' })).toEqual({ days: 7, levels: [], country: null, place: null });
+    expect(parseView({ days: '30', level: 'high,critical', country: 'IRN', place: 'water:strait of hormuz' })).toEqual({
+      days: 30,
+      levels: ['high', 'critical'],
+      country: 'IRN',
+      place: 'water:strait of hormuz',
+    });
+    expect(parseView({ days: '5', by: 'serious', country: 'iran' })).toEqual({
+      days: 7,
+      levels: [],
+      country: null,
+      place: null,
+    });
     expect(parseView({ days: ['3', '7'] }).days).toBe(3);
   });
 
@@ -40,8 +50,12 @@ describe('the address of the map', () => {
   it('writes only what is not the default, so the plain page keeps its plain address', () => {
     expect(mapHref({ days: 7, levels: [], country: null, place: null })).toBe('/map');
     expect(mapHref({ days: 3, levels: [], country: 'IRN', place: null })).toBe('/map?days=3&country=IRN');
-    expect(mapHref({ days: 7, levels: ['high', 'critical'], country: null, place: null })).toBe('/map?level=high,critical');
-    expect(mapHref({ days: 7, levels: [], country: 'IRN', place: 'water:strait of hormuz' })).toBe('/map?country=IRN&place=water%3Astrait+of+hormuz');
+    expect(mapHref({ days: 7, levels: ['high', 'critical'], country: null, place: null })).toBe(
+      '/map?level=high,critical',
+    );
+    expect(mapHref({ days: 7, levels: [], country: 'IRN', place: 'water:strait of hormuz' })).toBe(
+      '/map?country=IRN&place=water%3Astrait+of+hormuz',
+    );
     expect(mapHref({ days: 7, levels: [], country: null, place: 'water:strait of hormuz' })).toBe('/map'); // a place of no country is not written
   });
 

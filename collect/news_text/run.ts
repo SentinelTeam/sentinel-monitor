@@ -35,10 +35,16 @@ export async function runOnce(): Promise<number> {
     if (outcome.status === 'failed') console.log(`  failed ${row.origin} #${row.id}: ${why || 'text too short'}`);
     await db
       .update(newsArticles)
-      .set({ textStatus: outcome.status, textReadyAt: new Date(), ...(outcome.body !== undefined && { body: outcome.body }) })
+      .set({
+        textStatus: outcome.status,
+        textReadyAt: new Date(),
+        ...(outcome.body !== undefined && { body: outcome.body }),
+      })
       // Only if still pending: a second copy of the service must not undo a result.
       .where(and(eq(newsArticles.id, row.id), eq(newsArticles.textStatus, 'pending')));
   });
-  console.log(`${new Date().toISOString()} ${rows.length} rows · ${counts.fetched} fetched · ${counts.kept} kept · ${counts.failed} failed`);
+  console.log(
+    `${new Date().toISOString()} ${rows.length} rows · ${counts.fetched} fetched · ${counts.kept} kept · ${counts.failed} failed`,
+  );
   return rows.length;
 }

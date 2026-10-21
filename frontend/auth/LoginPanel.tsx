@@ -17,7 +17,11 @@ export function LoginPanel({ next, error }: { next: string; error?: string }) {
   async function signIn() {
     setBusy(true);
     setProblem('');
-    const r = await authClient.signIn.social({ provider: 'google', callbackURL: next, errorCallbackURL: `/login?next=${encodeURIComponent(next)}&error=1` });
+    const r = await authClient.signIn.social({
+      provider: 'google',
+      callbackURL: next,
+      errorCallbackURL: `/login?next=${encodeURIComponent(next)}&error=1`,
+    });
     if (r.error) {
       setProblem(r.error.message || 'Could not start the sign-in. Try again.');
       setBusy(false);
@@ -32,7 +36,11 @@ export function LoginPanel({ next, error }: { next: string; error?: string }) {
       <button type="button" className="st-btn primary login-btn" onClick={signIn} disabled={busy}>
         {busy ? 'Opening Google…' : 'Continue with Google'}
       </button>
-      {(problem || error) && <p className="warn login-error" role="alert">{problem || explain(error)}</p>}
+      {(problem || error) && (
+        <p className="warn login-error" role="alert">
+          {problem || explain(error)}
+        </p>
+      )}
     </main>
   );
 }

@@ -14,13 +14,24 @@ const hormuz = { name: 'The Strait of Hormuz', kind: 'water', country: '', role:
 const riyadh = { name: 'Riyadh', kind: 'city', country: 'SAU', role: 'mention' };
 
 // n kept items, each with a summary the fake can recognise.
-async function kept(n: number, summary = (i: number) => `Summary ${i}: tankers burn near Hormuz.`, state = 'ready'): Promise<number[]> {
+async function kept(
+  n: number,
+  summary = (i: number) => `Summary ${i}: tankers burn near Hormuz.`,
+  state = 'ready',
+): Promise<number[]> {
   const ids = await seedQueue(n, state);
-  for (const [i, id] of ids.entries()) await sql`UPDATE analyzable_items SET summary = ${summary(i)}, importance = 8 WHERE id = ${id}`;
+  for (const [i, id] of ids.entries())
+    await sql`UPDATE analyzable_items SET summary = ${summary(i)}, importance = 8 WHERE id = ${id}`;
   return ids;
 }
-const places = async () => sql<{ item_id: number; name: string; name_key: string; kind: string; country: string; role: string }[]>`SELECT item_id::int, name, name_key, kind, country, role FROM item_places ORDER BY item_id, name_key`;
-const marks = async () => sql<{ id: number; places_at: Date | null; places_prompt: string | null; places_attempts: number }[]>`SELECT id::int, places_at, places_prompt, places_attempts FROM analyzable_items ORDER BY id`;
+const places = async () =>
+  sql<
+    { item_id: number; name: string; name_key: string; kind: string; country: string; role: string }[]
+  >`SELECT item_id::int, name, name_key, kind, country, role FROM item_places ORDER BY item_id, name_key`;
+const marks = async () =>
+  sql<
+    { id: number; places_at: Date | null; places_prompt: string | null; places_attempts: number }[]
+  >`SELECT id::int, places_at, places_prompt, places_attempts FROM analyzable_items ORDER BY id`;
 
 describe('places', () => {
   beforeEach(async () => {
@@ -34,10 +45,20 @@ describe('places', () => {
     expect(await placesOnce()).toBe(2);
     expect(await places()).toEqual([
       { item_id: a, name: 'Riyadh', name_key: 'riyadh', kind: 'city', country: 'SAU', role: 'mention' },
-      { item_id: a, name: 'The Strait of Hormuz', name_key: 'strait of hormuz', kind: 'water', country: '', role: 'event' },
+      {
+        item_id: a,
+        name: 'The Strait of Hormuz',
+        name_key: 'strait of hormuz',
+        kind: 'water',
+        country: '',
+        role: 'event',
+      },
     ]);
     const m = await marks();
-    expect(m.map((r) => [r.id, r.places_at !== null, r.places_prompt])).toEqual([[a, true, 'places.v1'], [b, true, 'places.v1']]); // b has no places and is marked too
+    expect(m.map((r) => [r.id, r.places_at !== null, r.places_prompt])).toEqual([
+      [a, true, 'places.v1'],
+      [b, true, 'places.v1'],
+    ]); // b has no places and is marked too
   });
 
   it('reads nothing the second time: what is marked is not read again', async () => {
@@ -117,9 +138,16 @@ describe('places', () => {
 
   it('cleans the answer: one place named twice is one, a country the world has not becomes empty', async () => {
     await kept(1);
-    fake.places = () => [hormuz, { ...hormuz, name: 'Strait of Hormuz', role: 'mention' }, { name: 'Somewhere', kind: 'city', country: 'ZZZ', role: 'event' }];
+    fake.places = () => [
+      hormuz,
+      { ...hormuz, name: 'Strait of Hormuz', role: 'mention' },
+      { name: 'Somewhere', kind: 'city', country: 'ZZZ', role: 'event' },
+    ];
     await placesOnce();
-    expect((await places()).map((p) => [p.name_key, p.country])).toEqual([['somewhere', ''], ['strait of hormuz', '']]);
+    expect((await places()).map((p) => [p.name_key, p.country])).toEqual([
+      ['somewhere', ''],
+      ['strait of hormuz', ''],
+    ]);
   });
 
   it('writing the same item twice changes nothing (two workers racing)', async () => {
@@ -136,7 +164,9 @@ describe('places', () => {
     expect(await placesOnce(0)).toBe(0); // a cap of nothing
     expect(calls.item_places).toBeUndefined();
     await placesOnce(10);
-    expect((await sql`SELECT stage, count(*)::int AS n FROM llm_spend GROUP BY stage`)).toEqual([{ stage: 'places', n: 1 }]);
+    expect(await sql`SELECT stage, count(*)::int AS n FROM llm_spend GROUP BY stage`).toEqual([
+      { stage: 'places', n: 1 },
+    ]);
   });
 
   it('deleting an item takes its places with it', async () => {

@@ -11,7 +11,10 @@ describe('story history', () => {
 
   it('collapses comments from one thread on one day into one entry', () => {
     const threads = days.flatMap((d) => d.entries).filter((e) => e.type === 'thread');
-    expect(threads.map((t) => t.type === 'thread' && [t.time, t.comments.length])).toEqual([['18:46', 5], ['18:58', 8]]);
+    expect(threads.map((t) => t.type === 'thread' && [t.time, t.comments.length])).toEqual([
+      ['18:46', 5],
+      ['18:58', 8],
+    ]);
   });
 
   it('names a thread whose post was removed without showing "[ Removed by moderator ]"', () => {

@@ -3,7 +3,13 @@ import { client as sql } from '../../../store/db';
 import { resetData } from '../../../test/db';
 import { runLegacyImport, type LegacySource, type LegacyTweet } from '../legacy';
 
-const row = (id: number, tweetId: string, text: string, createdAt: string, username: string): LegacyTweet => ({ id, tweetId, text, createdAt, username });
+const row = (id: number, tweetId: string, text: string, createdAt: string, username: string): LegacyTweet => ({
+  id,
+  tweetId,
+  text,
+  createdAt,
+  username,
+});
 
 // An in-memory "old database", in id order.
 const OLD: LegacyTweet[] = [
@@ -38,12 +44,42 @@ describe('legacy tweet import', () => {
 
   it('imports tweets and retweets of known accounts in the range, and says what it left out', async () => {
     const r = await runLegacyImport({ source, ...range, pageSize: 2 }); // three pages: paging works
-    expect(r).toMatchObject({ scanned: 6, inRange: 5, retweets: 2, unknownAccount: 1, unknownNames: ['carol'], inserted: 3, alreadyThere: 1 });
-    const rows = await sql`SELECT external_id, timeline_username, is_retweet, author, body, url FROM tweets WHERE external_id <> '1005' ORDER BY external_id`;
+    expect(r).toMatchObject({
+      scanned: 6,
+      inRange: 5,
+      retweets: 2,
+      unknownAccount: 1,
+      unknownNames: ['carol'],
+      inserted: 3,
+      alreadyThere: 1,
+    });
+    const rows =
+      await sql`SELECT external_id, timeline_username, is_retweet, author, body, url FROM tweets WHERE external_id <> '1005' ORDER BY external_id`;
     expect(rows).toEqual([
-      { external_id: '1001', timeline_username: 'Alice', is_retweet: false, author: 'Alice', body: 'First tweet about a convoy', url: 'https://x.com/Alice/status/1001' },
-      { external_id: '1002', timeline_username: 'bob', is_retweet: true, author: 'dave', body: 'Dave says the convoy crossed', url: 'https://x.com/bob/status/1002' },
-      { external_id: '1006', timeline_username: 'Alice', is_retweet: true, author: 'dave', body: 'Dave says the convoy crossed', url: 'https://x.com/Alice/status/1006' },
+      {
+        external_id: '1001',
+        timeline_username: 'Alice',
+        is_retweet: false,
+        author: 'Alice',
+        body: 'First tweet about a convoy',
+        url: 'https://x.com/Alice/status/1001',
+      },
+      {
+        external_id: '1002',
+        timeline_username: 'bob',
+        is_retweet: true,
+        author: 'dave',
+        body: 'Dave says the convoy crossed',
+        url: 'https://x.com/bob/status/1002',
+      },
+      {
+        external_id: '1006',
+        timeline_username: 'Alice',
+        is_retweet: true,
+        author: 'dave',
+        body: 'Dave says the convoy crossed',
+        url: 'https://x.com/Alice/status/1006',
+      },
     ]);
   });
 

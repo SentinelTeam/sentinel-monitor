@@ -18,7 +18,14 @@ export interface RunOptions {
 
 export type RunOutcome =
   | { status: 'skipped'; reason: string }
-  | { status: 'done' | 'failed'; runId: number; counts: Record<string, number>; costUsd: number; moreWaiting: boolean; error?: string };
+  | {
+      status: 'done' | 'failed';
+      runId: number;
+      counts: Record<string, number>;
+      costUsd: number;
+      moreWaiting: boolean;
+      error?: string;
+    };
 
 // What `runs.pipeline` says for every run of this pipeline.
 const PIPELINE = 'analysis';
@@ -47,8 +54,7 @@ export async function runAnalysis(opts: RunOptions): Promise<RunOutcome> {
   // The window starts where the last finished run ended.
   const [last] = await sql<{ window_end: string }[]>`
     SELECT window_end::text FROM runs WHERE pipeline = ${PIPELINE} AND status = 'done' ORDER BY window_end DESC LIMIT 1`;
-  const windowStart =
-    last ? new Date(last.window_end) : new Date(Date.now() - opts.sinceMinutes * 60_000);
+  const windowStart = last ? new Date(last.window_end) : new Date(Date.now() - opts.sinceMinutes * 60_000);
   const now = new Date();
 
   const items = await readItems(windowStart, now, opts.maxItems);
@@ -58,7 +64,9 @@ export async function runAnalysis(opts: RunOptions): Promise<RunOutcome> {
   const seenOriginals = new Set<string>();
   const kept = items.filter((i) => !ruleOut(i, seenOriginals));
   const counts: Record<string, number> = { read: items.length, skipped_by_rules: items.length - kept.length };
-  log(`window ${windowStart.toISOString()} → ${windowEnd.toISOString()} · ${items.length} items read, ${kept.length} after rules`);
+  log(
+    `window ${windowStart.toISOString()} → ${windowEnd.toISOString()} · ${items.length} items read, ${kept.length} after rules`,
+  );
 
   const [run] = await sql<{ id: number }[]>`
     INSERT INTO runs (pipeline, window_start, window_end, models, prompt_versions, status)
@@ -66,7 +74,9 @@ export async function runAnalysis(opts: RunOptions): Promise<RunOutcome> {
             ${[MODELS.triage, MODELS.attach, MODELS.update]}, ${[PROMPTS.triage, PROMPTS.attach, PROMPTS.update]}, 'running')
     RETURNING id::int`;
   const runId = run!.id;
-  log(`run ${runId} started · triage ${MODELS.triage} · attach ${MODELS.attach} · update ${MODELS.update} · cost cap ${Number.isFinite(maxCost) ? `$${maxCost}` : 'none'}`);
+  log(
+    `run ${runId} started · triage ${MODELS.triage} · attach ${MODELS.attach} · update ${MODELS.update} · cost cap ${Number.isFinite(maxCost) ? `$${maxCost}` : 'none'}`,
+  );
 
   const finish = async (status: 'done' | 'failed', error?: string) => {
     counts.llm_calls = spend.calls - callsBefore;
@@ -82,21 +92,53 @@ export async function runAnalysis(opts: RunOptions): Promise<RunOutcome> {
     const prior = await priorLabels(kept);
     const inStory = await attachedKeys(kept);
 
-    const t = await triage(kept.filter((i) => !prior.has(i.key)), runId, budget);
+    const t = await triage(
+      kept.filter((i) => !prior.has(i.key)),
+      runId,
+      budget,
+    );
     const labels = new Map([...prior, ...t.labels]);
     const relevant = [...labels.values()].filter((l) => l.relevant).length;
-    Object.assign(counts, { triaged: t.labels.size, labels_reused: prior.size, triage_calls: t.calls, unlabeled: t.unlabeled, relevant });
-    log(`triage: ${t.labels.size} labeled in ${t.calls} calls (${prior.size} reused) · ${relevant} relevant · ${t.unlabeled} unlabeled · $${runCost().toFixed(3)}`);
+    Object.assign(counts, {
+      triaged: t.labels.size,
+      labels_reused: prior.size,
+      triage_calls: t.calls,
+      unlabeled: t.unlabeled,
+      relevant,
+    });
+    log(
+      `triage: ${t.labels.size} labeled in ${t.calls} calls (${prior.size} reused) · ${relevant} relevant · ${t.unlabeled} unlabeled · $${runCost().toFixed(3)}`,
+    );
 
-    const a = await attach(kept.filter((i) => !inStory.has(i.key)), labels, runId, budget);
+    const a = await attach(
+      kept.filter((i) => !inStory.has(i.key)),
+      labels,
+      runId,
+      budget,
+    );
     counts.already_in_story = inStory.size;
     const created = [...a.touched.values()].filter((x) => x.isNew).length;
-    Object.assign(counts, { attach_calls: a.calls, stories_new: created, stories_moved: a.touched.size - created, unassigned: a.unassigned });
-    log(`attach: ${a.touched.size} stories touched (${created} new, ${a.touched.size - created} moved) in ${a.calls} calls · ${a.unassigned} unassigned · $${runCost().toFixed(3)}`);
+    Object.assign(counts, {
+      attach_calls: a.calls,
+      stories_new: created,
+      stories_moved: a.touched.size - created,
+      unassigned: a.unassigned,
+    });
+    log(
+      `attach: ${a.touched.size} stories touched (${created} new, ${a.touched.size - created} moved) in ${a.calls} calls · ${a.unassigned} unassigned · $${runCost().toFixed(3)}`,
+    );
 
     const u = await updateStories(a.touched, runId, budget);
-    Object.assign(counts, { stories_updated: u.updated, update_calls: u.calls, update_failed: u.failed, items_removed: u.removed, stories_deleted: u.deleted });
-    log(`update: ${u.updated} stories rewritten in ${u.calls} calls · ${u.removed} unrelated items removed · ${u.deleted} empty stories deleted · ${u.failed} failed · $${runCost().toFixed(3)}`);
+    Object.assign(counts, {
+      stories_updated: u.updated,
+      update_calls: u.calls,
+      update_failed: u.failed,
+      items_removed: u.removed,
+      stories_deleted: u.deleted,
+    });
+    log(
+      `update: ${u.updated} stories rewritten in ${u.calls} calls · ${u.removed} unrelated items removed · ${u.deleted} empty stories deleted · ${u.failed} failed · $${runCost().toFixed(3)}`,
+    );
 
     if (Number.isFinite(maxCost) && runCost() >= maxCost) counts.stopped_by_cost_cap = 1;
     await finish('done');

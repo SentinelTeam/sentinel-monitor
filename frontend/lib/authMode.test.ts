@@ -17,6 +17,17 @@ describe('safeNext', () => {
     expect(safeNext('/ask/14?x=1')).toBe('/ask/14?x=1');
   });
   it('drops anything that leaves it', () => {
-    for (const n of ['https://evil.test', '//evil.test', '/\\evil.test', 'javascript:alert(1)', 'ask', '', null, undefined, '/a\nb']) expect(safeNext(n)).toBe('/digest');
+    for (const n of [
+      'https://evil.test',
+      '//evil.test',
+      '/\\evil.test',
+      'javascript:alert(1)',
+      'ask',
+      '',
+      null,
+      undefined,
+      '/a\nb',
+    ])
+      expect(safeNext(n)).toBe('/digest');
   });
 });

@@ -30,7 +30,11 @@ describe('toTweetRow', () => {
   });
 
   it("a retweet takes the original's author, full text and url, keeps its own id", () => {
-    const original = tweet({ tweet_id: '1974000000000000000', text: 'Full original text', author: { rest_id: '2', screen_name: 'reuters' } });
+    const original = tweet({
+      tweet_id: '1974000000000000000',
+      text: 'Full original text',
+      author: { rest_id: '2', screen_name: 'reuters' },
+    });
     const r = toTweetRow(tweet({ text: 'RT @reuters: Full orig…', retweeted_tweet: original }), account, now);
     expect(r).toMatchObject({
       externalId: '1975000000000000000',
@@ -44,8 +48,14 @@ describe('toTweetRow', () => {
   });
 
   it('when the original has no text, uses the retweet text without its "RT @x: " prefix', () => {
-    const original = tweet({ tweet_id: '1974000000000000000', text: null, author: { rest_id: '2', screen_name: 'reuters' } });
-    expect(toTweetRow(tweet({ text: 'RT @reuters: Cut text', retweeted_tweet: original, entities: {} }), account, now).body).toBe('Cut text');
+    const original = tweet({
+      tweet_id: '1974000000000000000',
+      text: null,
+      author: { rest_id: '2', screen_name: 'reuters' },
+    });
+    expect(
+      toTweetRow(tweet({ text: 'RT @reuters: Cut text', retweeted_tweet: original, entities: {} }), account, now).body,
+    ).toBe('Cut text');
   });
 
   it('never dates a tweet in the future', () => {
@@ -70,15 +80,32 @@ describe('fillAuthors', () => {
   it("gives the timeline's own tweets the account's name", () => {
     const out = fillAuthors(tweet({ author: noName('1879644163769335808') }), own)!;
     expect(out.author.screen_name).toBe('WhiteHouse');
-    expect(toTweetRow(out, { id: 1, username: 'WhiteHouse' }, now).url).toBe('https://x.com/WhiteHouse/status/1975000000000000000');
+    expect(toTweetRow(out, { id: 1, username: 'WhiteHouse' }, now).url).toBe(
+      'https://x.com/WhiteHouse/status/1975000000000000000',
+    );
   });
 
   it("takes a retweet's original author from the RT prefix when the API gives no name", () => {
-    const original = tweet({ tweet_id: '1974000000000000000', text: 'Congratulations and welcome to the team', author: noName('1542228578') });
-    const out = fillAuthors(tweet({ text: 'RT @JDVance: Congratulations and welcome to the te…', author: noName('1879644163769335808'), retweeted_tweet: original }), own)!;
+    const original = tweet({
+      tweet_id: '1974000000000000000',
+      text: 'Congratulations and welcome to the team',
+      author: noName('1542228578'),
+    });
+    const out = fillAuthors(
+      tweet({
+        text: 'RT @JDVance: Congratulations and welcome to the te…',
+        author: noName('1879644163769335808'),
+        retweeted_tweet: original,
+      }),
+      own,
+    )!;
     expect(out.author.screen_name).toBe('WhiteHouse');
     expect(out.retweeted_tweet!.author.screen_name).toBe('JDVance');
-    expect(toTweetRow(out, { id: 1, username: 'WhiteHouse' }, now)).toMatchObject({ isRetweet: true, author: 'JDVance', url: 'https://x.com/JDVance/status/1974000000000000000' });
+    expect(toTweetRow(out, { id: 1, username: 'WhiteHouse' }, now)).toMatchObject({
+      isRetweet: true,
+      author: 'JDVance',
+      url: 'https://x.com/JDVance/status/1974000000000000000',
+    });
   });
 
   it('keeps a name the API does give, and does not change its input', () => {
@@ -91,8 +118,19 @@ describe('fillAuthors', () => {
 
   it('skips what it cannot attribute: a stranger with no name, a retweet whose original is unknown, an entry with no author', () => {
     expect(fillAuthors(tweet({ author: noName('999') }), own)).toBeNull(); // a reply by someone else in the thread
-    expect(fillAuthors(tweet({ text: 'no prefix here', author: noName('1879644163769335808'), retweeted_tweet: tweet({ author: noName('2') }) }), own)).toBeNull();
+    expect(
+      fillAuthors(
+        tweet({
+          text: 'no prefix here',
+          author: noName('1879644163769335808'),
+          retweeted_tweet: tweet({ author: noName('2') }),
+        }),
+        own,
+      ),
+    ).toBeNull();
     expect(fillAuthors({ ...tweet(), author: undefined as never }, own)).toBeNull();
-    expect(fillAuthors(tweet({ author: noName('1879644163769335808') }), { restId: null, username: 'WhiteHouse' })).toBeNull(); // own id unknown: cannot tell
+    expect(
+      fillAuthors(tweet({ author: noName('1879644163769335808') }), { restId: null, username: 'WhiteHouse' }),
+    ).toBeNull(); // own id unknown: cannot tell
   });
 });

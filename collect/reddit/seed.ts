@@ -14,7 +14,6 @@ const SEED_FILE = new URL('./seed/legacy-subreddits.csv.gz', import.meta.url);
 // Starting poll intervals per tier, inside the ranges in docs/designs/reddit-collector.md. Adaptive later.
 const INTERVAL_SECONDS: Record<number, number> = { 0: 5 * 60, 1: 30 * 60, 2: 3 * 3600, 3: 12 * 3600 };
 
-
 interface LegacyRow {
   name: string;
   tier: string;
@@ -67,7 +66,9 @@ function toSubreddit(row: LegacyRow, now: Date): NewSubreddit {
 
 const now = new Date();
 const rows = new Map<string, NewSubreddit>(); // the file has a few names twice; keep the first (lowest tier)
-const parser = createReadStream(SEED_FILE).pipe(createGunzip()).pipe(parse({ columns: true }));
+const parser = createReadStream(SEED_FILE)
+  .pipe(createGunzip())
+  .pipe(parse({ columns: true }));
 for await (const row of parser as AsyncIterable<LegacyRow>) {
   if (row.name && !rows.has(row.name)) rows.set(row.name, toSubreddit(row, now));
 }

@@ -3,7 +3,12 @@ import { createLimiter } from '../ratelimit';
 
 // A clock that only moves when somebody sleeps, so the test takes no time.
 function fakeClock() {
-  const clock = { t: 1_000_000, slept: [] as number[], now: () => clock.t, sleep: async (ms: number) => void ((clock.t += ms), clock.slept.push(ms)) };
+  const clock = {
+    t: 1_000_000,
+    slept: [] as number[],
+    now: () => clock.t,
+    sleep: async (ms: number) => void ((clock.t += ms), clock.slept.push(ms)),
+  };
   return clock;
 }
 

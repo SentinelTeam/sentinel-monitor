@@ -22,7 +22,12 @@ describe('blocksOf', () => {
 describe('partsOf', () => {
   it('cuts a line into text and citations', () => {
     expect(partsOf('Oil rose [t12][t7]. Then fell [t3].')).toEqual([
-      { text: 'Oil rose ' }, { cite: 't12' }, { cite: 't7' }, { text: '. Then fell ' }, { cite: 't3' }, { text: '.' },
+      { text: 'Oil rose ' },
+      { cite: 't12' },
+      { cite: 't7' },
+      { text: '. Then fell ' },
+      { cite: 't3' },
+      { text: '.' },
     ]);
     expect(partsOf('No sources.')).toEqual([{ text: 'No sources.' }]);
   });
@@ -30,7 +35,11 @@ describe('partsOf', () => {
 
 describe('citationNumbers', () => {
   it('numbers the tweets in the order they are first cited', () => {
-    expect([...citationNumbers('A [t5][t2]. B [t5]. C [t9].')]).toEqual([['t5', 1], ['t2', 2], ['t9', 3]]);
+    expect([...citationNumbers('A [t5][t2]. B [t5]. C [t9].')]).toEqual([
+      ['t5', 1],
+      ['t2', 2],
+      ['t9', 3],
+    ]);
   });
 });
 

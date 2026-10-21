@@ -71,7 +71,9 @@ async function saveTweets(entries: ApiTweet[], account: Claimed, now: Date): Pro
   const unique = [...new Map(entries.map((t) => [t.tweet_id, t])).values()];
   const cutoff = now.getTime() - MAX_AGE_MS;
   // No text at all means an unavailable tweet: nothing to analyze.
-  const rows = unique.map((t) => toTweetRow(t, account, now)).filter((r) => r.body && r.publishedAt!.getTime() >= cutoff);
+  const rows = unique
+    .map((t) => toTweetRow(t, account, now))
+    .filter((r) => r.body && r.publishedAt!.getTime() >= cutoff);
   for (const batch of chunk(rows, 500)) {
     const result = await db
       .insert(tweets)

@@ -2,7 +2,14 @@
 // The first `initial` rows of a section, the rest behind "Show N more". Rows are rendered on the server.
 import { useState, type ReactNode } from 'react';
 
-export function Fold({ items, initial, showLabel, hideLabel, after, aside }: {
+export function Fold({
+  items,
+  initial,
+  showLabel,
+  hideLabel,
+  after,
+  aside,
+}: {
   items: ReactNode[];
   initial: number;
   showLabel: string;

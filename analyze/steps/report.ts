@@ -53,9 +53,14 @@ interface Ready extends ReportItem {
 
 // Links a reader can click. A Reddit post's `url` is what it links to (usually an article, sometimes a relative path for a
 // crosspost: "/r/x/comments/…"); its `permalink` is its own page. The link to the source is the first, the discussion the second.
-const absolute = (u: string | null | undefined): string | null => (!u ? null : u.startsWith('/') ? `https://www.reddit.com${u}` : /^https?:\/\//.test(u) ? u : null);
+const absolute = (u: string | null | undefined): string | null =>
+  !u ? null : u.startsWith('/') ? `https://www.reddit.com${u}` : /^https?:\/\//.test(u) ? u : null;
 
-export function itemLinks(kind: string, url: string | null, permalink: string | null): { url: string | null; discussionUrl: string | null } {
+export function itemLinks(
+  kind: string,
+  url: string | null,
+  permalink: string | null,
+): { url: string | null; discussionUrl: string | null } {
   if (kind !== 'reddit_post') return { url: absolute(url), discussionUrl: null };
   const link = absolute(url) ?? absolute(permalink);
   const own = absolute(permalink);
@@ -66,7 +71,14 @@ export function itemLinks(kind: string, url: string | null, permalink: string | 
 // passed stage 2, whether or not an earlier report already has them.
 async function readReady(limit: number, window?: { start: Date; end: Date }): Promise<(Ready & { state: string })[]> {
   const published = sql`coalesce(n.published_at, p.published_at, c.published_at, t.published_at, ch.published_at)`;
-  const rows = await sql<(Omit<Ready, 'publishedAt' | 'url' | 'discussionUrl'> & { published_at: string; url: string | null; permalink: string | null; state: string })[]>`
+  const rows = await sql<
+    (Omit<Ready, 'publishedAt' | 'url' | 'discussionUrl'> & {
+      published_at: string;
+      url: string | null;
+      permalink: string | null;
+      state: string;
+    })[]
+  >`
     SELECT * FROM (
       SELECT q.id::int AS id, q.kind, q.state, q.summary, q.importance, q.reason_2 AS reason, q.scopes,
              CASE q.kind WHEN 'news_article' THEN n.origin WHEN 'reddit_post' THEN 'r/' || ps.name
@@ -108,7 +120,10 @@ export function assignDesks(items: { id: number; scopes: string[] }[]): Map<stri
 }
 
 const deskAbout = (desk: string) =>
-  TOPIC_SCOPES[desk] ?? (desk.startsWith('country:') ? `developments that are materially about ${tagLabel(desk)}` : 'items that fit none of the other desks');
+  TOPIC_SCOPES[desk] ??
+  (desk.startsWith('country:')
+    ? `developments that are materially about ${tagLabel(desk)}`
+    : 'items that fit none of the other desks');
 const deskLabel = (desk: string) => (desk === 'other' ? 'Other' : tagLabel(desk));
 
 // ── the model's two steps ───────────────────────────────────────────────
@@ -116,7 +131,11 @@ const deskLabel = (desk: string) => (desk === 'other' ? 'Other' : tagLabel(desk)
 const SectionAnswer = z.strictObject({
   points: z.array(z.strictObject({ headline: z.string(), text: z.string(), items: z.array(z.string()) })),
 });
-const SummaryAnswer = z.strictObject({ summary: z.string(), section_order: z.array(z.string()), top: z.array(z.string()) });
+const SummaryAnswer = z.strictObject({
+  summary: z.string(),
+  section_order: z.array(z.string()),
+  top: z.array(z.string()),
+});
 
 interface Point {
   headline: string;
@@ -128,7 +147,15 @@ const day = (iso: string) => iso.slice(0, 10);
 
 function renderItems(items: Ready[]): string {
   return items
-    .map((i) => [`[i${i.id}] ${i.source} · ${day(i.publishedAt)} · importance ${i.importance}`, i.title ? `TITLE: ${clip(i.title, 200)}` : '', `SUMMARY: ${i.summary}`].filter(Boolean).join('\n'))
+    .map((i) =>
+      [
+        `[i${i.id}] ${i.source} · ${day(i.publishedAt)} · importance ${i.importance}`,
+        i.title ? `TITLE: ${clip(i.title, 200)}` : '',
+        `SUMMARY: ${i.summary}`,
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    )
     .join('\n\n');
 }
 
@@ -141,7 +168,9 @@ export function cleanPoints(answer: z.infer<typeof SectionAnswer>, chunk: Ready[
   const used = new Set<number>();
   const points: Point[] = [];
   for (const p of answer.points) {
-    const items = [...new Set(p.items)].flatMap((ref) => (byRef.has(ref) && !used.has(byRef.get(ref)!.id) ? [byRef.get(ref)!.id] : []));
+    const items = [...new Set(p.items)].flatMap((ref) =>
+      byRef.has(ref) && !used.has(byRef.get(ref)!.id) ? [byRef.get(ref)!.id] : [],
+    );
     if (!items.length || !p.headline.trim() || !p.text.trim()) continue;
     items.forEach((id) => used.add(id));
     points.push({ headline: clip(p.headline.trim(), 200), text: clip(p.text.trim(), 1500), items });
@@ -163,7 +192,12 @@ export type ReportOutcome =
 // The report is stored as one more row for that date; the reading API shows the newest.
 export async function reportOnce(
   owner: string,
-  opts: { now?: Date; dailyCapUsd?: number; window?: { start: Date; end: Date; date: string }; log?: (m: string) => void } = {},
+  opts: {
+    now?: Date;
+    dailyCapUsd?: number;
+    window?: { start: Date; end: Date; date: string };
+    log?: (m: string) => void;
+  } = {},
 ): Promise<ReportOutcome> {
   const log = opts.log ?? (() => {});
   const now = opts.now ?? new Date();
@@ -193,8 +227,13 @@ export async function reportOnce(
         const chunk = ids.slice(from, from + PIPELINE.reportItemsPerCall).map((id) => byId.get(id)!);
         try {
           const answer = await callJson({
-            model: MODELS.report, effort: EFFORT.report, system, user: renderItems(chunk),
-            schema: SectionAnswer, schemaName: 'report_section', onUsage: onUsage(MODELS.report),
+            model: MODELS.report,
+            effort: EFFORT.report,
+            system,
+            user: renderItems(chunk),
+            schema: SectionAnswer,
+            schemaName: 'report_section',
+            onUsage: onUsage(MODELS.report),
           });
           points.push(...cleanPoints(answer, chunk));
         } catch (e) {
@@ -217,11 +256,19 @@ export async function reportOnce(
     const validPoint = (id: string) => sections.some((s) => s.points.some((_, n) => pointId(s.desk, n) === id));
     try {
       const listing = sections
-        .map((s) => `DESK ${s.desk} (${deskLabel(s.desk)})\n${s.points.map((p, n) => `${pointId(s.desk, n)} · ${p.headline}`).join('\n')}`)
+        .map(
+          (s) =>
+            `DESK ${s.desk} (${deskLabel(s.desk)})\n${s.points.map((p, n) => `${pointId(s.desk, n)} · ${p.headline}`).join('\n')}`,
+        )
         .join('\n\n');
       const answer = await callJson({
-        model: MODELS.report, effort: EFFORT.report, system: loadPrompt(PROMPTS.reportSummary), user: listing,
-        schema: SummaryAnswer, schemaName: 'report_summary', onUsage: onUsage(MODELS.report),
+        model: MODELS.report,
+        effort: EFFORT.report,
+        system: loadPrompt(PROMPTS.reportSummary),
+        user: listing,
+        schema: SummaryAnswer,
+        schemaName: 'report_summary',
+        onUsage: onUsage(MODELS.report),
       });
       summary = clip(answer.summary.trim(), 2000);
       const asked = [...new Set(answer.section_order.filter((d) => known.has(d)))];
@@ -246,13 +293,26 @@ export async function reportOnce(
       sections: order.map((desk) => ({
         desk,
         label: deskLabel(desk),
-        points: sections.find((s) => s.desk === desk)!.points.map((p, n) => ({ id: pointId(desk, n), headline: p.headline, text: p.text, items: p.items.map(String) })),
+        points: sections
+          .find((s) => s.desk === desk)!
+          .points.map((p, n) => ({
+            id: pointId(desk, n),
+            headline: p.headline,
+            text: p.text,
+            items: p.items.map(String),
+          })),
       })),
-      items: Object.fromEntries([...used].map((id) => {
-        const { id: _id, state: _state, ...item } = byId.get(id)! as Ready & { state: string };
-        return [String(id), item];
-      })),
-      counts: { items: used.size, points: sections.reduce((n, s) => n + s.points.length, 0), sections: sections.length },
+      items: Object.fromEntries(
+        [...used].map((id) => {
+          const { id: _id, state: _state, ...item } = byId.get(id)! as Ready & { state: string };
+          return [String(id), item];
+        }),
+      ),
+      counts: {
+        items: used.size,
+        points: sections.reduce((n, s) => n + s.points.length, 0),
+        sections: sections.length,
+      },
     });
 
     // One transaction: the run, the report, the items.
@@ -269,10 +329,13 @@ export async function reportOnce(
       const marked = await tx`
         UPDATE analyzable_items SET state = 'reported', report_id = ${digest!.id}, updated_at = now()
         WHERE id = ANY(${toMark}::bigint[]) AND state = 'ready' RETURNING id`;
-      if (marked.length !== toMark.length) throw new Error(`report: ${toMark.length} ready items in the report but ${marked.length} could be marked`);
+      if (marked.length !== toMark.length)
+        throw new Error(`report: ${toMark.length} ready items in the report but ${marked.length} could be marked`);
       return digest!.id;
     });
-    log(`report ${content.date}: ${used.size} items, ${content.counts.points} points, ${content.counts.sections} sections, $${cost.toFixed(3)}`);
+    log(
+      `report ${content.date}: ${used.size} items, ${content.counts.points} points, ${content.counts.sections} sections, $${cost.toFixed(3)}`,
+    );
     return { status: 'done', digestId, items: used.size, points: content.counts.points, costUsd: cost };
   } catch (e) {
     return { status: 'failed', error: (e as Error).message };

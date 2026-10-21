@@ -2,7 +2,11 @@
 import { client as sql } from '../store/db';
 
 // Insert n news articles and a row in analyzable_items for each, in the given state. Returns the analyzable_items ids, oldest first.
-export async function seedQueue(n: number, state = 'pending_1', title = 'PLA vessels reported near Kinmen'): Promise<number[]> {
+export async function seedQueue(
+  n: number,
+  state = 'pending_1',
+  title = 'PLA vessels reported near Kinmen',
+): Promise<number[]> {
   const ids: number[] = [];
   for (let i = 0; i < n; i++) {
     const [a] = await sql<{ id: number }[]>`
@@ -46,7 +50,11 @@ export async function seedChanThread(
       RETURNING id::int`;
     return r!.id;
   };
-  const opId = await insert(threadNo, true, opts.op === undefined ? 'The opening post says something about the border.' : opts.op);
+  const opId = await insert(
+    threadNo,
+    true,
+    opts.op === undefined ? 'The opening post says something about the border.' : opts.op,
+  );
   const replyIds: number[] = [];
   for (const r of opts.replies ?? []) {
     const no = nextPostNo++;
@@ -56,10 +64,14 @@ export async function seedChanThread(
   let opQueueId: number | undefined;
   const replyQueueIds: number[] = [];
   if (opts.queue) {
-    const [q] = await sql<{ id: number }[]>`INSERT INTO analyzable_items (kind, chan_post_id, state) VALUES ('chan_post', ${opId}, ${opts.queue.op}) RETURNING id::int`;
+    const [q] = await sql<
+      { id: number }[]
+    >`INSERT INTO analyzable_items (kind, chan_post_id, state) VALUES ('chan_post', ${opId}, ${opts.queue.op}) RETURNING id::int`;
     opQueueId = q!.id;
     for (const id of replyIds) {
-      const [r] = await sql<{ id: number }[]>`INSERT INTO analyzable_items (kind, chan_post_id, state) VALUES ('chan_post', ${id}, ${opts.queue.replies}) RETURNING id::int`;
+      const [r] = await sql<
+        { id: number }[]
+      >`INSERT INTO analyzable_items (kind, chan_post_id, state) VALUES ('chan_post', ${id}, ${opts.queue.replies}) RETURNING id::int`;
       replyQueueIds.push(r!.id);
     }
   }

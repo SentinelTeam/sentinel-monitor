@@ -45,7 +45,9 @@ describe('parseDay', () => {
 
   it('writes wiki links and quotes as plain text', () => {
     const e = oct12[0]!;
-    expect(e.text).toBe('The Houthis claim to have attacked King Khalid International Airport in Riyadh, Saudi Arabia, with a ballistic missile for a third consecutive day.');
+    expect(e.text).toBe(
+      'The Houthis claim to have attacked King Khalid International Airport in Riyadh, Saudi Arabia, with a ballistic missile for a third consecutive day.',
+    );
     expect(oct12.every((x) => !/\[\[|\]\]|''/.test(x.text))).toBe(true);
   });
 
@@ -56,7 +58,12 @@ describe('parseDay', () => {
   });
 
   it('is empty for a page with no events', () => {
-    expect(parseDay("{{Current events|year=2026|month=10|day=14|top=yes}}\n<!-- All news items below this line -->\n", '2026-10-14')).toEqual([]);
+    expect(
+      parseDay(
+        '{{Current events|year=2026|month=10|day=14|top=yes}}\n<!-- All news items below this line -->\n',
+        '2026-10-14',
+      ),
+    ).toEqual([]);
   });
 });
 
@@ -66,7 +73,8 @@ describe('toArticle', () => {
   it('builds the row: the cited article as the url, the first sentence as the title, the context in the body', () => {
     expect(rows[0]).toMatchObject({
       origin: 'wikinews',
-      title: 'The Houthis claim to have attacked King Khalid International Airport in Riyadh, Saudi Arabia, with a ballistic missile for a third consecutive day.',
+      title:
+        'The Houthis claim to have attacked King Khalid International Airport in Riyadh, Saudi Arabia, with a ballistic missile for a third consecutive day.',
       lang: 'en',
       feedTags: ['wikipedia', 'current-events', 'armed-conflicts-and-attacks'],
       textStatus: 'kept',
@@ -115,7 +123,9 @@ describe('toArticle', () => {
 
 describe('cleanWikitext', () => {
   it('keeps the shown text of a piped link and the page of a plain one', () => {
-    expect(cleanWikitext("[[Democratic Republic of the Congo|Congolese]] [[Joseph Kabila]] ''said'' '''it'''")).toBe('Congolese Joseph Kabila said it');
+    expect(cleanWikitext("[[Democratic Republic of the Congo|Congolese]] [[Joseph Kabila]] ''said'' '''it'''")).toBe(
+      'Congolese Joseph Kabila said it',
+    );
   });
 });
 
@@ -126,7 +136,11 @@ describe('page names', () => {
   });
 
   it('lists today (UTC) and the days before it, newest first', () => {
-    expect(recentDays(new Date('2026-10-13T22:00:00Z'), 3).map(dayKey)).toEqual(['2026-10-13', '2026-10-12', '2026-10-11']);
+    expect(recentDays(new Date('2026-10-13T22:00:00Z'), 3).map(dayKey)).toEqual([
+      '2026-10-13',
+      '2026-10-12',
+      '2026-10-11',
+    ]);
     expect(recentDays(new Date('2026-03-01T00:30:00Z'), 2).map(dayKey)).toEqual(['2026-03-01', '2026-02-28']);
   });
 

@@ -49,7 +49,16 @@ export async function orNoPlaces<T>(run: () => Promise<T[]>): Promise<T[]> {
 
 export const dbMap: MapStore = {
   async countries(days) {
-    const rows = await sql<{ code: string; items: number; max_importance: number; rated9: number; sources: number; headline: string | null }[]>`
+    const rows = await sql<
+      {
+        code: string;
+        items: number;
+        max_importance: number;
+        rated9: number;
+        sources: number;
+        headline: string | null;
+      }[]
+    >`
       WITH kept AS (
         SELECT substr(s, 9) AS country, q.importance AS imp, ${published} AS published_at,
                -- an independent source: the outlet of a news link, a subreddit, an account, a board
@@ -85,7 +94,19 @@ export const dbMap: MapStore = {
 
   async items(code, days, limit, place = null) {
     const at = place ? splitPlaceKey(place) : null;
-    const query = () => sql<{ id: number; kind: string; source: string; title: string | null; summary: string | null; importance: number; url: string | null; permalink: string | null; published_at: string }[]>`
+    const query = () => sql<
+      {
+        id: number;
+        kind: string;
+        source: string;
+        title: string | null;
+        summary: string | null;
+        importance: number;
+        url: string | null;
+        permalink: string | null;
+        published_at: string;
+      }[]
+    >`
       SELECT q.id::int AS id, q.kind, q.summary, q.importance::int AS importance,
              CASE q.kind WHEN 'news_article' THEN n.origin WHEN 'reddit_post' THEN 'r/' || ps.name
                          WHEN 'reddit_comment' THEN 'r/' || cs.name WHEN 'chan_post' THEN '4chan/' || ch.board ELSE '@' || t.author END AS source,
@@ -121,7 +142,16 @@ export const dbMap: MapStore = {
 
   async places(code, days, limit) {
     // The same items the panel lists (kept, published in the period, tagged with the country), and the places they say something happens at.
-    const query = () => sql<{ kind: MapPlace['kind']; name_key: string; name: string; country: string; items: number; max_importance: number }[]>`
+    const query = () => sql<
+      {
+        kind: MapPlace['kind'];
+        name_key: string;
+        name: string;
+        country: string;
+        items: number;
+        max_importance: number;
+      }[]
+    >`
       SELECT ip.kind, ip.name_key, mode() WITHIN GROUP (ORDER BY ip.name) AS name,
              coalesce(mode() WITHIN GROUP (ORDER BY ip.country) FILTER (WHERE ip.country <> ''), '') AS country,
              count(DISTINCT q.id)::int AS items, max(q.importance)::int AS max_importance
@@ -134,7 +164,14 @@ export const dbMap: MapStore = {
       ORDER BY items DESC, max_importance DESC, name
       LIMIT ${limit}`;
     const rows = await orNoPlaces(query);
-    return rows.map((r) => ({ key: placeKey(r.kind, r.name_key), name: r.name, kind: r.kind, country: r.country, items: r.items, maxImportance: r.max_importance }));
+    return rows.map((r) => ({
+      key: placeKey(r.kind, r.name_key),
+      name: r.name,
+      kind: r.kind,
+      country: r.country,
+      items: r.items,
+      maxImportance: r.max_importance,
+    }));
   },
 };
 

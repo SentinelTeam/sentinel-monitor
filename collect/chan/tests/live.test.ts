@@ -8,7 +8,12 @@ const NOW = new Date('2026-10-15T12:00:00Z');
 
 // A fake 4chan: each board has live threads (number -> its posts); the catalog is derived from them, as 4chan does.
 type Live = Record<string, Record<number, ChanPost[]>>;
-const post = (no: number, resto: number): ChanPost => ({ no, resto, time: 1_791_000_000 + (no % 100_000), com: `post ${no}` });
+const post = (no: number, resto: number): ChanPost => ({
+  no,
+  resto,
+  time: 1_791_000_000 + (no % 100_000),
+  com: `post ${no}`,
+});
 // a thread whose first post is `no` and whose replies are the given numbers
 const thread = (no: number, ...replies: number[]): ChanPost[] => [post(no, 0), ...replies.map((r) => post(r, no))];
 
@@ -46,22 +51,39 @@ function fakeStore() {
   const store: LiveDeps['store'] = {
     newestPostNos: async (board, nos) => {
       const out = new Map<number, number>();
-      for (const r of rows.values()) if (r.board === board && nos.includes(r.threadNo)) out.set(r.threadNo, Math.max(out.get(r.threadNo) ?? 0, r.postNo));
+      for (const r of rows.values())
+        if (r.board === board && nos.includes(r.threadNo))
+          out.set(r.threadNo, Math.max(out.get(r.threadNo) ?? 0, r.postNo));
       return out;
     },
     savePosts: async (list) => {
       saves.push(list.length);
       let added = 0;
-      for (const r of list) if (!rows.has(r.externalId)) (rows.set(r.externalId, { board: r.board, threadNo: r.threadNo, postNo: r.postNo }), added++);
+      for (const r of list)
+        if (!rows.has(r.externalId))
+          (rows.set(r.externalId, { board: r.board, threadNo: r.threadNo, postNo: r.postNo }), added++);
       return { posts: added };
     },
   };
   return { store, rows, saves };
 }
 
-function cycle(fc: ReturnType<typeof fake4chan>, db: ReturnType<typeof fakeStore>, extra: Partial<LiveDeps> = {}, lastModified = new Map<string, string | null>()) {
+function cycle(
+  fc: ReturnType<typeof fake4chan>,
+  db: ReturnType<typeof fakeStore>,
+  extra: Partial<LiveDeps> = {},
+  lastModified = new Map<string, string | null>(),
+) {
   const lines: string[] = [];
-  const summary = liveCycle({ client: fc.client, store: db.store, now: () => NOW, lastModified, log: (l) => lines.push(l), boards: Object.keys(fc.state.live), ...extra });
+  const summary = liveCycle({
+    client: fc.client,
+    store: db.store,
+    now: () => NOW,
+    lastModified,
+    log: (l) => lines.push(l),
+    boards: Object.keys(fc.state.live),
+    ...extra,
+  });
   return { summary, lines, lastModified };
 }
 
@@ -178,7 +200,12 @@ describe('liveCycle', () => {
     const db = fakeStore();
     const lm = new Map<string, string | null>();
     let stopAfter = 1;
-    const s = await cycle(fc, db, { shouldStop: () => fc.requests.filter((r) => r.startsWith('thread')).length >= stopAfter }, lm).summary;
+    const s = await cycle(
+      fc,
+      db,
+      { shouldStop: () => fc.requests.filter((r) => r.startsWith('thread')).length >= stopAfter },
+      lm,
+    ).summary;
     expect(s.fetched).toBe(1);
     expect(fc.requests.filter((r) => r.startsWith('thread'))).toHaveLength(1);
     expect(lm.has('g')).toBe(false);

@@ -16,6 +16,9 @@ export const atLeast = (role: Role, minimum: Role): boolean => RANK[role] >= RAN
 
 // The role stored on a user, as a role: nothing, or something we do not know, is the least; several (a,b) is the highest.
 export function roleOf(stored: string | null | undefined): Role {
-  const known = (stored ?? '').split(',').map((s) => s.trim()).filter(isRole);
+  const known = (stored ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(isRole);
   return known.sort((a, b) => RANK[b] - RANK[a])[0] ?? 'reader';
 }

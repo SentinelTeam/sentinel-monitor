@@ -55,12 +55,21 @@ async function storyCards(scopes: string[], alsoIds: number[]): Promise<Card[]> 
 
 function render(cards: Card[], items: Item[]): string {
   const storyLines = cards.length
-    ? cards.map((c) => `S${c.id} · ${c.title} · last seen ${day(c.last_seen)}${c.summary ? ` · ${clip(c.summary, 220)}` : ''}`).join('\n')
+    ? cards
+        .map(
+          (c) =>
+            `S${c.id} · ${c.title} · last seen ${day(c.last_seen)}${c.summary ? ` · ${clip(c.summary, 220)}` : ''}`,
+        )
+        .join('\n')
     : '(no open stories yet)';
   const itemLines = items
     .map((i) => {
       const head = `[${i.key}] ${i.kind.replace('_', ' ')} · ${i.source} · ${day(i.publishedAt)}`;
-      const body = [i.title ? `TITLE: ${clip(i.title, 300)}` : '', i.postTitle ? `ON POST: ${clip(i.postTitle, 200)}` : '', i.text ? `TEXT: ${clip(i.text)}` : '']
+      const body = [
+        i.title ? `TITLE: ${clip(i.title, 300)}` : '',
+        i.postTitle ? `ON POST: ${clip(i.postTitle, 200)}` : '',
+        i.text ? `TEXT: ${clip(i.text)}` : '',
+      ]
         .filter(Boolean)
         .join('\n');
       return `${head}\n${body}`;
@@ -83,10 +92,13 @@ export async function attach(
   // Count items per desk, then give each item to its biggest desk.
   const relevant = items.filter((i) => labels.get(i.key)?.relevant && labels.get(i.key)!.scopes.length);
   const deskSize = new Map<string, number>();
-  for (const item of relevant) for (const s of labels.get(item.key)!.scopes) deskSize.set(s, (deskSize.get(s) ?? 0) + 1);
+  for (const item of relevant)
+    for (const s of labels.get(item.key)!.scopes) deskSize.set(s, (deskSize.get(s) ?? 0) + 1);
   const byDesk = new Map<string, Item[]>();
   for (const item of relevant) {
-    const desk = [...labels.get(item.key)!.scopes].sort((a, b) => deskSize.get(b)! - deskSize.get(a)! || a.localeCompare(b))[0]!;
+    const desk = [...labels.get(item.key)!.scopes].sort(
+      (a, b) => deskSize.get(b)! - deskSize.get(a)! || a.localeCompare(b),
+    )[0]!;
     byDesk.set(desk, [...(byDesk.get(desk) ?? []), item]);
   }
 
@@ -135,51 +147,53 @@ export async function attach(
       unassigned += batch.length - assigned.size;
       if (assigned.size === 0) continue;
 
-      await write(() => sql.begin(async (tx) => {
-        // New stories that actually received items.
-        const storyIdOf = new Map<string, number>();
-        for (const [newId, title] of newTitles) {
-          const members = [...assigned].filter(([, st]) => st === newId).map(([k]) => batchByKey.get(k)!);
-          if (!members.length) continue;
-          const times = members.map((m) => m.publishedAt.getTime());
-          const [row] = await tx<{ id: number }[]>`
+      await write(() =>
+        sql.begin(async (tx) => {
+          // New stories that actually received items.
+          const storyIdOf = new Map<string, number>();
+          for (const [newId, title] of newTitles) {
+            const members = [...assigned].filter(([, st]) => st === newId).map(([k]) => batchByKey.get(k)!);
+            if (!members.length) continue;
+            const times = members.map((m) => m.publishedAt.getTime());
+            const [row] = await tx<{ id: number }[]>`
             INSERT INTO stories (title, relevant, first_seen, last_seen, created_run_id)
             VALUES (${clip(title, 200)}, true, ${iso(Math.min(...times))}::timestamptz, ${iso(Math.max(...times))}::timestamptz, ${runId})
             RETURNING id::int`;
-          storyIdOf.set(newId, row!.id);
-          touched.set(row!.id, { isNew: true, items: [] });
-        }
-        for (const c of cardIds) storyIdOf.set(c, Number(c.slice(1)));
+            storyIdOf.set(newId, row!.id);
+            touched.set(row!.id, { isNew: true, items: [] });
+          }
+          for (const c of cardIds) storyIdOf.set(c, Number(c.slice(1)));
 
-        for (const [key, storyRef] of assigned) {
-          const item = batchByKey.get(key)!;
-          const label = labels.get(key)!;
-          const storyId = storyIdOf.get(storyRef)!;
-          const inserted = await tx`
+          for (const [key, storyRef] of assigned) {
+            const item = batchByKey.get(key)!;
+            const label = labels.get(key)!;
+            const storyId = storyIdOf.get(storyRef)!;
+            const inserted = await tx`
             INSERT INTO story_items (story_id, run_id, ${tx(ARC_COLUMN[item.kind])}, kind)
             VALUES (${storyId}, ${runId}, ${item.id}, 'evidence')
             ON CONFLICT DO NOTHING
             RETURNING id`;
-          // Every desk of the item now sees the story (the moment it became "new for that desk").
-          for (const scope of label.scopes) {
-            await tx`
+            // Every desk of the item now sees the story (the moment it became "new for that desk").
+            for (const scope of label.scopes) {
+              await tx`
               INSERT INTO story_scopes (story_id, scope, relevance, run_id)
               VALUES (${storyId}, ${scope}, ${label.score}, ${runId})
               ON CONFLICT (story_id, scope) DO UPDATE SET relevance = GREATEST(story_scopes.relevance, excluded.relevance)`;
-          }
-          await tx`
+            }
+            await tx`
             UPDATE stories
             SET first_seen = LEAST(first_seen, ${iso(item.publishedAt)}::timestamptz),
                 last_seen = GREATEST(last_seen, ${iso(item.publishedAt)}::timestamptz)
             WHERE id = ${storyId}`;
-          if (inserted.length) {
-            const t = touched.get(storyId) ?? { isNew: false, items: [] };
-            t.items.push(item);
-            touched.set(storyId, t);
-            storyOfItem.set(key, new Set([...(storyOfItem.get(key) ?? []), storyId]));
+            if (inserted.length) {
+              const t = touched.get(storyId) ?? { isNew: false, items: [] };
+              t.items.push(item);
+              touched.set(storyId, t);
+              storyOfItem.set(key, new Set([...(storyOfItem.get(key) ?? []), storyId]));
+            }
           }
-        }
-      }));
+        }),
+      );
     }
   });
   return { touched, calls, unassigned };

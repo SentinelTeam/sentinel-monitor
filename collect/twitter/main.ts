@@ -32,7 +32,9 @@ async function runJob(job: Claimed): Promise<void> {
     stats.entries += result.entries ?? 0;
     stats.skipped += result.skipped ?? 0;
     const change = next === job.intervalSeconds ? '' : ` (was ${fmt(job.intervalSeconds)})`;
-    console.log(`${tag} ${String(result.newItems).padStart(3)} new · ${result.detail}${result.truncated ? ' · TRUNCATED' : ''} · next in ${fmt(next)}${change}`);
+    console.log(
+      `${tag} ${String(result.newItems).padStart(3)} new · ${result.detail}${result.truncated ? ' · TRUNCATED' : ''} · next in ${fmt(next)}${change}`,
+    );
   } catch (e) {
     stats.failed++;
     console.log(`${tag} FAILED · ${await recordFailure(job, e)}`);
@@ -63,8 +65,12 @@ const started = Date.now();
 const summary = setInterval(() => {
   const mins = (Date.now() - started) / 60_000;
   // A quarter or more of the entries skipped is not normal (a stranger's reply now and then is): say it loudly.
-  const skippedNote = stats.skipped ? ` · ${stats.skipped} of ${stats.entries} entries skipped${stats.entries >= 20 && stats.skipped / stats.entries >= 0.25 ? ' !!! CHECK: the API may have changed what it sends' : ''}` : '';
-  console.log(`── ${mins.toFixed(1)} min · ${stats.jobs} polls (${stats.failed} failed) · ${stats.requests} requests · +${stats.tweets} tweets${skippedNote} · ${api.status()}`);
+  const skippedNote = stats.skipped
+    ? ` · ${stats.skipped} of ${stats.entries} entries skipped${stats.entries >= 20 && stats.skipped / stats.entries >= 0.25 ? ' !!! CHECK: the API may have changed what it sends' : ''}`
+    : '';
+  console.log(
+    `── ${mins.toFixed(1)} min · ${stats.jobs} polls (${stats.failed} failed) · ${stats.requests} requests · +${stats.tweets} tweets${skippedNote} · ${api.status()}`,
+  );
 }, 60_000);
 
 const stop = () => {
@@ -78,5 +84,7 @@ if (RUN_MINUTES) setTimeout(stop, RUN_MINUTES * 60_000);
 
 await Promise.all(Array.from({ length: WORKERS }, worker));
 clearInterval(summary);
-console.log(`Stopped · ${stats.jobs} polls (${stats.failed} failed) · ${stats.requests} requests · +${stats.tweets} tweets · ${api.status()}`);
+console.log(
+  `Stopped · ${stats.jobs} polls (${stats.failed} failed) · ${stats.requests} requests · +${stats.tweets} tweets · ${api.status()}`,
+);
 await client.end();

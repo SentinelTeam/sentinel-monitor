@@ -5,14 +5,23 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from './app';
 import type { Authenticate } from './auth/access';
-import { TwitterAccountList, TwitterAddResult, TwitterAsk, TwitterAskCreated, TwitterAskList, TwitterListList, TwitterReplaceResult } from './contract';
+import {
+  TwitterAccountList,
+  TwitterAddResult,
+  TwitterAsk,
+  TwitterAskCreated,
+  TwitterAskList,
+  TwitterListList,
+  TwitterReplaceResult,
+} from './contract';
 import { mockSource } from './mock/source';
 import { noTwitter, type TwitterStore } from './twitter-accounts';
 import { noAsks, type AskStore, type CreateResult, type NewAsk } from './twitter-asks';
 
 const authenticate: Authenticate = async (h) => {
   const who = h.get('x-test-user');
-  if (who === 'admin' || who === 'analyst' || who === 'reader') return { email: `${who}@example.org`, name: who, role: who };
+  if (who === 'admin' || who === 'analyst' || who === 'reader')
+    return { email: `${who}@example.org`, name: who, role: who };
   return null;
 };
 let calls: [string, ...unknown[]][] = [];
@@ -20,7 +29,23 @@ let removal: Awaited<ReturnType<TwitterStore['remove']>> = 'removed';
 let deleted = 1;
 let created: CreateResult = { id: 7, total: 120, estimateUsd: 0.31 };
 let cancelled: Awaited<ReturnType<AskStore['cancel']>> = 'cancelled';
-const askSummary = { id: 7, createdAt: '2026-10-16T08:00:00.000Z', filterQuestion: 'Is it about oil?', summaryQuestion: 'What is said?', list: 'econ', usernames: [], windowStart: '2026-10-09T08:00:00.000Z', windowEnd: '2026-10-16T08:00:00.000Z', status: 'filtering' as const, total: 120, processed: 25, passed: 4, estimateUsd: 0.31, costUsd: 0.0016, error: null };
+const askSummary = {
+  id: 7,
+  createdAt: '2026-10-16T08:00:00.000Z',
+  filterQuestion: 'Is it about oil?',
+  summaryQuestion: 'What is said?',
+  list: 'econ',
+  usernames: [],
+  windowStart: '2026-10-09T08:00:00.000Z',
+  windowEnd: '2026-10-16T08:00:00.000Z',
+  status: 'filtering' as const,
+  total: 120,
+  processed: 25,
+  passed: 4,
+  estimateUsd: 0.31,
+  costUsd: 0.0016,
+  error: null,
+};
 const asks: AskStore = {
   ...noAsks,
   create: async (a: NewAsk) => (calls.push(['createAsk', a]), created),
@@ -31,7 +56,17 @@ const asks: AskStore = {
 
 const store: TwitterStore = {
   ...noTwitter,
-  accounts: async () => [{ username: 'WhiteHouse', lists: ['whitehouse'], tier: 0, status: 'active', nextPollAt: '2026-10-15T10:00:00.000Z', intervalSeconds: 900, lastError: null }],
+  accounts: async () => [
+    {
+      username: 'WhiteHouse',
+      lists: ['whitehouse'],
+      tier: 0,
+      status: 'active',
+      nextPollAt: '2026-10-15T10:00:00.000Z',
+      intervalSeconds: 900,
+      lastError: null,
+    },
+  ],
   lists: async () => [{ name: 'whitehouse', count: 1, tier: 0, members: ['WhiteHouse'] }],
   add: async (...a) => (calls.push(['add', ...a]), { added: a[0], existing: [] }),
   setStatus: async (...a) => (calls.push(['setStatus', ...a]), a[0] !== 'ghost'),
@@ -98,19 +133,25 @@ describe('who may change things', () => {
     ['DELETE', '/twitter/asks/7', undefined],
   ];
 
-  it.each([...settings, ...asking])('%s %s: nobody is refused with a 401, and nothing is changed', async (method, path, body) => {
-    expect((await send(method, path, body, null)).status).toBe(401);
-    expect(calls).toEqual([]);
-  });
+  it.each([...settings, ...asking])(
+    '%s %s: nobody is refused with a 401, and nothing is changed',
+    async (method, path, body) => {
+      expect((await send(method, path, body, null)).status).toBe(401);
+      expect(calls).toEqual([]);
+    },
+  );
 
-  it.each(settings)('%s %s: only an administrator may; another person is refused with a 403', async (method, path, body) => {
-    const analyst = await send(method, path, body, 'analyst');
-    expect(analyst.status).toBe(403);
-    expect(analyst.body.error).toContain('administrator');
-    expect(calls).toEqual([]);
-    expect((await send(method, path, body, 'admin')).status).toBe(200);
-    expect(calls).toHaveLength(1);
-  });
+  it.each(settings)(
+    '%s %s: only an administrator may; another person is refused with a 403',
+    async (method, path, body) => {
+      const analyst = await send(method, path, body, 'analyst');
+      expect(analyst.status).toBe(403);
+      expect(analyst.body.error).toContain('administrator');
+      expect(calls).toEqual([]);
+      expect((await send(method, path, body, 'admin')).status).toBe(200);
+      expect(calls).toHaveLength(1);
+    },
+  );
 
   it.each(asking)('%s %s: a reader may not, an analyst may', async (method, path, body) => {
     expect((await send(method, path, body, 'reader')).status).toBe(403);
@@ -122,9 +163,16 @@ describe('who may change things', () => {
 
 describe('POST /twitter/accounts', () => {
   it('reads pasted text, an array, links and @, and reports what it could not read', async () => {
-    const r = await send('POST', '/twitter/accounts', { usernames: '@WhiteHouse\nhttps://x.com/SecDef, not valid!', list: 'Signal Boost' });
+    const r = await send('POST', '/twitter/accounts', {
+      usernames: '@WhiteHouse\nhttps://x.com/SecDef, not valid!',
+      list: 'Signal Boost',
+    });
     expect(r.status).toBe(200);
-    expect(TwitterAddResult.parse(r.body)).toEqual({ added: ['WhiteHouse', 'SecDef', 'not'], existing: [], invalid: ['valid!'] });
+    expect(TwitterAddResult.parse(r.body)).toEqual({
+      added: ['WhiteHouse', 'SecDef', 'not'],
+      existing: [],
+      invalid: ['valid!'],
+    });
     expect(calls).toEqual([['add', ['WhiteHouse', 'SecDef', 'not'], 'signal-boost']]);
 
     calls = [];
@@ -154,7 +202,10 @@ describe('POST /twitter/accounts', () => {
 
 describe('accounts one by one', () => {
   it('pauses and resumes, and says when there is no such account', async () => {
-    expect((await send('PATCH', '/twitter/accounts/WhiteHouse', { status: 'paused' })).body).toEqual({ username: 'WhiteHouse', status: 'paused' });
+    expect((await send('PATCH', '/twitter/accounts/WhiteHouse', { status: 'paused' })).body).toEqual({
+      username: 'WhiteHouse',
+      status: 'paused',
+    });
     expect((await send('PATCH', '/twitter/accounts/ghost', { status: 'active' })).status).toBe(404);
     expect((await send('PATCH', '/twitter/accounts/WhiteHouse', { status: 'not_found' })).status).toBe(400); // only the collector sets that
   });
@@ -206,7 +257,9 @@ describe('asks', () => {
 
   it('can be read without a token', async () => {
     expect(TwitterAskList.parse((await send('GET', '/twitter/asks', undefined, 'analyst')).body).asks[0]!.id).toBe(7);
-    expect(TwitterAsk.parse((await send('GET', '/twitter/asks/7', undefined, 'analyst')).body).status).toBe('filtering');
+    expect(TwitterAsk.parse((await send('GET', '/twitter/asks/7', undefined, 'analyst')).body).status).toBe(
+      'filtering',
+    );
     expect((await send('GET', '/twitter/asks/8', undefined, 'analyst')).status).toBe(404);
     expect((await send('GET', '/twitter/asks/abc', undefined, 'analyst')).status).toBe(400);
   });
@@ -215,12 +268,39 @@ describe('asks', () => {
     const r = await send('POST', '/twitter/asks', body);
     expect(r.status).toBe(201);
     expect(TwitterAskCreated.parse(r.body)).toEqual({ id: 7, total: 120, estimateUsd: 0.31 });
-    expect(calls).toEqual([['createAsk', { filterQuestion: 'Is it about oil prices?', summaryQuestion: 'What is said about oil?', list: 'econ', usernames: [], days: 7 }]]);
+    expect(calls).toEqual([
+      [
+        'createAsk',
+        {
+          filterQuestion: 'Is it about oil prices?',
+          summaryQuestion: 'What is said about oil?',
+          list: 'econ',
+          usernames: [],
+          days: 7,
+        },
+      ],
+    ]);
   });
 
   it('makes an ask from accounts, read from pasted text', async () => {
-    await send('POST', '/twitter/asks', { filter: body.filter, summary: body.summary, usernames: '@Alice, x.com/Bob', days: 30 });
-    expect(calls).toEqual([['createAsk', { filterQuestion: body.filter, summaryQuestion: body.summary, list: null, usernames: ['Alice', 'Bob'], days: 30 }]]);
+    await send('POST', '/twitter/asks', {
+      filter: body.filter,
+      summary: body.summary,
+      usernames: '@Alice, x.com/Bob',
+      days: 30,
+    });
+    expect(calls).toEqual([
+      [
+        'createAsk',
+        {
+          filterQuestion: body.filter,
+          summaryQuestion: body.summary,
+          list: null,
+          usernames: ['Alice', 'Bob'],
+          days: 30,
+        },
+      ],
+    ]);
   });
 
   it.each([

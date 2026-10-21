@@ -44,10 +44,14 @@ describe('describeCut', () => {
   const base = { pages: 10, seen: 995, saved: 0, truncated: true };
 
   it('says how far a subreddit that hit the ceiling got, in hours when close', () => {
-    expect(describeCut({ ...base, name: 'claudeai', oldest: '2026-10-02T01:34:27.000Z' }, cutoff)).toBe('claudeai: reached 2026-10-02 01:34 UTC, 1.6 h short of 2026-10-02');
+    expect(describeCut({ ...base, name: 'claudeai', oldest: '2026-10-02T01:34:27.000Z' }, cutoff)).toBe(
+      'claudeai: reached 2026-10-02 01:34 UTC, 1.6 h short of 2026-10-02',
+    );
   });
   it('and in days when far', () => {
-    expect(describeCut({ ...base, name: 'politics', oldest: '2026-10-07T12:00:00.000Z' }, cutoff)).toBe('politics: reached 2026-10-07 12:00 UTC, 5.5 days short of 2026-10-02');
+    expect(describeCut({ ...base, name: 'politics', oldest: '2026-10-07T12:00:00.000Z' }, cutoff)).toBe(
+      'politics: reached 2026-10-07 12:00 UTC, 5.5 days short of 2026-10-02',
+    );
   });
   it('copes with nothing read', () => {
     expect(describeCut({ ...base, name: 'x', seen: 0 }, cutoff)).toBe('x: nothing read');

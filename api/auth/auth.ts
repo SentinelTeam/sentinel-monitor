@@ -18,7 +18,10 @@ export function createAuth(env: Record<string, string | undefined> = process.env
     baseURL: env.BETTER_AUTH_URL,
     secret: env.BETTER_AUTH_SECRET,
     // Our tables are the ones in store/schema/auth.ts (prefixed auth_); the adapter finds them by these names.
-    database: drizzleAdapter(db, { provider: 'pg', schema: { user: authUser, session: authSession, account: authAccount, verification: authVerification } }),
+    database: drizzleAdapter(db, {
+      provider: 'pg',
+      schema: { user: authUser, session: authSession, account: authAccount, verification: authVerification },
+    }),
     // The tokens Google hands over are not needed after the sign-in, but Better Auth keeps them: keep them encrypted.
     account: { encryptOAuthTokens: true },
     // Our own columns of the user (store/schema/auth.ts): the role, and the ban. `input: false`: nobody can set them by signing up or updating their profile.
@@ -41,7 +44,8 @@ export function createAuth(env: Record<string, string | undefined> = process.env
           // Anyone may make an account, if Google vouches for the address. A new person is a reader, and not banned, whatever the profile says;
           // an administrator gives more in Settings → Users, and the first administrator is made with `pnpm user:role` (set-role-cli.ts).
           before: async (user) => {
-            if (!user.emailVerified) throw new APIError('FORBIDDEN', { message: 'Google has not verified this address.' });
+            if (!user.emailVerified)
+              throw new APIError('FORBIDDEN', { message: 'Google has not verified this address.' });
             return { data: { ...user, role: 'reader', banned: false } };
           },
         },
@@ -50,7 +54,11 @@ export function createAuth(env: Record<string, string | undefined> = process.env
         create: {
           // A person an admin has banned cannot sign in again (the ban also ends their sessions: api/users.ts).
           before: async (session) => {
-            const [user] = await db.select({ banned: authUser.banned }).from(authUser).where(eq(authUser.id, session.userId)).limit(1);
+            const [user] = await db
+              .select({ banned: authUser.banned })
+              .from(authUser)
+              .where(eq(authUser.id, session.userId))
+              .limit(1);
             if (user?.banned) throw new APIError('FORBIDDEN', { message: 'This account is not allowed in.' });
             return { data: session };
           },

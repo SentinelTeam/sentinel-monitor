@@ -47,8 +47,10 @@ export function render(items: Item[]): string {
 }
 
 // A batch is of one kind, so a kind can add its own paragraph to the prompt (4chan: what these posts are, how much to trust them).
-export const reviewSystem = (kind?: ItemKind) => loadPrompt(PROMPTS.review) + (kind === 'chan_post' ? `\n\n${loadPrompt(PROMPTS.reviewChan)}` : '');
-export const reviewPromptName = (kind?: ItemKind) => (kind === 'chan_post' ? `${PROMPTS.review}+${PROMPTS.reviewChan}` : PROMPTS.review);
+export const reviewSystem = (kind?: ItemKind) =>
+  loadPrompt(PROMPTS.review) + (kind === 'chan_post' ? `\n\n${loadPrompt(PROMPTS.reviewChan)}` : '');
+export const reviewPromptName = (kind?: ItemKind) =>
+  kind === 'chan_post' ? `${PROMPTS.review}+${PROMPTS.reviewChan}` : PROMPTS.review;
 
 // Returns how many items it handled (0 = nothing to do or over budget: the caller waits).
 export async function stage2Once(owner: string, dailyCapUsd?: number): Promise<number> {
@@ -61,7 +63,10 @@ export async function stage2Once(owner: string, dailyCapUsd?: number): Promise<n
   const ids = claimed.map((c) => c.id);
   let items: Item[];
   try {
-    items = await loadItems(kind, claimed.map((c) => c.itemId));
+    items = await loadItems(
+      kind,
+      claimed.map((c) => c.itemId),
+    );
   } catch (e) {
     await failBatch(e, ids, owner, 'stage2');
     return 0;
@@ -85,7 +90,12 @@ export async function stage2Once(owner: string, dailyCapUsd?: number): Promise<n
       onUsage: recordSpend('stage2', MODELS.review),
     });
   } catch (e) {
-    await failBatch(e, items.map((i) => queueIdOf.get(i.id)!), owner, 'stage2');
+    await failBatch(
+      e,
+      items.map((i) => queueIdOf.get(i.id)!),
+      owner,
+      'stage2',
+    );
     return claimed.length;
   }
 
@@ -95,8 +105,17 @@ export async function stage2Once(owner: string, dailyCapUsd?: number): Promise<n
     if (!item || !wanted.has(r.id)) continue;
     wanted.delete(r.id);
     await finishStage2(
-      { id: queueIdOf.get(item.id)!, summary: r.summary.slice(0, 1500), importance: r.importance, reason: r.reason.slice(0, 300), textChars: Math.min(item.text.length, PIPELINE.stage2Chars) },
-      owner, MODELS.review, reviewPromptName(kind), PIPELINE.stage2Pass,
+      {
+        id: queueIdOf.get(item.id)!,
+        summary: r.summary.slice(0, 1500),
+        importance: r.importance,
+        reason: r.reason.slice(0, 300),
+        textChars: Math.min(item.text.length, PIPELINE.stage2Chars),
+      },
+      owner,
+      MODELS.review,
+      reviewPromptName(kind),
+      PIPELINE.stage2Pass,
     );
   }
   const skipped = [...wanted].map((k) => queueIdOf.get(byKey.get(k)!.id)!);

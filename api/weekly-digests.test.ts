@@ -18,10 +18,42 @@ const weekly = (id: number, weekEnd: string): WeeklyType => ({
     generatedAt: `${weekEnd}T23:30:00.000Z`,
     summary: 'The week in brief.',
     top: ['military.1'],
-    sections: [{ desk: 'military', label: 'Military', storylines: [{ id: 'military.1', headline: 'H', text: 'T', dates: [weekEnd], points: [{ digestId: 7, pointId: 'military.1' }] }] }],
+    sections: [
+      {
+        desk: 'military',
+        label: 'Military',
+        storylines: [
+          {
+            id: 'military.1',
+            headline: 'H',
+            text: 'T',
+            dates: [weekEnd],
+            points: [{ digestId: 7, pointId: 'military.1' }],
+          },
+        ],
+      },
+    ],
     counts: { days: 1, points: 1, storylines: 1, sections: 1 },
   },
-  points: { '7/military.1': { date: weekEnd, headline: 'A daily point', sources: { news: 1, tweets: 0, reddit: 0, chan: 0 }, items: [{ key: '7/1', kind: 'news_article', source: 'rss:bbc', title: 'Title', url: 'https://bbc.com/a', discussionUrl: null, publishedAt: `${weekEnd}T01:00:00.000Z`, importance: 7 }] } },
+  points: {
+    '7/military.1': {
+      date: weekEnd,
+      headline: 'A daily point',
+      sources: { news: 1, tweets: 0, reddit: 0, chan: 0 },
+      items: [
+        {
+          key: '7/1',
+          kind: 'news_article',
+          source: 'rss:bbc',
+          title: 'Title',
+          url: 'https://bbc.com/a',
+          discussionUrl: null,
+          publishedAt: `${weekEnd}T01:00:00.000Z`,
+          importance: 7,
+        },
+      ],
+    },
+  },
 });
 const stored = [weekly(2, '2026-10-09'), weekly(1, '2026-10-02')];
 const aiWeek = { ...weekly(3, '2026-10-09'), report: { ...weekly(3, '2026-10-09').report, topic: 'ai' } };
@@ -29,7 +61,8 @@ const aiWeek = { ...weekly(3, '2026-10-09'), report: { ...weekly(3, '2026-10-09'
 const pick = (topic?: string) => (topic === 'ai' ? [aiWeek] : stored);
 const store: WeeklyDigestStore = {
   list: async (topic) => pick(topic).map(toWeeklySummary),
-  get: async (date, topic) => (date === 'latest' ? pick(topic)[0]! : pick(topic).find((d) => d.weekEnd === date)) ?? null,
+  get: async (date, topic) =>
+    (date === 'latest' ? pick(topic)[0]! : pick(topic).find((d) => d.weekEnd === date)) ?? null,
 };
 
 let server: ReturnType<ReturnType<typeof createApp>['listen']>;
@@ -78,20 +111,61 @@ describe('weekly digest routes', () => {
 });
 
 describe('withFacts', () => {
-  const item = (importance: number) => ({ key: '7/1', kind: 'news_article', source: 'rss:bbc', importance, scopes: ['country:IRN'] });
+  const item = (importance: number) => ({
+    key: '7/1',
+    kind: 'news_article',
+    source: 'rss:bbc',
+    importance,
+    scopes: ['country:IRN'],
+  });
   it('adds severity, regions and sources to a weekly that lacks them, and orders storylines by severity', () => {
     const base = weekly(1, '2026-10-09').report;
-    const lacking = { ...base, sections: [{ ...base.sections[0]!, storylines: [
-      { id: 'military.1', headline: 'Low', text: 't', dates: ['2026-10-09'], points: [{ digestId: 7, pointId: 'a' }] },
-      { id: 'military.2', headline: 'High', text: 't', dates: ['2026-10-09'], points: [{ digestId: 7, pointId: 'b' }] },
-    ] }] };
-    const out = withFacts(lacking, new Map([['7/a', [item(5)]], ['7/b', [item(9)]]]));
-    expect(out.sections[0]!.storylines.map((l) => [l.headline, l.severity])).toEqual([['High', 9], ['Low', 5]]);
-    expect(out.sections[0]!.storylines[0]).toMatchObject({ regions: ['Iran'], sources: { news: 1, tweets: 0, reddit: 0 } });
+    const lacking = {
+      ...base,
+      sections: [
+        {
+          ...base.sections[0]!,
+          storylines: [
+            {
+              id: 'military.1',
+              headline: 'Low',
+              text: 't',
+              dates: ['2026-10-09'],
+              points: [{ digestId: 7, pointId: 'a' }],
+            },
+            {
+              id: 'military.2',
+              headline: 'High',
+              text: 't',
+              dates: ['2026-10-09'],
+              points: [{ digestId: 7, pointId: 'b' }],
+            },
+          ],
+        },
+      ],
+    };
+    const out = withFacts(
+      lacking,
+      new Map([
+        ['7/a', [item(5)]],
+        ['7/b', [item(9)]],
+      ]),
+    );
+    expect(out.sections[0]!.storylines.map((l) => [l.headline, l.severity])).toEqual([
+      ['High', 9],
+      ['Low', 5],
+    ]);
+    expect(out.sections[0]!.storylines[0]).toMatchObject({
+      regions: ['Iran'],
+      sources: { news: 1, tweets: 0, reddit: 0 },
+    });
   });
   it('leaves a weekly that has them as it is', () => {
     const base = weekly(1, '2026-10-09').report;
-    const has = { ...base, sections: [{ ...base.sections[0]!, storylines: [{ ...base.sections[0]!.storylines[0]!, severity: 3 }] }] };
+    const has = {
+      ...base,
+      sections: [{ ...base.sections[0]!, storylines: [{ ...base.sections[0]!.storylines[0]!, severity: 3 }] }],
+    };
     expect(withFacts(has, new Map())).toEqual(has);
   });
 });
@@ -99,7 +173,14 @@ describe('withFacts', () => {
 describe('pointSources', () => {
   it('counts the distinct items by kind, in the shape the contract accepts', () => {
     const mk = (key: string, kind: string) => ({ key, kind, source: 's', importance: 7, scopes: [] });
-    const sources = pointSources([mk('1/1', 'news_article'), mk('1/2', 'tweet'), mk('1/3', 'reddit_comment'), mk('1/4', 'reddit_post'), mk('1/5', 'chan_post'), mk('1/1', 'news_article')]);
+    const sources = pointSources([
+      mk('1/1', 'news_article'),
+      mk('1/2', 'tweet'),
+      mk('1/3', 'reddit_comment'),
+      mk('1/4', 'reddit_post'),
+      mk('1/5', 'chan_post'),
+      mk('1/1', 'news_article'),
+    ]);
     expect(sources).toEqual({ news: 1, tweets: 1, reddit: 2, chan: 1 });
     const point = { date: '2026-10-07', headline: 'H', sources, items: [] };
     expect(WeeklyDigest.shape.points.parse({ '7/a': point })).toEqual({ '7/a': point });

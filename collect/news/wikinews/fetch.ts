@@ -1,7 +1,20 @@
 // Read the wikitext of one day page, through the MediaWiki API.
 import { WIKINEWS_CONFIG } from './config';
 
-export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+export const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 
 // "Portal:Current_events/2026_October_9": the month in English, the day without a leading zero.
 export function pageTitle(day: Date): string {
@@ -17,7 +30,13 @@ export function recentDays(now: Date, count: number): Date[] {
 }
 
 export function parseUrl(day: Date): string {
-  const params = new URLSearchParams({ action: 'parse', page: pageTitle(day), prop: 'wikitext', format: 'json', formatversion: '2' });
+  const params = new URLSearchParams({
+    action: 'parse',
+    page: pageTitle(day),
+    prop: 'wikitext',
+    format: 'json',
+    formatversion: '2',
+  });
   return `${WIKINEWS_CONFIG.apiUrl}?${params}`;
 }
 

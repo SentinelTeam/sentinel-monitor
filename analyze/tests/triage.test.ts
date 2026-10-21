@@ -3,14 +3,56 @@ import { PROMPTS } from '../config';
 import type { Item } from '../items';
 import { batchGroups, groupItems, isReply, render, triagePromptName, triageSystem } from '../lib/triage';
 
-const base = { author: null, lang: null, publishedAt: new Date('2026-10-14T10:00:00Z'), collectedAt: new Date('2026-10-14T10:01:00Z') };
-const opening = (id: number, over: Partial<Item> = {}): Item => ({ ...base, key: `x${id}`, kind: 'chan_post', id, source: '4chan/g', title: 'Anthropic weights thread', text: 'Somebody posted a torrent of a lab model.', isOp: true, ...over });
-const reply = (id: number, op: number | null, over: Partial<Item> = {}): Item => ({
-  ...base, key: `x${id}`, kind: 'chan_post', id, source: '4chan/g', title: null, text: 'It is real, the hash matches the one from the lab.', isOp: false,
-  postKey: op ? `x${op}` : undefined, postTitle: 'Anthropic weights thread · Somebody posted a torrent of a lab model.', ...over,
+const base = {
+  author: null,
+  lang: null,
+  publishedAt: new Date('2026-10-14T10:00:00Z'),
+  collectedAt: new Date('2026-10-14T10:01:00Z'),
+};
+const opening = (id: number, over: Partial<Item> = {}): Item => ({
+  ...base,
+  key: `x${id}`,
+  kind: 'chan_post',
+  id,
+  source: '4chan/g',
+  title: 'Anthropic weights thread',
+  text: 'Somebody posted a torrent of a lab model.',
+  isOp: true,
+  ...over,
 });
-const comment = (id: number, post: number): Item => ({ ...base, key: `c${id}`, kind: 'reddit_comment', id, source: 'r/worldnews', title: null, text: 'Eyewitness: about forty trucks.', postKey: `p${post}`, postTitle: 'Convoy seen crossing' });
-const redditPost = (id: number): Item => ({ ...base, key: `p${id}`, kind: 'reddit_post', id, source: 'r/worldnews', title: 'Convoy seen crossing', text: '' });
+const reply = (id: number, op: number | null, over: Partial<Item> = {}): Item => ({
+  ...base,
+  key: `x${id}`,
+  kind: 'chan_post',
+  id,
+  source: '4chan/g',
+  title: null,
+  text: 'It is real, the hash matches the one from the lab.',
+  isOp: false,
+  postKey: op ? `x${op}` : undefined,
+  postTitle: 'Anthropic weights thread · Somebody posted a torrent of a lab model.',
+  ...over,
+});
+const comment = (id: number, post: number): Item => ({
+  ...base,
+  key: `c${id}`,
+  kind: 'reddit_comment',
+  id,
+  source: 'r/worldnews',
+  title: null,
+  text: 'Eyewitness: about forty trucks.',
+  postKey: `p${post}`,
+  postTitle: 'Convoy seen crossing',
+});
+const redditPost = (id: number): Item => ({
+  ...base,
+  key: `p${id}`,
+  kind: 'reddit_post',
+  id,
+  source: 'r/worldnews',
+  title: 'Convoy seen crossing',
+  text: '',
+});
 
 describe('isReply', () => {
   it('is true for a Reddit comment and for a 4chan reply, false for the first post of a thread and everything else', () => {
@@ -32,7 +74,9 @@ describe('groupItems, 4chan', () => {
   it('gives replies whose thread is not in the batch a header with the thread, marked as context only', () => {
     const groups = groupItems([reply(11, 10), reply(12, 10)]);
     expect(groups).toHaveLength(1);
-    expect(groups[0]!.header).toBe('[x10] context only, do not label · 4chan/g · TITLE: Anthropic weights thread · Somebody posted a torrent of a lab model.');
+    expect(groups[0]!.header).toBe(
+      '[x10] context only, do not label · 4chan/g · TITLE: Anthropic weights thread · Somebody posted a torrent of a lab model.',
+    );
     expect(groups[0]!.items.map((i) => i.key)).toEqual(['x11', 'x12']);
   });
 
@@ -83,7 +127,12 @@ describe('render, 4chan', () => {
 
   it('does not change how a Reddit comment is shown', () => {
     expect(render(groupItems([redditPost(5), comment(1, 5)]))).toBe(
-      ['[p5] reddit post · r/worldnews · 2026-10-14', 'TITLE: Convoy seen crossing', '  [c1] comment on p5', '  TEXT: Eyewitness: about forty trucks.'].join('\n'),
+      [
+        '[p5] reddit post · r/worldnews · 2026-10-14',
+        'TITLE: Convoy seen crossing',
+        '  [c1] comment on p5',
+        '  TEXT: Eyewitness: about forty trucks.',
+      ].join('\n'),
     );
   });
 });
@@ -93,9 +142,16 @@ describe('batchGroups, 4chan', () => {
     const op = opening(10, { title: null });
     const replies = Array.from({ length: 5 }, (_, i) => reply(11 + i, 10));
     const batches = batchGroups(groupItems([op, ...replies]), 3);
-    expect(batches.flat().flatMap((g) => g.items).map((i) => i.key)).toEqual(['x10', 'x11', 'x12', 'x13', 'x14', 'x15']);
+    expect(
+      batches
+        .flat()
+        .flatMap((g) => g.items)
+        .map((i) => i.key),
+    ).toEqual(['x10', 'x11', 'x12', 'x13', 'x14', 'x15']);
     expect(batches.length).toBe(2);
-    expect(batches[1]![0]!.header).toBe('[x10] context only, do not label · 4chan/g · TITLE: Somebody posted a torrent of a lab model.');
+    expect(batches[1]![0]!.header).toBe(
+      '[x10] context only, do not label · 4chan/g · TITLE: Somebody posted a torrent of a lab model.',
+    );
   });
 });
 

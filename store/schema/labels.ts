@@ -11,7 +11,9 @@ export const itemLabels = pgTable(
   'item_labels',
   {
     id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
-    runId: bigint('run_id', { mode: 'number' }).references(() => runs.id).notNull(),
+    runId: bigint('run_id', { mode: 'number' })
+      .references(() => runs.id)
+      .notNull(),
     redditPostId: bigint('reddit_post_id', { mode: 'number' }).references(() => redditPosts.id),
     redditCommentId: bigint('reddit_comment_id', { mode: 'number' }).references(() => redditComments.id),
     tweetId: bigint('tweet_id', { mode: 'number' }).references(() => tweets.id),
@@ -19,7 +21,10 @@ export const itemLabels = pgTable(
     chanPostId: bigint('chan_post_id', { mode: 'number' }).references(() => chanPosts.id),
     relevant: boolean('relevant').notNull(),
     score: smallint('score').notNull(), // 1–10
-    scopes: text('scopes').array().notNull().default(sql`'{}'`),
+    scopes: text('scopes')
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
     reason: text('reason').notNull(),
     model: text('model').notNull(),
     labeledAt: timestamp('labeled_at', { withTimezone: true }).notNull().defaultNow(),

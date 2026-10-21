@@ -16,17 +16,40 @@ const NOW = new Date('2026-10-10T08:00:00Z'); // the Saturday after the week end
 async function daily(date: string, desks: Record<string, number> = { military: 2 }, importance = 8): Promise<number> {
   const [run] = await sql<{ id: number }[]>`
     INSERT INTO runs (pipeline, window_start, window_end, status) VALUES ('report', now(), now(), 'done') RETURNING id::int`;
-  const item = { kind: 'news_article', source: 'rss:x', title: 'T', url: null, publishedAt: `${date}T01:00:00.000Z`, summary: 's', importance, scopes: ['country:IRN'] };
+  const item = {
+    kind: 'news_article',
+    source: 'rss:x',
+    title: 'T',
+    url: null,
+    publishedAt: `${date}T01:00:00.000Z`,
+    summary: 's',
+    importance,
+    scopes: ['country:IRN'],
+  };
   const sections = Object.entries(desks).map(([desk, n]) => ({
     desk,
     label: desk[0]!.toUpperCase() + desk.slice(1),
-    points: Array.from({ length: n }, (_, i) => ({ id: `${desk}.${i + 1}`, headline: `${desk} ${date} ${i + 1}`, text: 'What happened.', items: ['1'] })),
+    points: Array.from({ length: n }, (_, i) => ({
+      id: `${desk}.${i + 1}`,
+      headline: `${desk} ${date} ${i + 1}`,
+      text: 'What happened.',
+      items: ['1'],
+    })),
   }));
   const content = {
-    version: 1, date, window: { start: `${date}T00:00:00.000Z`, end: `${date}T06:00:00.000Z` }, generatedAt: `${date}T07:00:00.000Z`,
-    summary: 'd', top: [], sections, items: { '1': item }, counts: { items: 1, points: 1, sections: sections.length },
+    version: 1,
+    date,
+    window: { start: `${date}T00:00:00.000Z`, end: `${date}T06:00:00.000Z` },
+    generatedAt: `${date}T07:00:00.000Z`,
+    summary: 'd',
+    top: [],
+    sections,
+    items: { '1': item },
+    counts: { items: 1, points: 1, sections: sections.length },
   };
-  const [d] = await sql<{ id: number }[]>`INSERT INTO digests (date, run_id, content) VALUES (${date}::date, ${run!.id}, ${JSON.stringify(content)}::jsonb) RETURNING id::int`;
+  const [d] = await sql<
+    { id: number }[]
+  >`INSERT INTO digests (date, run_id, content) VALUES (${date}::date, ${run!.id}, ${JSON.stringify(content)}::jsonb) RETURNING id::int`;
   return d!.id;
 }
 const weeklies = async () => sql`SELECT id::int, week_end::text, content FROM weekly_digests`;
@@ -46,14 +69,22 @@ describe('weekly report', () => {
     const [w] = await weeklies();
     expect(w!.week_end).toBe('2026-10-09');
     const content = WeeklyContent.parse(w!.content); // validates every reference
-    expect(content.days).toEqual([{ date: '2026-10-07', digestId: a }, { date: '2026-10-08', digestId: newest }]);
+    expect(content.days).toEqual([
+      { date: '2026-10-07', digestId: a },
+      { date: '2026-10-08', digestId: newest },
+    ]);
     expect(content.summary).toBe('First sentence, with a source. Second sentence, with none.'); // the brief is rewritten with citations
     const military = content.sections.find((s) => s.desk === 'military')!;
     expect(military.storylines).toHaveLength(1); // the fake groups a desk's points into one storyline
     expect(military.storylines[0]!.dates).toEqual(['2026-10-07', '2026-10-08']);
     expect(military.storylines[0]!.points.map((p) => p.digestId)).toEqual([a, a, newest, newest]);
-    expect((await sql`SELECT pipeline, status FROM runs WHERE pipeline = 'weekly'`)[0]).toMatchObject({ pipeline: 'weekly', status: 'done' });
-    expect(Number((await sql`SELECT sum(cost_usd)::float AS c FROM llm_spend WHERE stage = 'report'`)[0]!.c)).toBeGreaterThan(0);
+    expect((await sql`SELECT pipeline, status FROM runs WHERE pipeline = 'weekly'`)[0]).toMatchObject({
+      pipeline: 'weekly',
+      status: 'done',
+    });
+    expect(
+      Number((await sql`SELECT sum(cost_usd)::float AS c FROM llm_spend WHERE stage = 'report'`)[0]!.c),
+    ).toBeGreaterThan(0);
   });
 
   it('is due once the last day has a daily report, and not again once the week has one', async () => {
@@ -89,7 +120,11 @@ describe('weekly report', () => {
     await weeklyOnce('w1', { now: NOW });
     const content = WeeklyContent.parse((await weeklies())[0]!.content);
     const military = content.sections.find((s) => s.desk === 'military')!.storylines[0]!;
-    expect(military).toMatchObject({ severity: 9, regions: ['Iran'], sources: { news: 2, tweets: 0, reddit: 0, names: ['rss:x'] } });
+    expect(military).toMatchObject({
+      severity: 9,
+      regions: ['Iran'],
+      sources: { news: 2, tweets: 0, reddit: 0, names: ['rss:x'] },
+    });
     expect(content.sections[0]!.storylines[0]!.severity).toBe(9);
   });
 

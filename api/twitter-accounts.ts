@@ -62,7 +62,9 @@ export const dbTwitter: TwitterStore = {
 
   async add(usernames, list) {
     return sql.begin(async (tx) => {
-      const found = await tx<Row[]>`SELECT ${COLUMNS} FROM twitter_accounts WHERE lower(username) = ANY(${lower(usernames)}) FOR UPDATE`;
+      const found = await tx<
+        Row[]
+      >`SELECT ${COLUMNS} FROM twitter_accounts WHERE lower(username) = ANY(${lower(usernames)}) FOR UPDATE`;
       const byName = new Map(found.map((r) => [r.username.toLowerCase(), r]));
       const added: string[] = [];
       const existing: string[] = [];
@@ -76,7 +78,9 @@ export const dbTwitter: TwitterStore = {
         if (await insertNew(tx, username, list ? [list] : [])) added.push(username);
         else {
           // Another request added it between our look and our insert: it is there now, so treat it as followed already.
-          const [row] = await tx<Row[]>`SELECT ${COLUMNS} FROM twitter_accounts WHERE lower(username) = ${username.toLowerCase()} FOR UPDATE`;
+          const [row] = await tx<
+            Row[]
+          >`SELECT ${COLUMNS} FROM twitter_accounts WHERE lower(username) = ${username.toLowerCase()} FOR UPDATE`;
           existing.push(row!.username);
           if (list && !row!.lists.includes(list)) await setLists(tx, row!, [...row!.lists, list]);
         }
@@ -124,7 +128,11 @@ export const dbTwitter: TwitterStore = {
           await setLists(tx, row, [...row.lists, name]);
         } else if (!wantIt && inList) {
           left.push(row.username);
-          await setLists(tx, row, row.lists.filter((l) => l !== name));
+          await setLists(
+            tx,
+            row,
+            row.lists.filter((l) => l !== name),
+          );
         }
       }
       const known = new Set(rows.map((r) => r.username.toLowerCase()));
@@ -133,7 +141,9 @@ export const dbTwitter: TwitterStore = {
         if (await insertNew(tx, username, [name])) added.push(username);
         else {
           // Another request created it between our look and our insert: it only needs the list.
-          const [row] = await tx<Row[]>`SELECT ${COLUMNS} FROM twitter_accounts WHERE lower(username) = ${username.toLowerCase()} FOR UPDATE`;
+          const [row] = await tx<
+            Row[]
+          >`SELECT ${COLUMNS} FROM twitter_accounts WHERE lower(username) = ${username.toLowerCase()} FOR UPDATE`;
           if (!row!.lists.includes(name)) await setLists(tx, row!, [...row!.lists, name]);
           joined.push(row!.username);
         }
@@ -145,7 +155,12 @@ export const dbTwitter: TwitterStore = {
   async deleteList(name) {
     return sql.begin(async (tx) => {
       const rows = await tx<Row[]>`SELECT ${COLUMNS} FROM twitter_accounts WHERE ${name} = ANY(lists) FOR UPDATE`;
-      for (const row of rows) await setLists(tx, row, row.lists.filter((l) => l !== name));
+      for (const row of rows)
+        await setLists(
+          tx,
+          row,
+          row.lists.filter((l) => l !== name),
+        );
       return rows.length;
     });
   },

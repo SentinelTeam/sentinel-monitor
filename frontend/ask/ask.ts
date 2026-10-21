@@ -7,9 +7,18 @@ export type Part = { text: string } | { cite: string };
 export function blocksOf(summary: string): Block[] {
   return summary
     .split(/\n{2,}/)
-    .map((b) => b.split('\n').map((l) => l.trim()).filter(Boolean))
+    .map((b) =>
+      b
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean),
+    )
     .filter((lines) => lines.length)
-    .map((lines) => (lines.every((l) => l.startsWith('- ')) ? { kind: 'ul', lines: lines.map((l) => l.slice(2)) } : { kind: 'p', lines: [lines.join(' ')] }));
+    .map((lines) =>
+      lines.every((l) => l.startsWith('- '))
+        ? { kind: 'ul', lines: lines.map((l) => l.slice(2)) }
+        : { kind: 'p', lines: [lines.join(' ')] },
+    );
 }
 
 // A line cut into plain text and the tweets it cites.

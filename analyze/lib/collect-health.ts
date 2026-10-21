@@ -13,7 +13,11 @@ export const COLLECTORS = [
 export type CollectorName = (typeof COLLECTORS)[number]['name'];
 
 export const ageText = (minutes: number) =>
-  minutes < 90 ? `${Math.round(minutes)} min` : minutes < 48 * 60 ? `${(minutes / 60).toFixed(1)} h` : `${Math.round(minutes / 1440)} d`;
+  minutes < 90
+    ? `${Math.round(minutes)} min`
+    : minutes < 48 * 60
+      ? `${(minutes / 60).toFixed(1)} h`
+      : `${Math.round(minutes / 1440)} d`;
 
 // "reddit comments 2 min · tweets 8.1 h STALE (expected within 3 h)"
 export function describe(last: Date | null, now: Date, name: CollectorName): { text: string; stale: boolean } {
@@ -31,9 +35,17 @@ export async function lastCollected(): Promise<Record<CollectorName, Date | null
     return row?.last ? new Date(row.last) : null;
   };
   return {
-    'reddit comments': await one(sql`SELECT max(collected_at)::text AS last FROM reddit_comments WHERE id > (SELECT max(id) - 3000 FROM reddit_comments)`),
-    'reddit posts': await one(sql`SELECT max(collected_at)::text AS last FROM reddit_posts WHERE id > (SELECT max(id) - 3000 FROM reddit_posts)`),
-    news: await one(sql`SELECT max(collected_at)::text AS last FROM news_articles WHERE id > (SELECT max(id) - 500 FROM news_articles)`),
-    tweets: await one(sql`SELECT max(collected_at)::text AS last FROM tweets WHERE id > (SELECT max(id) - 500 FROM tweets)`),
+    'reddit comments': await one(
+      sql`SELECT max(collected_at)::text AS last FROM reddit_comments WHERE id > (SELECT max(id) - 3000 FROM reddit_comments)`,
+    ),
+    'reddit posts': await one(
+      sql`SELECT max(collected_at)::text AS last FROM reddit_posts WHERE id > (SELECT max(id) - 3000 FROM reddit_posts)`,
+    ),
+    news: await one(
+      sql`SELECT max(collected_at)::text AS last FROM news_articles WHERE id > (SELECT max(id) - 500 FROM news_articles)`,
+    ),
+    tweets: await one(
+      sql`SELECT max(collected_at)::text AS last FROM tweets WHERE id > (SELECT max(id) - 500 FROM tweets)`,
+    ),
   };
 }

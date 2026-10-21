@@ -58,7 +58,11 @@ export async function postIds(externalIds: string[]): Promise<Map<string, number
 }
 
 // Store comments (their posts must already be stored) and a snapshot of each. Returns how many were new.
-export async function saveComments(comments: RedditComment[], postIdOf: Map<string, number>, now: Date): Promise<number> {
+export async function saveComments(
+  comments: RedditComment[],
+  postIdOf: Map<string, number>,
+  now: Date,
+): Promise<number> {
   const storable = comments.filter((c) => postIdOf.has(c.link_id.slice(3)));
   if (storable.length === 0) return 0;
   let inserted = 0;
@@ -72,7 +76,10 @@ export async function saveComments(comments: RedditComment[], postIdOf: Map<stri
   }
 
   const ids = new Map<string, number>();
-  for (const batch of chunk(storable.map((c) => c.id), 1_000)) {
+  for (const batch of chunk(
+    storable.map((c) => c.id),
+    1_000,
+  )) {
     const rows = await db
       .select({ id: redditComments.id, externalId: redditComments.externalId })
       .from(redditComments)

@@ -19,7 +19,9 @@ describe('queue', () => {
 
   it('parallel workers never get the same item', async () => {
     await seedQueue(60);
-    const batches = await Promise.all(Array.from({ length: 6 }, (_, i) => claim('pending_1', 'news_article', 10, `w${i}`)));
+    const batches = await Promise.all(
+      Array.from({ length: 6 }, (_, i) => claim('pending_1', 'news_article', 10, `w${i}`)),
+    );
     const all = batches.flat().map((c) => c.id);
     expect(all).toHaveLength(60);
     expect(new Set(all).size).toBe(60); // no duplicates
@@ -43,7 +45,13 @@ describe('queue', () => {
   it('stage 1 sends relevant items on and rejects the rest, keeping the label', async () => {
     const [a, b, c] = await seedQueue(3);
     await claim('pending_1', 'news_article', 3, 'w');
-    await finishStage1({ id: a!, relevant: true, score: 8, scopes: ['ai', 'country:CHN'], reason: 'x' }, 'w', 'm', 'p', 5);
+    await finishStage1(
+      { id: a!, relevant: true, score: 8, scopes: ['ai', 'country:CHN'], reason: 'x' },
+      'w',
+      'm',
+      'p',
+      5,
+    );
     await finishStage1({ id: b!, relevant: true, score: 3, scopes: ['ai'], reason: 'weak' }, 'w', 'm', 'p', 5);
     await finishStage1({ id: c!, relevant: false, score: 1, scopes: [], reason: 'joke' }, 'w', 'm', 'p', 5);
     expect((await row(a!)).state).toBe('pending_2');
@@ -115,14 +123,21 @@ describe('queue', () => {
   });
 
   it('claim gives back the id of a 4chan post (the column of its arc), not 0', async () => {
-    const t = await seedChanThread({ queue: { op: 'pending_1', replies: 'pending_1' }, replies: [{ text: 'A reply with enough words in it to be judged.' }] });
+    const t = await seedChanThread({
+      queue: { op: 'pending_1', replies: 'pending_1' },
+      replies: [{ text: 'A reply with enough words in it to be judged.' }],
+    });
     const claimed = await claim('pending_1', 'chan_post', 10, 'w');
     expect(claimed.map((c) => c.itemId).sort()).toEqual([t.opId, ...t.replyIds].sort());
     expect(claimed.every((c) => c.kind === 'chan_post')).toBe(true);
   });
 
   it('nextKind puts a 4chan post after Reddit posts and before Reddit comments', async () => {
-    const [post, chan, comment] = [await seedQueue(1), await seedChanThread({ queue: { op: 'pending_1', replies: 'skipped' } }), await seedQueue(1)];
+    const [post, chan, comment] = [
+      await seedQueue(1),
+      await seedChanThread({ queue: { op: 'pending_1', replies: 'skipped' } }),
+      await seedQueue(1),
+    ];
     await sql`UPDATE analyzable_items SET kind = 'reddit_post' WHERE id = ANY(${post}::bigint[])`;
     await sql`UPDATE analyzable_items SET kind = 'reddit_comment' WHERE id = ANY(${comment}::bigint[])`;
     expect(chan.opQueueId).toBeDefined();

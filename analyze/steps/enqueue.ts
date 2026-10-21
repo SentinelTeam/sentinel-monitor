@@ -6,10 +6,17 @@ import { PIPELINE } from '../config';
 import { ARC_COLUMN, readUnqueued, ruleOut, type ItemKind } from '../items';
 
 // 4chan posts only while ANALYSIS_CHAN=on (PIPELINE.chan.enabled).
-const kinds = (): ItemKind[] => ['news_article', 'reddit_post', 'reddit_comment', 'tweet', ...(PIPELINE.chan.enabled ? (['chan_post'] as const) : [])];
+const kinds = (): ItemKind[] => [
+  'news_article',
+  'reddit_post',
+  'reddit_comment',
+  'tweet',
+  ...(PIPELINE.chan.enabled ? (['chan_post'] as const) : []),
+];
 
 // How far back each kind is read when it has nothing in the queue yet. 4chan: a few hours, not days (PIPELINE.chan).
-const lookbackDays = (kind: ItemKind) => (kind === 'chan_post' ? PIPELINE.chan.firstRunLookbackHours / 24 : PIPELINE.enqueueLookbackDays);
+const lookbackDays = (kind: ItemKind) =>
+  kind === 'chan_post' ? PIPELINE.chan.firstRunLookbackHours / 24 : PIPELINE.enqueueLookbackDays;
 
 export interface EnqueueResult {
   queued: number;

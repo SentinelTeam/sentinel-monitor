@@ -3,7 +3,9 @@ import { errorText, exitIfHung } from '../util';
 
 describe('errorText', () => {
   it('shows the cause that a wrapper error hides', () => {
-    const e = new Error('Failed query: select "id" from "news_articles"\nparams: pending,40', { cause: new Error('Connection terminated unexpectedly') });
+    const e = new Error('Failed query: select "id" from "news_articles"\nparams: pending,40', {
+      cause: new Error('Connection terminated unexpectedly'),
+    });
     expect(errorText(e)).toBe('Failed query: select "id" from "news_articles" ← Connection terminated unexpectedly');
   });
   it('is one line, and works for things that are not errors', () => {

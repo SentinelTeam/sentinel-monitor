@@ -3,7 +3,15 @@
 import { useState } from 'react';
 import type { HistoryDay, HistoryLine } from './history';
 
-export function StoryHistory({ days, evidence, restatements }: { days: HistoryDay[]; evidence: number; restatements: number }) {
+export function StoryHistory({
+  days,
+  evidence,
+  restatements,
+}: {
+  days: HistoryDay[];
+  evidence: number;
+  restatements: number;
+}) {
   const [showRest, setShowRest] = useState(false);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const toggleThread = (key: string) =>
@@ -22,10 +30,14 @@ export function StoryHistory({ days, evidence, restatements }: { days: HistoryDa
     <>
       <div className="block-head history-head">
         <h2>History</h2>
-        <span>What each item added, oldest first. {evidence} evidence {evidence === 1 ? 'item' : 'items'}.</span>
+        <span>
+          What each item added, oldest first. {evidence} evidence {evidence === 1 ? 'item' : 'items'}.
+        </span>
         {restatements > 0 && (
           <button type="button" className="end" onClick={() => setShowRest(!showRest)}>
-            {showRest ? 'Fold restatements' : `Show ${restatements} ${restatements === 1 ? 'restatement' : 'restatements'}`}
+            {showRest
+              ? 'Fold restatements'
+              : `Show ${restatements} ${restatements === 1 ? 'restatement' : 'restatements'}`}
           </button>
         )}
       </div>
@@ -57,8 +69,17 @@ export function StoryHistory({ days, evidence, restatements }: { days: HistoryDa
                     <div className="entry-meta">
                       <span className="src">{e.source}</span>
                       <span>{e.comments.length} comments on one thread</span>
-                      {e.url && <a href={e.url} target="_blank" rel="noreferrer">thread</a>}
-                      <button type="button" className="link accent" aria-expanded={open.has(e.key)} onClick={() => toggleThread(e.key)}>
+                      {e.url && (
+                        <a href={e.url} target="_blank" rel="noreferrer">
+                          thread
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        className="link accent"
+                        aria-expanded={open.has(e.key)}
+                        onClick={() => toggleThread(e.key)}
+                      >
                         {open.has(e.key) ? 'Hide comments' : 'Show comments'}
                       </button>
                     </div>
@@ -68,7 +89,13 @@ export function StoryHistory({ days, evidence, restatements }: { days: HistoryDa
                           <div key={c.key} className="child">
                             <span className="mono">{c.time}</span>
                             <span className="text">
-                              {c.url ? <a href={c.url} target="_blank" rel="noreferrer">{c.note}</a> : c.note}
+                              {c.url ? (
+                                <a href={c.url} target="_blank" rel="noreferrer">
+                                  {c.note}
+                                </a>
+                              ) : (
+                                c.note
+                              )}
                               {c.unverified && <span className="pill">unverified</span>}
                             </span>
                             <span className="meta">{c.kind}</span>
@@ -90,8 +117,11 @@ export function StoryHistory({ days, evidence, restatements }: { days: HistoryDa
           <div className="entry-body">
             <span className="dot hollow" />
             <div className="entry-note muted">
-              {restatements} {restatements === 1 ? 'restatement' : 'restatements'}: items that repeat facts already in the story.{' '}
-              <button type="button" className="link accent" onClick={() => setShowRest(true)} style={{ fontSize: 13 }}>Show</button>
+              {restatements} {restatements === 1 ? 'restatement' : 'restatements'}: items that repeat facts already in
+              the story.{' '}
+              <button type="button" className="link accent" onClick={() => setShowRest(true)} style={{ fontSize: 13 }}>
+                Show
+              </button>
             </div>
           </div>
         </div>
@@ -112,7 +142,9 @@ function Note({ line }: { line: HistoryLine }) {
 function Headline({ text, url }: { text: string; url: string | null }) {
   const quoted = `“${text}”`;
   return url ? (
-    <a className="headline" href={url} target="_blank" rel="noreferrer">{quoted}</a>
+    <a className="headline" href={url} target="_blank" rel="noreferrer">
+      {quoted}
+    </a>
   ) : (
     <span className="headline">{quoted}</span>
   );

@@ -26,7 +26,9 @@ export function legacyPostgres(url: string): LegacySource & { close(): Promise<v
       let hi = Number(top!.id);
       for (let i = 0; i < 60 && hi - lo > 2000; i++) {
         const mid = Math.floor((lo + hi) / 2);
-        const [row] = await readOnly((tx) => tx`SELECT created_at::text AS c FROM tweets0x001 WHERE id >= ${mid} ORDER BY id LIMIT 1`);
+        const [row] = await readOnly(
+          (tx) => tx`SELECT created_at::text AS c FROM tweets0x001 WHERE id >= ${mid} ORDER BY id LIMIT 1`,
+        );
         if (!row || (row.c as string) >= target) hi = mid;
         else lo = mid;
       }
@@ -35,9 +37,16 @@ export function legacyPostgres(url: string): LegacySource & { close(): Promise<v
 
     async page(afterId, limit) {
       const rows = await readOnly(
-        (tx) => tx`SELECT id, tweet_id, tweet_text, created_at::text AS created_at, username FROM tweets0x001 WHERE id > ${afterId} ORDER BY id LIMIT ${limit}`,
+        (tx) =>
+          tx`SELECT id, tweet_id, tweet_text, created_at::text AS created_at, username FROM tweets0x001 WHERE id > ${afterId} ORDER BY id LIMIT ${limit}`,
       );
-      return rows.map((r): LegacyTweet => ({ id: Number(r.id), tweetId: r.tweet_id as string, text: (r.tweet_text as string | null) ?? '', createdAt: r.created_at as string, username: (r.username as string | null) ?? '' }));
+      return rows.map((r): LegacyTweet => ({
+        id: Number(r.id),
+        tweetId: r.tweet_id as string,
+        text: (r.tweet_text as string | null) ?? '',
+        createdAt: r.created_at as string,
+        username: (r.username as string | null) ?? '',
+      }));
     },
   };
 }

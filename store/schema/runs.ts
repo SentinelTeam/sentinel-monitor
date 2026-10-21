@@ -10,8 +10,14 @@ export const runs = pgTable('runs', {
   pipeline: text('pipeline').notNull(),
   windowStart: timestamp('window_start', { withTimezone: true }).notNull(),
   windowEnd: timestamp('window_end', { withTimezone: true }).notNull(),
-  models: text('models').array().notNull().default(sql`'{}'`),
-  promptVersions: text('prompt_versions').array().notNull().default(sql`'{}'`),
+  models: text('models')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  promptVersions: text('prompt_versions')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
   status: runStatus('status').notNull().default('running'),
   costUsd: numeric('cost_usd', { precision: 10, scale: 4 }).notNull().default('0'),
   startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),

@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { everyLabel, filterAccounts, listNameOf, NO_LIST, type Account } from './twitter';
 
 const acct = (username: string, lists: string[] = [], over: Partial<Account> = {}): Account => ({
-  username, lists, tier: 2, status: 'active', nextPollAt: '2026-10-15T10:00:00.000Z', intervalSeconds: 21_600, lastError: null, ...over,
+  username,
+  lists,
+  tier: 2,
+  status: 'active',
+  nextPollAt: '2026-10-15T10:00:00.000Z',
+  intervalSeconds: 21_600,
+  lastError: null,
+  ...over,
 });
 
 describe('listNameOf', () => {
@@ -27,7 +34,13 @@ describe('everyLabel', () => {
 });
 
 describe('filterAccounts', () => {
-  const accounts = [acct('A', ['signal']), acct('B', ['signal', 'econ']), acct('C', ['econ']), acct('D'), acct('Eve', ['econ'], { status: 'paused' })];
+  const accounts = [
+    acct('A', ['signal']),
+    acct('B', ['signal', 'econ']),
+    acct('C', ['econ']),
+    acct('D'),
+    acct('Eve', ['econ'], { status: 'paused' }),
+  ];
   const f = { text: '', list: '', status: '' as const };
 
   it('filters by text, list and status together', () => {

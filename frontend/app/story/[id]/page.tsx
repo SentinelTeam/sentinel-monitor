@@ -5,7 +5,10 @@ import { StoryPage } from '../../../reader/StoryPage';
 
 export const metadata: Metadata = { title: 'Story' };
 
-export default async function Story({ params, searchParams }: {
+export default async function Story({
+  params,
+  searchParams,
+}: {
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {

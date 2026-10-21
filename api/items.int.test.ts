@@ -6,7 +6,12 @@ import { dbItems, type ItemQuery } from './items';
 
 const ago = (hours: number) => `${hours} hours`;
 const all: ItemQuery['kinds'] = ['news_article', 'reddit_post', 'reddit_comment', 'tweet', 'chan_post'];
-const query = (over: Partial<ItemQuery> = {}): ItemQuery => ({ kinds: all, since: new Date(Date.now() - 7 * 86_400_000), limit: 50, ...over });
+const query = (over: Partial<ItemQuery> = {}): ItemQuery => ({
+  kinds: all,
+  since: new Date(Date.now() - 7 * 86_400_000),
+  limit: 50,
+  ...over,
+});
 const keys = async (over: Partial<ItemQuery> = {}) => (await dbItems.items(query(over))).map((i) => i.key);
 
 let ids: Record<string, number> = {};
@@ -16,7 +21,9 @@ beforeEach(async () => {
   const [news] = await sql<{ id: number }[]>`
     INSERT INTO news_articles (external_id, origin, title, body, url, published_at, text_status, lang)
     VALUES ('n1', 'rss:ndtv', 'Oil prices rise', 'Crude is up 5% on supply fears', 'https://ndtv.test/oil', now() - ${ago(1)}::interval, 'kept', 'en') RETURNING id::int`;
-  const [sub] = await sql<{ id: number }[]>`INSERT INTO reddit_subreddits (name, tier, status, discovered_via) VALUES ('worldnews', 0, 'active', 'test') RETURNING id::int`;
+  const [sub] = await sql<
+    { id: number }[]
+  >`INSERT INTO reddit_subreddits (name, tier, status, discovered_via) VALUES ('worldnews', 0, 'active', 'test') RETURNING id::int`;
   const [post] = await sql<{ id: number }[]>`
     INSERT INTO reddit_posts (external_id, url, author, title, body, published_at, subreddit_id, permalink, content_hash)
     VALUES ('p1', '/r/worldnews/comments/abc/x/', 'bob', 'Ceasefire talks begin', 'Details inside', now() - ${ago(2)}::interval, ${sub!.id}, '/r/worldnews/comments/abc/x/', 'h1') RETURNING id::int`;
@@ -37,12 +44,28 @@ beforeEach(async () => {
   const [chanReply] = await sql<{ id: number }[]>`
     INSERT INTO chan_posts (external_id, url, published_at, board, thread_no, post_no, is_op, thread_subject, body)
     VALUES ('g/101', 'https://boards.4chan.org/g/thread/100#p101', now() - ${ago(7)}::interval, 'g', 100, 101, false, 'Kernel thread', 'A reply') RETURNING id::int`;
-  ids = { news: news!.id, post: post!.id, comment: comment!.id, tweet: tw!.id, rt: rt!.id, chanOp: chanOp!.id, chanReply: chanReply!.id };
+  ids = {
+    news: news!.id,
+    post: post!.id,
+    comment: comment!.id,
+    tweet: tw!.id,
+    rt: rt!.id,
+    chanOp: chanOp!.id,
+    chanReply: chanReply!.id,
+  };
 });
 
 describe('GET /items, the store', () => {
   it('lists every kind together, newest first, with the letter of its kind in the key', async () => {
-    expect(await keys()).toEqual([`n${ids.news}`, `p${ids.post}`, `c${ids.comment}`, `t${ids.tweet}`, `t${ids.rt}`, `x${ids.chanOp}`, `x${ids.chanReply}`]);
+    expect(await keys()).toEqual([
+      `n${ids.news}`,
+      `p${ids.post}`,
+      `c${ids.comment}`,
+      `t${ids.tweet}`,
+      `t${ids.rt}`,
+      `x${ids.chanOp}`,
+      `x${ids.chanReply}`,
+    ]);
   });
 
   it('cuts the merged list at the limit, from the newest of all kinds', async () => {
@@ -51,14 +74,21 @@ describe('GET /items, the store', () => {
 
   it('can ask for some kinds only', async () => {
     expect(await keys({ kinds: ['tweet'] })).toEqual([`t${ids.tweet}`, `t${ids.rt}`]);
-    expect(await keys({ kinds: ['chan_post', 'news_article'] })).toEqual([`n${ids.news}`, `x${ids.chanOp}`, `x${ids.chanReply}`]);
+    expect(await keys({ kinds: ['chan_post', 'news_article'] })).toEqual([
+      `n${ids.news}`,
+      `x${ids.chanOp}`,
+      `x${ids.chanReply}`,
+    ]);
     expect(await dbItems.items(query({ kinds: [] }))).toEqual([]);
   });
 
   it('keeps to the period, and before is inclusive', async () => {
     expect(await keys({ since: new Date(Date.now() - 2.5 * 3_600_000) })).toEqual([`n${ids.news}`, `p${ids.post}`]);
     const [, , third] = await dbItems.items(query());
-    expect(await keys({ before: new Date(third!.publishedAt), limit: 2 })).toEqual([`c${ids.comment}`, `t${ids.tweet}`]);
+    expect(await keys({ before: new Date(third!.publishedAt), limit: 2 })).toEqual([
+      `c${ids.comment}`,
+      `t${ids.tweet}`,
+    ]);
   });
 
   it('finds a source by part of its name, with or without the prefix', async () => {
@@ -84,12 +114,34 @@ describe('GET /items, the store', () => {
 
   it('gives what a reader needs to understand each kind', async () => {
     const by = new Map((await dbItems.items(query())).map((i) => [i.key, i]));
-    expect(by.get(`n${ids.news}`)).toMatchObject({ source: 'rss:ndtv', title: 'Oil prices rise', url: 'https://ndtv.test/oil', context: null });
-    expect(by.get(`p${ids.post}`)).toMatchObject({ source: 'r/worldnews', url: 'https://www.reddit.com/r/worldnews/comments/abc/x/' }); // a relative link made absolute
-    expect(by.get(`c${ids.comment}`)).toMatchObject({ source: 'r/worldnews', title: null, context: 'Ceasefire talks begin', url: 'https://www.reddit.com/r/worldnews/comments/abc/x/' }); // the post's page: a comment has no link of its own
+    expect(by.get(`n${ids.news}`)).toMatchObject({
+      source: 'rss:ndtv',
+      title: 'Oil prices rise',
+      url: 'https://ndtv.test/oil',
+      context: null,
+    });
+    expect(by.get(`p${ids.post}`)).toMatchObject({
+      source: 'r/worldnews',
+      url: 'https://www.reddit.com/r/worldnews/comments/abc/x/',
+    }); // a relative link made absolute
+    expect(by.get(`c${ids.comment}`)).toMatchObject({
+      source: 'r/worldnews',
+      title: null,
+      context: 'Ceasefire talks begin',
+      url: 'https://www.reddit.com/r/worldnews/comments/abc/x/',
+    }); // the post's page: a comment has no link of its own
     expect(by.get(`t${ids.tweet}`)).toMatchObject({ source: '@WhiteHouse', context: null, lang: 'en' });
-    expect(by.get(`t${ids.rt}`)).toMatchObject({ source: '@Other', author: 'Other', context: 'retweeted by @WhiteHouse' });
-    expect(by.get(`x${ids.chanOp}`)).toMatchObject({ source: '4chan/g', title: 'Kernel thread', context: null, author: null });
+    expect(by.get(`t${ids.rt}`)).toMatchObject({
+      source: '@Other',
+      author: 'Other',
+      context: 'retweeted by @WhiteHouse',
+    });
+    expect(by.get(`x${ids.chanOp}`)).toMatchObject({
+      source: '4chan/g',
+      title: 'Kernel thread',
+      context: null,
+      author: null,
+    });
     expect(by.get(`x${ids.chanReply}`)).toMatchObject({ title: null, context: 'Kernel thread' });
   });
 });

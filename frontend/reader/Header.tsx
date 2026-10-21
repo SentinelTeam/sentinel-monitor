@@ -12,10 +12,22 @@ const SHOW_REPORTS_MENU = false;
 const SHOW_EXPLORE = false;
 
 // Where the reader is: a report (Reports menu), Explore, or neither (a story page).
-export type Place = { section: 'digest' } | { section: 'reports'; report: ReportKey } | { section: 'explore' } | { section: 'map' } | { section: 'browse' } | { section: 'ask' } | { section: 'settings' } | null;
+export type Place =
+  | { section: 'digest' }
+  | { section: 'reports'; report: ReportKey }
+  | { section: 'explore' }
+  | { section: 'map' }
+  | { section: 'browse' }
+  | { section: 'ask' }
+  | { section: 'settings' }
+  | null;
 
 // The menu shows what the person's role opens (lib/roles.ts); the rest is not offered, and the API refuses it anyway.
-export async function Header({ place, reportLinks, children }: {
+export async function Header({
+  place,
+  reportLinks,
+  children,
+}: {
   place: Place;
   reportLinks: Record<ReportKey, string>;
   children?: React.ReactNode; // the filter bar, on the reports
@@ -25,9 +37,15 @@ export async function Header({ place, reportLinks, children }: {
   return (
     <header className="top">
       <div className="top-bar">
-        <Link href="/digest" className="wordmark">SENTINEL</Link>
+        <Link href="/digest" className="wordmark">
+          SENTINEL
+        </Link>
         <nav className="nav" aria-label="Main">
-          <Link href="/digest" className={`nav-item${place?.section === 'digest' ? ' active' : ''}`} aria-current={place?.section === 'digest' ? 'page' : undefined}>
+          <Link
+            href="/digest"
+            className={`nav-item${place?.section === 'digest' ? ' active' : ''}`}
+            aria-current={place?.section === 'digest' ? 'page' : undefined}
+          >
             Digest
           </Link>
           {SHOW_REPORTS_MENU && (
@@ -36,26 +54,46 @@ export async function Header({ place, reportLinks, children }: {
               current={place?.section === 'reports' ? place.report : null}
             />
           )}
-          <Link href="/map" className={`nav-item${place?.section === 'map' ? ' active' : ''}`} aria-current={place?.section === 'map' ? 'page' : undefined}>
+          <Link
+            href="/map"
+            className={`nav-item${place?.section === 'map' ? ' active' : ''}`}
+            aria-current={place?.section === 'map' ? 'page' : undefined}
+          >
             Map
           </Link>
           {canOpen(role, 'browse') && (
-            <Link href="/browse" className={`nav-item${place?.section === 'browse' ? ' active' : ''}`} aria-current={place?.section === 'browse' ? 'page' : undefined}>
+            <Link
+              href="/browse"
+              className={`nav-item${place?.section === 'browse' ? ' active' : ''}`}
+              aria-current={place?.section === 'browse' ? 'page' : undefined}
+            >
               Browse
             </Link>
           )}
           {canOpen(role, 'ask') && (
-            <Link href="/ask" className={`nav-item${place?.section === 'ask' ? ' active' : ''}`} aria-current={place?.section === 'ask' ? 'page' : undefined}>
+            <Link
+              href="/ask"
+              className={`nav-item${place?.section === 'ask' ? ' active' : ''}`}
+              aria-current={place?.section === 'ask' ? 'page' : undefined}
+            >
               Ask
             </Link>
           )}
           {canOpen(role, 'settings') && (
-            <Link href="/settings" className={`nav-item${place?.section === 'settings' ? ' active' : ''}`} aria-current={place?.section === 'settings' ? 'page' : undefined}>
+            <Link
+              href="/settings"
+              className={`nav-item${place?.section === 'settings' ? ' active' : ''}`}
+              aria-current={place?.section === 'settings' ? 'page' : undefined}
+            >
               Settings
             </Link>
           )}
           {SHOW_EXPLORE && (
-            <Link href="/explore" className={`nav-item${place?.section === 'explore' ? ' active' : ''}`} aria-current={place?.section === 'explore' ? 'page' : undefined}>
+            <Link
+              href="/explore"
+              className={`nav-item${place?.section === 'explore' ? ' active' : ''}`}
+              aria-current={place?.section === 'explore' ? 'page' : undefined}
+            >
               Explore
             </Link>
           )}

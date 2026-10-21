@@ -9,7 +9,9 @@ import { noUsers, type UserStore } from './users';
 
 const authenticate: Authenticate = async (h) => {
   const who = h.get('x-test-user');
-  return who === 'admin' || who === 'analyst' || who === 'reader' ? { email: `${who}@example.org`, name: who, role: who } : null;
+  return who === 'admin' || who === 'analyst' || who === 'reader'
+    ? { email: `${who}@example.org`, name: who, role: who }
+    : null;
 };
 
 let calls: [string, ...unknown[]][] = [];
@@ -20,8 +22,24 @@ const EMAILS: Record<string, string> = { u1: 'ana@example.org', me: 'admin@examp
 const store: UserStore = {
   ...noUsers,
   list: async () => [
-    { id: 'u1', email: 'ana@example.org', name: 'Ana', role: 'reader', banned: false, banReason: null, createdAt: '2026-10-16T10:00:00.000Z' },
-    { id: 'me', email: 'admin@example.org', name: 'Boss', role: 'admin', banned: false, banReason: null, createdAt: '2026-10-15T10:00:00.000Z' },
+    {
+      id: 'u1',
+      email: 'ana@example.org',
+      name: 'Ana',
+      role: 'reader',
+      banned: false,
+      banReason: null,
+      createdAt: '2026-10-16T10:00:00.000Z',
+    },
+    {
+      id: 'me',
+      email: 'admin@example.org',
+      name: 'Boss',
+      role: 'admin',
+      banned: false,
+      banReason: null,
+      createdAt: '2026-10-15T10:00:00.000Z',
+    },
   ],
   setRole: async (...a) => (calls.push(['setRole', ...a]), setRoleResult),
   ban: async (...a) => (calls.push(['ban', ...a]), banResult),
@@ -43,29 +61,44 @@ beforeEach(() => {
 });
 
 const send = async (method: string, path: string, body?: unknown, who: string | null = 'admin') => {
-  const res = await fetch(base + path, { method, headers: { ...(body !== undefined && { 'content-type': 'application/json' }), ...(who && { 'x-test-user': who }) }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const res = await fetch(base + path, {
+    method,
+    headers: { ...(body !== undefined && { 'content-type': 'application/json' }), ...(who && { 'x-test-user': who }) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
   return { status: res.status, body: await res.json() };
 };
 
 describe('who may', () => {
-  const requests: [string, string, unknown][] = [['GET', '/users', undefined], ['PATCH', '/users/u1', { role: 'analyst' }], ['POST', '/users/u1/ban', {}], ['POST', '/users/u1/unban', {}]];
+  const requests: [string, string, unknown][] = [
+    ['GET', '/users', undefined],
+    ['PATCH', '/users/u1', { role: 'analyst' }],
+    ['POST', '/users/u1/ban', {}],
+    ['POST', '/users/u1/unban', {}],
+  ];
 
-  it.each(requests)('%s %s: nobody is a 401, a reader or an analyst a 403, and nothing is changed', async (method, path, body) => {
-    expect((await send(method, path, body, null)).status).toBe(401);
-    for (const who of ['reader', 'analyst']) {
-      const r = await send(method, path, body, who);
-      expect(r.status).toBe(403);
-      expect(r.body.error).toBe('only an administrator can do this');
-    }
-    expect(calls).toEqual([]);
-  });
+  it.each(requests)(
+    '%s %s: nobody is a 401, a reader or an analyst a 403, and nothing is changed',
+    async (method, path, body) => {
+      expect((await send(method, path, body, null)).status).toBe(401);
+      for (const who of ['reader', 'analyst']) {
+        const r = await send(method, path, body, who);
+        expect(r.status).toBe(403);
+        expect(r.body.error).toBe('only an administrator can do this');
+      }
+      expect(calls).toEqual([]);
+    },
+  );
 });
 
 describe('GET /users', () => {
   it('lists the people, in the contract', async () => {
     const r = await send('GET', '/users');
     expect(r.status).toBe(200);
-    expect(ApiUserList.parse(r.body).users.map((u) => [u.email, u.role])).toEqual([['ana@example.org', 'reader'], ['admin@example.org', 'admin']]);
+    expect(ApiUserList.parse(r.body).users.map((u) => [u.email, u.role])).toEqual([
+      ['ana@example.org', 'reader'],
+      ['admin@example.org', 'admin'],
+    ]);
   });
 });
 
@@ -75,7 +108,12 @@ describe('PATCH /users/:id', () => {
     expect(calls).toEqual([['setRole', 'u1', 'analyst']]);
   });
 
-  it.each([[{ role: 'boss' }, 'role'], [{}, 'role'], [{ role: 'admin', extra: 1 }, 'extra'], [{ role: ['admin'] }, 'role']])('refuses %j', async (body, why) => {
+  it.each([
+    [{ role: 'boss' }, 'role'],
+    [{}, 'role'],
+    [{ role: 'admin', extra: 1 }, 'extra'],
+    [{ role: ['admin'] }, 'role'],
+  ])('refuses %j', async (body, why) => {
     const r = await send('PATCH', '/users/u1', body);
     expect(r.status).toBe(400);
     expect(r.body.error).toContain(why);
@@ -100,7 +138,10 @@ describe('ban and unban', () => {
   it('bans with or without a reason', async () => {
     expect((await send('POST', '/users/u1/ban', { reason: 'spam' })).body).toEqual({ id: 'u1', banned: true });
     expect((await send('POST', '/users/u1/ban', {})).status).toBe(200);
-    expect(calls).toEqual([['ban', 'u1', 'spam'], ['ban', 'u1', null]]);
+    expect(calls).toEqual([
+      ['ban', 'u1', 'spam'],
+      ['ban', 'u1', null],
+    ]);
   });
 
   it('refuses a reason that is too long, says 404 for nobody, and 409 for oneself', async () => {

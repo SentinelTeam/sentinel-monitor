@@ -16,7 +16,15 @@
 import express, { type Response, Router } from 'express';
 import { z } from 'zod';
 import { listNameOf, parseUsernames } from '../collect/twitter/rules';
-import { TwitterAccountList, TwitterAddResult, TwitterAsk, TwitterAskCreated, TwitterAskList, TwitterListList, TwitterReplaceResult } from './contract';
+import {
+  TwitterAccountList,
+  TwitterAddResult,
+  TwitterAsk,
+  TwitterAskCreated,
+  TwitterAskList,
+  TwitterListList,
+  TwitterReplaceResult,
+} from './contract';
 import { ASK } from '../analyze/config';
 import type { AskStore } from './twitter-asks';
 import type { TwitterStore } from './twitter-accounts';
@@ -65,14 +73,24 @@ export function twitterRouter(store: TwitterStore, asks: AskStore): Router {
     if (!body.success) return bad(res, z.prettifyError(body.error));
     const { filter, summary, days } = body.data;
     const list = body.data.list === undefined || body.data.list.trim() === '' ? null : listNameOf(body.data.list);
-    if (body.data.list?.trim() && list !== body.data.list) return bad(res, `"${body.data.list}" is not a list name: lowercase letters, digits, dashes and underscores`);
+    if (body.data.list?.trim() && list !== body.data.list)
+      return bad(res, `"${body.data.list}" is not a list name: lowercase letters, digits, dashes and underscores`);
     const names = body.data.usernames === undefined ? { valid: [], invalid: [] } : readNames(body.data.usernames);
     if (names.invalid.length) return bad(res, `not usernames: ${names.invalid.join(', ')}`);
     if (names.valid.length > MAX_USERNAMES) return bad(res, `at most ${MAX_USERNAMES} usernames`);
     if (!list === !names.valid.length) return bad(res, 'give either a list or some accounts, not both and not neither');
-    const made = await asks.create({ filterQuestion: filter, summaryQuestion: summary, list, usernames: names.valid, days });
+    const made = await asks.create({
+      filterQuestion: filter,
+      summaryQuestion: summary,
+      list,
+      usernames: names.valid,
+      days,
+    });
     if ('tooMany' in made) {
-      return bad(res, `${made.tooMany.toLocaleString('en-US')} distinct tweets are in scope; the limit is ${ASK.maxTweets.toLocaleString('en-US')}. Narrow the list or the window`);
+      return bad(
+        res,
+        `${made.tooMany.toLocaleString('en-US')} distinct tweets are in scope; the limit is ${ASK.maxTweets.toLocaleString('en-US')}. Narrow the list or the window`,
+      );
     }
     if ('noScope' in made) return bad(res, made.noScope);
     res.status(201).json(TwitterAskCreated.parse(made));
@@ -91,10 +109,15 @@ export function twitterRouter(store: TwitterStore, asks: AskStore): Router {
     const body = AddBody.safeParse(req.body);
     if (!body.success) return bad(res, z.prettifyError(body.error));
     const names = readNames(body.data.usernames);
-    if (names.valid.length === 0) return bad(res, names.invalid.length ? `none of these is a username: ${names.invalid.join(', ')}` : 'no usernames given');
+    if (names.valid.length === 0)
+      return bad(
+        res,
+        names.invalid.length ? `none of these is a username: ${names.invalid.join(', ')}` : 'no usernames given',
+      );
     if (names.valid.length > MAX_USERNAMES) return bad(res, `at most ${MAX_USERNAMES} usernames at a time`);
     const list = body.data.list === undefined ? null : listNameOf(body.data.list);
-    if (body.data.list !== undefined && body.data.list.trim() !== '' && !list) return bad(res, `"${body.data.list}" cannot be a list name: use letters, digits and dashes`);
+    if (body.data.list !== undefined && body.data.list.trim() !== '' && !list)
+      return bad(res, `"${body.data.list}" cannot be a list name: use letters, digits and dashes`);
     const result = await store.add(names.valid, list);
     res.json(TwitterAddResult.parse({ ...result, invalid: names.invalid }));
   });
@@ -103,7 +126,8 @@ export function twitterRouter(store: TwitterStore, asks: AskStore): Router {
     const body = StatusBody.safeParse(req.body);
     if (!body.success) return bad(res, z.prettifyError(body.error));
     const username = String(req.params.username);
-    if (!(await store.setStatus(username, body.data.status))) return void res.status(404).json({ error: `no account @${username}` });
+    if (!(await store.setStatus(username, body.data.status)))
+      return void res.status(404).json({ error: `no account @${username}` });
     res.json({ username, status: body.data.status });
   });
 
@@ -112,14 +136,17 @@ export function twitterRouter(store: TwitterStore, asks: AskStore): Router {
     const result = await store.remove(username);
     if (result === 'unknown') return void res.status(404).json({ error: `no account @${username}` });
     if (result !== 'removed') {
-      return void res.status(409).json({ error: `@${username} has ${result.hasTweets} stored tweets, and they need the account: pause it instead` });
+      return void res.status(409).json({
+        error: `@${username} has ${result.hasTweets} stored tweets, and they need the account: pause it instead`,
+      });
     }
     res.json({ username, removed: true });
   });
 
   router.put('/lists/:name', async (req, res) => {
     const name = String(req.params.name);
-    if (listNameOf(name) !== name) return bad(res, `"${name}" is not a list name: lowercase letters, digits and dashes`);
+    if (listNameOf(name) !== name)
+      return bad(res, `"${name}" is not a list name: lowercase letters, digits and dashes`);
     const body = ListBody.safeParse(req.body);
     if (!body.success) return bad(res, z.prettifyError(body.error));
     const names = readNames(body.data.usernames);
@@ -137,7 +164,8 @@ export function twitterRouter(store: TwitterStore, asks: AskStore): Router {
 
   // A body that is not JSON: say so, instead of the default HTML page.
   router.use(((err, _req, res, next) => {
-    if (err && typeof err === 'object' && 'type' in err && String(err.type).startsWith('entity.')) return bad(res, 'the body must be JSON, up to 256 KB');
+    if (err && typeof err === 'object' && 'type' in err && String(err.type).startsWith('entity.'))
+      return bad(res, 'the body must be JSON, up to 256 KB');
     next(err);
   }) as express.ErrorRequestHandler);
 

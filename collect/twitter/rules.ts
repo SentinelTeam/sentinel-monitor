@@ -6,10 +6,25 @@
 // Tiers come from the lists (docs/designs/twitter-collector.html, figure 2). An account takes its highest tier.
 const TIER_0 = new Set(['signal', 'whitehouse', 'osint']);
 const TIER_1 = new Set([
-  'russia-ukraine-nato', 'biorisk', 'econ', 'venezuela', 'climate', 'mainstream-us-media',
-  'us-politics-commentators', 'agriculture', 'solar-storms', 'cyber', 'baltic-sea',
-  'natural-disasters', 'general-tech', 'forecasting', 'ai-industry-and-safety', 'freight',
-  'ai', 'ai-og', 'ai-autonomous-agents-mvp',
+  'russia-ukraine-nato',
+  'biorisk',
+  'econ',
+  'venezuela',
+  'climate',
+  'mainstream-us-media',
+  'us-politics-commentators',
+  'agriculture',
+  'solar-storms',
+  'cyber',
+  'baltic-sea',
+  'natural-disasters',
+  'general-tech',
+  'forecasting',
+  'ai-industry-and-safety',
+  'freight',
+  'ai',
+  'ai-og',
+  'ai-autonomous-agents-mvp',
 ]);
 
 export type Tier = 0 | 1 | 2;
@@ -44,7 +59,10 @@ export function parseUsernames(text: string): { valid: string[]; invalid: string
   const seen = new Set<string>();
   for (const raw of text.split(/[\s,;]+/)) {
     if (!raw) continue;
-    const name = raw.replace(/^(https?:\/\/)?(www\.)?(x|twitter)\.com\//i, '').replace(/[/?#].*$/, '').replace(/^@/, '');
+    const name = raw
+      .replace(/^(https?:\/\/)?(www\.)?(x|twitter)\.com\//i, '')
+      .replace(/[/?#].*$/, '')
+      .replace(/^@/, '');
     if (!USERNAME.test(name)) invalid.push(raw);
     else if (!seen.has(name.toLowerCase())) {
       seen.add(name.toLowerCase());
@@ -56,6 +74,11 @@ export function parseUsernames(text: string): { valid: string[]; invalid: string
 
 // "AI Safety" → "ai-safety". Underscores stay: the old tool's lists have them (ca_users). Null when nothing usable is left.
 export function listNameOf(text: string): string | null {
-  const name = text.trim().toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9_-]/g, '').replace(/^[-_]+|[-_]+$/g, '');
+  const name = text
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '-')
+    .replace(/[^a-z0-9_-]/g, '')
+    .replace(/^[-_]+|[-_]+$/g, '');
   return name || null;
 }

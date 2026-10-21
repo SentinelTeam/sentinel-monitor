@@ -21,12 +21,18 @@ const row = (n: number) => `
     <div class="wk-body"><span class="dg-actions"><input type="checkbox" data-action="mark"><button data-action="copy">c</button></span>
       <details class="dg-more"><summary>3 sources</summary></details></div></details>`;
 
-function setup(markup: string, opts: { hidden?: string[]; tops?: Record<string, number>; neverBuildsList?: boolean; markedBar?: boolean } = {}) {
-  const bar = opts.markedBar ? '<div class="marked-bar"><button data-action="download-marked">download all (.md)</button></div>' : '';
+function setup(
+  markup: string,
+  opts: { hidden?: string[]; tops?: Record<string, number>; neverBuildsList?: boolean; markedBar?: boolean } = {},
+) {
+  const bar = opts.markedBar
+    ? '<div class="marked-bar"><button data-action="download-marked">download all (.md)</button></div>'
+    : '';
   const { document } = parseHTML(`<html><body>${markup}${bar}</body></html>`);
   const log = { scrolled: [] as string[], tabs: [] as string[], help: [] as (boolean | undefined)[], slept: 0 };
   const page: Page = {
-    items: () => Array.from(document.querySelectorAll<HTMLElement>('[data-nav]')).filter((el) => !opts.hidden?.includes(el.id)),
+    items: () =>
+      Array.from(document.querySelectorAll<HTMLElement>('[data-nav]')).filter((el) => !opts.hidden?.includes(el.id)),
     tops: (list) => list.map((el) => opts.tops?.[el.id] ?? 100),
     scrollTo: (el) => void log.scrolled.push(el.id),
     openTab: (url) => void log.tabs.push(url),
@@ -37,7 +43,10 @@ function setup(markup: string, opts: { hidden?: string[]; tops?: Record<string, 
       if (opts.neverBuildsList) return;
       for (const fold of Array.from(document.querySelectorAll<HTMLDetailsElement>('details.dg-more'))) {
         if (fold.open && !fold.querySelector('.dg-source-title')) {
-          fold.insertAdjacentHTML('beforeend', `<div class="dg-source"><div class="dg-source-title"><a href="https://news.test/from-${fold.closest('[data-nav]')!.id}" target="_blank">x</a></div></div>`);
+          fold.insertAdjacentHTML(
+            'beforeend',
+            `<div class="dg-source"><div class="dg-source-title"><a href="https://news.test/from-${fold.closest('[data-nav]')!.id}" target="_blank">x</a></div></div>`,
+          );
         }
       }
     },
@@ -45,10 +54,13 @@ function setup(markup: string, opts: { hidden?: string[]; tops?: Record<string, 
   const nav = new Navigator(page, (show) => void log.help.push(show));
   const clicks: string[] = [];
   for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-action]'))) {
-    el.addEventListener('click', () => clicks.push(`${el.closest('[data-nav]')?.id ?? 'bar'}:${el.getAttribute('data-action')}`));
+    el.addEventListener('click', () =>
+      clicks.push(`${el.closest('[data-nav]')?.id ?? 'bar'}:${el.getAttribute('data-action')}`),
+    );
   }
   const prevented: string[] = [];
-  const press = (key: string, extra: Partial<KeyEvent> = {}) => nav.handle({ key, preventDefault: () => void prevented.push(key), ...extra });
+  const press = (key: string, extra: Partial<KeyEvent> = {}) =>
+    nav.handle({ key, preventDefault: () => void prevented.push(key), ...extra });
   const currentId = () => document.querySelector(`.${CURRENT}`)?.id ?? null;
   return { document, nav, log, press, clicks, prevented, currentId };
 }
@@ -176,7 +188,8 @@ describe('acting on the current item', () => {
     await weekly.press('e');
     expect((weekly.document.getElementById('r1') as HTMLDetailsElement).open).toBe(false);
     const daily = setup([1, 2].map(point).join(''));
-    const folds = (id: string) => Array.from(daily.document.querySelectorAll<HTMLDetailsElement>(`#${id} details`)).map((d) => !!d.open); // linkedom has no default of false, a browser does
+    const folds = (id: string) =>
+      Array.from(daily.document.querySelectorAll<HTMLDetailsElement>(`#${id} details`)).map((d) => !!d.open); // linkedom has no default of false, a browser does
     await daily.press('j');
     await daily.press('e');
     expect(folds('p1')).toEqual([true, true]);

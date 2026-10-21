@@ -38,14 +38,22 @@ describe('the pipeline, all loops together', () => {
     fake.scopes = ['military', 'country:UKR'];
 
     const pipeline = startPipeline({
-      idleMs: 30, errorMs: 30, reportCheckMs: 30, statusEveryMs: 3_600_000, stage1Workers: 3, stage2Workers: 3,
+      idleMs: 30,
+      errorMs: 30,
+      reportCheckMs: 30,
+      statusEveryMs: 3_600_000,
+      stage1Workers: 3,
+      stage2Workers: 3,
       // A date after the items' real enqueue time, so they all count as enqueued before the day's end.
-      now: () => new Date('2035-10-08T07:00:00Z'), log: () => {},
+      now: () => new Date('2035-10-08T07:00:00Z'),
+      log: () => {},
     });
     await wait(async () => Number((await sql`SELECT count(*) AS n FROM digests`)[0]!.n) === 1);
     await pipeline.stop();
 
-    const states = (await sql`SELECT state, count(*)::int AS n FROM analyzable_items GROUP BY state`).reduce<Record<string, number>>((m, r) => ((m[r.state as string] = r.n as number), m), {});
+    const states = (await sql`SELECT state, count(*)::int AS n FROM analyzable_items GROUP BY state`).reduce<
+      Record<string, number>
+    >((m, r) => ((m[r.state as string] = r.n as number), m), {});
     // the 70 published in the day are reported; the 5 from a week earlier went through both stages but wait for their own day's
     // report; the article still waiting for its text was never enqueued
     expect(states).toEqual({ reported: 70, ready: 5 });
@@ -59,7 +67,13 @@ describe('the pipeline, all loops together', () => {
   });
 
   it('stops promptly, even while idle', async () => {
-    const pipeline = startPipeline({ idleMs: 60_000, errorMs: 60_000, reportCheckMs: 60_000, statusEveryMs: 3_600_000, log: () => {} });
+    const pipeline = startPipeline({
+      idleMs: 60_000,
+      errorMs: 60_000,
+      reportCheckMs: 60_000,
+      statusEveryMs: 3_600_000,
+      log: () => {},
+    });
     const started = Date.now();
     await pipeline.stop();
     expect(Date.now() - started).toBeLessThan(2_000);

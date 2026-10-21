@@ -10,7 +10,17 @@ describe('the key of a place', () => {
   });
 
   it('refuses anything else: another kind, no name, a name with punctuation or too long', () => {
-    for (const k of ['water', 'water:', 'harbour:x', 'water: x', "water:a'b", 'water:a;b', `water:${'x'.repeat(121)}`, '']) expect(splitPlaceKey(k), k).toBeNull();
+    for (const k of [
+      'water',
+      'water:',
+      'harbour:x',
+      'water: x',
+      "water:a'b",
+      'water:a;b',
+      `water:${'x'.repeat(121)}`,
+      '',
+    ])
+      expect(splitPlaceKey(k), k).toBeNull();
     expect(PLACE_KEY.test(`water:${'x'.repeat(120)}`)).toBe(true);
   });
 

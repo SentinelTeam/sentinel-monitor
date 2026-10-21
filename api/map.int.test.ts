@@ -68,7 +68,10 @@ describe('map: countries', () => {
     await item({ state: 'rejected_2' });
     await item({ scopes: ['country:IRN', 'country:ISR', 'ai'] });
     const countries = await dbMap.countries(7);
-    expect(countries.map((c) => [c.code, c.items]).sort()).toEqual([['IRN', 1], ['ISR', 1]]);
+    expect(countries.map((c) => [c.code, c.items]).sort()).toEqual([
+      ['IRN', 1],
+      ['ISR', 1],
+    ]);
   });
 });
 
@@ -83,7 +86,14 @@ describe('map: the items of a country and their places', () => {
     await place(c, 'Bandar Abbas', 'bandar abbas', 'city', 'IRN');
     const places = await dbMap.places('IRN', 7, 30);
     expect(places).toEqual([
-      { key: 'water:strait of hormuz', name: expect.stringMatching(/Strait of Hormuz/), kind: 'water', country: 'IRN', items: 2, maxImportance: 9 },
+      {
+        key: 'water:strait of hormuz',
+        name: expect.stringMatching(/Strait of Hormuz/),
+        kind: 'water',
+        country: 'IRN',
+        items: 2,
+        maxImportance: 9,
+      },
       { key: 'city:bandar abbas', name: 'Bandar Abbas', kind: 'city', country: 'IRN', items: 1, maxImportance: 8 },
     ]);
   });
@@ -102,7 +112,10 @@ describe('map: the items of a country and their places', () => {
     await place(ids[0]!, 'Gaza', 'gaza', 'city', 'PSE');
     await place(ids[1]!, 'Gaza', 'gaza', 'region', 'PSE');
     await place(ids[2]!, 'Gaza', 'gaza', 'region', 'PSE');
-    expect((await dbMap.places('IRN', 7, 30)).map((p) => [p.key, p.items])).toEqual([['region:gaza', 2], ['city:gaza', 1]]);
+    expect((await dbMap.places('IRN', 7, 30)).map((p) => [p.key, p.items])).toEqual([
+      ['region:gaza', 2],
+      ['city:gaza', 1],
+    ]);
     expect(await dbMap.places('IRN', 7, 1)).toHaveLength(1);
   });
 

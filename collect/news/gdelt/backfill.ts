@@ -18,7 +18,8 @@ export const stampOf = (d: Date) =>
 // The files in [from, to): one every 15 minutes, on the quarter hour, oldest first.
 export function fileStamps(from: Date, to: Date): string[] {
   const out: string[] = [];
-  for (let t = Math.ceil(from.getTime() / FILE_MS) * FILE_MS; t < to.getTime(); t += FILE_MS) out.push(stampOf(new Date(t)));
+  for (let t = Math.ceil(from.getTime() / FILE_MS) * FILE_MS; t < to.getTime(); t += FILE_MS)
+    out.push(stampOf(new Date(t)));
   return out;
 }
 
@@ -50,7 +51,14 @@ export async function runBackfill(opts: BackfillOptions): Promise<BackfillResult
   const retryWaitMs = opts.retryWaitMs ?? 2_000;
   const stamps = fileStamps(opts.from, opts.to);
   const importedAt = new Date(); // collected_at: when WE collected it; published_at comes from GDELT
-  const result: BackfillResult = { files: stamps.length, downloaded: 0, missing: [], failed: [], articles: 0, inserted: 0 };
+  const result: BackfillResult = {
+    files: stamps.length,
+    downloaded: 0,
+    missing: [],
+    failed: [],
+    articles: 0,
+    inserted: 0,
+  };
   const pending: NewsArticleInsert[] = [];
   const started = Date.now();
   let done = 0;
@@ -89,7 +97,8 @@ export async function runBackfill(opts: BackfillOptions): Promise<BackfillResult
     done++;
     if (done % 25 === 0 || done === stamps.length) {
       const secs = (Date.now() - started) / 1000;
-      const eta = done < stamps.length ? ` · about ${Math.ceil((secs / done) * (stamps.length - done) / 60)} min left` : '';
+      const eta =
+        done < stamps.length ? ` · about ${Math.ceil(((secs / done) * (stamps.length - done)) / 60)} min left` : '';
       log(`${done}/${stamps.length} files · ${result.articles} articles · ${result.inserted} new saved${eta}`);
     }
   });

@@ -1,12 +1,33 @@
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, check, index, integer, numeric, pgTable, smallint, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+import {
+  bigint,
+  boolean,
+  check,
+  index,
+  integer,
+  numeric,
+  pgTable,
+  smallint,
+  text,
+  timestamp,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core';
 import { digests } from './digests';
 import { chanPosts, newsArticles, redditComments, redditPosts, tweets } from './sources';
 
 // ── analysis: one row per item, and where that item is ──────────────────
 
 // The states an item moves through (docs/designs/analysis-pipeline.md).
-export const ITEM_STATES = ['skipped', 'pending_1', 'rejected_1', 'pending_2', 'rejected_2', 'ready', 'reported', 'failed'] as const;
+export const ITEM_STATES = [
+  'skipped',
+  'pending_1',
+  'rejected_1',
+  'pending_2',
+  'rejected_2',
+  'ready',
+  'reported',
+  'failed',
+] as const;
 export type ItemState = (typeof ITEM_STATES)[number];
 
 // Every item analysis knows about, with its state, the output of each stage and the lease of the worker that
@@ -31,7 +52,10 @@ export const analyzableItems = pgTable(
     // Stage 1: cheap triage.
     relevant: boolean('relevant'),
     score1: smallint('score_1'), // 1–10
-    scopes: text('scopes').array().notNull().default(sql`'{}'`),
+    scopes: text('scopes')
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
     reason1: text('reason_1'),
     model1: text('model_1'),
     prompt1: text('prompt_1'),
@@ -61,8 +85,14 @@ export const analyzableItems = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    check('analyzable_items_exactly_one_item', sql`num_nonnulls(${t.newsArticleId}, ${t.redditPostId}, ${t.redditCommentId}, ${t.tweetId}, ${t.chanPostId}) = 1`),
-    check('analyzable_items_state', sql`${t.state} IN ('skipped','pending_1','rejected_1','pending_2','rejected_2','ready','reported','failed')`),
+    check(
+      'analyzable_items_exactly_one_item',
+      sql`num_nonnulls(${t.newsArticleId}, ${t.redditPostId}, ${t.redditCommentId}, ${t.tweetId}, ${t.chanPostId}) = 1`,
+    ),
+    check(
+      'analyzable_items_state',
+      sql`${t.state} IN ('skipped','pending_1','rejected_1','pending_2','rejected_2','ready','reported','failed')`,
+    ),
     check('analyzable_items_score_1_range', sql`${t.score1} BETWEEN 1 AND 10`),
     check('analyzable_items_importance_range', sql`${t.importance} BETWEEN 1 AND 10`),
     uniqueIndex('analyzable_items_news_article_key').on(t.newsArticleId),
@@ -74,7 +104,9 @@ export const analyzableItems = pgTable(
     index('analyzable_items_claim_idx').on(t.state, t.kind, t.enqueuedAt),
     index('analyzable_items_report_idx').on(t.reportId),
     // What the places worker looks for: kept items whose places are not extracted yet (a small slice of the table).
-    index('analyzable_items_places_idx').on(t.id).where(sql`state IN ('ready','reported') AND places_at IS NULL AND places_attempts < 3`),
+    index('analyzable_items_places_idx')
+      .on(t.id)
+      .where(sql`state IN ('ready','reported') AND places_at IS NULL AND places_attempts < 3`),
   ],
 );
 
@@ -87,7 +119,9 @@ export const itemPlaces = pgTable(
   'item_places',
   {
     id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
-    itemId: bigint('item_id', { mode: 'number' }).notNull().references(() => analyzableItems.id, { onDelete: 'cascade' }),
+    itemId: bigint('item_id', { mode: 'number' })
+      .notNull()
+      .references(() => analyzableItems.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     nameKey: text('name_key').notNull(),
     kind: text('kind').notNull(),

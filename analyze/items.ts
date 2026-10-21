@@ -24,7 +24,10 @@ export interface Item {
 }
 
 // Which column of an exclusive arc (story_items, item_labels) points at this kind of item.
-export const ARC_COLUMN: Record<ItemKind, 'news_article_id' | 'reddit_post_id' | 'reddit_comment_id' | 'tweet_id' | 'chan_post_id'> = {
+export const ARC_COLUMN: Record<
+  ItemKind,
+  'news_article_id' | 'reddit_post_id' | 'reddit_comment_id' | 'tweet_id' | 'chan_post_id'
+> = {
   news_article: 'news_article_id',
   reddit_post: 'reddit_post_id',
   reddit_comment: 'reddit_comment_id',
@@ -32,7 +35,13 @@ export const ARC_COLUMN: Record<ItemKind, 'news_article_id' | 'reddit_post_id' |
   chan_post: 'chan_post_id',
 };
 // One letter each: a key's id is read back with slice(1) (stage 1 finds a comment's post that way).
-export const KEY_PREFIX: Record<ItemKind, string> = { news_article: 'n', reddit_post: 'p', reddit_comment: 'c', tweet: 't', chan_post: 'x' };
+export const KEY_PREFIX: Record<ItemKind, string> = {
+  news_article: 'n',
+  reddit_post: 'p',
+  reddit_comment: 'c',
+  tweet: 't',
+  chan_post: 'x',
+};
 
 export const clip = (s: string | null | undefined, n = LIMITS.itemChars) =>
   !s ? '' : s.length > n ? `${s.slice(0, n)}…` : s;
@@ -104,7 +113,9 @@ function rowToItem(r: Row): Item {
     lang: r.lang,
     publishedAt: new Date(r.published_at),
     collectedAt: new Date(r.collected_at),
-    postKey: r.post_id ? `${r.kind === 'chan_post' ? KEY_PREFIX.chan_post : KEY_PREFIX.reddit_post}${r.post_id}` : undefined,
+    postKey: r.post_id
+      ? `${r.kind === 'chan_post' ? KEY_PREFIX.chan_post : KEY_PREFIX.reddit_post}${r.post_id}`
+      : undefined,
     postTitle: r.post_title ?? undefined,
     original: r.original ?? undefined,
     isOp: r.kind === 'chan_post' ? r.is_op === true : undefined,
@@ -128,7 +139,15 @@ type Which = { ids: number[] } | { after: number | null; lookbackDays: number };
 async function selectKind(kind: ItemKind, which: Which, limit: number): Promise<Row[]> {
   const T = { news_article: 'n', reddit_post: 'p', reddit_comment: 'c', tweet: 't', chan_post: 'ch' } as const;
   const a = sql.unsafe(T[kind]); // a fixed alias from the table above, never user input
-  const table = sql.unsafe({ news_article: 'news_articles', reddit_post: 'reddit_posts', reddit_comment: 'reddit_comments', tweet: 'tweets', chan_post: 'chan_posts' }[kind]);
+  const table = sql.unsafe(
+    {
+      news_article: 'news_articles',
+      reddit_post: 'reddit_posts',
+      reddit_comment: 'reddit_comments',
+      tweet: 'tweets',
+      chan_post: 'chan_posts',
+    }[kind],
+  );
   // News is not read while the text service is still working on it.
   const gate = kind === 'news_article' ? sql`AND ${a}.text_status <> 'pending'` : sql``;
   const cond =
@@ -201,9 +220,20 @@ async function watermark(kind: ItemKind): Promise<number | null> {
 // committed out of id order (seconds apart). For the big tables the window is a span of ids, not of time: there is no index
 // on collected_at, so a time window would read the whole table on every pass, while ids rise with time and are a range
 // scan on the primary key. The spans are about 20 minutes of each source.
-const STRAGGLER_ID_SPAN: Record<Exclude<ItemKind, 'news_article'>, number> = { reddit_comment: 10_000, reddit_post: 3_000, tweet: 1_000, chan_post: 2_000 };
+const STRAGGLER_ID_SPAN: Record<Exclude<ItemKind, 'news_article'>, number> = {
+  reddit_comment: 10_000,
+  reddit_post: 3_000,
+  tweet: 1_000,
+  chan_post: 2_000,
+};
 
-const TABLE: Record<ItemKind, string> = { news_article: 'news_articles', reddit_post: 'reddit_posts', reddit_comment: 'reddit_comments', tweet: 'tweets', chan_post: 'chan_posts' };
+const TABLE: Record<ItemKind, string> = {
+  news_article: 'news_articles',
+  reddit_post: 'reddit_posts',
+  reddit_comment: 'reddit_comments',
+  tweet: 'tweets',
+  chan_post: 'chan_posts',
+};
 
 // Ids at or below the watermark, in the window, that have no row yet. Plain index lookups (the recent ids, then which of
 // them are queued) and a difference in code, so the plan is the same however the planner sees a fast-growing table.
@@ -219,7 +249,11 @@ async function stragglerIds(kind: ItemKind, mark: number, lookbackDays: number, 
   const ids = recent.map((r) => Number(r.id));
   const col = ARC_COLUMN[kind];
   const queued = new Set(
-    (await sql<{ id: string }[]>`SELECT ${sql(col)}::text AS id FROM analyzable_items WHERE ${sql(col)} = ANY(${ids}::bigint[])`).map((r) => Number(r.id)),
+    (
+      await sql<
+        { id: string }[]
+      >`SELECT ${sql(col)}::text AS id FROM analyzable_items WHERE ${sql(col)} = ANY(${ids}::bigint[])`
+    ).map((r) => Number(r.id)),
   );
   return ids.filter((id) => !queued.has(id)).slice(0, limit);
 }
@@ -289,7 +323,13 @@ export async function priorLabels(items: Item[]): Promise<Map<string, PriorLabel
       SELECT DISTINCT ON (${sql(col)}) ${sql(col)}::text AS item_id, relevant, score, scopes, reason
       FROM item_labels WHERE ${sql(col)} = ANY(${list.map((i) => i.id)}::bigint[])
       ORDER BY ${sql(col)}, labeled_at DESC`;
-    for (const r of rows) out.set(`${KEY_PREFIX[kind]}${r.item_id}`, { relevant: r.relevant, score: r.score, scopes: r.scopes, reason: r.reason });
+    for (const r of rows)
+      out.set(`${KEY_PREFIX[kind]}${r.item_id}`, {
+        relevant: r.relevant,
+        score: r.score,
+        scopes: r.scopes,
+        reason: r.reason,
+      });
   }
   return out;
 }

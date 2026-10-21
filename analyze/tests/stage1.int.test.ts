@@ -9,7 +9,11 @@ import { stage1Once } from '../steps/stage1';
 
 vi.mock('../lib/openrouter', () => import('../../test/fake-llm'));
 
-const states = async () => (await sql`SELECT state, count(*)::int AS n FROM analyzable_items GROUP BY state`).reduce<Record<string, number>>((m, r) => ((m[r.state as string] = r.n as number), m), {});
+const states = async () =>
+  (await sql`SELECT state, count(*)::int AS n FROM analyzable_items GROUP BY state`).reduce<Record<string, number>>(
+    (m, r) => ((m[r.state as string] = r.n as number), m),
+    {},
+  );
 
 describe('stage 1', () => {
   beforeEach(async () => {
@@ -84,7 +88,9 @@ describe('stage 1', () => {
   describe('comments', () => {
     // A subreddit, a post (in `postState`) and `n` comments on it, all pending_1.
     async function seedThread(postState: string, n: number) {
-      const [sub] = await sql<{ id: number }[]>`INSERT INTO reddit_subreddits (name, discovered_via) VALUES (${`s${Math.random()}`}, 'test') RETURNING id::int`;
+      const [sub] = await sql<
+        { id: number }[]
+      >`INSERT INTO reddit_subreddits (name, discovered_via) VALUES (${`s${Math.random()}`}, 'test') RETURNING id::int`;
       const [post] = await sql<{ id: number }[]>`
         INSERT INTO reddit_posts (external_id, title, permalink, content_hash, published_at, subreddit_id)
         VALUES (${`p${Math.random()}`}, 'Convoy seen crossing the border', '/r/x/1', 'h', now(), ${sub!.id}) RETURNING id::int`;
@@ -97,7 +103,9 @@ describe('stage 1', () => {
       }
     }
     const commentStates = async () =>
-      (await sql`SELECT state, count(*)::int AS n FROM analyzable_items WHERE kind = 'reddit_comment' GROUP BY state`).reduce<Record<string, number>>((m, r) => ((m[r.state as string] = r.n as number), m), {});
+      (
+        await sql`SELECT state, count(*)::int AS n FROM analyzable_items WHERE kind = 'reddit_comment' GROUP BY state`
+      ).reduce<Record<string, number>>((m, r) => ((m[r.state as string] = r.n as number), m), {});
 
     it('a middling comment goes on to stage 2 only when its post is in play', async () => {
       fake.score = 6;
@@ -125,13 +133,18 @@ describe('stage 1, 4chan posts', () => {
     resetFake();
   });
   const chanStates = async () =>
-    (await sql`SELECT c.is_op, q.state FROM analyzable_items q JOIN chan_posts c ON c.id = q.chan_post_id ORDER BY c.post_no`).map((r) => [r.is_op, r.state]);
+    (
+      await sql`SELECT c.is_op, q.state FROM analyzable_items q JOIN chan_posts c ON c.id = q.chan_post_id ORDER BY c.post_no`
+    ).map((r) => [r.is_op, r.state]);
 
   it('judges a first post alone, as soon as it is queued, and records which prompts judged it', async () => {
     await seedChanThread({ queue: { op: 'pending_1', replies: 'skipped' } });
     expect(await stage1Once('w1')).toBe(1);
     expect(await chanStates()).toEqual([[true, 'pending_2']]);
-    expect((await sql`SELECT kind, prompt_1 FROM analyzable_items`)[0]).toMatchObject({ kind: 'chan_post', prompt_1: 'triage.v1+triage-chan.v1' });
+    expect((await sql`SELECT kind, prompt_1 FROM analyzable_items`)[0]).toMatchObject({
+      kind: 'chan_post',
+      prompt_1: 'triage.v1+triage-chan.v1',
+    });
   });
 
   it('tells the model what 4chan is, in the prompt of a 4chan batch and in no other', async () => {
@@ -144,16 +157,23 @@ describe('stage 1, 4chan posts', () => {
   });
 
   it('shows a thread’s replies under its first post when both are in the batch', async () => {
-    await seedChanThread({ subject: 'Anthropic weights thread', queue: { op: 'pending_1', replies: 'pending_1' }, replies: [{ text: 'It is real, the hash matches the one from the lab.' }] });
+    await seedChanThread({
+      subject: 'Anthropic weights thread',
+      queue: { op: 'pending_1', replies: 'pending_1' },
+      replies: [{ text: 'It is real, the hash matches the one from the lab.' }],
+    });
     await stage1Once('w1');
-    expect(last.user).toMatch(/\[x\d+\] 4chan thread · 4chan\/g · \d{4}-\d\d-\d\d\nTITLE: Anthropic weights thread\nTEXT: The opening post/);
+    expect(last.user).toMatch(
+      /\[x\d+\] 4chan thread · 4chan\/g · \d{4}-\d\d-\d\d\nTITLE: Anthropic weights thread\nTEXT: The opening post/,
+    );
     expect(last.user).toMatch(/\n {2}\[x\d+\] reply on x\d+ · 4chan\/g/);
     expect(last.user).not.toMatch(/context only/); // the first post is there, no header needed
   });
 
   it('gives a reply whose first post is not in the batch the thread as context, and the post it answers', async () => {
     const t = await seedChanThread({
-      subject: 'Anthropic weights thread', op: 'Somebody posted a torrent of a lab model.',
+      subject: 'Anthropic weights thread',
+      op: 'Somebody posted a torrent of a lab model.',
       replies: [{ text: 'The hash does not match the lab’s blog post, this is fake.' }],
     });
     // a second reply that answers the first one
@@ -165,34 +185,65 @@ describe('stage 1, 4chan posts', () => {
     await sql`INSERT INTO analyzable_items (kind, chan_post_id, state) VALUES ('chan_post', ${r!.id}, 'pending_1')`;
     await sql`INSERT INTO analyzable_items (kind, chan_post_id, state) VALUES ('chan_post', ${t.replyIds[0]!}, 'pending_1')`;
     await stage1Once('w1');
-    expect(last.user).toMatch(new RegExp(`\\[x${t.opId}\\] context only, do not label · 4chan/g · TITLE: Anthropic weights thread · Somebody posted a torrent of a lab model\\.`));
+    expect(last.user).toMatch(
+      new RegExp(
+        `\\[x${t.opId}\\] context only, do not label · 4chan/g · TITLE: Anthropic weights thread · Somebody posted a torrent of a lab model\\.`,
+      ),
+    );
     expect(last.user).toContain(`REPLYING TO: The hash does not match the lab’s blog post, this is fake.`);
   });
 
   describe('replies', () => {
     it('a middling reply goes on to stage 2 only when its thread’s first post is in play', async () => {
       fake.score = 6;
-      await seedChanThread({ queue: { op: 'pending_2', replies: 'pending_1' }, replies: [{ text: 'A reply with a concrete detail about the build.' }, { text: 'Another reply with a concrete detail, too.' }] });
+      await seedChanThread({
+        queue: { op: 'pending_2', replies: 'pending_1' },
+        replies: [
+          { text: 'A reply with a concrete detail about the build.' },
+          { text: 'Another reply with a concrete detail, too.' },
+        ],
+      });
       await stage1Once('w1');
-      expect(await chanStates()).toEqual([[true, 'pending_2'], [false, 'pending_2'], [false, 'pending_2']]);
+      expect(await chanStates()).toEqual([
+        [true, 'pending_2'],
+        [false, 'pending_2'],
+        [false, 'pending_2'],
+      ]);
     });
 
     it('a middling reply under a first post that did not pass is rejected, a score of its own passes', async () => {
       fake.score = 6;
-      await seedChanThread({ queue: { op: 'rejected_1', replies: 'pending_1' }, replies: [{ text: 'A reply with a concrete detail about the build.' }] });
+      await seedChanThread({
+        queue: { op: 'rejected_1', replies: 'pending_1' },
+        replies: [{ text: 'A reply with a concrete detail about the build.' }],
+      });
       await stage1Once('w1');
-      expect(await chanStates()).toEqual([[true, 'rejected_1'], [false, 'rejected_1']]);
+      expect(await chanStates()).toEqual([
+        [true, 'rejected_1'],
+        [false, 'rejected_1'],
+      ]);
       await sql`UPDATE analyzable_items SET state = 'pending_1' WHERE state = 'rejected_1' AND chan_post_id IN (SELECT id FROM chan_posts WHERE NOT is_op)`;
       fake.score = 8;
       await stage1Once('w1');
-      expect(await chanStates()).toEqual([[true, 'rejected_1'], [false, 'pending_2']]);
+      expect(await chanStates()).toEqual([
+        [true, 'rejected_1'],
+        [false, 'pending_2'],
+      ]);
     });
 
     it('a first post that was ruled out (a picture) does not put its replies in play', async () => {
       fake.score = 6;
-      await seedChanThread({ op: null, subject: null, queue: { op: 'skipped', replies: 'pending_1' }, replies: [{ text: 'A reply with a concrete detail about the build.' }] });
+      await seedChanThread({
+        op: null,
+        subject: null,
+        queue: { op: 'skipped', replies: 'pending_1' },
+        replies: [{ text: 'A reply with a concrete detail about the build.' }],
+      });
       await stage1Once('w1');
-      expect(await chanStates()).toEqual([[true, 'skipped'], [false, 'rejected_1']]);
+      expect(await chanStates()).toEqual([
+        [true, 'skipped'],
+        [false, 'rejected_1'],
+      ]);
     });
   });
 

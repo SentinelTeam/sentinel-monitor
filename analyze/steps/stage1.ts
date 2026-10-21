@@ -13,7 +13,9 @@ import { Answer, batchGroups, groupItems, isReply, render, triagePromptName, tri
 // the report's path (not rejected). A comment or a reply under one of them goes to stage 2 even with a middling score: it may carry
 // evidence for something that matters.
 async function postsInPlay(postKeys: string[]): Promise<Set<string>> {
-  const ids = (prefix: string) => [...new Set(postKeys.filter((k) => k.startsWith(prefix)).map((k) => Number(k.slice(1))))];
+  const ids = (prefix: string) => [
+    ...new Set(postKeys.filter((k) => k.startsWith(prefix)).map((k) => Number(k.slice(1)))),
+  ];
   const reddit = ids(KEY_PREFIX.reddit_post);
   const chan = ids(KEY_PREFIX.chan_post);
   const out = new Set<string>();
@@ -44,7 +46,10 @@ export async function stage1Once(owner: string, dailyCapUsd?: number): Promise<n
   const ids = claimed.map((c) => c.id);
   let items;
   try {
-    items = await loadItems(kind, claimed.map((c) => c.itemId));
+    items = await loadItems(
+      kind,
+      claimed.map((c) => c.itemId),
+    );
   } catch (e) {
     await failBatch(e, ids, owner, 'stage1');
     return 0;
@@ -71,21 +76,34 @@ export async function stage1Once(owner: string, dailyCapUsd?: number): Promise<n
         onUsage: recordSpend('stage1', MODELS.triage),
       });
     } catch (e) {
-      await failBatch(e, keys.map((k) => queueIdOf.get(byKey.get(k)!.id)!), owner, 'stage1');
+      await failBatch(
+        e,
+        keys.map((k) => queueIdOf.get(byKey.get(k)!.id)!),
+        owner,
+        'stage1',
+      );
       continue;
     }
     const wanted = new Set(keys);
-    const inPlay = await postsInPlay(batch.flatMap((g) => g.items).flatMap((i) => (isReply(i) && i.postKey ? [i.postKey] : [])));
+    const inPlay = await postsInPlay(
+      batch.flatMap((g) => g.items).flatMap((i) => (isReply(i) && i.postKey ? [i.postKey] : [])),
+    );
     for (const l of answer.labels) {
       const item = byKey.get(l.id);
       if (!item || !wanted.has(l.id)) continue; // an id we did not ask about
       wanted.delete(l.id);
       const scopes = l.relevant ? [...new Set(l.scopes.filter(isValidScope))] : [];
       // A comment, or a 4chan reply, needs a high score of its own unless its post (its thread's first post) is in play.
-      const passScore = !isReply(item) || (item.postKey && inPlay.has(item.postKey)) ? PIPELINE.stage1Pass : Math.max(PIPELINE.stage1Pass, PIPELINE.commentOwnScore);
+      const passScore =
+        !isReply(item) || (item.postKey && inPlay.has(item.postKey))
+          ? PIPELINE.stage1Pass
+          : Math.max(PIPELINE.stage1Pass, PIPELINE.commentOwnScore);
       await finishStage1(
         { id: queueIdOf.get(item.id)!, relevant: l.relevant, score: l.score, scopes, reason: l.reason.slice(0, 300) },
-        owner, MODELS.triage, triagePromptName(kind), passScore,
+        owner,
+        MODELS.triage,
+        triagePromptName(kind),
+        passScore,
       );
     }
     // The model skipped some items: that is a bad answer for those.

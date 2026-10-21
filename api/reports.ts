@@ -1,6 +1,16 @@
 // Turning what a source returns into a report or a story page: periods, ranking, sections, support.
 // Pure logic: it stays the same when the mock source is replaced by the database.
-import type { Concentration, Period, Report, ReportStory, Section, SourceType, StoryDetail, StoryItem, TagScore } from './contract';
+import type {
+  Concentration,
+  Period,
+  Report,
+  ReportStory,
+  Section,
+  SourceType,
+  StoryDetail,
+  StoryItem,
+  TagScore,
+} from './contract';
 import type { Source, StoryBase, StoryRow } from './source';
 import { tag } from './tags';
 
@@ -57,7 +67,12 @@ interface SectionHead {
 //   Weekly lists only stories active on 2+ days; the others are counted per section.
 export async function buildReport(source: Source, w: Window, tagId: string | null, withWeak: boolean): Promise<Report> {
   // The weak list can be long (weekly: thousands); a database source may want a count-only path.
-  const [all, weakAll, outsideAll, latest] = await Promise.all([source.stories(w), source.weak(w), source.outside(w), source.latestDate()]);
+  const [all, weakAll, outsideAll, latest] = await Promise.all([
+    source.stories(w),
+    source.weak(w),
+    source.outside(w),
+    source.latestDate(),
+  ]);
 
   const matches = (tags: { id: string }[]) => tagId === null || tags.some((t) => t.id === tagId);
   const score = (tags: TagScore[]) =>
@@ -67,7 +82,11 @@ export async function buildReport(source: Source, w: Window, tagId: string | nul
 
   const sectionOf = (tags: TagScore[]): SectionHead => {
     if (tagId !== null && score(tags) < LOW_RELEVANCE) {
-      return { key: '_low-relevance', label: `${tag(tagId).label} relevance below ${LOW_RELEVANCE}`, kind: 'low-relevance' };
+      return {
+        key: '_low-relevance',
+        label: `${tag(tagId).label} relevance below ${LOW_RELEVANCE}`,
+        kind: 'low-relevance',
+      };
     }
     const top = topTag(tagId === null ? tags : tags.filter((t) => t.id !== tagId));
     if (!top) return { key: '_no-other-tag', label: tagId === null ? 'No tag' : 'No second tag', kind: 'no-other-tag' };
@@ -89,17 +108,24 @@ export async function buildReport(source: Source, w: Window, tagId: string | nul
   const sections = new Map<string, Section>();
   listed.forEach((s, i) => {
     const head = sectionOf(s.tags);
-    const section = sections.get(head.key) ?? { ...head, total: 0, oneDayOnly: 0, stories: [], weak: withWeak ? { total: 0, stories: [] } : null };
+    const section = sections.get(head.key) ?? {
+      ...head,
+      total: 0,
+      oneDayOnly: 0,
+      stories: [],
+      weak: withWeak ? { total: 0, stories: [] } : null,
+    };
     const row: ReportStory = { ...s, rank: i + 1, newEvidence: newEvidence(s) };
     section.stories.push(row);
     section.total += 1;
     sections.set(head.key, section);
   });
   if (w.period === 'weekly') {
-    for (const s of ranked) if (activeDays(s) < 2) {
-      const section = sections.get(sectionOf(s.tags).key);
-      if (section) section.oneDayOnly += 1;
-    }
+    for (const s of ranked)
+      if (activeDays(s) < 2) {
+        const section = sections.get(sectionOf(s.tags).key);
+        if (section) section.oneDayOnly += 1;
+      }
   }
 
   const weak = weakAll.filter((s) => matches(s.tags));
@@ -116,14 +142,17 @@ export async function buildReport(source: Source, w: Window, tagId: string | nul
   }
 
   // Map keeps insertion order, which is best rank first; low relevance goes last.
-  const ordered = [...sections.values()].sort((a, b) => Number(a.kind === 'low-relevance') - Number(b.kind === 'low-relevance'));
+  const ordered = [...sections.values()].sort(
+    (a, b) => Number(a.kind === 'low-relevance') - Number(b.kind === 'low-relevance'),
+  );
 
   const tagCounts = new Map<string, { tag: { id: string; label: string }; stories: number }>();
-  for (const s of all) for (const t of s.tags) {
-    const entry = tagCounts.get(t.id) ?? { tag: { id: t.id, label: t.label }, stories: 0 };
-    entry.stories += 1;
-    tagCounts.set(t.id, entry);
-  }
+  for (const s of all)
+    for (const t of s.tags) {
+      const entry = tagCounts.get(t.id) ?? { tag: { id: t.id, label: t.label }, stories: 0 };
+      entry.stories += 1;
+      tagCounts.set(t.id, entry);
+    }
 
   return {
     period: w.period,
@@ -171,9 +200,14 @@ export function storyDetail(story: StoryBase, items: StoryItem[]): StoryDetail {
   const perDay = new Map<string, number>();
   for (const i of evidence) perDay.set(i.publishedAt.slice(0, 10), (perDay.get(i.publishedAt.slice(0, 10)) ?? 0) + 1);
   const evidencePerDay: { date: string; count: number }[] = [];
-  const first = evidence[0], last = evidence.at(-1);
+  const first = evidence[0],
+    last = evidence.at(-1);
   if (first && last) {
-    for (let d = new Date(`${first.publishedAt.slice(0, 10)}T00:00:00Z`); isoDate(d) <= last.publishedAt.slice(0, 10); d = new Date(d.getTime() + DAY_MS)) {
+    for (
+      let d = new Date(`${first.publishedAt.slice(0, 10)}T00:00:00Z`);
+      isoDate(d) <= last.publishedAt.slice(0, 10);
+      d = new Date(d.getTime() + DAY_MS)
+    ) {
       evidencePerDay.push({ date: isoDate(d), count: perDay.get(isoDate(d)) ?? 0 });
     }
   }

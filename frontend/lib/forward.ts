@@ -21,7 +21,12 @@ export function upstream(apiUrl: string, path: string[], search: string): string
   return null;
 }
 
-export async function forward(req: Request, path: string[], apiUrl: string, doFetch: typeof fetch = fetch): Promise<Response> {
+export async function forward(
+  req: Request,
+  path: string[],
+  apiUrl: string,
+  doFetch: typeof fetch = fetch,
+): Promise<Response> {
   const url = upstream(apiUrl, path, new URL(req.url).search);
   if (!url) return Response.json({ error: 'not found' }, { status: 404 });
 
@@ -32,14 +37,23 @@ export async function forward(req: Request, path: string[], apiUrl: string, doFe
   }
   const hasBody = !['GET', 'HEAD', 'DELETE'].includes(req.method);
   try {
-    const res = await doFetch(url, { method: req.method, headers, body: hasBody ? await req.arrayBuffer() : undefined, redirect: 'manual', cache: 'no-store' });
+    const res = await doFetch(url, {
+      method: req.method,
+      headers,
+      body: hasBody ? await req.arrayBuffer() : undefined,
+      redirect: 'manual',
+      cache: 'no-store',
+    });
     const out = new Headers();
     for (const name of RESPONSE_HEADERS) {
       const value = res.headers.get(name);
       if (value) out.set(name, value);
     }
     for (const cookie of res.headers.getSetCookie()) out.append('set-cookie', cookie);
-    return new Response([204, 205, 304].includes(res.status) ? null : await res.arrayBuffer(), { status: res.status, headers: out });
+    return new Response([204, 205, 304].includes(res.status) ? null : await res.arrayBuffer(), {
+      status: res.status,
+      headers: out,
+    });
   } catch (err) {
     return Response.json({ error: `can't reach the API at ${apiUrl}: ${(err as Error).message}` }, { status: 502 });
   }

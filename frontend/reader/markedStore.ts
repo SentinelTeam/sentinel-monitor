@@ -39,7 +39,9 @@ function write(list: Marked[]) {
 
 function subscribe(onChange: () => void) {
   listeners.add(onChange);
-  const onStorage = (e: StorageEvent) => { if (e.key === KEY || e.key === null) onChange(); }; // another tab marked something
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === KEY || e.key === null) onChange();
+  }; // another tab marked something
   window.addEventListener('storage', onStorage);
   return () => {
     listeners.delete(onChange);

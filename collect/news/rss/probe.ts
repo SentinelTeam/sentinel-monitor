@@ -28,7 +28,12 @@ function resolve(input: string): Feed {
   return usage();
 }
 
-const ago = (ms: number) => (ms < 2 * 3_600_000 ? `${Math.round(ms / 60_000)} min` : ms < 2 * DAY_MS ? `${Math.round(ms / 3_600_000)} h` : `${Math.round(ms / DAY_MS)} days`) + ' ago';
+const ago = (ms: number) =>
+  (ms < 2 * 3_600_000
+    ? `${Math.round(ms / 60_000)} min`
+    : ms < 2 * DAY_MS
+      ? `${Math.round(ms / 3_600_000)} h`
+      : `${Math.round(ms / DAY_MS)} days`) + ' ago';
 const clip = (s: string | null | undefined, n: number) => (s ? (s.length > n ? `${s.slice(0, n)}…` : s) : '-');
 
 if (!arg) usage();
@@ -56,17 +61,29 @@ const newest = dates.length ? now - Math.max(...dates) : undefined;
 const oldest = dates.length ? now - Math.min(...dates) : undefined;
 
 console.log(`\nItems:         ${items.length}`);
-console.log(`Become rows:   ${rows.length}${items.length > rows.length ? `  (${items.length - rows.length} skipped: no link or no title)` : ''}`);
-console.log(`With a date:   ${dates.length}/${items.length}${newest !== undefined ? `  · newest ${ago(newest)} · oldest ${ago(oldest!)}` : ''}`);
-console.log(`With a guid:   ${guids.length}/${items.length}${guids.length ? `  · guid is the link in ${guidIsLink.length}` : ''}  → ids come from ${feed.identity === 'google-alerts' ? 'a hash of the article URL (Google Alerts)' : guids.length ? 'the guid' : 'a hash of the URL'}`);
+console.log(
+  `Become rows:   ${rows.length}${items.length > rows.length ? `  (${items.length - rows.length} skipped: no link or no title)` : ''}`,
+);
+console.log(
+  `With a date:   ${dates.length}/${items.length}${newest !== undefined ? `  · newest ${ago(newest)} · oldest ${ago(oldest!)}` : ''}`,
+);
+console.log(
+  `With a guid:   ${guids.length}/${items.length}${guids.length ? `  · guid is the link in ${guidIsLink.length}` : ''}  → ids come from ${feed.identity === 'google-alerts' ? 'a hash of the article URL (Google Alerts)' : guids.length ? 'the guid' : 'a hash of the URL'}`,
+);
 
 const warnings: string[] = [];
 if (items.length === 0) warnings.push('the feed has no items');
-if (newest !== undefined && newest > 30 * DAY_MS) warnings.push(`the newest item is ${ago(newest)}: the feed may be dead or have moved`);
+if (newest !== undefined && newest > 30 * DAY_MS)
+  warnings.push(`the newest item is ${ago(newest)}: the feed may be dead or have moved`);
 const future = dates.filter((t) => t > now).length;
-if (future > 0) warnings.push(`${future} of ${items.length} items are dated in the future (newest ${ago(newest!)}): the fetch time is stored for them. A feed in another time zone, written as a bare local time with no zone, looks like this: give it a utcOffset in config.ts. A feed that schedules posts is fine`);
-if (items.length > 0 && dates.length < items.length) warnings.push(`${items.length - dates.length} items have no usable date: the fetch time would be stored instead`);
-if (rows.length > ids.size) warnings.push(`${rows.length - ids.size} rows share an id with another row and would collapse into one`);
+if (future > 0)
+  warnings.push(
+    `${future} of ${items.length} items are dated in the future (newest ${ago(newest!)}): the fetch time is stored for them. A feed in another time zone, written as a bare local time with no zone, looks like this: give it a utcOffset in config.ts. A feed that schedules posts is fine`,
+  );
+if (items.length > 0 && dates.length < items.length)
+  warnings.push(`${items.length - dates.length} items have no usable date: the fetch time would be stored instead`);
+if (rows.length > ids.size)
+  warnings.push(`${rows.length - ids.size} rows share an id with another row and would collapse into one`);
 if (rows.length > 0 && rows.every((r) => !r.body)) warnings.push('no item has a body: the feed gives only titles');
 for (const w of warnings) console.log(`⚠ ${w}`);
 

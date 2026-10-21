@@ -20,14 +20,20 @@ export interface ApiTweet {
 // An entry whose author cannot be told (a reply by someone else sitting in the timeline) comes back as null: it is skipped, as an
 // entry with no author always was. Returns a copy with the names filled in; the input is not changed.
 export function fillAuthors(t: ApiTweet, own: { restId: string | null; username: string }): ApiTweet | null {
-  const name = (a: ApiTweet['author'] | undefined) => a?.screen_name ?? (a && own.restId !== null && a.rest_id === own.restId ? own.username : null);
+  const name = (a: ApiTweet['author'] | undefined) =>
+    a?.screen_name ?? (a && own.restId !== null && a.rest_id === own.restId ? own.username : null);
   const author = name(t.author);
   if (!t.tweet_id || !t.created_at || !t.author || !author) return null;
   if (!t.retweeted_tweet) return { ...t, author: { ...t.author, screen_name: author } };
   const orig = t.retweeted_tweet;
-  const origName = orig.author?.screen_name ?? /^RT @(\w+):/.exec(t.text ?? '')?.[1] ?? (orig.author ? name(orig.author) : null);
+  const origName =
+    orig.author?.screen_name ?? /^RT @(\w+):/.exec(t.text ?? '')?.[1] ?? (orig.author ? name(orig.author) : null);
   if (!orig.author || !origName) return null;
-  return { ...t, author: { ...t.author, screen_name: author }, retweeted_tweet: { ...orig, author: { ...orig.author, screen_name: origName } } };
+  return {
+    ...t,
+    author: { ...t.author, screen_name: author },
+    retweeted_tweet: { ...orig, author: { ...orig.author, screen_name: origName } },
+  };
 }
 
 export interface Timeline {

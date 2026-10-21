@@ -41,7 +41,17 @@ export async function liveCycle(deps: LiveDeps): Promise<LiveSummary> {
   const boards = deps.boards ?? CHAN_CONFIG.boards;
   const cap = deps.maxFetchesPerCycle ?? CHAN_CONFIG.maxFetchesPerCycle;
   const maxErrors = deps.maxConsecutiveErrors ?? CHAN_CONFIG.maxConsecutiveErrors;
-  const sum: LiveSummary = { boards: boards.length, unchangedBoards: 0, threads: 0, fetched: 0, posts: 0, gone: 0, errors: 0, deferred: 0, failedBoards: [] };
+  const sum: LiveSummary = {
+    boards: boards.length,
+    unchangedBoards: 0,
+    threads: 0,
+    fetched: 0,
+    posts: 0,
+    gone: 0,
+    errors: 0,
+    deferred: 0,
+    failedBoards: [],
+  };
   let readThisCycle = 0;
 
   for (const board of boards) {
@@ -60,7 +70,10 @@ export async function liveCycle(deps: LiveDeps): Promise<LiveSummary> {
     }
     sum.threads += catalog.threads.length;
 
-    const stored = await deps.store.newestPostNos(board, catalog.threads.map((t) => t.no));
+    const stored = await deps.store.newestPostNos(
+      board,
+      catalog.threads.map((t) => t.no),
+    );
     // Threads with something new, the most recently active first: after a restart or a long stop there may be more than the cap.
     const todo = catalog.threads
       .filter((t) => (stored.get(t.no) ?? 0) < t.newestNo)

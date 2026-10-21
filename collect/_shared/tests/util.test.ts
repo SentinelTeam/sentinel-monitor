@@ -3,10 +3,14 @@ import { canonicalUrl, chunk, decodeEntities, mapLimited, plainText, sha256 } fr
 
 describe('canonicalUrl', () => {
   it('strips tracking parameters and the #fragment, keeps the rest', () => {
-    expect(canonicalUrl('https://example.com/a?id=7&utm_source=x&utm_medium=y&fbclid=z#top')).toBe('https://example.com/a?id=7');
+    expect(canonicalUrl('https://example.com/a?id=7&utm_source=x&utm_medium=y&fbclid=z#top')).toBe(
+      'https://example.com/a?id=7',
+    );
   });
   it('leaves a clean URL unchanged', () => {
-    expect(canonicalUrl('https://www.reuters.com/world/asia/story-2026-10-04/')).toBe('https://www.reuters.com/world/asia/story-2026-10-04/');
+    expect(canonicalUrl('https://www.reuters.com/world/asia/story-2026-10-04/')).toBe(
+      'https://www.reuters.com/world/asia/story-2026-10-04/',
+    );
   });
   it('returns something that is not a URL as is (trimmed)', () => {
     expect(canonicalUrl('  not a url ')).toBe('not a url');
@@ -15,7 +19,9 @@ describe('canonicalUrl', () => {
 
 describe('decodeEntities', () => {
   it('decodes named and numeric entities and leaves an unknown one alone', () => {
-    expect(decodeEntities('&gt;&gt;1 &amp; I&#039;m &quot;in&quot; &#x41; &unknown;')).toBe('>>1 & I\'m "in" A &unknown;');
+    expect(decodeEntities('&gt;&gt;1 &amp; I&#039;m &quot;in&quot; &#x41; &unknown;')).toBe(
+      '>>1 & I\'m "in" A &unknown;',
+    );
   });
 });
 

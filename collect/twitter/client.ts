@@ -59,7 +59,8 @@ export class TwitterClient {
         const text = await res.text();
         if (!text.trim()) return null;
         const body = JSON.parse(text) as Timeline;
-        if (body.status && body.status !== 'ok') throw new TwitterApiError(res.status, url.pathname, `status ${body.status}`);
+        if (body.status && body.status !== 'ok')
+          throw new TwitterApiError(res.status, url.pathname, `status ${body.status}`);
         return body;
       }
       if (res.status === 429 && attempt <= 3) {

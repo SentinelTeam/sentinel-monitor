@@ -2,9 +2,20 @@
 // step, what to find inside an item). Shortcuts.tsx does the rest. An "item" is whatever a page marks with `data-nav`: a point
 // on the daily digest, a storyline on the weekly one.
 
-export type Action = 'next' | 'prev' | 'open' | 'mark' | 'copy' | 'download' | 'downloadMarked' | 'expand' | 'help' | 'escape';
+export type Action =
+  'next' | 'prev' | 'open' | 'mark' | 'copy' | 'download' | 'downloadMarked' | 'expand' | 'help' | 'escape';
 
-const BY_KEY: Record<string, Action> = { j: 'next', k: 'prev', o: 'open', m: 'mark', c: 'copy', d: 'download', e: 'expand', '?': 'help', Escape: 'escape' };
+const BY_KEY: Record<string, Action> = {
+  j: 'next',
+  k: 'prev',
+  o: 'open',
+  m: 'mark',
+  c: 'copy',
+  d: 'download',
+  e: 'expand',
+  '?': 'help',
+  Escape: 'escape',
+};
 
 // What the help panel lists, and the ⓘ of the pages says.
 export const HELP: { keys: string[]; what: string }[] = [
@@ -25,7 +36,10 @@ export function isTypingTarget(target: unknown): boolean {
   if (!t?.tagName) return false;
   const tag = t.tagName.toLowerCase();
   if (tag === 'textarea' || tag === 'select') return true;
-  if (tag === 'input') return !['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'file'].includes((t.type ?? 'text').toLowerCase());
+  if (tag === 'input')
+    return !['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'file'].includes(
+      (t.type ?? 'text').toLowerCase(),
+    );
   return t.isContentEditable === true;
 }
 
@@ -69,7 +83,9 @@ export function startIndex(tops: number[], dir: 1 | -1): number {
 
 // Where a link of an item goes: the title of its first source, not a "discussion" link; failing that, any link out.
 export function firstSourceUrl(item: ParentNode): string | null {
-  const link = item.querySelector('.dg-source-title a[href^="http"]') ?? item.querySelector('a[target="_blank"][href^="http"]:not(.dg-link)');
+  const link =
+    item.querySelector('.dg-source-title a[href^="http"]') ??
+    item.querySelector('a[target="_blank"][href^="http"]:not(.dg-link)');
   return link?.getAttribute('href') ?? null;
 }
 
@@ -81,7 +97,9 @@ export function actionControl(item: ParentNode, name: 'mark' | 'copy' | 'downloa
 // What "expand" works on: the item itself when it is a <details> (a weekly storyline), else every fold inside it (a daily point's
 // "Why it's here" notes and its "N more sources").
 export function foldsOf(item: Element): HTMLDetailsElement[] {
-  return item.matches('details') ? [item as HTMLDetailsElement] : Array.from(item.querySelectorAll<HTMLDetailsElement>('details'));
+  return item.matches('details')
+    ? [item as HTMLDetailsElement]
+    : Array.from(item.querySelectorAll<HTMLDetailsElement>('details'));
 }
 
 // Opens the folds of an item when any of them is closed, and closes them when all are open. Returns whether there was a fold.

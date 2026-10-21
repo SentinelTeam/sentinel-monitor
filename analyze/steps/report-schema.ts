@@ -47,9 +47,11 @@ export const ReportContent = z
     for (const s of r.sections)
       for (const p of s.points) {
         points.add(p.id);
-        for (const i of p.items) if (!(i in r.items)) ctx.addIssue({ code: 'custom', message: `point ${p.id} links to unknown item ${i}` });
+        for (const i of p.items)
+          if (!(i in r.items)) ctx.addIssue({ code: 'custom', message: `point ${p.id} links to unknown item ${i}` });
       }
-    for (const t of r.top) if (!points.has(t)) ctx.addIssue({ code: 'custom', message: `top links to unknown point ${t}` });
+    for (const t of r.top)
+      if (!points.has(t)) ctx.addIssue({ code: 'custom', message: `top links to unknown point ${t}` });
   });
 
 export type ReportContent = z.infer<typeof ReportContent>;

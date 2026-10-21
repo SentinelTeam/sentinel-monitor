@@ -22,7 +22,14 @@ export function MapFrame({ children }: { children: ReactNode }) {
   return (
     <div className={`map-full${full ? ' is-full' : ''}`}>
       {children}
-      <button type="button" className="map-fs" onClick={() => setFull(!full)} aria-pressed={full} aria-label={full ? 'Leave full window' : 'Map in the full window'} title={full ? 'Leave full window (Esc)' : 'Map in the full window'}>
+      <button
+        type="button"
+        className="map-fs"
+        onClick={() => setFull(!full)}
+        aria-pressed={full}
+        aria-label={full ? 'Leave full window' : 'Map in the full window'}
+        title={full ? 'Leave full window (Esc)' : 'Map in the full window'}
+      >
         {full ? '✕' : '⤢'}
       </button>
     </div>

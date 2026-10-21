@@ -18,7 +18,8 @@ export interface Deps {
 }
 const real: Deps = { fetchHtml, lynxDump };
 
-const clip = (text: string) => (text.length > TEXT_CONFIG.maxTextChars ? `${text.slice(0, TEXT_CONFIG.maxTextChars)}…` : text);
+const clip = (text: string) =>
+  text.length > TEXT_CONFIG.maxTextChars ? `${text.slice(0, TEXT_CONFIG.maxTextChars)}…` : text;
 
 export async function getArticleText(articleUrl: string, deps: Deps = real): Promise<ArticleText> {
   if (isSkippedHost(articleUrl)) return { why: 'video or social page' };

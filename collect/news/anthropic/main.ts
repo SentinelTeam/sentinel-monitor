@@ -20,14 +20,20 @@ async function collectOnce(): Promise<void> {
   const fetchedAt = new Date();
   const entries = parseSitemap(await fetchSitemap());
   // A sitemap with none of our sections is not a quiet day: the site has changed. Fail loudly so the log says so.
-  if (entries.length === 0) throw new Error('no posts of the news, research or engineering sections in the sitemap: it may have changed');
+  if (entries.length === 0)
+    throw new Error('no posts of the news, research or engineering sections in the sitemap: it may have changed');
 
   // Posts we already have are not fetched again: a post modified later (an edit) would otherwise be read every run for two weeks.
   const recent = candidates(entries, fetchedAt);
   const ids = recent.map(externalId);
   const have = new Set(
     ids.length
-      ? (await db.select({ id: newsArticles.externalId }).from(newsArticles).where(and(eq(newsArticles.origin, 'anthropic'), inArray(newsArticles.externalId, ids)))).map((r) => r.id)
+      ? (
+          await db
+            .select({ id: newsArticles.externalId })
+            .from(newsArticles)
+            .where(and(eq(newsArticles.origin, 'anthropic'), inArray(newsArticles.externalId, ids)))
+        ).map((r) => r.id)
       : [],
   );
   const isKnownOld = (e: (typeof recent)[number]) => tooOld.get(externalId(e)) === e.modified.getTime();
@@ -74,7 +80,9 @@ const stop = () => {
 process.on('SIGTERM', stop);
 process.on('SIGINT', stop);
 
-console.log(`Anthropic collector: every ${ANTHROPIC_CONFIG.pollMinutes / 60} h, the ${ANTHROPIC_CONFIG.sections.join(', ')} posts of the last ${ANTHROPIC_CONFIG.publishedWithinDays} days`);
+console.log(
+  `Anthropic collector: every ${ANTHROPIC_CONFIG.pollMinutes / 60} h, the ${ANTHROPIC_CONFIG.sections.join(', ')} posts of the last ${ANTHROPIC_CONFIG.publishedWithinDays} days`,
+);
 try {
   while (!stopping) {
     let wait = ANTHROPIC_CONFIG.pollMinutes;

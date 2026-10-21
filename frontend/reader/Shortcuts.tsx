@@ -8,7 +8,8 @@ import { HELP } from './shortcuts';
 
 // The real browser: the items that have a box (a storyline hidden under "Show all" has none), the screen, the new tab.
 const browser: Page = {
-  items: () => Array.from(document.querySelectorAll<HTMLElement>('[data-nav]')).filter((el) => el.getClientRects().length > 0),
+  items: () =>
+    Array.from(document.querySelectorAll<HTMLElement>('[data-nav]')).filter((el) => el.getClientRects().length > 0),
   tops: (list) => list.map((el) => el.getBoundingClientRect().top),
   scrollTo: (el) => el.scrollIntoView({ block: 'start' }), // each item has a scroll-margin-top, so its title is not under the edge
   openTab: (url) => void window.open(url, '_blank', 'noopener,noreferrer'),
@@ -32,11 +33,17 @@ export function Shortcuts() {
   if (!help) return null;
   return (
     <div className="kb-help" role="dialog" aria-label="Keyboard shortcuts" onClick={() => setHelp(false)}>
-      <div className="kb-help-title">Keyboard <span>esc to close</span></div>
+      <div className="kb-help-title">
+        Keyboard <span>esc to close</span>
+      </div>
       <dl>
         {HELP.map((h) => (
           <div key={h.what} className="kb-row">
-            <dt>{h.keys.map((k) => <kbd key={k}>{k}</kbd>)}</dt>
+            <dt>
+              {h.keys.map((k) => (
+                <kbd key={k}>{k}</kbd>
+              ))}
+            </dt>
             <dd>{h.what}</dd>
           </div>
         ))}

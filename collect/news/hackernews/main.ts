@@ -14,7 +14,9 @@ async function collectOnce(): Promise<void> {
   const hits = await fetchStories(fetchedAt);
   const rows = hits.map((h) => toArticle(h, fetchedAt)).filter((r): r is NewsArticleInsert => r !== null);
   const added = await save(rows);
-  console.log(`${fetchedAt.toISOString()} ${hits.length} stories over ${HN_CONFIG.minPoints} points · ${added} new · ${((Date.now() - started) / 1000).toFixed(1)}s`);
+  console.log(
+    `${fetchedAt.toISOString()} ${hits.length} stories over ${HN_CONFIG.minPoints} points · ${added} new · ${((Date.now() - started) / 1000).toFixed(1)}s`,
+  );
 }
 
 let stopping = false;
@@ -35,7 +37,9 @@ const stop = () => {
 process.on('SIGTERM', stop);
 process.on('SIGINT', stop);
 
-console.log(`Hacker News collector: every ${HN_CONFIG.pollMinutes} min, stories with ${HN_CONFIG.minPoints}+ points from the last ${HN_CONFIG.lookbackHours} h`);
+console.log(
+  `Hacker News collector: every ${HN_CONFIG.pollMinutes} min, stories with ${HN_CONFIG.minPoints}+ points from the last ${HN_CONFIG.lookbackHours} h`,
+);
 try {
   while (!stopping) {
     let wait = HN_CONFIG.pollMinutes;

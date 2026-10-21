@@ -19,7 +19,9 @@ export default async function setup() {
     throw new Error('Test database not reachable. Start it with: pnpm test:db');
   }
   try {
-    await sql.unsafe('DROP SCHEMA IF EXISTS public CASCADE; DROP SCHEMA IF EXISTS drizzle CASCADE; CREATE SCHEMA public;');
+    await sql.unsafe(
+      'DROP SCHEMA IF EXISTS public CASCADE; DROP SCHEMA IF EXISTS drizzle CASCADE; CREATE SCHEMA public;',
+    );
     await migrate(drizzle(sql), { migrationsFolder: fileURLToPath(new URL('../store/migrations', import.meta.url)) });
   } finally {
     await sql.end();

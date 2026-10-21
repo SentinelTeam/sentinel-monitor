@@ -198,21 +198,26 @@ export const WeeklyDigest = z.strictObject({
   report: WeeklyContent,
   // sources: the distinct items behind the daily point, by kind (Reddit counts posts and comments; chan is 4chan posts).
   // items: those items, to link straight to each source (most important first).
-  points: z.record(z.string(), z.strictObject({
-    date: Day,
-    headline: z.string(),
-    sources: z.strictObject({ news: Count, tweets: Count, reddit: Count, chan: Count }),
-    items: z.array(z.strictObject({
-      key: z.string(), // "<daily digest id>/<item key>": what a citation in the weekly refers to
-      kind: z.enum(['news_article', 'reddit_post', 'reddit_comment', 'tweet', 'chan_post']),
-      source: z.string(),
-      title: z.string(), // the item's title, or the start of its summary when it has none (tweets, comments)
-      url: z.string().nullable(),
-      discussionUrl: z.string().nullable(),
-      publishedAt: Time,
-      importance: z.number().int().min(1).max(10),
-    })),
-  })),
+  points: z.record(
+    z.string(),
+    z.strictObject({
+      date: Day,
+      headline: z.string(),
+      sources: z.strictObject({ news: Count, tweets: Count, reddit: Count, chan: Count }),
+      items: z.array(
+        z.strictObject({
+          key: z.string(), // "<daily digest id>/<item key>": what a citation in the weekly refers to
+          kind: z.enum(['news_article', 'reddit_post', 'reddit_comment', 'tweet', 'chan_post']),
+          source: z.string(),
+          title: z.string(), // the item's title, or the start of its summary when it has none (tweets, comments)
+          url: z.string().nullable(),
+          discussionUrl: z.string().nullable(),
+          publishedAt: Time,
+          importance: z.number().int().min(1).max(10),
+        }),
+      ),
+    }),
+  ),
 });
 
 export type WeeklyDigestSummary = z.infer<typeof WeeklyDigestSummary>;
@@ -294,7 +299,15 @@ export const TwitterAskResult = z.strictObject({
   summary: z.string(), // paragraphs; "[t123]" marks the tweet behind a sentence
   used: Count, // tweets the summary was written from (the newest that passed, at most 400)
   passed: Count,
-  sources: z.array(z.strictObject({ key: z.string(), account: z.string(), url: z.string().nullable(), publishedAt: Time, text: z.string() })),
+  sources: z.array(
+    z.strictObject({
+      key: z.string(),
+      account: z.string(),
+      url: z.string().nullable(),
+      publishedAt: Time,
+      text: z.string(),
+    }),
+  ),
 });
 
 export const TwitterAsk = z.strictObject({
@@ -381,7 +394,12 @@ export type MapCountryResponse = z.infer<typeof MapCountryResponse>;
 // ── the login: GET /me, who the cookie of the request belongs to ──────────────────────────────────────
 
 // `admin` is role === 'admin', for the pages' convenience.
-export const MeResponse = z.strictObject({ email: z.string(), name: z.string(), role: z.enum(ROLES), admin: z.boolean() });
+export const MeResponse = z.strictObject({
+  email: z.string(),
+  name: z.string(),
+  role: z.enum(ROLES),
+  admin: z.boolean(),
+});
 export type MeResponse = z.infer<typeof MeResponse>;
 
 // ── the Users screen: GET /users, PATCH /users/:id, POST /users/:id/ban and /unban ───────────────────────

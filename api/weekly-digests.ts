@@ -23,7 +23,9 @@ interface Row {
 
 const iso = (t: string) => new Date(t).toISOString();
 
-export const toWeeklySummary = (d: Pick<WeeklyDigest, 'id' | 'weekEnd' | 'createdAt' | 'report'>): WeeklyDigestSummary => ({
+export const toWeeklySummary = (
+  d: Pick<WeeklyDigest, 'id' | 'weekEnd' | 'createdAt' | 'report'>,
+): WeeklyDigestSummary => ({
   id: d.id,
   weekEnd: d.weekEnd,
   createdAt: d.createdAt,
@@ -42,9 +44,13 @@ export function pointSources(items: DailyItem[]): { news: number; tweets: number
 
 // What the daily digests a week was built from say: each daily point's day and headline, and the items behind it.
 // Keyed "<digestId>/<pointId>".
-async function readDailies(report: WeeklyDigest['report']): Promise<{ points: WeeklyDigest['points']; items: Map<string, DailyItem[]> }> {
+async function readDailies(
+  report: WeeklyDigest['report'],
+): Promise<{ points: WeeklyDigest['points']; items: Map<string, DailyItem[]> }> {
   const ids = report.days.map((d) => d.digestId);
-  const rows = await sql<{ id: number; date: string; content: unknown }[]>`SELECT id::int, date::text, content FROM digests WHERE id = ANY(${ids}::bigint[])`;
+  const rows = await sql<
+    { id: number; date: string; content: unknown }[]
+  >`SELECT id::int, date::text, content FROM digests WHERE id = ANY(${ids}::bigint[])`;
   const points: WeeklyDigest['points'] = {};
   const items = new Map<string, DailyItem[]>();
   for (const row of rows) {
@@ -55,14 +61,42 @@ async function readDailies(report: WeeklyDigest['report']): Promise<{ points: We
         const key = `${row.id}/${p.id}`;
         const behind = p.items.flatMap((id) => {
           const it = parsed.data.items[id];
-          return it ? [{ key: `${row.id}/${id}`, kind: it.kind, source: it.source, importance: it.importance, scopes: it.scopes }] : [];
+          return it
+            ? [
+                {
+                  key: `${row.id}/${id}`,
+                  kind: it.kind,
+                  source: it.source,
+                  importance: it.importance,
+                  scopes: it.scopes,
+                },
+              ]
+            : [];
         });
         items.set(key, behind);
         const links = p.items.flatMap((id) => {
           const it = parsed.data.items[id];
-          return it ? [{ key: `${row.id}/${id}`, kind: it.kind, source: it.source, title: it.title || it.summary.slice(0, 120), url: it.url, discussionUrl: it.discussionUrl ?? null, publishedAt: it.publishedAt, importance: it.importance }] : [];
+          return it
+            ? [
+                {
+                  key: `${row.id}/${id}`,
+                  kind: it.kind,
+                  source: it.source,
+                  title: it.title || it.summary.slice(0, 120),
+                  url: it.url,
+                  discussionUrl: it.discussionUrl ?? null,
+                  publishedAt: it.publishedAt,
+                  importance: it.importance,
+                },
+              ]
+            : [];
         });
-        points[key] = { date: row.date, headline: p.headline, sources: pointSources(behind), items: links.sort((a, b) => b.importance - a.importance) };
+        points[key] = {
+          date: row.date,
+          headline: p.headline,
+          sources: pointSources(behind),
+          items: links.sort((a, b) => b.importance - a.importance),
+        };
       }
   }
   return { points, items };
@@ -79,7 +113,10 @@ export function withFacts(report: WeeklyDigest['report'], items: Map<string, Dai
         const f = factsOf(l.points.map((p) => ({ items: items.get(`${p.digestId}/${p.pointId}`) ?? [] })));
         return { ...l, ...(f.severity ? { severity: f.severity } : {}), regions: f.regions, sources: f.sources };
       });
-      return { ...s, storylines: enriched.sort((a, b) => (b.severity ?? 0) - (a.severity ?? 0) || b.points.length - a.points.length) };
+      return {
+        ...s,
+        storylines: enriched.sort((a, b) => (b.severity ?? 0) - (a.severity ?? 0) || b.points.length - a.points.length),
+      };
     }),
   };
 }
@@ -89,16 +126,28 @@ export const dbWeeklyDigests: WeeklyDigestStore = {
     const rows = await sql<Row[]>`
       SELECT DISTINCT ON (week_end) id::int, week_end::text, created_at::text, content
       FROM weekly_digests WHERE true ${(await topicFilter(topic)).where} ORDER BY week_end DESC, id DESC LIMIT ${limit}`;
-    return rows.map((r) => toWeeklySummary({ id: r.id, weekEnd: r.week_end, createdAt: iso(r.created_at), report: r.content }));
+    return rows.map((r) =>
+      toWeeklySummary({ id: r.id, weekEnd: r.week_end, createdAt: iso(r.created_at), report: r.content }),
+    );
   },
   async get(date, topic) {
     const [row] =
       date === 'latest'
-        ? await sql<Row[]>`SELECT id::int, week_end::text, created_at::text, content FROM weekly_digests WHERE true ${(await topicFilter(topic)).where} ORDER BY week_end DESC, id DESC LIMIT 1`
-        : await sql<Row[]>`SELECT id::int, week_end::text, created_at::text, content FROM weekly_digests WHERE week_end = ${date}::date ${(await topicFilter(topic)).where} ORDER BY id DESC LIMIT 1`;
+        ? await sql<
+            Row[]
+          >`SELECT id::int, week_end::text, created_at::text, content FROM weekly_digests WHERE true ${(await topicFilter(topic)).where} ORDER BY week_end DESC, id DESC LIMIT 1`
+        : await sql<
+            Row[]
+          >`SELECT id::int, week_end::text, created_at::text, content FROM weekly_digests WHERE week_end = ${date}::date ${(await topicFilter(topic)).where} ORDER BY id DESC LIMIT 1`;
     if (!row) return null;
     const { points, items } = await readDailies(row.content);
-    return { id: row.id, weekEnd: row.week_end, createdAt: iso(row.created_at), report: withFacts(row.content, items), points };
+    return {
+      id: row.id,
+      weekEnd: row.week_end,
+      createdAt: iso(row.created_at),
+      report: withFacts(row.content, items),
+      points,
+    };
   },
 };
 

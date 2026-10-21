@@ -18,7 +18,8 @@ export function ListsView({ lists, change, busy, say }: { lists: List[]; change:
     if (!editing) return;
     const name = editing.isNew ? listNameOf(newName) : editing.name;
     if (!name) return say('Give the list a name.');
-    if (editing.isNew && lists.some((l) => l.name === name)) return say(`There is already a list called ${name}: edit that one.`);
+    if (editing.isNew && lists.some((l) => l.name === name))
+      return say(`There is already a list called ${name}: edit that one.`);
     return change(async () => {
       const r = await twitterApi.replaceList(name, editing.text);
       setEditing(null);
@@ -29,12 +30,17 @@ export function ListsView({ lists, change, busy, say }: { lists: List[]; change:
         r.joined.length && `${f.num(r.joined.length)} joined.`,
         r.left.length && `${f.num(r.left.length)} left (still followed).`,
         !r.added.length && !r.joined.length && !r.left.length && 'Nothing changed.',
-      ].filter(Boolean).join(' ');
+      ]
+        .filter(Boolean)
+        .join(' ');
     });
   }
 
   function remove(l: List) {
-    if (!window.confirm(`Delete the list ${l.name}? Its ${f.plural(l.count, 'account')} stay followed, without the list.`)) return;
+    if (
+      !window.confirm(`Delete the list ${l.name}? Its ${f.plural(l.count, 'account')} stay followed, without the list.`)
+    )
+      return;
     return change(async () => {
       await twitterApi.deleteList(l.name);
       if (editing?.name === l.name) setEditing(null);
@@ -45,7 +51,10 @@ export function ListsView({ lists, change, busy, say }: { lists: List[]; change:
   return (
     <>
       <div className="st-grid st-lhead" aria-hidden="true">
-        <span>List</span><span>Accounts</span><span>Checked</span><span />
+        <span>List</span>
+        <span>Accounts</span>
+        <span>Checked</span>
+        <span />
       </div>
       {lists.map((l) => (
         <div key={l.name} className="st-lrow">
@@ -54,8 +63,17 @@ export function ListsView({ lists, change, busy, say }: { lists: List[]; change:
             <span className="mono">{f.num(l.count)}</span>
             <span className="muted">{everyLabel(BY_TIER[l.tier]!)}, or less</span>
             <span className="st-actions">
-              <button type="button" className="link" disabled={busy} onClick={() => setEditing({ name: l.name, isNew: false, text: l.members.join('\n') })}>edit</button>
-              <button type="button" className="link" disabled={busy} onClick={() => remove(l)}>delete</button>
+              <button
+                type="button"
+                className="link"
+                disabled={busy}
+                onClick={() => setEditing({ name: l.name, isNew: false, text: l.members.join('\n') })}
+              >
+                edit
+              </button>
+              <button type="button" className="link" disabled={busy} onClick={() => remove(l)}>
+                delete
+              </button>
             </span>
           </div>
           {editing && !editing.isNew && editing.name === l.name && (
@@ -67,25 +85,55 @@ export function ListsView({ lists, change, busy, say }: { lists: List[]; change:
       <div className="st-lrow st-new">
         {editing?.isNew ? (
           <>
-            <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="List name, e.g. freight" aria-label="List name" />
+            <input
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="List name, e.g. freight"
+              aria-label="List name"
+            />
             <Editor editing={editing} setEditing={setEditing} onSave={save} busy={busy} />
           </>
         ) : (
-          <button type="button" className="link accent" onClick={() => setEditing({ name: '', isNew: true, text: '' })}>+ New list</button>
+          <button type="button" className="link accent" onClick={() => setEditing({ name: '', isNew: true, text: '' })}>
+            + New list
+          </button>
         )}
       </div>
     </>
   );
 }
 
-function Editor({ editing, setEditing, onSave, busy }: { editing: NonNullable<Editing>; setEditing: (e: Editing) => void; onSave: () => void; busy: boolean }) {
+function Editor({
+  editing,
+  setEditing,
+  onSave,
+  busy,
+}: {
+  editing: NonNullable<Editing>;
+  setEditing: (e: Editing) => void;
+  onSave: () => void;
+  busy: boolean;
+}) {
   return (
     <div className="st-editor">
-      <textarea rows={Math.min(14, Math.max(4, editing.text.split('\n').length + 1))} value={editing.text} onChange={(e) => setEditing({ ...editing, text: e.target.value })} aria-label="Usernames, one per line" placeholder="One username per line" />
-      <p className="muted st-hint">The list will hold exactly these accounts. Accounts you take out stay followed; names we don't follow yet are added.</p>
+      <textarea
+        rows={Math.min(14, Math.max(4, editing.text.split('\n').length + 1))}
+        value={editing.text}
+        onChange={(e) => setEditing({ ...editing, text: e.target.value })}
+        aria-label="Usernames, one per line"
+        placeholder="One username per line"
+      />
+      <p className="muted st-hint">
+        The list will hold exactly these accounts. Accounts you take out stay followed; names we don't follow yet are
+        added.
+      </p>
       <div className="st-add-row">
-        <button type="button" className="st-btn primary" onClick={onSave} disabled={busy}>Save list</button>
-        <button type="button" className="st-btn" onClick={() => setEditing(null)}>Cancel</button>
+        <button type="button" className="st-btn primary" onClick={onSave} disabled={busy}>
+          Save list
+        </button>
+        <button type="button" className="st-btn" onClick={() => setEditing(null)}>
+          Cancel
+        </button>
       </div>
     </div>
   );

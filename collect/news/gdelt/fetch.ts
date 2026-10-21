@@ -19,7 +19,10 @@ export function gkgUrlFrom(lastUpdate: string): string {
 // 2. GDELT's own address, in case the bucket route ever stops working.
 export function candidateUrls(url: string): { label: string; url: string }[] {
   const gdelt = url.replace(/^http:/, 'https:');
-  const direct = gdelt.replace(/^https:\/\/data\.gdeltproject\.org\//, 'https://storage.googleapis.com/data.gdeltproject.org/');
+  const direct = gdelt.replace(
+    /^https:\/\/data\.gdeltproject\.org\//,
+    'https://storage.googleapis.com/data.gdeltproject.org/',
+  );
   return direct === gdelt
     ? [{ label: 'gdelt', url: gdelt }]
     : [
@@ -42,7 +45,8 @@ export async function downloadGkg(url: string): Promise<string> {
     try {
       const res = await fetch(candidate.url, { signal: AbortSignal.timeout(180_000) });
       if (res.ok) {
-        if (failures.length > 0) console.log(`GDELT: used the ${candidate.label} address after: ${failures.join(', ')}`);
+        if (failures.length > 0)
+          console.log(`GDELT: used the ${candidate.label} address after: ${failures.join(', ')}`);
         const entry = new AdmZip(Buffer.from(await res.arrayBuffer())).getEntries()[0];
         if (!entry) throw new Error('GKG zip is empty');
         return entry.getData().toString('utf8');

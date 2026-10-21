@@ -20,6 +20,10 @@ export async function setRoleByEmail(email: string, role: Role): Promise<RoleCha
 }
 
 export async function listPeople(): Promise<{ email: string; role: Role; banned: boolean }[]> {
-  const rows = await db.select({ email: authUser.email, role: authUser.role, banned: authUser.banned }).from(authUser).orderBy(desc(authUser.createdAt)).limit(500);
+  const rows = await db
+    .select({ email: authUser.email, role: authUser.role, banned: authUser.banned })
+    .from(authUser)
+    .orderBy(desc(authUser.createdAt))
+    .limit(500);
   return rows.map((r) => ({ email: r.email, role: roleOf(r.role), banned: r.banned }));
 }

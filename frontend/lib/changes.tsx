@@ -25,5 +25,9 @@ export function useChanges(): Changes {
 }
 
 export function ChangeNotice({ changes }: { changes: Changes }) {
-  return <p className="st-notice" role="status" aria-live="polite">{changes.notice}</p>;
+  return (
+    <p className="st-notice" role="status" aria-live="polite">
+      {changes.notice}
+    </p>
+  );
 }

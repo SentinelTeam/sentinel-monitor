@@ -2,10 +2,29 @@ import { describe, expect, it } from 'vitest';
 import type { MapCountry } from '../../api/contract';
 import { buildShading, LEVEL_LABEL } from './scale';
 
-const c = (code: string, level: MapCountry['level'], items = 10, sources = 0, headline: string | null = null, numeric: string | null = '1'): MapCountry => ({
-  code, numeric, name: code, items, level, maxImportance: 9, sources, headline,
+const c = (
+  code: string,
+  level: MapCountry['level'],
+  items = 10,
+  sources = 0,
+  headline: string | null = null,
+  numeric: string | null = '1',
+): MapCountry => ({
+  code,
+  numeric,
+  name: code,
+  items,
+  level,
+  maxImportance: 9,
+  sources,
+  headline,
 });
-const countries = [c('IRN', 'critical', 1038, 41, 'IRGC mines tankers', '364'), c('GBR', 'high', 457, 3, 'A headline', '826'), c('FJI', 'low', 1, 0, null, '242'), c('MLT', 'low', 4, 0, null, '470')];
+const countries = [
+  c('IRN', 'critical', 1038, 41, 'IRGC mines tankers', '364'),
+  c('GBR', 'high', 457, 3, 'A headline', '826'),
+  c('FJI', 'low', 1, 0, null, '242'),
+  c('MLT', 'low', 4, 0, null, '470'),
+];
 const rules = { days: 7, criticalSources: 5, criticalDays: 3, countries };
 
 describe('buildShading', () => {
@@ -19,7 +38,9 @@ describe('buildShading', () => {
   });
 
   it('says the level, the item that set it and the numbers on hover, and the sources only for Critical', () => {
-    expect(s.text(countries[0]!)).toBe('IRN: Critical\nIRGC mines tankers\n1,038 items kept, 41 sources rate one 9–10 in the last 3 days');
+    expect(s.text(countries[0]!)).toBe(
+      'IRN: Critical\nIRGC mines tankers\n1,038 items kept, 41 sources rate one 9–10 in the last 3 days',
+    );
     expect(s.text(countries[1]!)).toBe('GBR: High\nA headline\n457 items kept');
     expect(s.text(countries[2]!)).toBe('FJI: Low\n1 item kept');
   });

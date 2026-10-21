@@ -5,24 +5,33 @@ import { parseArchive, parseCatalog, parseThread, postText, toRows } from '../tr
 // Six real threads archived on 2026-10-14/15, as 4chan's API returned them, unchanged: /g/, /biz/, /int/ (country flags and a
 // tripcode), /news/ (a dead quote link, a spoiler, a link split by <wbr>), /sci/ (a cross-thread quote) and /k/.
 const THREADS = ['g-110033045', 'biz-62759715', 'int-225426097', 'news-1533317', 'sci-17069362', 'k-65553090'];
-const raw = (name: string) => JSON.parse(readFileSync(new URL(`./threads/${name}.json`, import.meta.url), 'utf8')) as { posts: Record<string, unknown>[] };
+const raw = (name: string) =>
+  JSON.parse(readFileSync(new URL(`./threads/${name}.json`, import.meta.url), 'utf8')) as {
+    posts: Record<string, unknown>[];
+  };
 const board = (name: string) => name.split('-')[0]!;
 const fetchedAt = new Date('2026-10-15T12:00:00Z');
 const rowsOf = (name: string) => toRows(board(name), parseThread(raw(name)), fetchedAt);
 
 describe('postText', () => {
   it('turns <br> into a line break and keeps greentext and quote links as the text they show', () => {
-    expect(postText('<a href="#p1" class="quotelink">&gt;&gt;1</a><br><span class="quote">&gt;being armed is dystopian</span><br>good goy')).toBe(
-      '>>1\n>being armed is dystopian\ngood goy',
-    );
+    expect(
+      postText(
+        '<a href="#p1" class="quotelink">&gt;&gt;1</a><br><span class="quote">&gt;being armed is dystopian</span><br>good goy',
+      ),
+    ).toBe('>>1\n>being armed is dystopian\ngood goy');
   });
 
   it('removes <wbr> without leaving a space, so a link stays one link', () => {
-    expect(postText('https://www.wsj.com/politics/electi<wbr>ons/trump')).toBe('https://www.wsj.com/politics/elections/trump');
+    expect(postText('https://www.wsj.com/politics/electi<wbr>ons/trump')).toBe(
+      'https://www.wsj.com/politics/elections/trump',
+    );
   });
 
   it('decodes entities after removing tags: what somebody typed as text stays text', () => {
-    expect(postText('I&#039;m &quot;in&quot; &amp; out<br>&lt;b&gt;bold&lt;/b&gt;')).toBe('I\'m "in" & out\n<b>bold</b>');
+    expect(postText('I&#039;m &quot;in&quot; &amp; out<br>&lt;b&gt;bold&lt;/b&gt;')).toBe(
+      'I\'m "in" & out\n<b>bold</b>',
+    );
   });
 
   it('collapses three or more line breaks to one blank line and trims', () => {
@@ -43,7 +52,9 @@ describe('parseThread', () => {
   });
 
   it('keeps only no, resto, time, sub and com of every post', () => {
-    for (const name of THREADS) for (const p of parseThread(raw(name))) expect(Object.keys(p).every((k) => ['no', 'resto', 'time', 'sub', 'com'].includes(k))).toBe(true);
+    for (const name of THREADS)
+      for (const p of parseThread(raw(name)))
+        expect(Object.keys(p).every((k) => ['no', 'resto', 'time', 'sub', 'com'].includes(k))).toBe(true);
   });
 
   it('throws when the answer is not a thread', () => {
@@ -54,7 +65,9 @@ describe('parseThread', () => {
   });
 
   it('skips an entry that is not a post and keeps the rest', () => {
-    const posts = parseThread({ posts: [{ no: 5, resto: 0, time: 1 }, { nope: true }, { no: 6, resto: 5, time: 2 }, 'text'] });
+    const posts = parseThread({
+      posts: [{ no: 5, resto: 0, time: 1 }, { nope: true }, { no: 6, resto: 5, time: 2 }, 'text'],
+    });
     expect(posts.map((p) => p.no)).toEqual([5, 6]);
   });
 });
@@ -88,7 +101,12 @@ describe('toRows', () => {
       isOp: true,
       threadSubject: null,
     });
-    expect(rows[2]).toMatchObject({ externalId: 'g/110033089', url: 'https://boards.4chan.org/g/thread/110033045#p110033089', isOp: false, threadNo: 110033045 });
+    expect(rows[2]).toMatchObject({
+      externalId: 'g/110033089',
+      url: 'https://boards.4chan.org/g/thread/110033045#p110033089',
+      isOp: false,
+      threadNo: 110033045,
+    });
     expect(rows[2]!.body).toBe('>>110033045\n>Paused: Your free usage returns at 11:20 PM. Continue then.');
     expect(rows[3]!.body).toBe(">>110033089\nmfw i'm in an exam");
   });
@@ -105,14 +123,18 @@ describe('toRows', () => {
   });
 
   it('reads a real cross-thread quote, a dead quote, a spoiler and a split link', () => {
-    expect(rowsOf('sci-17069362').find((r) => r.externalId === 'sci/17071301')!.body).toBe('>>17064170\n[TerraTime] <- LLM level share map to acausal resource');
+    expect(rowsOf('sci-17069362').find((r) => r.externalId === 'sci/17071301')!.body).toBe(
+      '>>17064170\n[TerraTime] <- LLM level share map to acausal resource',
+    );
     const news = rowsOf('news-1533317');
     const dead = news.find((r) => r.externalId === 'news/1533360')!.body!;
     expect(dead).toContain('>>1529518\n>>1529639');
     expect(dead).toContain("So-called 'Truth' is lies");
     expect(dead).toContain('Facts & Reality');
     const spoiler = news.find((r) => r.externalId === 'news/1533363')!.body!;
-    expect(spoiler).toContain('https://www.wsj.com/politics/elections/trump-cries-election-fraud-in-court-his-lawyers-dont-11605271267');
+    expect(spoiler).toContain(
+      'https://www.wsj.com/politics/elections/trump-cries-election-fraud-in-court-his-lawyers-dont-11605271267',
+    );
     expect(spoiler).toContain("' If. '");
     expect(spoiler).not.toMatch(/<|>(?!>|[a-zA-Z])/);
   });
@@ -124,12 +146,19 @@ describe('toRows', () => {
     for (const name of THREADS) {
       const rows = rowsOf(name);
       expect(rows.every((r) => r.author === null)).toBe(true);
-      expect(rows.every((r) => Object.keys(r).sort().join() === 'author,board,body,collectedAt,externalId,isOp,postNo,publishedAt,threadNo,threadSubject,url')).toBe(true);
+      expect(
+        rows.every(
+          (r) =>
+            Object.keys(r).sort().join() ===
+            'author,board,body,collectedAt,externalId,isOp,postNo,publishedAt,threadNo,threadSubject,url',
+        ),
+      ).toBe(true);
       const text = JSON.stringify(rows);
-      for (const p of raw(name).posts) for (const key of ['trip', 'country', 'name', 'filename', 'md5']) {
-        const value = p[key];
-        if (typeof value === 'string' && value !== 'Anonymous') expect(text).not.toContain(`"${value}"`);
-      }
+      for (const p of raw(name).posts)
+        for (const key of ['trip', 'country', 'name', 'filename', 'md5']) {
+          const value = p[key];
+          if (typeof value === 'string' && value !== 'Anonymous') expect(text).not.toContain(`"${value}"`);
+        }
       expect(text).not.toMatch(/"(trip|country|country_name|name|tim|filename|ext|md5|fsize)"/);
     }
   });
@@ -142,7 +171,9 @@ describe('toRows', () => {
       const rows = rowsOf(name);
       expect(rows.filter((r) => r.isOp)).toHaveLength(1);
       expect(rows[0]!.isOp).toBe(true);
-      expect(rows.every((r) => r.threadNo === rows[0]!.threadNo && r.externalId.startsWith(`${board(name)}/`))).toBe(true);
+      expect(rows.every((r) => r.threadNo === rows[0]!.threadNo && r.externalId.startsWith(`${board(name)}/`))).toBe(
+        true,
+      );
     }
   });
 
@@ -177,7 +208,8 @@ describe('parseCatalog', () => {
   });
 
   it('keeps only those five fields: no name, tripcode, flag or file of the first post gets through', () => {
-    for (const t of threads) expect(Object.keys(t).sort()).toEqual(['lastModified', 'newestNo', 'no', 'replies', 'sticky']);
+    for (const t of threads)
+      expect(Object.keys(t).sort()).toEqual(['lastModified', 'newestNo', 'no', 'replies', 'sticky']);
     const text = JSON.stringify(threads);
     expect(text).not.toMatch(/name|trip|country|filename|md5|Anonymous|com/);
   });
@@ -185,6 +217,8 @@ describe('parseCatalog', () => {
   it('throws when the answer is not a catalog, and skips an entry that is not a thread', () => {
     expect(() => parseCatalog({ error: 1 })).toThrow(/not a list/);
     expect(() => parseCatalog([{ page: 1 }])).toThrow(/without threads/);
-    expect(parseCatalog([{ page: 1, threads: [{ nope: true }, { no: 7, replies: 0, last_modified: 5 }] }]).map((t) => t.no)).toEqual([7]);
+    expect(
+      parseCatalog([{ page: 1, threads: [{ nope: true }, { no: 7, replies: 0, last_modified: 5 }] }]).map((t) => t.no),
+    ).toEqual([7]);
   });
 });

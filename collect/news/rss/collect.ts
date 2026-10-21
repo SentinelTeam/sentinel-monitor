@@ -14,7 +14,9 @@ async function collectOne(feed: Feed, fetchFeed: FetchFeed, toArticle: ToArticle
   const fetchedAt = new Date();
   try {
     const items = await fetchFeed(feed);
-    const rows = items.map((item) => toArticle(feed, item, fetchedAt)).filter((r): r is NewsArticleInsert => r !== null);
+    const rows = items
+      .map((item) => toArticle(feed, item, fetchedAt))
+      .filter((r): r is NewsArticleInsert => r !== null);
     return { feed: feed.name, fetched: rows.length, new: await save(rows) };
   } catch (e) {
     const err = e as Error & { cause?: { code?: string } };
@@ -29,7 +31,9 @@ const CONCURRENCY = 6;
 export async function collectFeeds(feeds: Feed[], fetchFeed: FetchFeed, toArticle: ToArticle): Promise<void> {
   const enabled = feeds.filter((f) => !f.disabled);
   const started = Date.now();
-  console.log(`${new Date().toISOString()} Collecting ${enabled.length} feeds (${feeds.length - enabled.length} disabled)`);
+  console.log(
+    `${new Date().toISOString()} Collecting ${enabled.length} feeds (${feeds.length - enabled.length} disabled)`,
+  );
   const results = await mapLimited(enabled, CONCURRENCY, (feed) => collectOne(feed, fetchFeed, toArticle));
   console.table(results);
   const failed = results.filter((r) => r.error);

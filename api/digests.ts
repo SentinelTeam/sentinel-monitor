@@ -40,8 +40,12 @@ export const dbDigests: DigestStore = {
   async get(date) {
     const [row] =
       date === 'latest'
-        ? await sql<Row[]>`SELECT id::int, date::text, created_at::text, content FROM digests ORDER BY date DESC, id DESC LIMIT 1`
-        : await sql<Row[]>`SELECT id::int, date::text, created_at::text, content FROM digests WHERE date = ${date}::date ORDER BY id DESC LIMIT 1`;
+        ? await sql<
+            Row[]
+          >`SELECT id::int, date::text, created_at::text, content FROM digests ORDER BY date DESC, id DESC LIMIT 1`
+        : await sql<
+            Row[]
+          >`SELECT id::int, date::text, created_at::text, content FROM digests WHERE date = ${date}::date ORDER BY id DESC LIMIT 1`;
     return row ? toDigest(row) : null;
   },
 };

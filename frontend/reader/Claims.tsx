@@ -21,9 +21,20 @@ export function Claims({ claims, items }: { claims: Claim[]; items: Map<string, 
             n += 1;
             const title = `${it.title} · ${f.sourceName(it.source)} (${f.ITEM_KIND_LABEL[it.kind]})`;
             return it.url ? (
-              <a key={key} className={`wk-cite kind-${KIND_CLASS[it.kind]}`} href={it.url} target="_blank" rel="noopener noreferrer" title={title}>{n}</a>
+              <a
+                key={key}
+                className={`wk-cite kind-${KIND_CLASS[it.kind]}`}
+                href={it.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={title}
+              >
+                {n}
+              </a>
             ) : (
-              <span key={key} className={`wk-cite kind-${KIND_CLASS[it.kind]}`} title={title}>{n}</span>
+              <span key={key} className={`wk-cite kind-${KIND_CLASS[it.kind]}`} title={title}>
+                {n}
+              </span>
             );
           })}{' '}
         </span>

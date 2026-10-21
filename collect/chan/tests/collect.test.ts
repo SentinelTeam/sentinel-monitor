@@ -27,10 +27,16 @@ function fakeStore() {
 }
 
 // A fake 4chan: each board has an archive list (oldest first) and its threads; a thread can be gone or failing.
-const realThread = parseThread(JSON.parse(readFileSync(new URL('./threads/g-110033045.json', import.meta.url), 'utf8'))); // 8 posts
-const threadWithNo = (no: number) => realThread.map((p, i) => ({ ...p, no: i === 0 ? no : no + i, resto: i === 0 ? 0 : no }));
+const realThread = parseThread(
+  JSON.parse(readFileSync(new URL('./threads/g-110033045.json', import.meta.url), 'utf8')),
+); // 8 posts
+const threadWithNo = (no: number) =>
+  realThread.map((p, i) => ({ ...p, no: i === 0 ? no : no + i, resto: i === 0 ? 0 : no }));
 
-function fakeChan(boards: Record<string, number[]>, opts: { gone?: number[]; failing?: number[]; modified?: string } = {}) {
+function fakeChan(
+  boards: Record<string, number[]>,
+  opts: { gone?: number[]; failing?: number[]; modified?: string } = {},
+) {
   const requests: string[] = [];
   const state = { boards: { ...boards }, modified: opts.modified ?? 'm1' };
   const client: Deps['client'] = {
@@ -50,9 +56,22 @@ function fakeChan(boards: Record<string, number[]>, opts: { gone?: number[]; fai
 }
 
 const NOW = new Date('2026-10-15T12:00:00Z');
-function run(fc: ReturnType<typeof fakeChan>, db: ReturnType<typeof fakeStore>, extra: Partial<Deps> = {}, lastModified = new Map<string, string | null>()) {
+function run(
+  fc: ReturnType<typeof fakeChan>,
+  db: ReturnType<typeof fakeStore>,
+  extra: Partial<Deps> = {},
+  lastModified = new Map<string, string | null>(),
+) {
   const lines: string[] = [];
-  const summary = archivePass({ client: fc.client, store: db.store, now: () => NOW, lastModified, log: (l) => lines.push(l), boards: Object.keys(fc.state.boards), ...extra });
+  const summary = archivePass({
+    client: fc.client,
+    store: db.store,
+    now: () => NOW,
+    lastModified,
+    log: (l) => lines.push(l),
+    boards: Object.keys(fc.state.boards),
+    ...extra,
+  });
   return { summary, lines, lastModified };
 }
 
@@ -175,7 +194,8 @@ describe('archivePass', () => {
     const db = fakeStore();
     db.store.markBaseline('g', [100]);
     const lm = new Map<string, string | null>();
-    const s = await run(fc, db, { shouldStop: () => fc.requests.filter((r) => r.startsWith('thread')).length >= 1 }, lm).summary;
+    const s = await run(fc, db, { shouldStop: () => fc.requests.filter((r) => r.startsWith('thread')).length >= 1 }, lm)
+      .summary;
     expect(s.fetched).toBe(1);
     expect(db.ledger.get('g/410')).toBe('fetched');
     expect(db.ledger.has('g/420')).toBe(false);
@@ -195,11 +215,21 @@ describe('archivePass', () => {
 
   it('carries on with the other boards when one archive list fails', async () => {
     const fc = fakeChan({ g: [100, 400], biz: [800, 810] });
-    const failingFirst: Deps['client'] = { ...fc.client, getArchive: async (b, s) => (b === 'g' ? Promise.reject(new Error('HTTP 503')) : fc.client.getArchive(b, s)) };
+    const failingFirst: Deps['client'] = {
+      ...fc.client,
+      getArchive: async (b, s) => (b === 'g' ? Promise.reject(new Error('HTTP 503')) : fc.client.getArchive(b, s)),
+    };
     const db = fakeStore();
     db.store.markBaseline('g', [100]);
     db.store.markBaseline('biz', [800]);
-    const s = await archivePass({ client: failingFirst, store: db.store, now: () => NOW, lastModified: new Map(), log: () => {}, boards: ['g', 'biz'] });
+    const s = await archivePass({
+      client: failingFirst,
+      store: db.store,
+      now: () => NOW,
+      lastModified: new Map(),
+      log: () => {},
+      boards: ['g', 'biz'],
+    });
     expect(s.failedBoards).toEqual(['g']);
     expect(db.ledger.get('biz/810')).toBe('fetched');
   });

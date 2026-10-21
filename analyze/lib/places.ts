@@ -9,7 +9,9 @@ export const PlacesAnswer = z.object({
   items: z.array(
     z.object({
       id: z.number(),
-      places: z.array(z.object({ name: z.string(), kind: z.enum(PLACE_KINDS), country: z.string(), role: z.enum(PLACE_ROLES) })),
+      places: z.array(
+        z.object({ name: z.string(), kind: z.enum(PLACE_KINDS), country: z.string(), role: z.enum(PLACE_ROLES) }),
+      ),
     }),
   ),
 });
@@ -48,7 +50,8 @@ export function cleanPlaces(raw: PlacesAnswer['items'][number]['places']): Place
     const id = `${p.kind}:${key}`;
     const had = byKey.get(id);
     if (!had) byKey.set(id, { name, nameKey: key, kind: p.kind, country, role: p.role });
-    else if (had.role === 'mention' && p.role === 'event') byKey.set(id, { ...had, role: 'event', country: had.country || country });
+    else if (had.role === 'mention' && p.role === 'event')
+      byKey.set(id, { ...had, role: 'event', country: had.country || country });
     else if (!had.country && country) had.country = country;
   }
   return [...byKey.values()].slice(0, PLACES.maxPlaces);
@@ -57,6 +60,8 @@ export function cleanPlaces(raw: PlacesAnswer['items'][number]['places']): Place
 // What the model is shown for a batch: one block per item, by its id in the queue.
 export function placesPrompt(items: { id: number; kind: string; title: string | null; summary: string }[]): string {
   return items
-    .map((i) => `id ${i.id} (${i.kind}): ${[i.title, i.summary].filter(Boolean).join(' — ').slice(0, PLACES.itemChars)}`)
+    .map(
+      (i) => `id ${i.id} (${i.kind}): ${[i.title, i.summary].filter(Boolean).join(' — ').slice(0, PLACES.itemChars)}`,
+    )
     .join('\n\n');
 }

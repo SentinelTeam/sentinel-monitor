@@ -4,7 +4,15 @@ import { describe, expect, it } from 'vitest';
 import { Claims, type SourceItem } from './Claims';
 
 const item = (over: Partial<SourceItem>): SourceItem => ({
-  key: '1/1', kind: 'news_article', source: 'rss:bbc', title: 'Title A', url: 'https://bbc.com/a', discussionUrl: null, publishedAt: '2026-10-07T01:00:00.000Z', importance: 7, ...over,
+  key: '1/1',
+  kind: 'news_article',
+  source: 'rss:bbc',
+  title: 'Title A',
+  url: 'https://bbc.com/a',
+  discussionUrl: null,
+  publishedAt: '2026-10-07T01:00:00.000Z',
+  importance: 7,
+  ...over,
 });
 
 describe('Claims', () => {
@@ -13,10 +21,16 @@ describe('Claims', () => {
     ['1/2', item({ key: '1/2', kind: 'tweet', source: '@acct', title: 'A tweet', url: 'https://x.com/a/1' })],
     ['1/3', item({ key: '1/3', kind: 'reddit_comment', source: 'r/worldnews', title: 'A comment', url: null })],
   ]);
-  const html = renderToStaticMarkup(createElement(Claims, {
-    items,
-    claims: [{ text: 'First.', sources: ['1/1', '1/2'] }, { text: 'Second.', sources: ['1/3', '9/9'] }, { text: 'Third.', sources: [] }],
-  }));
+  const html = renderToStaticMarkup(
+    createElement(Claims, {
+      items,
+      claims: [
+        { text: 'First.', sources: ['1/1', '1/2'] },
+        { text: 'Second.', sources: ['1/3', '9/9'] },
+        { text: 'Third.', sources: [] },
+      ],
+    }),
+  );
 
   it('puts a numbered marker after each sentence for each source, counting on across sentences', () => {
     expect(html).toMatch(/First\.<a[^>]*>1<\/a><a[^>]*>2<\/a>/);

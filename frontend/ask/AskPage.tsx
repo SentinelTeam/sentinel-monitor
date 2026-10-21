@@ -16,7 +16,9 @@ export async function AskPage() {
     <>
       <Header place={{ section: 'ask' }} reportLinks={reportLinks({})} />
       <div className="head">
-        <div className="head-title"><h1>Ask</h1></div>
+        <div className="head-title">
+          <h1>Ask</h1>
+        </div>
       </div>
       <div className="page st-main">
         <AskHome asks={asks} lists={lists} />

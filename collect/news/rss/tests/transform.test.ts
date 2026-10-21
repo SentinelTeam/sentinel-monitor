@@ -5,9 +5,21 @@ import type { Feed } from '../feed';
 import { toArticle } from '../transform';
 
 const fetchedAt = new Date('2026-10-04T12:00:00Z');
-const feed: Feed = { name: 'RT', url: 'https://www.rt.com/rss/', origin: 'rss:rt', tags: ['news', 'russia'], lang: 'ru' };
+const feed: Feed = {
+  name: 'RT',
+  url: 'https://www.rt.com/rss/',
+  origin: 'rss:rt',
+  tags: ['news', 'russia'],
+  lang: 'ru',
+};
 const item = (over: Partial<Parser.Item> & Record<string, unknown> = {}) =>
-  ({ title: 'Title', link: 'https://www.rt.com/news/1/?utm_source=rss', guid: 'guid-1', isoDate: '2026-10-04T10:00:00Z', ...over }) as Parser.Item;
+  ({
+    title: 'Title',
+    link: 'https://www.rt.com/news/1/?utm_source=rss',
+    guid: 'guid-1',
+    isoDate: '2026-10-04T10:00:00Z',
+    ...over,
+  }) as Parser.Item;
 
 describe('toArticle', () => {
   it('maps a normal feed item: guid as id, clean URL, feed tags and language', () => {
@@ -36,7 +48,9 @@ describe('toArticle', () => {
   });
 
   it('uses the fetch time when the date is missing or in the future', () => {
-    expect(toArticle(feed, item({ isoDate: undefined, pubDate: undefined }), fetchedAt)!.publishedAt).toEqual(fetchedAt);
+    expect(toArticle(feed, item({ isoDate: undefined, pubDate: undefined }), fetchedAt)!.publishedAt).toEqual(
+      fetchedAt,
+    );
     expect(toArticle(feed, item({ isoDate: '2026-10-04T20:00:00Z' }), fetchedAt)!.publishedAt).toEqual(fetchedAt);
   });
 
@@ -47,9 +61,19 @@ describe('toArticle', () => {
 });
 
 describe('toArticle (Google Alerts feeds)', () => {
-  const alert: Feed = { name: 'Google Alerts: War', url: 'x', origin: 'galerts', tags: ['galerts', 'war'], identity: 'google-alerts' };
+  const alert: Feed = {
+    name: 'Google Alerts: War',
+    url: 'x',
+    origin: 'galerts',
+    tags: ['galerts', 'war'],
+    identity: 'google-alerts',
+  };
   const alertItem = (over: Partial<Parser.Item> & Record<string, unknown> = {}) =>
-    item({ link: 'https://www.google.com/url?rct=j&url=https://www.reuters.com/world/x/&ct=ga', guid: 'tag:google.com,2013:googlealerts/feed:123', ...over });
+    item({
+      link: 'https://www.google.com/url?rct=j&url=https://www.reuters.com/world/x/&ct=ga',
+      guid: 'tag:google.com,2013:googlealerts/feed:123',
+      ...over,
+    });
 
   it('unwraps the redirect and keys the article by its URL, not the guid', () => {
     const a = toArticle(alert, alertItem(), fetchedAt)!;
@@ -66,7 +90,9 @@ describe('toArticle (Google Alerts feeds)', () => {
   });
 
   it('keeps the link as it is when it is not a redirect', () => {
-    expect(toArticle(alert, alertItem({ link: 'https://example.com/a?utm_source=x' }), fetchedAt)!.url).toBe('https://example.com/a');
+    expect(toArticle(alert, alertItem({ link: 'https://example.com/a?utm_source=x' }), fetchedAt)!.url).toBe(
+      'https://example.com/a',
+    );
   });
 
   it('a normal feed is not unwrapped, even with a url parameter in its link', () => {
@@ -75,9 +101,16 @@ describe('toArticle (Google Alerts feeds)', () => {
   });
 
   describe('a feed that writes its dates as a bare local time (ECNS, in Beijing time)', () => {
-    const ecns: Feed = { name: 'ECNS', url: 'https://www.ecns.cn/rss/rss.xml', origin: 'rss:ecns', tags: ['news'], utcOffset: '+08:00' };
+    const ecns: Feed = {
+      name: 'ECNS',
+      url: 'https://www.ecns.cn/rss/rss.xml',
+      origin: 'rss:ecns',
+      tags: ['news'],
+      utcOffset: '+08:00',
+    };
     // rss-parser reads '2026-10-14 22:06:06' in the time zone of the machine: its isoDate is wrong, and is not used for these feeds.
-    const bare = (pubDate: string) => item({ pubDate, isoDate: new Date(pubDate.replace(' ', 'T') + 'Z').toISOString(), guid: undefined });
+    const bare = (pubDate: string) =>
+      item({ pubDate, isoDate: new Date(pubDate.replace(' ', 'T') + 'Z').toISOString(), guid: undefined });
     const at = new Date('2026-10-14T22:30:00Z');
 
     it('reads the date in the feed’s zone: 22:06 in Beijing is 14:06 UTC', () => {
@@ -95,12 +128,18 @@ describe('toArticle (Google Alerts feeds)', () => {
     });
 
     it('leaves a date that has a zone alone, even in such a feed', () => {
-      const a = toArticle(ecns, item({ pubDate: 'Wed, 14 Oct 2026 10:00:00 GMT', isoDate: '2026-10-14T10:00:00.000Z' }), at)!;
+      const a = toArticle(
+        ecns,
+        item({ pubDate: 'Wed, 14 Oct 2026 10:00:00 GMT', isoDate: '2026-10-14T10:00:00.000Z' }),
+        at,
+      )!;
       expect(a.publishedAt).toEqual(new Date('2026-10-14T10:00:00Z'));
     });
 
     it('does nothing for a feed without the setting: its bare dates are read as before', () => {
-      expect(toArticle({ ...ecns, utcOffset: undefined }, bare('2026-10-14 10:00:00'), at)!.publishedAt).toEqual(new Date('2026-10-14T10:00:00Z'));
+      expect(toArticle({ ...ecns, utcOffset: undefined }, bare('2026-10-14 10:00:00'), at)!.publishedAt).toEqual(
+        new Date('2026-10-14T10:00:00Z'),
+      );
     });
   });
 });

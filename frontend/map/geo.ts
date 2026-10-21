@@ -21,7 +21,9 @@ export function worldShapes(): Shape[] {
   const topology = atlas as unknown as Topology<{ countries: GeometryCollection<{ name: string }> }>;
   const world = feature(topology, topology.objects.countries);
   const land = world.features.filter((f) => f.id !== '010'); // Antarctica takes a fifth of the picture and nobody tags it
-  const path = geoPath(geoNaturalEarth1().fitSize([MAP_WIDTH, MAP_HEIGHT], { type: 'FeatureCollection', features: land })).digits(1); // a tenth of a pixel is plenty, and halves the page
+  const path = geoPath(
+    geoNaturalEarth1().fitSize([MAP_WIDTH, MAP_HEIGHT], { type: 'FeatureCollection', features: land }),
+  ).digits(1); // a tenth of a pixel is plenty, and halves the page
   shapes = land.flatMap((f) => {
     const d = path(f);
     return d && f.id !== undefined ? [{ numeric: String(f.id), name: f.properties.name, d }] : [];

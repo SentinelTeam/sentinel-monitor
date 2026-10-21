@@ -14,7 +14,8 @@ import type { SwpcAlert } from './types';
 
 const DAY_MS = 86_400_000;
 // A sentence that ends most messages and says where to read about the scales: it says nothing about this alert.
-const SCALE_NOTE = /^NOAA Space Weather Scale descriptions can be found at\s*\n\s*www\.swpc\.noaa\.gov\/noaa-scales-explanation\s*$/m;
+const SCALE_NOTE =
+  /^NOAA Space Weather Scale descriptions can be found at\s*\n\s*www\.swpc\.noaa\.gov\/noaa-scales-explanation\s*$/m;
 
 export interface ParsedAlert {
   code: string; // ALTK05: the message code
@@ -37,7 +38,11 @@ export function parseAlert(alert: SwpcAlert): ParsedAlert | null {
   const issued = new Date(`${alert.issue_datetime.replace(' ', 'T')}Z`);
   if (!code || !serial || !afterIssue || Number.isNaN(issued.getTime())) return null;
 
-  const body = afterIssue.trim().replace(SCALE_NOTE, '').replace(/\n{3,}/g, '\n\n').trim();
+  const body = afterIssue
+    .trim()
+    .replace(SCALE_NOTE, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
   const headline = body.split('\n')[0]?.trim() ?? '';
   if (!headline) return null;
   const kind = (headline.split(':')[0] ?? '').toLowerCase();
@@ -45,7 +50,8 @@ export function parseAlert(alert: SwpcAlert): ParsedAlert | null {
 }
 
 // Alerts issued within `maxAgeDays` of now and not in the future.
-export const isRecent = (a: ParsedAlert, now: Date) => a.issued <= now && a.issued.getTime() >= now.getTime() - SWPC_CONFIG.maxAgeDays * DAY_MS;
+export const isRecent = (a: ParsedAlert, now: Date) =>
+  a.issued <= now && a.issued.getTime() >= now.getTime() - SWPC_CONFIG.maxAgeDays * DAY_MS;
 
 export function toArticle(a: ParsedAlert, fetchedAt: Date): NewsArticleInsert {
   const issuedText = a.issued.toISOString().replace('T', ' ').slice(0, 16);

@@ -33,8 +33,12 @@ export async function ReportPage({ period, state }: { period: Period; state: Rep
           <h1>{reportTitle(period, report.tag)}</h1>
           <DayTabs ctx={ctx} />
           <div className="segmented" role="group" aria-label="Layout">
-            <Link href={href({ view: 'list' })} aria-current={state.view !== 'grid' ? 'true' : undefined}>List</Link>
-            <Link href={href({ view: 'grid' })} aria-current={state.view === 'grid' ? 'true' : undefined}>Grid</Link>
+            <Link href={href({ view: 'list' })} aria-current={state.view !== 'grid' ? 'true' : undefined}>
+              List
+            </Link>
+            <Link href={href({ view: 'grid' })} aria-current={state.view === 'grid' ? 'true' : undefined}>
+              Grid
+            </Link>
           </div>
         </div>
       </div>
@@ -42,17 +46,24 @@ export async function ReportPage({ period, state }: { period: Period; state: Rep
       <div className="page">
         <main style={{ minWidth: 0 }}>
           {report.sections.length === 0 && (
-            <div className="empty">{report.tag ? `No stories tagged ${report.tag.label} in this period.` : 'No stories in this period.'}</div>
+            <div className="empty">
+              {report.tag ? `No stories tagged ${report.tag.label} in this period.` : 'No stories in this period.'}
+            </div>
           )}
           {state.view === 'grid' ? (
             <div className="tiles">
-              {report.sections.map((s) => <Tile key={s.key} s={s} ctx={ctx} />)}
+              {report.sections.map((s) => (
+                <Tile key={s.key} s={s} ctx={ctx} />
+              ))}
             </div>
           ) : (
             report.sections.map((s) => <ListSection key={s.key} s={s} ctx={ctx} />)
           )}
           <OutsideStories
-            items={report.outside.items.map((i) => ({ ...i, when: weekly ? f.dayMonthTime(i.publishedAt) : f.time(i.publishedAt) }))}
+            items={report.outside.items.map((i) => ({
+              ...i,
+              when: weekly ? f.dayMonthTime(i.publishedAt) : f.time(i.publishedAt),
+            }))}
             tag={report.tag}
           />
         </main>
@@ -85,7 +96,11 @@ function DayTabs({ ctx }: { ctx: Ctx }) {
   return (
     <div className="segmented days" role="group" aria-label={period === 'weekly' ? 'Week' : 'Day'}>
       {dates.map((d) => (
-        <Link key={d} href={href({ date: d === report.latest ? undefined : d })} aria-current={d === report.date ? 'true' : undefined}>
+        <Link
+          key={d}
+          href={href({ date: d === report.latest ? undefined : d })}
+          aria-current={d === report.date ? 'true' : undefined}
+        >
           {label(d)}
         </Link>
       ))}
@@ -119,7 +134,10 @@ function Tags({ s, ctx }: { s: ReportStory; ctx: Ctx }) {
   return (
     <div className="tags">
       {s.tags.map((t) => (
-        <span key={t.id} className={`${t.relevance >= 7 ? 'tag-strong' : 'tag-weak'}${t.id === ctx.state.tag ? ' tag-current' : ''}`}>
+        <span
+          key={t.id}
+          className={`${t.relevance >= 7 ? 'tag-strong' : 'tag-weak'}${t.id === ctx.state.tag ? ' tag-current' : ''}`}
+        >
           {t.label} <span className="mono">{t.relevance}</span>
         </span>
       ))}
@@ -128,10 +146,14 @@ function Tags({ s, ctx }: { s: ReportStory; ctx: Ctx }) {
 }
 
 function newEvidenceText(s: ReportStory, ctx: Ctx): string {
-  return ctx.period === 'weekly' ? `${s.newEvidence} new on ${f.weekday(ctx.report.days.at(-1)!)}` : `+${s.newEvidence} new in 24 h`;
+  return ctx.period === 'weekly'
+    ? `${s.newEvidence} new on ${f.weekday(ctx.report.days.at(-1)!)}`
+    : `+${s.newEvidence} new in 24 h`;
 }
 
-const concText = (s: ReportStory) => s.concentration && `${s.concentration.items} of ${s.concentration.totalItems} items from ${f.sourceName(s.concentration.source)}`;
+const concText = (s: ReportStory) =>
+  s.concentration &&
+  `${s.concentration.items} of ${s.concentration.totalItems} items from ${f.sourceName(s.concentration.source)}`;
 
 // ── list view ───────────────────────────────────────────────────────────
 
@@ -139,7 +161,9 @@ function ListSection({ s, ctx }: { s: Section; ctx: Ctx }) {
   const weekly = ctx.period === 'weekly';
   const low = s.kind === 'low-relevance';
   const initial = low ? 0 : PER_SECTION;
-  const rows = s.stories.map((story, i) => <ListRow key={story.id} s={story} lead={i === 0 && !low && !!story.summary} ctx={ctx} />);
+  const rows = s.stories.map((story, i) => (
+    <ListRow key={story.id} s={story} lead={i === 0 && !low && !!story.summary} ctx={ctx} />
+  ));
 
   return (
     <section className="section">
@@ -149,10 +173,22 @@ function ListSection({ s, ctx }: { s: Section; ctx: Ctx }) {
           <span className="section-count">{s.total}</span>
         </div>
         <span className="col-label">Support</span>
-        {weekly && <div className="day-initials">{ctx.report.days.map((d) => <span key={d}>{f.initial(d)}</span>)}</div>}
+        {weekly && (
+          <div className="day-initials">
+            {ctx.report.days.map((d) => (
+              <span key={d}>{f.initial(d)}</span>
+            ))}
+          </div>
+        )}
       </div>
       {low && <div className="section-note">Low tag relevance is often a wrong tag. Folded by default.</div>}
-      <Fold items={rows} initial={initial} {...foldLabels(s, initial)} after={<WeakList s={s} ctx={ctx} />} aside={allLink(s, ctx, false)} />
+      <Fold
+        items={rows}
+        initial={initial}
+        {...foldLabels(s, initial)}
+        after={<WeakList s={s} ctx={ctx} />}
+        aside={allLink(s, ctx, false)}
+      />
     </section>
   );
 }
@@ -163,19 +199,26 @@ function ListRow({ s, lead, ctx }: { s: ReportStory; lead: boolean; ctx: Ctx }) 
     <article className={`${rowGrid(ctx)} story-row`}>
       <span className="rank">{s.rank}</span>
       <div style={{ minWidth: 0 }}>
-        <Link href={storyLink(s.id, ctx)} className={`story-title${lead ? ' lead' : ''}`}>{s.title}</Link>
+        <Link href={storyLink(s.id, ctx)} className={`story-title${lead ? ' lead' : ''}`}>
+          {s.title}
+        </Link>
         {lead && <p className="story-summary">{s.summary}</p>}
         <Tags s={s} ctx={ctx} />
       </div>
       <div className="support">
-        <div><span className="mono">{s.newsSources + s.socialSources}</span> sources · <span className="mono">{s.evidence}</span> evidence</div>
+        <div>
+          <span className="mono">{s.newsSources + s.socialSources}</span> sources ·{' '}
+          <span className="mono">{s.evidence}</span> evidence
+        </div>
         <div className="support-new">{newEvidenceText(s, ctx)}</div>
         {conc && <div className="warn">{conc}</div>}
       </div>
       {ctx.period === 'weekly' && (
         <div className="last-seen">
           <Strip values={s.evidencePerDay} width={126} height={28} />
-          <div className="small-ink2">active {s.evidencePerDay.filter((n) => n > 0).length} of {s.evidencePerDay.length} days</div>
+          <div className="small-ink2">
+            active {s.evidencePerDay.filter((n) => n > 0).length} of {s.evidencePerDay.length} days
+          </div>
           <div className="small-muted">since {f.dayMonth(s.firstSeen)}</div>
         </div>
       )}
@@ -197,7 +240,9 @@ function WeakList({ s, ctx }: { s: Section; ctx: Ctx }) {
       <div className="weak-more">
         {f.plural(s.weak.total, 'single-source story', 'single-source stories')} in {s.label}.{' '}
         {!ctx.report.tag && s.kind === 'tag' && s.weak.total > s.weak.stories.length && (
-          <Link href={ctx.href({ tag: s.key, weak: true })} className="accent">Browse</Link>
+          <Link href={ctx.href({ tag: s.key, weak: true })} className="accent">
+            Browse
+          </Link>
         )}
       </div>
     </div>
@@ -218,7 +263,9 @@ function Tile({ s, ctx }: { s: Section; ctx: Ctx }) {
           <div className="weak-src">{f.sourceName(w.source)}</div>
         </div>
       ))}
-      <div className="small-muted" style={{ paddingTop: 7 }}>{f.plural(s.weak.total, 'single-source story', 'single-source stories')} in {s.label}.</div>
+      <div className="small-muted" style={{ paddingTop: 7 }}>
+        {f.plural(s.weak.total, 'single-source story', 'single-source stories')} in {s.label}.
+      </div>
     </div>
   );
 
@@ -229,7 +276,13 @@ function Tile({ s, ctx }: { s: Section; ctx: Ctx }) {
         <span className="section-count">{s.total}</span>
       </div>
       {low && <div className="small-muted warn">Low tag relevance is often a wrong tag. Folded by default.</div>}
-      <Fold items={rows} initial={initial} {...foldLabels(s, initial)} after={weak || undefined} aside={allLink(s, ctx, true)} />
+      <Fold
+        items={rows}
+        initial={initial}
+        {...foldLabels(s, initial)}
+        after={weak || undefined}
+        aside={allLink(s, ctx, true)}
+      />
     </section>
   );
 }
@@ -240,14 +293,25 @@ function TileRow({ s, ctx }: { s: ReportStory; ctx: Ctx }) {
     <article className="tile-row">
       <span className="rank">{s.rank}</span>
       <div style={{ minWidth: 0 }}>
-        <Link href={storyLink(s.id, ctx)} className="tile-title">{s.title}</Link>
+        <Link href={storyLink(s.id, ctx)} className="tile-title">
+          {s.title}
+        </Link>
         <div className="tile-line">
-          <span><span className="mono">{s.newsSources + s.socialSources}</span> src · <span className="mono">{s.evidence}</span> ev</span>
+          <span>
+            <span className="mono">{s.newsSources + s.socialSources}</span> src ·{' '}
+            <span className="mono">{s.evidence}</span> ev
+          </span>
           {ctx.period === 'weekly' && (
-            <span className="end"><Strip values={s.evidencePerDay} width={70} height={16} /></span>
+            <span className="end">
+              <Strip values={s.evidencePerDay} width={70} height={16} />
+            </span>
           )}
         </div>
-        {conc && <div className="warn" style={{ fontSize: 12, marginTop: 4 }}>{conc}</div>}
+        {conc && (
+          <div className="warn" style={{ fontSize: 12, marginTop: 4 }}>
+            {conc}
+          </div>
+        )}
       </div>
     </article>
   );

@@ -19,10 +19,14 @@ export function toArticle(item: ArxivItem, fetchedAt: Date): NewsArticleInsert |
   if (!id || !title) return null;
 
   const names = (item.authors ?? []).map((a) => a.name?.[0]?.trim()).filter((n): n is string => !!n);
-  const author = names.length ? names.slice(0, MAX_AUTHORS).join(', ') + (names.length > MAX_AUTHORS ? ' et al.' : '') : null;
+  const author = names.length
+    ? names.slice(0, MAX_AUTHORS).join(', ') + (names.length > MAX_AUTHORS ? ' et al.' : '')
+    : null;
 
   // The primary category first, then the others, without repeats.
-  const categories = [item.primary?.$?.term, ...(item.cats ?? []).map((c) => c.$?.term)].filter((c): c is string => !!c);
+  const categories = [item.primary?.$?.term, ...(item.cats ?? []).map((c) => c.$?.term)].filter(
+    (c): c is string => !!c,
+  );
 
   // The first version's date; the date of a later version would move an old paper to today.
   const published = new Date(item.published ?? item.isoDate ?? NaN);

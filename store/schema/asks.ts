@@ -1,5 +1,18 @@
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, check, index, integer, jsonb, numeric, pgTable, primaryKey, smallint, text, timestamp } from 'drizzle-orm/pg-core';
+import {
+  bigint,
+  boolean,
+  check,
+  index,
+  integer,
+  jsonb,
+  numeric,
+  pgTable,
+  primaryKey,
+  smallint,
+  text,
+  timestamp,
+} from 'drizzle-orm/pg-core';
 import { tweets } from './sources';
 
 // ── asks: a question put to the tweets of a list (docs/designs/twitter-ask.html) ──────────────────────
@@ -17,7 +30,10 @@ export const askJobs = pgTable(
     filterQuestion: text('filter_question').notNull(), // a tweet passes when the answer is yes
     summaryQuestion: text('summary_question').notNull(), // what the summary of the passed tweets should answer
     list: text('list'), // the scope: a list name ...
-    usernames: text('usernames').array().notNull().default(sql`'{}'`), // ... or these accounts
+    usernames: text('usernames')
+      .array()
+      .notNull()
+      .default(sql`'{}'`), // ... or these accounts
     windowStart: timestamp('window_start', { withTimezone: true }).notNull(),
     windowEnd: timestamp('window_end', { withTimezone: true }).notNull(),
     status: text('status').notNull().default('queued'),
@@ -46,14 +62,20 @@ export const askJobs = pgTable(
 export const askItems = pgTable(
   'ask_items',
   {
-    askId: bigint('ask_id', { mode: 'number' }).notNull().references(() => askJobs.id, { onDelete: 'cascade' }),
-    tweetId: bigint('tweet_id', { mode: 'number' }).notNull().references(() => tweets.id),
+    askId: bigint('ask_id', { mode: 'number' })
+      .notNull()
+      .references(() => askJobs.id, { onDelete: 'cascade' }),
+    tweetId: bigint('tweet_id', { mode: 'number' })
+      .notNull()
+      .references(() => tweets.id),
     pass: boolean('pass'),
     reason: text('reason'),
   },
   (t) => [
     primaryKey({ columns: [t.askId, t.tweetId] }),
     // What the worker looks for: the tweets of an ask that are not judged yet.
-    index('ask_items_unjudged_idx').on(t.askId, t.tweetId).where(sql`pass IS NULL`),
+    index('ask_items_unjudged_idx')
+      .on(t.askId, t.tweetId)
+      .where(sql`pass IS NULL`),
   ],
 );

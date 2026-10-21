@@ -29,7 +29,11 @@ function pickPost(raw: unknown): ChanPost | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
   if (!Number.isSafeInteger(r.no) || !Number.isSafeInteger(r.time)) return null;
-  const post: ChanPost = { no: r.no as number, resto: Number.isSafeInteger(r.resto) ? (r.resto as number) : 0, time: r.time as number };
+  const post: ChanPost = {
+    no: r.no as number,
+    resto: Number.isSafeInteger(r.resto) ? (r.resto as number) : 0,
+    time: r.time as number,
+  };
   if (typeof r.sub === 'string') post.sub = r.sub;
   if (typeof r.com === 'string') post.com = r.com;
   return post;
@@ -41,7 +45,8 @@ export function parseThread(json: unknown): ChanPost[] {
   const list = (json as { posts?: unknown } | null)?.posts;
   if (!Array.isArray(list)) throw new Error('4chan thread: no posts array in the answer');
   const posts = list.map(pickPost).filter((p): p is ChanPost => p !== null);
-  if (posts.length === 0 || posts[0]!.resto !== 0) throw new Error('4chan thread: the first post is not the thread’s own');
+  if (posts.length === 0 || posts[0]!.resto !== 0)
+    throw new Error('4chan thread: the first post is not the thread’s own');
   return posts;
 }
 
@@ -62,7 +67,11 @@ export function parseCatalog(json: unknown): CatalogThread[] {
     for (const raw of list) {
       const r = raw as Record<string, unknown> | null;
       if (!r || !Number.isSafeInteger(r.no)) continue;
-      const last = Array.isArray(r.last_replies) ? r.last_replies.map((x) => (x as { no?: unknown } | null)?.no).filter((n): n is number => Number.isSafeInteger(n)) : [];
+      const last = Array.isArray(r.last_replies)
+        ? r.last_replies
+            .map((x) => (x as { no?: unknown } | null)?.no)
+            .filter((n): n is number => Number.isSafeInteger(n))
+        : [];
       threads.push({
         no: r.no as number,
         replies: Number.isSafeInteger(r.replies) ? (r.replies as number) : 0,

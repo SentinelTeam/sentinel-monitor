@@ -42,13 +42,23 @@ async function waiting(limit: number): Promise<Row[]> {
 async function save(done: { id: number; places: Place[] }[]): Promise<void> {
   if (!done.length) return;
   await sql.begin(async (tx) => {
-    const rows = done.flatMap((d) => d.places.map((p) => ({ item_id: d.id, name: p.name, name_key: p.nameKey, kind: p.kind, country: p.country, role: p.role })));
+    const rows = done.flatMap((d) =>
+      d.places.map((p) => ({
+        item_id: d.id,
+        name: p.name,
+        name_key: p.nameKey,
+        kind: p.kind,
+        country: p.country,
+        role: p.role,
+      })),
+    );
     if (rows.length) await tx`INSERT INTO item_places ${tx(rows)} ON CONFLICT (item_id, name_key, kind) DO NOTHING`;
     await tx`UPDATE analyzable_items SET places_at = now(), places_prompt = ${PROMPTS.places} WHERE id = ANY(${done.map((d) => d.id)}::bigint[]) AND places_at IS NULL`;
   });
 }
 
-const badAnswer = (ids: number[]) => sql`UPDATE analyzable_items SET places_attempts = places_attempts + 1 WHERE id = ANY(${ids}::bigint[]) AND places_at IS NULL`;
+const badAnswer = (ids: number[]) =>
+  sql`UPDATE analyzable_items SET places_attempts = places_attempts + 1 WHERE id = ANY(${ids}::bigint[]) AND places_at IS NULL`;
 
 // One slice: up to LIMITS.concurrency calls in parallel. Returns how many items were done (0: nothing to do, or over budget: the caller
 // waits). A provider failure is thrown after what was done is saved.
@@ -74,7 +84,9 @@ export async function placesOnce(dailyCapUsd?: number): Promise<number> {
         onUsage: recordSpend('places', MODELS.places),
       });
       const answered = new Map(out.items.map((i) => [i.id, i.places]));
-      const done = batch.filter((r) => answered.has(r.id)).map((r) => ({ id: r.id, places: cleanPlaces(answered.get(r.id)!) }));
+      const done = batch
+        .filter((r) => answered.has(r.id))
+        .map((r) => ({ id: r.id, places: cleanPlaces(answered.get(r.id)!) }));
       await save(done);
       const skipped = batch.filter((r) => !answered.has(r.id)).map((r) => r.id);
       if (skipped.length) {

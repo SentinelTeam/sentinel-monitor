@@ -12,7 +12,13 @@ export type Say = (message: string) => void;
 // Runs a change and says what happened. The function returns the message to show.
 export type Change = (run: () => Promise<string>) => Promise<void>;
 
-export function TwitterSettings({ initialAccounts, initialLists }: { initialAccounts: Account[]; initialLists: List[] }) {
+export function TwitterSettings({
+  initialAccounts,
+  initialLists,
+}: {
+  initialAccounts: Account[];
+  initialLists: List[];
+}) {
   const [accounts, setAccounts] = useState(initialAccounts);
   const [lists, setLists] = useState(initialLists);
   const [view, setView] = useState<'accounts' | 'lists'>('accounts');
@@ -43,18 +49,27 @@ export function TwitterSettings({ initialAccounts, initialLists }: { initialAcco
         <h2 className="st-title">Twitter</h2>
         <div className="segmented st-views" role="group" aria-label="View">
           {(['accounts', 'lists'] as const).map((v) => (
-            <button key={v} type="button" aria-current={view === v} className={view === v ? 'on' : undefined} onClick={() => setView(v)}>
+            <button
+              key={v}
+              type="button"
+              aria-current={view === v}
+              className={view === v ? 'on' : undefined}
+              onClick={() => setView(v)}
+            >
               {v === 'accounts' ? 'Accounts' : 'Lists'}
             </button>
           ))}
         </div>
         <span className="info">
-          <button type="button" className="info-icon" aria-label="About this section">i</button>
+          <button type="button" className="info-icon" aria-label="About this section">
+            i
+          </button>
           <span className="info-tip" role="tooltip">
-            The accounts whose tweets we collect. A new account is checked within minutes, then on a schedule that follows its lists:
-            accounts in signal, whitehouse or osint every few minutes, in a topic list every few hours, in no list or only in a
-            personal one at most once a day. Pausing stops the checks and keeps the tweets already stored. An account whose tweets are
-            stored cannot be removed, only paused. To read what was stored, use Browse.
+            The accounts whose tweets we collect. A new account is checked within minutes, then on a schedule that
+            follows its lists: accounts in signal, whitehouse or osint every few minutes, in a topic list every few
+            hours, in no list or only in a personal one at most once a day. Pausing stops the checks and keeps the
+            tweets already stored. An account whose tweets are stored cannot be removed, only paused. To read what was
+            stored, use Browse.
           </span>
         </span>
       </div>

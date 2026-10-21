@@ -47,7 +47,9 @@ function toAccount(row: LegacyRow, now: Date): NewAccount {
 
 const now = new Date();
 const rows = new Map<string, NewAccount>(); // keyed by lowercase username, like the unique index
-const parser = createReadStream(SEED_FILE).pipe(createGunzip()).pipe(parse({ columns: true }));
+const parser = createReadStream(SEED_FILE)
+  .pipe(createGunzip())
+  .pipe(parse({ columns: true }));
 for await (const row of parser as AsyncIterable<LegacyRow>) {
   const account = toAccount(row, now);
   if (account.username && !rows.has(account.username.toLowerCase())) rows.set(account.username.toLowerCase(), account);
@@ -55,7 +57,9 @@ for await (const row of parser as AsyncIterable<LegacyRow>) {
 
 const all = [...rows.values()];
 const count = (tier: number) => all.filter((r) => r.tier === tier).length;
-console.log(`${all.length} accounts in the seed file: tier 0 = ${count(0)}, tier 1 = ${count(1)}, tier 2 = ${count(2)}`);
+console.log(
+  `${all.length} accounts in the seed file: tier 0 = ${count(0)}, tier 1 = ${count(1)}, tier 2 = ${count(2)}`,
+);
 console.log(`in no list: ${all.filter((r) => r.lists!.length === 0).length}`);
 
 if (process.argv.includes('--dry-run')) {
@@ -66,7 +70,11 @@ if (process.argv.includes('--dry-run')) {
 let inserted = 0;
 try {
   for (const batch of chunk(all, 1_000)) {
-    const result = await db.insert(twitterAccounts).values(batch).onConflictDoNothing().returning({ id: twitterAccounts.id });
+    const result = await db
+      .insert(twitterAccounts)
+      .values(batch)
+      .onConflictDoNothing()
+      .returning({ id: twitterAccounts.id });
     inserted += result.length;
   }
   console.log(`${inserted} inserted, ${all.length - inserted} already present`);

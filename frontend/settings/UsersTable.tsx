@@ -33,10 +33,13 @@ export function UsersTable({ initial, myEmail }: { initial: ApiUser[]; myEmail: 
       <div className="head-title">
         <h2 className="st-title">Users</h2>
         <span className="info">
-          <button type="button" className="info-icon" aria-label="About this section">i</button>
+          <button type="button" className="info-icon" aria-label="About this section">
+            i
+          </button>
           <span className="info-tip" role="tooltip">
-            Everyone who signed in with Google. A new person is a reader. {ROLES.map((r) => `${r}: ${ROLE_HELP[r]}.`).join(' ')} A change takes effect at the person's next
-            click. A banned person cannot sign in. You cannot change or ban yourself, so there is always one administrator left.
+            Everyone who signed in with Google. A new person is a reader.{' '}
+            {ROLES.map((r) => `${r}: ${ROLE_HELP[r]}.`).join(' ')} A change takes effect at the person's next click. A
+            banned person cannot sign in. You cannot change or ban yourself, so there is always one administrator left.
           </span>
         </span>
         <span className="mono muted st-count">{f.plural(users.length, 'person', 'people')}</span>
@@ -44,7 +47,11 @@ export function UsersTable({ initial, myEmail }: { initial: ApiUser[]; myEmail: 
       <ChangeNotice changes={changes} />
 
       <div className="st-grid us-grid st-head" aria-hidden="true">
-        <span>Person</span><span>Role</span><span>Signed up</span><span>Status</span><span />
+        <span>Person</span>
+        <span>Role</span>
+        <span>Signed up</span>
+        <span>Status</span>
+        <span />
       </div>
       {users.map((u) => {
         const rights = rightsOn(u, myEmail);
@@ -56,27 +63,77 @@ export function UsersTable({ initial, myEmail }: { initial: ApiUser[]; myEmail: 
             </span>
             <span>
               {rights.role ? (
-                <select value={u.role} disabled={busy} aria-label={`Role of ${u.email}`} onChange={(e) => apply(() => usersApi.setRole(u.id, e.target.value), `${u.email} is now ${e.target.value}.`)}>
-                  {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+                <select
+                  value={u.role}
+                  disabled={busy}
+                  aria-label={`Role of ${u.email}`}
+                  onChange={(e) =>
+                    apply(() => usersApi.setRole(u.id, e.target.value), `${u.email} is now ${e.target.value}.`)
+                  }
+                >
+                  {ROLES.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
                 </select>
               ) : (
-                <span>{u.role} <span className="muted">· you</span></span>
+                <span>
+                  {u.role} <span className="muted">· you</span>
+                </span>
               )}
             </span>
             <span className="mono muted">{f.dayMonthTime(u.createdAt)}</span>
-            <span className="muted">{u.banned ? <span className="warn">banned{u.banReason ? `: ${u.banReason}` : ''}</span> : 'active'}</span>
+            <span className="muted">
+              {u.banned ? <span className="warn">banned{u.banReason ? `: ${u.banReason}` : ''}</span> : 'active'}
+            </span>
             <span className="st-actions">
               {u.banned ? (
-                <button type="button" className="link" disabled={busy} onClick={() => apply(() => usersApi.unban(u.id), `${u.email} can sign in again.`)}>unban</button>
+                <button
+                  type="button"
+                  className="link"
+                  disabled={busy}
+                  onClick={() => apply(() => usersApi.unban(u.id), `${u.email} can sign in again.`)}
+                >
+                  unban
+                </button>
               ) : rights.ban && banning !== u.id ? (
-                <button type="button" className="link" disabled={busy} onClick={() => { setBanning(u.id); setReason(''); }}>ban</button>
+                <button
+                  type="button"
+                  className="link"
+                  disabled={busy}
+                  onClick={() => {
+                    setBanning(u.id);
+                    setReason('');
+                  }}
+                >
+                  ban
+                </button>
               ) : null}
             </span>
             {banning === u.id && (
               <div className="us-ban">
-                <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="Why (optional)" aria-label={`Reason for banning ${u.email}`} />
-                <button type="button" className="st-btn primary" disabled={busy} onClick={async () => { await apply(() => usersApi.ban(u.id, reason), `${u.email} is banned.`); setBanning(null); }}>Ban</button>
-                <button type="button" className="st-btn" onClick={() => setBanning(null)}>Cancel</button>
+                <input
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  maxLength={300}
+                  placeholder="Why (optional)"
+                  aria-label={`Reason for banning ${u.email}`}
+                />
+                <button
+                  type="button"
+                  className="st-btn primary"
+                  disabled={busy}
+                  onClick={async () => {
+                    await apply(() => usersApi.ban(u.id, reason), `${u.email} is banned.`);
+                    setBanning(null);
+                  }}
+                >
+                  Ban
+                </button>
+                <button type="button" className="st-btn" onClick={() => setBanning(null)}>
+                  Cancel
+                </button>
               </div>
             )}
           </div>

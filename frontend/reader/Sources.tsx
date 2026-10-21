@@ -15,12 +15,18 @@ export function Sources({ points }: { points: Point[] }) {
   return (
     <details className="dg-more" onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>{f.plural(count, 'source')}</summary>
-      {open && points.map((p, i) => (
-        <div key={i} className="wk-point">
-          <div className="wk-point-head">{p.headline} <span className="muted">· {f.dayMonth(p.date)}</span><SourceTags sources={p.sources} /></div>
-          {p.items.map((it, j) => <SourceLine key={j} item={it} />)}
-        </div>
-      ))}
+      {open &&
+        points.map((p, i) => (
+          <div key={i} className="wk-point">
+            <div className="wk-point-head">
+              {p.headline} <span className="muted">· {f.dayMonth(p.date)}</span>
+              <SourceTags sources={p.sources} />
+            </div>
+            {p.items.map((it, j) => (
+              <SourceLine key={j} item={it} />
+            ))}
+          </div>
+        ))}
     </details>
   );
 }
@@ -29,16 +35,26 @@ function SourceLine({ item }: { item: Point['items'][number] }) {
   return (
     <div className={`dg-source kind-${KIND_CLASS[item.kind]}`}>
       <div className="dg-source-line">
-        <span className="score" title="Importance, 1 to 10">{item.importance}</span>
+        <span className="score" title="Importance, 1 to 10">
+          {item.importance}
+        </span>
         <span className="src">{f.sourceName(item.source)}</span>
         <span className="kind-label">{f.ITEM_KIND_LABEL[item.kind]}</span>
         <span className="muted">{f.dayMonthTime(item.publishedAt)}</span>
-        {item.discussionUrl && <a className="dg-link" href={item.discussionUrl} target="_blank" rel="noopener noreferrer">discussion ↗</a>}
+        {item.discussionUrl && (
+          <a className="dg-link" href={item.discussionUrl} target="_blank" rel="noopener noreferrer">
+            discussion ↗
+          </a>
+        )}
       </div>
       <div className="dg-source-title">
-        {item.url
-          ? <a href={item.url} target="_blank" rel="noopener noreferrer">{item.title} <span className="dg-arrow">↗</span></a>
-          : <span>{item.title}</span>}
+        {item.url ? (
+          <a href={item.url} target="_blank" rel="noopener noreferrer">
+            {item.title} <span className="dg-arrow">↗</span>
+          </a>
+        ) : (
+          <span>{item.title}</span>
+        )}
       </div>
     </div>
   );
@@ -54,7 +70,11 @@ function SourceTags({ sources }: { sources: { news: number; tweets: number; redd
   ].filter((t) => t.n > 0);
   return (
     <span className="wk-tags">
-      {tags.map((t) => <span key={t.label} className={`wk-tag kind-${t.kind}`} title={`${t.n} ${t.title}`}>{t.label} <b>{t.n}</b></span>)}
+      {tags.map((t) => (
+        <span key={t.label} className={`wk-tag kind-${t.kind}`} title={`${t.n} ${t.title}`}>
+          {t.label} <b>{t.n}</b>
+        </span>
+      ))}
     </span>
   );
 }

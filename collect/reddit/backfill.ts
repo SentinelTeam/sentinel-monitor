@@ -61,7 +61,8 @@ export async function backfillSubreddit(
       }
     }
   } catch (e) {
-    if (e instanceof RedditError && (e.status === 403 || e.status === 404)) result.skipped = `${e.status}: private, banned or gone`;
+    if (e instanceof RedditError && (e.status === 403 || e.status === 404))
+      result.skipped = `${e.status}: private, banned or gone`;
     else result.error = (e as Error).message;
   }
   // Even after an error the pages already read are worth keeping: they are real posts.
@@ -122,7 +123,17 @@ export async function runRedditBackfill(opts: BackfillOptions): Promise<Backfill
   const log = opts.log ?? (() => {});
   const wait = rateLimiter(opts.maxRpm ?? 60);
   const todo = opts.subs.filter((s) => !opts.skip?.has(s.name.toLowerCase()));
-  const result: BackfillResult = { alreadyDone: opts.subs.length - todo.length, notStarted: 0, subreddits: todo.length, requests: 0, seen: 0, saved: 0, truncated: [], skipped: [], failed: [] };
+  const result: BackfillResult = {
+    alreadyDone: opts.subs.length - todo.length,
+    notStarted: 0,
+    subreddits: todo.length,
+    requests: 0,
+    seen: 0,
+    saved: 0,
+    truncated: [],
+    skipped: [],
+    failed: [],
+  };
   const queue = [...todo];
   const started = Date.now();
   let done = 0;
@@ -144,7 +155,9 @@ export async function runRedditBackfill(opts: BackfillOptions): Promise<Backfill
       if (done % 25 === 0 || done === todo.length) {
         const mins = (Date.now() - started) / 60_000;
         const eta = done < todo.length ? ` · about ${Math.ceil((mins / done) * (todo.length - done))} min left` : '';
-        log(`${done}/${todo.length} subreddits · ${result.requests} requests · ${result.seen} posts read · ${result.saved} new saved${eta}`);
+        log(
+          `${done}/${todo.length} subreddits · ${result.requests} requests · ${result.seen} posts read · ${result.saved} new saved${eta}`,
+        );
       }
     }
   };

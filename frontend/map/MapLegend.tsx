@@ -6,7 +6,17 @@ import Link from 'next/link';
 import type { Level } from '../../api/map-level';
 import type { Legend } from './scale';
 
-export function MapLegend({ legend, shown, hrefs, clear }: { legend: Legend; shown: Level[]; hrefs: Record<Level, string>; clear: string }) {
+export function MapLegend({
+  legend,
+  shown,
+  hrefs,
+  clear,
+}: {
+  legend: Legend;
+  shown: Level[];
+  hrefs: Record<Level, string>;
+  clear: string;
+}) {
   const filtering = shown.length > 0;
   return (
     <div className={`map-key${filtering ? ' filtering' : ''}`} role="group" aria-label="Legend">
@@ -16,7 +26,11 @@ export function MapLegend({ legend, shown, hrefs, clear }: { legend: Legend; sho
           const on = !filtering || shown.includes(s.level);
           return (
             <li key={s.level} className={on ? 'on' : undefined}>
-              <Link href={hrefs[s.level]} aria-pressed={filtering && on} title={on && filtering ? `Take ${s.label} off` : `Show only ${s.label}`}>
+              <Link
+                href={hrefs[s.level]}
+                aria-pressed={filtering && on}
+                title={on && filtering ? `Take ${s.label} off` : `Show only ${s.label}`}
+              >
                 <span className={`map-swatch ${s.cls}`} />
                 <span className="map-key-text">
                   <strong>{s.label}</strong> <span className="muted">{s.detail}</span>

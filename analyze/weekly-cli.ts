@@ -21,7 +21,12 @@ const raw = process.env.ANALYSIS_DAILY_CAP_USD;
 const dailyCapUsd = raw === 'none' ? undefined : Number(raw ?? 20);
 
 try {
-  const out = await weeklyOnce(workerName('weekly-cli'), { dailyCapUsd, weekEnd: date, topic, log: (m) => console.log(m) });
+  const out = await weeklyOnce(workerName('weekly-cli'), {
+    dailyCapUsd,
+    weekEnd: date,
+    topic,
+    log: (m) => console.log(m),
+  });
   console.log(JSON.stringify(out));
   process.exitCode = out.status === 'done' ? 0 : 1;
 } finally {

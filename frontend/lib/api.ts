@@ -1,6 +1,21 @@
 // The reading pages get everything from the reading API (api/, `pnpm api:dev`), never from the database.
 // Shapes come from api/contract.ts; the API checks its responses against it before sending them.
-import type { ApiUser, Digest, DigestSummary, MapCountryResponse, MapResponse, Period, Report, StoryDetail, TwitterAccount, TwitterAsk, TwitterAskSummary, TwitterList, WeeklyDigest, WeeklyDigestSummary } from '../../api/contract';
+import type {
+  ApiUser,
+  Digest,
+  DigestSummary,
+  MapCountryResponse,
+  MapResponse,
+  Period,
+  Report,
+  StoryDetail,
+  TwitterAccount,
+  TwitterAsk,
+  TwitterAskSummary,
+  TwitterList,
+  WeeklyDigest,
+  WeeklyDigestSummary,
+} from '../../api/contract';
 
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -116,7 +131,9 @@ async function call(path: string): Promise<Response> {
   try {
     res = await fetch(API_URL + path, { cache: 'no-store', headers: cookie ? { cookie } : {} });
   } catch (err) {
-    throw new Error(`can't reach the reading API at ${API_URL} (is it running? pnpm api:dev): ${(err as Error).message}`);
+    throw new Error(
+      `can't reach the reading API at ${API_URL} (is it running? pnpm api:dev): ${(err as Error).message}`,
+    );
   }
   if (res.status === 401 && !authDisabled()) redirect('/login');
   if (res.status === 403 && !authDisabled()) redirect('/no-access'); // the person's role is not enough for this page

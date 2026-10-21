@@ -1,6 +1,14 @@
 // What a key press does on a digest page: keeps one item as the current one, moves it, and presses the buttons the item already has.
 // Everything it needs from the browser comes in through `Page`, so a test can give it a fake one; Shortcuts.tsx gives it the real one.
-import { actionControl, actionFor, firstSourceUrl, type KeyLike, startIndex, stepIndex, toggleFolds } from './shortcuts';
+import {
+  actionControl,
+  actionFor,
+  firstSourceUrl,
+  type KeyLike,
+  startIndex,
+  stepIndex,
+  toggleFolds,
+} from './shortcuts';
 
 export const CURRENT = 'nav-current';
 

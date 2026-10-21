@@ -35,7 +35,16 @@ export async function archivePass(deps: Deps): Promise<Summary> {
   const boards = deps.boards ?? CHAN_CONFIG.boards;
   const cap = deps.maxThreadsPerRun ?? CHAN_CONFIG.maxThreadsPerRun;
   const maxErrors = deps.maxConsecutiveErrors ?? CHAN_CONFIG.maxConsecutiveErrors;
-  const sum: Summary = { boards: boards.length, baselined: 0, fetched: 0, posts: 0, gone: 0, errors: 0, deferred: 0, failedBoards: [] };
+  const sum: Summary = {
+    boards: boards.length,
+    baselined: 0,
+    fetched: 0,
+    posts: 0,
+    gone: 0,
+    errors: 0,
+    deferred: 0,
+    failedBoards: [],
+  };
   let readThisPass = 0;
 
   for (const board of boards) {

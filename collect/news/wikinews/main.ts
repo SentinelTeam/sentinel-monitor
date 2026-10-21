@@ -13,7 +13,9 @@ async function collectOnce(): Promise<void> {
   const days = await fetchDays(fetchedAt, WIKINEWS_CONFIG.days);
   const events = days.flatMap((d) => parseDay(d.wikitext, d.day));
   const added = await save(events.map((e) => toArticle(e, fetchedAt)));
-  console.log(`${fetchedAt.toISOString()} ${days.length} day pages · ${events.length} events · ${added} new · ${((Date.now() - started) / 1000).toFixed(1)}s`);
+  console.log(
+    `${fetchedAt.toISOString()} ${days.length} day pages · ${events.length} events · ${added} new · ${((Date.now() - started) / 1000).toFixed(1)}s`,
+  );
 }
 
 let stopping = false;
@@ -34,7 +36,9 @@ const stop = () => {
 process.on('SIGTERM', stop);
 process.on('SIGINT', stop);
 
-console.log(`Wikipedia current events collector: every ${WIKINEWS_CONFIG.pollMinutes} min, the last ${WIKINEWS_CONFIG.days} days`);
+console.log(
+  `Wikipedia current events collector: every ${WIKINEWS_CONFIG.pollMinutes} min, the last ${WIKINEWS_CONFIG.days} days`,
+);
 try {
   while (!stopping) {
     let wait = WIKINEWS_CONFIG.pollMinutes;

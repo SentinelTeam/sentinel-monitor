@@ -15,11 +15,29 @@ const report = (date: string): DigestType['report'] => ({
   generatedAt: `${date}T07:00:00.000Z`,
   summary: 'The day in brief.',
   top: ['military.1'],
-  sections: [{ desk: 'military', label: 'Military', points: [{ id: 'military.1', headline: 'H', text: 'T', items: ['1'] }] }],
-  items: { '1': { kind: 'news_article', source: 'rss:bbc', title: 'Title', url: 'https://bbc.com/a', publishedAt: `${date}T01:00:00.000Z`, summary: 'S', importance: 7, scopes: ['military'] } },
+  sections: [
+    { desk: 'military', label: 'Military', points: [{ id: 'military.1', headline: 'H', text: 'T', items: ['1'] }] },
+  ],
+  items: {
+    '1': {
+      kind: 'news_article',
+      source: 'rss:bbc',
+      title: 'Title',
+      url: 'https://bbc.com/a',
+      publishedAt: `${date}T01:00:00.000Z`,
+      summary: 'S',
+      importance: 7,
+      scopes: ['military'],
+    },
+  },
   counts: { items: 1, points: 1, sections: 1 },
 });
-const digest = (id: number, date: string): DigestType => ({ id, date, createdAt: `${date}T07:00:01.000Z`, report: report(date) });
+const digest = (id: number, date: string): DigestType => ({
+  id,
+  date,
+  createdAt: `${date}T07:00:01.000Z`,
+  report: report(date),
+});
 const stored = [digest(2, '2026-10-09'), digest(1, '2026-10-08')];
 
 const store: DigestStore = {

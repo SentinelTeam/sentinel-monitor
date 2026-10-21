@@ -38,7 +38,9 @@ const BARE_LOCAL_TIME = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})$/;
 // The probe uses this too, so that what it shows is what is stored.
 export function itemDate(feed: Feed, item: Parser.Item): Date | null {
   const bare = feed.utcOffset ? item.pubDate?.trim().match(BARE_LOCAL_TIME) : null;
-  const date = bare ? new Date(`${bare[1]}T${bare[2]}${feed.utcOffset}`) : new Date(item.isoDate ?? item.pubDate ?? NaN);
+  const date = bare
+    ? new Date(`${bare[1]}T${bare[2]}${feed.utcOffset}`)
+    : new Date(item.isoDate ?? item.pubDate ?? NaN);
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
@@ -52,7 +54,12 @@ function publishedAt(feed: Feed, item: Parser.Item, fetchedAt: Date): Date {
 export type Identify = (link: string, guid: string | undefined) => { url: string; externalId: string };
 
 // Build a news_articles row from a feed item, or null when it has no link or no title.
-export function itemToArticle(feed: Feed, item: Parser.Item, fetchedAt: Date, identify: Identify): NewsArticleInsert | null {
+export function itemToArticle(
+  feed: Feed,
+  item: Parser.Item,
+  fetchedAt: Date,
+  identify: Identify,
+): NewsArticleInsert | null {
   const link = text(item.link);
   const title = text(item.title);
   if (!link || !title) return null;

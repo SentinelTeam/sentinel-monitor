@@ -15,9 +15,17 @@ beforeEach(resetData);
 describe('setRoleByEmail', () => {
   it('changes the role, whatever the capitalisation of the address, and says what it was', async () => {
     await person('jcambrac@gmail.com');
-    expect(await setRoleByEmail('JCambrac@Gmail.com', 'admin')).toEqual({ found: true, email: 'jcambrac@gmail.com', before: 'reader', after: 'admin' });
+    expect(await setRoleByEmail('JCambrac@Gmail.com', 'admin')).toEqual({
+      found: true,
+      email: 'jcambrac@gmail.com',
+      before: 'reader',
+      after: 'admin',
+    });
     expect(await roleOf('jcambrac@gmail.com')).toBe('admin');
-    expect(await setRoleByEmail(' jcambrac@gmail.com ', 'analyst')).toMatchObject({ before: 'admin', after: 'analyst' });
+    expect(await setRoleByEmail(' jcambrac@gmail.com ', 'analyst')).toMatchObject({
+      before: 'admin',
+      after: 'analyst',
+    });
   });
 
   it('says it did not find a person who has not signed in, and changes nobody else', async () => {
@@ -36,13 +44,17 @@ describe('listPeople', () => {
   it('lists who has signed in, with their roles and bans', async () => {
     await person('a@gmail.com', 'admin');
     await person('b@gmail.com', 'reader', true);
-    expect((await listPeople()).map((p) => [p.email, p.role, p.banned]).sort()).toEqual([['a@gmail.com', 'admin', false], ['b@gmail.com', 'reader', true]]);
+    expect((await listPeople()).map((p) => [p.email, p.role, p.banned]).sort()).toEqual([
+      ['a@gmail.com', 'admin', false],
+      ['b@gmail.com', 'reader', true],
+    ]);
   });
 });
 
 // The command, as a person runs it, against the database of the test (DATABASE_URL is the test one here).
 describe('pnpm user:role', () => {
-  const run = (...args: string[]) => spawnSync('pnpm', ['-s', 'tsx', 'api/auth/set-role-cli.ts', ...args], { encoding: 'utf8', env: process.env });
+  const run = (...args: string[]) =>
+    spawnSync('pnpm', ['-s', 'tsx', 'api/auth/set-role-cli.ts', ...args], { encoding: 'utf8', env: process.env });
 
   it('sets a role and says what it did, and where', async () => {
     await person('jcambrac@gmail.com');
@@ -75,4 +87,3 @@ describe('pnpm user:role', () => {
     expect(r.stdout).toMatch(/analyst\s+a@gmail\.com/);
   });
 });
-

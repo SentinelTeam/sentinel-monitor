@@ -23,7 +23,9 @@ export function cleanWikitext(raw: string): string {
 
 // "(AFP via RFI)" -> "AFP via RFI"; "(''Teletrece'' <small>in Spanish</small>)" -> "Teletrece in Spanish".
 const outletName = (raw: string | undefined, url: string) =>
-  cleanWikitext(raw ?? '').replace(/^\(|\)$/g, '').trim() || new URL(url).hostname.replace(/^www\./, '');
+  cleanWikitext(raw ?? '')
+    .replace(/^\(|\)$/g, '')
+    .trim() || new URL(url).hostname.replace(/^www\./, '');
 
 // The sources of a bullet and the bullet's text without them.
 function takeSources(raw: string): { text: string; sources: WikiSource[] } {
@@ -62,7 +64,8 @@ export function parseDay(wikitext: string, day: string): WikiEvent[] {
     }
     topics.length = Math.min(topics.length, b.depth - 1);
     const { text, sources } = takeSources(b.raw);
-    if (text) events.push({ day, section: b.section, topics: topics.slice(0, b.depth - 1).filter(Boolean), text, sources });
+    if (text)
+      events.push({ day, section: b.section, topics: topics.slice(0, b.depth - 1).filter(Boolean), text, sources });
   }
   return events;
 }
@@ -73,7 +76,11 @@ function headline(text: string): string {
   return first.length > MAX_TITLE ? `${first.slice(0, MAX_TITLE - 1).trimEnd()}…` : first;
 }
 
-const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const slug = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
 
 // Published at the start of the day of the page: the page says which day, not when. Never in the future.
 function dayStart(day: string, fetchedAt: Date): Date {

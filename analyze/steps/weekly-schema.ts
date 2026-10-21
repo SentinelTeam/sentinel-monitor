@@ -50,12 +50,17 @@ export const WeeklyContent = z
     days: z.array(z.strictObject({ date: z.iso.date(), digestId: z.number().int() })).min(1), // the daily reports it was built from
     generatedAt: z.iso.datetime(),
     summary: z.string(), // the week in brief; empty when the model could not write it
-  summaryClaims: z.array(WeeklyClaim).optional(), // the summary sentence by sentence, with sources
-  themes: z.array(WeeklyClaim).optional(), // topic weeklies: the week's key themes, one sentence each, with sources
-  bottomLine: z.array(WeeklyClaim).optional(), // topic weeklies: the closing paragraph, sentence by sentence, with sources
+    summaryClaims: z.array(WeeklyClaim).optional(), // the summary sentence by sentence, with sources
+    themes: z.array(WeeklyClaim).optional(), // topic weeklies: the week's key themes, one sentence each, with sources
+    bottomLine: z.array(WeeklyClaim).optional(), // topic weeklies: the closing paragraph, sentence by sentence, with sources
     top: z.array(z.string()), // storyline ids
     sections: z.array(WeeklySection).min(1),
-    counts: z.strictObject({ days: z.number().int(), points: z.number().int(), storylines: z.number().int(), sections: z.number().int() }),
+    counts: z.strictObject({
+      days: z.number().int(),
+      points: z.number().int(),
+      storylines: z.number().int(),
+      sections: z.number().int(),
+    }),
   })
   .superRefine((w, ctx) => {
     const digests = new Set(w.days.map((d) => d.digestId));
@@ -64,10 +69,21 @@ export const WeeklyContent = z
     for (const s of w.sections)
       for (const l of s.storylines) {
         storylines.add(l.id);
-        for (const p of l.points) if (!digests.has(p.digestId)) ctx.addIssue({ code: 'custom', message: `storyline ${l.id} refers to digest ${p.digestId}, which is not one of the week's` });
-        for (const d of l.dates) if (!dates.has(d)) ctx.addIssue({ code: 'custom', message: `storyline ${l.id} has date ${d}, which is not one of the week's` });
+        for (const p of l.points)
+          if (!digests.has(p.digestId))
+            ctx.addIssue({
+              code: 'custom',
+              message: `storyline ${l.id} refers to digest ${p.digestId}, which is not one of the week's`,
+            });
+        for (const d of l.dates)
+          if (!dates.has(d))
+            ctx.addIssue({
+              code: 'custom',
+              message: `storyline ${l.id} has date ${d}, which is not one of the week's`,
+            });
       }
-    for (const t of w.top) if (!storylines.has(t)) ctx.addIssue({ code: 'custom', message: `top refers to unknown storyline ${t}` });
+    for (const t of w.top)
+      if (!storylines.has(t)) ctx.addIssue({ code: 'custom', message: `top refers to unknown storyline ${t}` });
   });
 
 export type WeeklyContent = z.infer<typeof WeeklyContent>;

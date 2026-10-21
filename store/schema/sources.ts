@@ -1,5 +1,19 @@
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, check, index, integer, pgEnum, pgTable, primaryKey, real, smallint, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+import {
+  bigint,
+  boolean,
+  check,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  real,
+  smallint,
+  text,
+  timestamp,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core';
 import { coreColumns } from './_shared';
 
 // ── reddit ──────────────────────────────────────────────────────────────
@@ -19,7 +33,10 @@ export const redditSubreddits = pgTable(
     id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
     name: text('name').notNull(), // lowercase, without r/
     tier: smallint('tier').notNull().default(3), // 0 = near real time … 3 = long tail
-    scopes: text('scopes').array().notNull().default(sql`'{}'`), // ai | country:IN | region | city
+    scopes: text('scopes')
+      .array()
+      .notNull()
+      .default(sql`'{}'`), // ai | country:IN | region | city
     status: redditSubredditStatus('status').notNull().default('candidate'),
     subscribers: integer('subscribers'),
     over18: boolean('over18'),
@@ -128,7 +145,10 @@ export const twitterAccounts = pgTable(
     id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
     username: text('username').notNull(), // as Twitter spells it, without @
     userId: text('user_id'), // Twitter's rest_id, filled on the first poll; survives renames
-    lists: text('lists').array().notNull().default(sql`'{}'`), // legacy list names: signal, osint, ai-more-dakka, ...
+    lists: text('lists')
+      .array()
+      .notNull()
+      .default(sql`'{}'`), // legacy list names: signal, osint, ai-more-dakka, ...
     tier: smallint('tier').notNull().default(2), // 0 = near real time … 2 = wide coverage
     status: twitterAccountStatus('status').notNull().default('active'),
     addedVia: text('added_via').notNull(), // legacy-import | ...
@@ -181,7 +201,10 @@ export const newsArticles = pgTable(
     origin: text('origin').notNull(), // gdelt | galerts | hn | arxiv | rss:<feed> | cnn | ...
     title: text('title').notNull(),
     lang: text('lang'),
-    feedTags: text('feed_tags').array().notNull().default(sql`'{}'`),
+    feedTags: text('feed_tags')
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
     // Article text (collect/news_text): 'pending' until the text service has looked at the row, then
     // 'fetched' (body replaced by the page's text), 'kept' (body already long enough) or 'failed'
     // (body stays as the collector wrote it). Analysis skips 'pending' rows, so they are triaged on text.
@@ -189,7 +212,9 @@ export const newsArticles = pgTable(
     textReadyAt: timestamp('text_ready_at', { withTimezone: true }), // when textStatus left 'pending'
   },
   (t) => [
-    index('news_articles_text_pending_idx').on(t.collectedAt).where(sql`text_status = 'pending'`),
+    index('news_articles_text_pending_idx')
+      .on(t.collectedAt)
+      .where(sql`text_status = 'pending'`),
     // external_id is only unique within an origin (an HN objectID, an arXiv id, a url hash...).
     uniqueIndex('news_articles_origin_external_id_key').on(t.origin, t.externalId),
     index('news_articles_url_idx').on(t.url), // cross-origin dedup

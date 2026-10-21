@@ -14,7 +14,10 @@ export const entities = pgTable(
     id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
     kind: entityKind('kind').notNull(),
     canonicalName: text('canonical_name').notNull(),
-    aliases: text('aliases').array().notNull().default(sql`'{}'`),
+    aliases: text('aliases')
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
     wikidataId: text('wikidata_id'),
     mergedInto: bigint('merged_into', { mode: 'number' }).references((): AnyPgColumn => entities.id),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -30,11 +33,15 @@ export const entityMentions = pgTable(
   'entity_mentions',
   {
     id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
-    storyItemId: bigint('story_item_id', { mode: 'number' }).references(() => storyItems.id).notNull(),
+    storyItemId: bigint('story_item_id', { mode: 'number' })
+      .references(() => storyItems.id)
+      .notNull(),
     surface: text('surface').notNull(),
     kind: entityKind('kind').notNull(),
     entityId: bigint('entity_id', { mode: 'number' }).references(() => entities.id), // null = not resolved yet
-    runId: bigint('run_id', { mode: 'number' }).references(() => runs.id).notNull(),
+    runId: bigint('run_id', { mode: 'number' })
+      .references(() => runs.id)
+      .notNull(),
   },
   (t) => [
     index('entity_mentions_story_item_idx').on(t.storyItemId),

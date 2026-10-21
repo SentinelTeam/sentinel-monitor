@@ -22,8 +22,20 @@ type Storyline = WeeklyDigest['report']['sections'][number]['storylines'][number
 
 // What differs between the weeklies: the general one and the ones about a topic.
 const KINDS = {
-  general: { title: 'Weekly digest', base: '/digest/week', toggle: 'week' as const, top: 'Top threats', brief: 'The week in brief' },
-  ai: { title: 'AI weekly digest', base: '/digest/ai/week', toggle: 'ai' as const, top: 'Top developments', brief: 'The week in AI' },
+  general: {
+    title: 'Weekly digest',
+    base: '/digest/week',
+    toggle: 'week' as const,
+    top: 'Top threats',
+    brief: 'The week in brief',
+  },
+  ai: {
+    title: 'AI weekly digest',
+    base: '/digest/ai/week',
+    toggle: 'ai' as const,
+    top: 'Top developments',
+    brief: 'The week in AI',
+  },
 };
 type Kind = { title: string; base: string; toggle: 'week' | 'ai'; top: string; brief: string };
 
@@ -43,16 +55,29 @@ function Empty({ date, list, kind }: { date?: string; list: WeeklyDigestSummary[
   return (
     <>
       <div className="head">
-        <div className="head-title"><h1>{kind.title}</h1><DigestToggle current={kind.toggle} /></div>
+        <div className="head-title">
+          <h1>{kind.title}</h1>
+          <DigestToggle current={kind.toggle} />
+        </div>
       </div>
       <div className="page">
         <div className="empty">
-          {date ? `There is no ${kind.title.toLowerCase()} for the week ending ${f.dayMonth(date)}.` : `No ${kind.title.toLowerCase()} yet.`}{' '}
+          {date
+            ? `There is no ${kind.title.toLowerCase()} for the week ending ${f.dayMonth(date)}.`
+            : `No ${kind.title.toLowerCase()} yet.`}{' '}
           It is made once a week, on Friday night, from the seven daily digests.
           {list.length > 0 && (
-            <p>Weeks with a digest, by their last day: {list.map((d, i) => (
-              <span key={d.weekEnd}>{i > 0 && ', '}<Link href={`${kind.base}/${d.weekEnd}`} className="accent">{f.dayMonth(d.weekEnd)}</Link></span>
-            ))}</p>
+            <p>
+              Weeks with a digest, by their last day:{' '}
+              {list.map((d, i) => (
+                <span key={d.weekEnd}>
+                  {i > 0 && ', '}
+                  <Link href={`${kind.base}/${d.weekEnd}`} className="accent">
+                    {f.dayMonth(d.weekEnd)}
+                  </Link>
+                </span>
+              ))}
+            </p>
           )}
         </div>
       </div>
@@ -81,11 +106,21 @@ function Body({ weekly, list, kind }: { weekly: WeeklyDigest; list: WeeklyDigest
       <div className="head">
         <div className="head-title">
           <h1>{kind.title}</h1>
-          <span className="period">{f.dayMonth(first)} → {f.dayMonth(r.weekEnd)}</span>
+          <span className="period">
+            {f.dayMonth(first)} → {f.dayMonth(r.weekEnd)}
+          </span>
           <DigestToggle current={kind.toggle} />
           <div className="segmented" role="group" aria-label="Other weeks">
-            {older ? <Link href={`${kind.base}/${older.weekEnd}`}>← {f.dayMonth(older.weekEnd)}</Link> : <span className="dg-off">←</span>}
-            {newer ? <Link href={`${kind.base}/${newer.weekEnd}`}>{f.dayMonth(newer.weekEnd)} →</Link> : <span className="dg-off">→</span>}
+            {older ? (
+              <Link href={`${kind.base}/${older.weekEnd}`}>← {f.dayMonth(older.weekEnd)}</Link>
+            ) : (
+              <span className="dg-off">←</span>
+            )}
+            {newer ? (
+              <Link href={`${kind.base}/${newer.weekEnd}`}>{f.dayMonth(newer.weekEnd)} →</Link>
+            ) : (
+              <span className="dg-off">→</span>
+            )}
           </div>
         </div>
         <div className="dg-meta muted">
@@ -93,9 +128,9 @@ function Body({ weekly, list, kind }: { weekly: WeeklyDigest; list: WeeklyDigest
           <span className="mono">{f.plural(r.counts.storylines, 'storyline')}</span>
           <span>made {f.dayMonthTime(weekly.createdAt)}</span>
           <Info>
-            Made once a week from the seven daily digests, not from the items. Each storyline groups the daily points about one
-            development over the week. The number is its severity: the highest importance among the items behind it. Open its
-            daily points to see the sources.
+            Made once a week from the seven daily digests, not from the items. Each storyline groups the daily points
+            about one development over the week. The number is its severity: the highest importance among the items
+            behind it. Open its daily points to see the sources.
           </Info>
           <KeysInfo />
         </div>
@@ -106,7 +141,13 @@ function Body({ weekly, list, kind }: { weekly: WeeklyDigest; list: WeeklyDigest
         <main className="dg-main wk-main">
           <DeskIndex
             unit="storyline"
-            groups={(r.topic ? [{ title: 'By subcategory', list: r.sections }] : [{ title: 'Topics', list: topics }, { title: 'Countries', list: countries }]).map((g) => ({
+            groups={(r.topic
+              ? [{ title: 'By subcategory', list: r.sections }]
+              : [
+                  { title: 'Topics', list: topics },
+                  { title: 'Countries', list: countries },
+                ]
+            ).map((g) => ({
               title: g.title,
               desks: g.list.map((s) => ({ desk: s.desk, label: s.label, count: s.storylines.length })),
             }))}
@@ -114,36 +155,58 @@ function Body({ weekly, list, kind }: { weekly: WeeklyDigest; list: WeeklyDigest
 
           {r.summary && (
             <section>
-              <div className="block-head summary-head"><h2>{kind.brief}</h2></div>
-              <p className="summary-body wk-brief">{r.summaryClaims ? <Claims claims={r.summaryClaims} items={items} /> : r.summary}</p>
+              <div className="block-head summary-head">
+                <h2>{kind.brief}</h2>
+              </div>
+              <p className="summary-body wk-brief">
+                {r.summaryClaims ? <Claims claims={r.summaryClaims} items={items} /> : r.summary}
+              </p>
             </section>
           )}
 
           {r.top.length > 0 && (
             <section className="dg-top">
-              <div className="block-head summary-head"><h2>{kind.top}</h2></div>
+              <div className="block-head summary-head">
+                <h2>{kind.top}</h2>
+              </div>
               <div className="wk-grid wk-top-grid">
-              {r.top.map((id) => {
-                const hit = storylines.get(id);
-                return hit && (
-                  <article key={id} className="wk-card" data-nav id={`top-${id}`}>
-                    <h3 className="story-title">
-                      <Severity value={hit.storyline.severity} /> {hit.storyline.headline}
-                    </h3>
-                    <div className="dg-source-line"><span>{hit.desk}</span></div>
-                    <StorylineBody storyline={hit.storyline} points={weekly.points} items={items} desk={hit.desk} scope={scope} />
-                  </article>
-                );
-              })}
+                {r.top.map((id) => {
+                  const hit = storylines.get(id);
+                  return (
+                    hit && (
+                      <article key={id} className="wk-card" data-nav id={`top-${id}`}>
+                        <h3 className="story-title">
+                          <Severity value={hit.storyline.severity} /> {hit.storyline.headline}
+                        </h3>
+                        <div className="dg-source-line">
+                          <span>{hit.desk}</span>
+                        </div>
+                        <StorylineBody
+                          storyline={hit.storyline}
+                          points={weekly.points}
+                          items={items}
+                          desk={hit.desk}
+                          scope={scope}
+                        />
+                      </article>
+                    )
+                  );
+                })}
               </div>
             </section>
           )}
 
           {r.themes && r.themes.length > 0 && (
             <section className="dg-top">
-              <div className="block-head summary-head"><h2>Key themes</h2></div>
+              <div className="block-head summary-head">
+                <h2>Key themes</h2>
+              </div>
               <ul className="wk-themes">
-                {r.themes.map((t, i) => <li key={i}><Claims claims={[t]} items={items} /></li>)}
+                {r.themes.map((t, i) => (
+                  <li key={i}>
+                    <Claims claims={[t]} items={items} />
+                  </li>
+                ))}
               </ul>
             </section>
           )}
@@ -151,37 +214,66 @@ function Body({ weekly, list, kind }: { weekly: WeeklyDigest; list: WeeklyDigest
           {[
             ...(r.topic
               ? [{ title: 'By subcategory', list: r.sections }]
-              : [{ title: 'General topics', list: topics }, { title: 'Countries', list: countries }]),
-          ].filter((g) => g.list.length > 0).map(({ title, list }) => (
-            <div key={title} className="wk-group">
-              <div className="wk-divider"><span>{title}</span></div>
-              <div className="wk-grid">
-                {list.map((s) => (
-                  <section key={s.desk} id={deskId(s.desk)} className="section wk-desk">
-                    <div className="section-head dg-section-head">
-                      <h2 className="section-title label-caps">{s.label}</h2>
-                      <span className="section-count">{f.plural(s.storylines.length, 'storyline')}</span>
-                    </div>
-                    {s.storylines.slice(0, ROWS_SHOWN).map((l) => <Row key={l.id} storyline={l} points={weekly.points} items={items} desk={s.label} scope={scope} />)}
-                    {s.storylines.length > ROWS_SHOWN && (
-                      <details className="wk-rest">
-                        <summary>
-                          <span className="wk-rest-show">Show all {f.num(s.storylines.length)}</span>
-                          <span className="wk-rest-hide">Show fewer</span>
-                        </summary>
-                        {s.storylines.slice(ROWS_SHOWN).map((l) => <Row key={l.id} storyline={l} points={weekly.points} items={items} desk={s.label} scope={scope} />)}
-                      </details>
-                    )}
-                  </section>
-                ))}
+              : [
+                  { title: 'General topics', list: topics },
+                  { title: 'Countries', list: countries },
+                ]),
+          ]
+            .filter((g) => g.list.length > 0)
+            .map(({ title, list }) => (
+              <div key={title} className="wk-group">
+                <div className="wk-divider">
+                  <span>{title}</span>
+                </div>
+                <div className="wk-grid">
+                  {list.map((s) => (
+                    <section key={s.desk} id={deskId(s.desk)} className="section wk-desk">
+                      <div className="section-head dg-section-head">
+                        <h2 className="section-title label-caps">{s.label}</h2>
+                        <span className="section-count">{f.plural(s.storylines.length, 'storyline')}</span>
+                      </div>
+                      {s.storylines.slice(0, ROWS_SHOWN).map((l) => (
+                        <Row
+                          key={l.id}
+                          storyline={l}
+                          points={weekly.points}
+                          items={items}
+                          desk={s.label}
+                          scope={scope}
+                        />
+                      ))}
+                      {s.storylines.length > ROWS_SHOWN && (
+                        <details className="wk-rest">
+                          <summary>
+                            <span className="wk-rest-show">Show all {f.num(s.storylines.length)}</span>
+                            <span className="wk-rest-hide">Show fewer</span>
+                          </summary>
+                          {s.storylines.slice(ROWS_SHOWN).map((l) => (
+                            <Row
+                              key={l.id}
+                              storyline={l}
+                              points={weekly.points}
+                              items={items}
+                              desk={s.label}
+                              scope={scope}
+                            />
+                          ))}
+                        </details>
+                      )}
+                    </section>
+                  ))}
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
 
           {r.bottomLine && r.bottomLine.length > 0 && (
             <section>
-              <div className="block-head summary-head"><h2>Bottom line</h2></div>
-              <p className="summary-body wk-brief"><Claims claims={r.bottomLine} items={items} /></p>
+              <div className="block-head summary-head">
+                <h2>Bottom line</h2>
+              </div>
+              <p className="summary-body wk-brief">
+                <Claims claims={r.bottomLine} items={items} />
+              </p>
             </section>
           )}
         </main>
@@ -191,32 +283,73 @@ function Body({ weekly, list, kind }: { weekly: WeeklyDigest; list: WeeklyDigest
 }
 
 // One storyline as a line: severity, headline, days. It opens to its text and the sources behind it.
-function Row({ storyline: l, points, items, desk, scope }: { storyline: Storyline; points: WeeklyDigest['points']; items: Map<string, SourceItem>; desk: string; scope: string }) {
+function Row({
+  storyline: l,
+  points,
+  items,
+  desk,
+  scope,
+}: {
+  storyline: Storyline;
+  points: WeeklyDigest['points'];
+  items: Map<string, SourceItem>;
+  desk: string;
+  scope: string;
+}) {
   return (
     <details className="wk-row" data-nav id={l.id}>
       <summary>
         <Severity value={l.severity} />
         <span className="wk-title">{l.headline}</span>
-        <span className="muted wk-days">{l.dates.length === 1 ? f.dayMonth(l.dates[0]!) : `${l.dates.length} days`}</span>
+        <span className="muted wk-days">
+          {l.dates.length === 1 ? f.dayMonth(l.dates[0]!) : `${l.dates.length} days`}
+        </span>
       </summary>
-      <div className="wk-body"><StorylineBody storyline={l} points={points} items={items} desk={desk} scope={scope} /></div>
+      <div className="wk-body">
+        <StorylineBody storyline={l} points={points} items={items} desk={desk} scope={scope} />
+      </div>
     </details>
   );
 }
 
 // The importance of the strongest item behind a storyline (1 to 10); nothing for a weekly made before it was computed.
 function Severity({ value }: { value?: number }) {
-  return value ? <span className="score" title="Severity: the highest importance among the items behind it, 1 to 10">{value}</span> : null;
+  return value ? (
+    <span className="score" title="Severity: the highest importance among the items behind it, 1 to 10">
+      {value}
+    </span>
+  ) : null;
 }
 
 // The text of a storyline, where its evidence comes from, and the daily points behind it.
-function StorylineBody({ storyline: l, points, items, desk, scope }: { storyline: Storyline; points: WeeklyDigest['points']; items: Map<string, SourceItem>; desk: string; scope: string }) {
+function StorylineBody({
+  storyline: l,
+  points,
+  items,
+  desk,
+  scope,
+}: {
+  storyline: Storyline;
+  points: WeeklyDigest['points'];
+  items: Map<string, SourceItem>;
+  desk: string;
+  scope: string;
+}) {
   const src = l.sources;
   const behind = l.points.flatMap((p) => {
     const info = points[`${p.digestId}/${p.pointId}`];
     return info ? [info] : [];
   });
-  const mix = src && [src.news && `${f.num(src.news)} news`, src.tweets && `${f.num(src.tweets)} ${src.tweets === 1 ? 'tweet' : 'tweets'}`, src.reddit && `${f.num(src.reddit)} Reddit`, src.chan && `${f.num(src.chan)} 4chan`].filter(Boolean).join(' · ');
+  const mix =
+    src &&
+    [
+      src.news && `${f.num(src.news)} news`,
+      src.tweets && `${f.num(src.tweets)} ${src.tweets === 1 ? 'tweet' : 'tweets'}`,
+      src.reddit && `${f.num(src.reddit)} Reddit`,
+      src.chan && `${f.num(src.chan)} 4chan`,
+    ]
+      .filter(Boolean)
+      .join(' · ');
   return (
     <>
       <p className="story-summary">{l.claims ? <Claims claims={l.claims} items={items} /> : l.text}</p>
@@ -226,7 +359,12 @@ function StorylineBody({ storyline: l, points, items, desk, scope }: { storyline
         {mix && <span title={src!.names.map(f.sourceName).join(', ')}>{mix}</span>}
       </div>
       <Sources points={behind} />
-      <MarkdownActions id={`${scope}:${l.id}`} headline={l.headline} text={storylineMarkdown(l, points, desk)} fileName={markdownFileName(l.headline)} />
+      <MarkdownActions
+        id={`${scope}:${l.id}`}
+        headline={l.headline}
+        text={storylineMarkdown(l, points, desk)}
+        fileName={markdownFileName(l.headline)}
+      />
     </>
   );
 }
@@ -235,8 +373,12 @@ function StorylineBody({ storyline: l, points, items, desk, scope }: { storyline
 function Info({ children }: { children: React.ReactNode }) {
   return (
     <span className="info">
-      <button type="button" className="info-icon" aria-label="About this digest">i</button>
-      <span className="info-tip" role="tooltip">{children}</span>
+      <button type="button" className="info-icon" aria-label="About this digest">
+        i
+      </button>
+      <span className="info-tip" role="tooltip">
+        {children}
+      </span>
     </span>
   );
 }

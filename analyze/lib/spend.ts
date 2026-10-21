@@ -5,11 +5,12 @@ import type { CallOptions } from './openrouter';
 type Usage = Parameters<NonNullable<CallOptions<never>['onUsage']>>[0];
 
 // An onUsage callback that records each call under a stage name.
-export const recordSpend = (stage: 'stage1' | 'stage2' | 'report' | 'ask' | 'places', model: string) => async (u: Usage) => {
-  await sql`
+export const recordSpend =
+  (stage: 'stage1' | 'stage2' | 'report' | 'ask' | 'places', model: string) => async (u: Usage) => {
+    await sql`
     INSERT INTO llm_spend (stage, model, cost_usd, input_tokens, output_tokens)
     VALUES (${stage}, ${model}, ${u.costUsd.toFixed(6)}, ${u.inputTokens}, ${u.outputTokens})`;
-};
+  };
 
 export async function spentToday(): Promise<number> {
   const [row] = await sql<{ spent: string | null }[]>`

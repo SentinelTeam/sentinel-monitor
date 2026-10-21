@@ -36,11 +36,13 @@ const week = (n: string) => m(`/digest/week/2026-10-09:${n}`, `### ${n}\n\ntext\
 
 describe('joinMarked', () => {
   it('puts the weekly storylines first and the daily points after, each in the order marked', () => {
-    expect(joinMarked([day('d1'), week('w1'), day('d2'), week('w2')], '2026-10-13')).toBe([
-      '# Marked items\n\n4 items (2 weekly storylines, 2 daily points), from the Sentinel digest, 2026-10-13.\n',
-      '## Weekly storylines\n\n### w1\n\ntext\n\n---\n\n### w2\n\ntext\n',
-      '## Daily points\n\n### d1\n\ntext\n\n---\n\n### d2\n\ntext\n',
-    ].join('\n'));
+    expect(joinMarked([day('d1'), week('w1'), day('d2'), week('w2')], '2026-10-13')).toBe(
+      [
+        '# Marked items\n\n4 items (2 weekly storylines, 2 daily points), from the Sentinel digest, 2026-10-13.\n',
+        '## Weekly storylines\n\n### w1\n\ntext\n\n---\n\n### w2\n\ntext\n',
+        '## Daily points\n\n### d1\n\ntext\n\n---\n\n### d2\n\ntext\n',
+      ].join('\n'),
+    );
   });
   it('writes only the heading that has items, and says "1 item" for one', () => {
     const out = joinMarked([day('d1')], '2026-10-13');

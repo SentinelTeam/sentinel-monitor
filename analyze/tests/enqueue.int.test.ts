@@ -12,7 +12,8 @@ const news = async (title: string, over: { body?: string; status?: string; colle
     RETURNING id::int`;
   return r!.id;
 };
-const queued = async () => sql`SELECT n.title, q.state, q.skip_reason FROM analyzable_items q JOIN news_articles n ON n.id = q.news_article_id ORDER BY n.title`;
+const queued = async () =>
+  sql`SELECT n.title, q.state, q.skip_reason FROM analyzable_items q JOIN news_articles n ON n.id = q.news_article_id ORDER BY n.title`;
 
 describe('enqueue', () => {
   beforeEach(resetData);
@@ -24,10 +25,12 @@ describe('enqueue', () => {
     expect(out).toMatchObject({ queued: 1, skipped: 1, more: false });
     const rows = await queued();
     expect(rows).toHaveLength(2);
-    expect(rows).toEqual(expect.arrayContaining([
-      { title: 'PLA vessels reported near Kinmen', state: 'pending_1', skip_reason: null },
-      { title: 'hi', state: 'skipped', skip_reason: 'too short' },
-    ]));
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        { title: 'PLA vessels reported near Kinmen', state: 'pending_1', skip_reason: null },
+        { title: 'hi', state: 'skipped', skip_reason: 'too short' },
+      ]),
+    );
   });
 
   it('holds news back until the text service is done with it, then queues it', async () => {
@@ -85,8 +88,11 @@ describe('enqueue', () => {
     expect(r!.id).toBeGreaterThan(0);
     await news('A fresh report about the convoy');
     expect(await enqueue()).toMatchObject({ queued: 1, skipped: 1 });
-    const rows = await sql`SELECT n.title, q.state, q.skip_reason FROM analyzable_items q JOIN news_articles n ON n.id = q.news_article_id WHERE q.state = 'skipped'`;
-    expect(rows).toEqual([{ title: 'A convoy crossed the border, an old report', state: 'skipped', skip_reason: 'stale' }]);
+    const rows =
+      await sql`SELECT n.title, q.state, q.skip_reason FROM analyzable_items q JOIN news_articles n ON n.id = q.news_article_id WHERE q.state = 'skipped'`;
+    expect(rows).toEqual([
+      { title: 'A convoy crossed the border, an old report', state: 'skipped', skip_reason: 'stale' },
+    ]);
   });
 
   it('ignores items collected before the lookback', async () => {
@@ -114,28 +120,56 @@ describe('enqueue, 4chan posts', () => {
   });
 
   it('queues the first post and every reply of a thread, each as an item of its own', async () => {
-    await seedChanThread({ replies: [{ text: 'The leaked build is on the usual mirror, hash below.' }, { text: 'Confirmed, I downloaded it an hour ago.' }] });
+    await seedChanThread({
+      replies: [
+        { text: 'The leaked build is on the usual mirror, hash below.' },
+        { text: 'Confirmed, I downloaded it an hour ago.' },
+      ],
+    });
     expect(await enqueue()).toMatchObject({ queued: 3, skipped: 0 });
     const rows = await chanQueued();
-    expect(rows.map((r) => [r.is_op, r.state])).toEqual([[true, 'pending_1'], [false, 'pending_1'], [false, 'pending_1']]);
+    expect(rows.map((r) => [r.is_op, r.state])).toEqual([
+      [true, 'pending_1'],
+      [false, 'pending_1'],
+      [false, 'pending_1'],
+    ]);
     expect((await sql`SELECT kind FROM analyzable_items`).every((r) => r.kind === 'chan_post')).toBe(true);
   });
 
   it('records the posts the rules rule out: a reply that only quotes, a picture with no text', async () => {
-    await seedChanThread({ op: null, subject: null, replies: [{ text: 'lol', quotes: 1000000 }, { text: 'A reply that says something worth reading, at length.' }] });
+    await seedChanThread({
+      op: null,
+      subject: null,
+      replies: [{ text: 'lol', quotes: 1000000 }, { text: 'A reply that says something worth reading, at length.' }],
+    });
     expect(await enqueue()).toMatchObject({ queued: 1, skipped: 2 });
-    expect((await chanQueued()).map((r) => [r.state, r.skip_reason])).toEqual([['skipped', 'too short'], ['skipped', 'too short'], ['pending_1', null]]);
+    expect((await chanQueued()).map((r) => [r.state, r.skip_reason])).toEqual([
+      ['skipped', 'too short'],
+      ['skipped', 'too short'],
+      ['pending_1', null],
+    ]);
   });
 
   it('skips a post more than a week old', async () => {
-    await seedChanThread({ publishedAgo: '9 days', collectedAgo: '1 minute', replies: [{ text: 'A reply with enough words in it to be judged.' }] });
+    await seedChanThread({
+      publishedAgo: '9 days',
+      collectedAgo: '1 minute',
+      replies: [{ text: 'A reply with enough words in it to be judged.' }],
+    });
     expect(await enqueue()).toMatchObject({ queued: 0, skipped: 2 });
     expect((await chanQueued()).map((r) => r.skip_reason)).toEqual(['stale', 'stale']);
   });
 
   it('on the first pass only takes what was collected in the last hours: what was stored before the switch is history', async () => {
-    await seedChanThread({ collectedAgo: '2 days', replies: [{ text: 'An old reply with enough words in it to be judged.' }] });
-    await seedChanThread({ collectedAgo: '1 minute', subject: 'Recent thread', replies: [{ text: 'A recent reply with enough words in it to be judged.' }] });
+    await seedChanThread({
+      collectedAgo: '2 days',
+      replies: [{ text: 'An old reply with enough words in it to be judged.' }],
+    });
+    await seedChanThread({
+      collectedAgo: '1 minute',
+      subject: 'Recent thread',
+      replies: [{ text: 'A recent reply with enough words in it to be judged.' }],
+    });
     expect(await enqueue()).toMatchObject({ queued: 2, skipped: 0 });
     expect((await chanQueued()).map((r) => r.body).join(' ')).not.toMatch(/old reply/);
   });

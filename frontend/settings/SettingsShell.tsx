@@ -13,15 +13,21 @@ export type SettingsSection = 'twitter' | 'users';
 export function SettingsShell({ active, children }: { active: SettingsSection; children: React.ReactNode }) {
   const item = (section: SettingsSection, href: string, label: string) =>
     active === section ? (
-      <span className="st-side-item active" aria-current="page">{label}</span>
+      <span className="st-side-item active" aria-current="page">
+        {label}
+      </span>
     ) : (
-      <Link href={href} className="st-side-item">{label}</Link>
+      <Link href={href} className="st-side-item">
+        {label}
+      </Link>
     );
   return (
     <>
       <Header place={{ section: 'settings' }} reportLinks={reportLinks({})} />
       <div className="head">
-        <div className="head-title"><h1>Settings</h1></div>
+        <div className="head-title">
+          <h1>Settings</h1>
+        </div>
       </div>
       <div className="page st-page">
         <nav className="st-side" aria-label="Sections">
@@ -29,9 +35,15 @@ export function SettingsShell({ active, children }: { active: SettingsSection; c
           {item('users', '/settings/users', 'Users')}
           {SHOW_OTHER_SOURCES && (
             <>
-              <span className="st-side-item muted" title="Not here yet">Reddit</span>
-              <span className="st-side-item muted" title="Not here yet">News feeds</span>
-              <span className="st-side-item muted" title="Not here yet">4chan</span>
+              <span className="st-side-item muted" title="Not here yet">
+                Reddit
+              </span>
+              <span className="st-side-item muted" title="Not here yet">
+                News feeds
+              </span>
+              <span className="st-side-item muted" title="Not here yet">
+                4chan
+              </span>
             </>
           )}
         </nav>

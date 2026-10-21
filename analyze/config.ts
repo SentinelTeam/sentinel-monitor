@@ -16,9 +16,39 @@ export const MODELS = {
   places: process.env.MODEL_PLACES ?? 'openai/gpt-5.6-luna',
 };
 
-export const EFFORT: Record<keyof typeof MODELS, Effort> = { triage: 'low', attach: 'low', update: 'low', review: 'low', report: 'medium', askFilter: 'low', askSummary: 'low', places: 'low' };
+export const EFFORT: Record<keyof typeof MODELS, Effort> = {
+  triage: 'low',
+  attach: 'low',
+  update: 'low',
+  review: 'low',
+  report: 'medium',
+  askFilter: 'low',
+  askSummary: 'low',
+  places: 'low',
+};
 
-export const PROMPTS = { triageChan: 'triage-chan.v1', reviewChan: 'review-chan.v1', triage: 'triage.v1', attach: 'attach.v1', update: 'update.v2', review: 'review.v1', reportSection: 'report-section.v1', reportSummary: 'report-summary.v1', weeklySection: 'weekly-section.v1', weeklyGrouping: 'weekly-grouping.v1', weeklyStoryline: 'weekly-storyline.v1', weeklySummary: 'weekly-summary.v2', weeklyCited: 'weekly-cited-storyline.v1', weeklyBrief: 'weekly-brief.v1', weeklyTopicGrouping: 'weekly-topic-grouping.v1', weeklyTopicSummary: 'weekly-topic-summary.v1', weeklyTopicBrief: 'weekly-topic-brief.v1', askFilter: 'ask-filter.v1', askSummary: 'ask-summary.v1', places: 'places.v1' };
+export const PROMPTS = {
+  triageChan: 'triage-chan.v1',
+  reviewChan: 'review-chan.v1',
+  triage: 'triage.v1',
+  attach: 'attach.v1',
+  update: 'update.v2',
+  review: 'review.v1',
+  reportSection: 'report-section.v1',
+  reportSummary: 'report-summary.v1',
+  weeklySection: 'weekly-section.v1',
+  weeklyGrouping: 'weekly-grouping.v1',
+  weeklyStoryline: 'weekly-storyline.v1',
+  weeklySummary: 'weekly-summary.v2',
+  weeklyCited: 'weekly-cited-storyline.v1',
+  weeklyBrief: 'weekly-brief.v1',
+  weeklyTopicGrouping: 'weekly-topic-grouping.v1',
+  weeklyTopicSummary: 'weekly-topic-summary.v1',
+  weeklyTopicBrief: 'weekly-topic-brief.v1',
+  askFilter: 'ask-filter.v1',
+  askSummary: 'ask-summary.v1',
+  places: 'places.v1',
+};
 
 // Desks. Every relevant item is tagged with one or more of these; each desk groups its own stories.
 export const TOPIC_SCOPES: Record<string, string> = {
@@ -35,15 +65,32 @@ export const TOPIC_SCOPES: Record<string, string> = {
 // Topic weeklies: the weekly report about one topic, made from the same daily reports. A daily point belongs to it when an item
 // behind it has the topic's scope (whatever desk the daily put the point in); its storylines are sorted into the topic's own
 // subcategories instead of desks. Add a topic here and it gets its own weekly (analyze:weekly -- --topic <key>).
-export const WEEKLY_TOPICS: Record<string, { label: string; scope: string; subcategories: Record<string, { label: string; about: string }> }> = {
+export const WEEKLY_TOPICS: Record<
+  string,
+  { label: string; scope: string; subcategories: Record<string, { label: string; about: string }> }
+> = {
   ai: {
     label: 'AI',
     scope: 'ai',
     subcategories: {
-      capability: { label: 'Capability', about: 'new models and releases, benchmarks and research results, compute and chips, products, funding and deals' },
-      safety: { label: 'Safety', about: 'alignment, incidents and failures, agents escaping control, evaluations, containment, the security of AI systems' },
-      governance: { label: 'Governance', about: 'regulation, laws, lawsuits, standards, export controls, treaties, company policy' },
-      misuse: { label: 'Misuse', about: 'attacks and fraud that use AI, deepfakes, disinformation, cyber and biological misuse' },
+      capability: {
+        label: 'Capability',
+        about:
+          'new models and releases, benchmarks and research results, compute and chips, products, funding and deals',
+      },
+      safety: {
+        label: 'Safety',
+        about:
+          'alignment, incidents and failures, agents escaping control, evaluations, containment, the security of AI systems',
+      },
+      governance: {
+        label: 'Governance',
+        about: 'regulation, laws, lawsuits, standards, export controls, treaties, company policy',
+      },
+      misuse: {
+        label: 'Misuse',
+        about: 'attacks and fraud that use AI, deepfakes, disinformation, cyber and biological misuse',
+      },
       labor: { label: 'Labor', about: 'jobs, layoffs, wages and the economic effects of AI' },
       sentiment: { label: 'Sentiment', about: 'public opinion, backlash, trust and culture around AI' },
     },

@@ -3,7 +3,10 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
-export function ReportsMenu({ items, current }: {
+export function ReportsMenu({
+  items,
+  current,
+}: {
   items: { key: string; label: string; href: string }[];
   current: string | null; // the report on screen, if any
 }) {

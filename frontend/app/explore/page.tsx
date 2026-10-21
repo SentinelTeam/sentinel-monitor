@@ -7,9 +7,21 @@ import { Header } from '../../reader/Header';
 export const metadata: Metadata = { title: 'Explore' };
 
 const SECTIONS = [
-  { name: 'Stories', status: 'Not built yet', text: 'Every story, not only the top ones of a period: search, filter by tag, source and date, and open any of them.' },
-  { name: 'Entities', status: 'Planned', text: 'People, places and organizations mentioned across stories. Waits on extraction: the entities table exists but is empty.' },
-  { name: 'Events', status: 'Planned', text: 'Dated events pulled out of the items, on a timeline. Waits on extraction: the events table exists but is empty.' },
+  {
+    name: 'Stories',
+    status: 'Not built yet',
+    text: 'Every story, not only the top ones of a period: search, filter by tag, source and date, and open any of them.',
+  },
+  {
+    name: 'Entities',
+    status: 'Planned',
+    text: 'People, places and organizations mentioned across stories. Waits on extraction: the entities table exists but is empty.',
+  },
+  {
+    name: 'Events',
+    status: 'Planned',
+    text: 'Dated events pulled out of the items, on a timeline. Waits on extraction: the events table exists but is empty.',
+  },
 ];
 
 export default function Explore() {

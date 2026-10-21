@@ -16,6 +16,5 @@ export const GMW_CONFIG = {
   utcOffset: '+08:00',
 
   // A browser's: the site answers a bot name less reliably.
-  userAgent:
-    'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36',
+  userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36',
 };

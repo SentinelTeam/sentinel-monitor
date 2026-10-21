@@ -7,7 +7,8 @@ let present = false;
 
 export async function weeklyHasTopic(): Promise<boolean> {
   if (present) return true;
-  const [row] = await sql`SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'weekly_digests' AND column_name = 'topic'`;
+  const [row] =
+    await sql`SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'weekly_digests' AND column_name = 'topic'`;
   present = !!row;
   return present;
 }
@@ -30,10 +31,15 @@ export async function insertWeekly(
 ): Promise<number> {
   const json = JSON.stringify(w.content);
   if (await weeklyHasTopic()) {
-    const [r] = await tx<{ id: number }[]>`INSERT INTO weekly_digests (week_end, topic, run_id, content) VALUES (${w.weekEnd}::date, ${w.topic ?? null}, ${w.runId}, ${json}::jsonb) RETURNING id::int`;
+    const [r] = await tx<
+      { id: number }[]
+    >`INSERT INTO weekly_digests (week_end, topic, run_id, content) VALUES (${w.weekEnd}::date, ${w.topic ?? null}, ${w.runId}, ${json}::jsonb) RETURNING id::int`;
     return r!.id;
   }
-  if (w.topic) throw new Error('weekly_digests has no topic column yet: run pnpm db:migrate before making a weekly about a topic');
-  const [r] = await tx<{ id: number }[]>`INSERT INTO weekly_digests (week_end, run_id, content) VALUES (${w.weekEnd}::date, ${w.runId}, ${json}::jsonb) RETURNING id::int`;
+  if (w.topic)
+    throw new Error('weekly_digests has no topic column yet: run pnpm db:migrate before making a weekly about a topic');
+  const [r] = await tx<
+    { id: number }[]
+  >`INSERT INTO weekly_digests (week_end, run_id, content) VALUES (${w.weekEnd}::date, ${w.runId}, ${json}::jsonb) RETURNING id::int`;
   return r!.id;
 }

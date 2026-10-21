@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { adaptInterval, type JobResult } from '../scheduler';
 
-const result = (over: Partial<JobResult>): JobResult => ({ newItems: 37, requests: 1, truncated: false, baseline: false, detail: '', ...over });
+const result = (over: Partial<JobResult>): JobResult => ({
+  newItems: 37,
+  requests: 1,
+  truncated: false,
+  baseline: false,
+  detail: '',
+  ...over,
+});
 const MIN = 60;
 
 describe('reddit adaptInterval', () => {

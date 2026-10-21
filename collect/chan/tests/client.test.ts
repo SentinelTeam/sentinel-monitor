@@ -38,7 +38,9 @@ describe('getThread', () => {
     expect(result.gone).toBe(false);
     if (result.gone) throw new Error('unreachable');
     expect(result.posts).toHaveLength(8);
-    expect(result.posts.every((p) => Object.keys(p).every((k) => ['no', 'resto', 'time', 'sub', 'com'].includes(k)))).toBe(true);
+    expect(
+      result.posts.every((p) => Object.keys(p).every((k) => ['no', 'resto', 'time', 'sub', 'com'].includes(k))),
+    ).toBe(true);
     expect(calls[0]!.url).toBe('https://a.4cdn.org/g/thread/110033045.json');
   });
 

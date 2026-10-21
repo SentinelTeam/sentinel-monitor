@@ -13,7 +13,12 @@ export function MapView({ countries, shading, view }: { countries: MapCountry[];
     <ZoomableMap>
       {worldShapes().map((s) => {
         const c = byNumeric.get(s.numeric);
-        if (!c) return <path key={s.numeric} d={s.d} className="map-land none"><title>{s.name}</title></path>;
+        if (!c)
+          return (
+            <path key={s.numeric} d={s.d} className="map-land none">
+              <title>{s.name}</title>
+            </path>
+          );
         const path = (
           <path d={s.d} className={`map-land ${shading.classOf(c)}${view.country === c.code ? ' picked' : ''}`}>
             <title>{shading.text(c)}</title>
@@ -22,7 +27,11 @@ export function MapView({ countries, shading, view }: { countries: MapCountry[];
         // A country the filter leaves out is only on the map to show where it is: no link.
         if (!shading.shown(c)) return <g key={s.numeric}>{path}</g>;
         return (
-          <Link key={s.numeric} href={mapHref({ ...view, country: view.country === c.code ? null : c.code, place: null })} aria-label={shading.label(c)}>
+          <Link
+            key={s.numeric}
+            href={mapHref({ ...view, country: view.country === c.code ? null : c.code, place: null })}
+            aria-label={shading.label(c)}
+          >
             {path}
           </Link>
         );

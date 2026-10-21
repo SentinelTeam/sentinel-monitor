@@ -14,7 +14,14 @@ import { WeeklyContent } from './weekly-schema';
 
 export type CiteOutcome =
   | { status: 'done'; weeklyId: number; storylines: number; brief: boolean; costUsd: number }
-  | { status: 'dry-run'; storylines: number; brief: boolean; costUsd: number; claims: Record<string, Claim[]>; summaryClaims?: Claim[] }
+  | {
+      status: 'dry-run';
+      storylines: number;
+      brief: boolean;
+      costUsd: number;
+      claims: Record<string, Claim[]>;
+      summaryClaims?: Claim[];
+    }
   | { status: 'not-found' | 'busy' | 'over-budget' }
   | { status: 'failed'; error: string };
 
@@ -22,7 +29,14 @@ export type CiteOutcome =
 // `topic` picks among the topic weeklies ("ai"); without it only general weeklies are looked at, never a topic one.
 export async function citeWeekly(
   owner: string,
-  opts: { weeklyId?: number; weekEnd?: string; topic?: string; dryRun?: boolean; dailyCapUsd?: number; log?: (m: string) => void } = {},
+  opts: {
+    weeklyId?: number;
+    weekEnd?: string;
+    topic?: string;
+    dryRun?: boolean;
+    dailyCapUsd?: number;
+    log?: (m: string) => void;
+  } = {},
 ): Promise<CiteOutcome> {
   const log = opts.log ?? (() => {});
   if (await overBudget(opts.dailyCapUsd)) return { status: 'over-budget' };
@@ -30,21 +44,39 @@ export async function citeWeekly(
   try {
     const [row] =
       opts.weeklyId !== undefined
-        ? await sql<{ id: number; content: unknown }[]>`SELECT id::int, content FROM weekly_digests WHERE id = ${opts.weeklyId}`
+        ? await sql<
+            { id: number; content: unknown }[]
+          >`SELECT id::int, content FROM weekly_digests WHERE id = ${opts.weeklyId}`
         : opts.weekEnd
-          ? await sql<{ id: number; content: unknown }[]>`SELECT id::int, content FROM weekly_digests WHERE week_end = ${opts.weekEnd}::date ${(await topicFilter(opts.topic)).where} ORDER BY id DESC LIMIT 1`
-          : await sql<{ id: number; content: unknown }[]>`SELECT id::int, content FROM weekly_digests WHERE true ${(await topicFilter(opts.topic)).where} ORDER BY week_end DESC, id DESC LIMIT 1`;
+          ? await sql<
+              { id: number; content: unknown }[]
+            >`SELECT id::int, content FROM weekly_digests WHERE week_end = ${opts.weekEnd}::date ${(await topicFilter(opts.topic)).where} ORDER BY id DESC LIMIT 1`
+          : await sql<
+              { id: number; content: unknown }[]
+            >`SELECT id::int, content FROM weekly_digests WHERE true ${(await topicFilter(opts.topic)).where} ORDER BY week_end DESC, id DESC LIMIT 1`;
     if (!row) return { status: 'not-found' };
     const weekly = WeeklyContent.parse(row.content);
     const topic = weekly.topic ? WEEKLY_TOPICS[weekly.topic] : undefined;
 
     // The daily points the weekly refers to, by "<digest id>/<point id>".
-    const dailies = await readDigests(weekly.days.map((d) => d.digestId), log);
+    const dailies = await readDigests(
+      weekly.days.map((d) => d.digestId),
+      log,
+    );
     const point = new Map(dailies.points.map((p) => [`${p.digestId}/${p.pointId}`, p]));
     const storylines = new Map(weekly.sections.flatMap((s) => s.storylines).map((l) => [l.id, l]));
     const top = weekly.top.flatMap((id) => {
       const l = storylines.get(id);
-      return l ? [{ id, headline: l.headline, severity: l.severity, points: l.points.flatMap((r) => point.get(`${r.digestId}/${r.pointId}`) ?? []) }] : [];
+      return l
+        ? [
+            {
+              id,
+              headline: l.headline,
+              severity: l.severity,
+              points: l.points.flatMap((r) => point.get(`${r.digestId}/${r.pointId}`) ?? []),
+            },
+          ]
+        : [];
     });
 
     const { ask, cost } = modelCalls();
@@ -64,10 +96,19 @@ export async function citeWeekly(
         }),
       })),
     });
-    log(`citations for weekly ${row.id} (${weekly.weekEnd}): ${claimsOf.size} of ${top.length} top storylines, brief ${summaryClaims ? 'yes' : 'no'}, $${cost().toFixed(3)}`);
+    log(
+      `citations for weekly ${row.id} (${weekly.weekEnd}): ${claimsOf.size} of ${top.length} top storylines, brief ${summaryClaims ? 'yes' : 'no'}, $${cost().toFixed(3)}`,
+    );
 
     if (opts.dryRun) {
-      return { status: 'dry-run', storylines: claimsOf.size, brief: !!summaryClaims, costUsd: cost(), claims: Object.fromEntries(claimsOf), summaryClaims };
+      return {
+        status: 'dry-run',
+        storylines: claimsOf.size,
+        brief: !!summaryClaims,
+        costUsd: cost(),
+        claims: Object.fromEntries(claimsOf),
+        summaryClaims,
+      };
     }
     const start = windowOfDate(weekly.days[0]!.date).start;
     const end = windowOfDate(weekly.weekEnd).end;
@@ -77,7 +118,12 @@ export async function citeWeekly(
         VALUES ('weekly', ${start.toISOString()}::timestamptz, ${end.toISOString()}::timestamptz, ${[MODELS.report]},
                 ${[PROMPTS.weeklyCited, weekly.topic ? PROMPTS.weeklyTopicBrief : PROMPTS.weeklyBrief]}, 'done', ${cost().toFixed(4)}, ${JSON.stringify(content.counts)}::jsonb, now())
         RETURNING id::int`;
-      return insertWeekly(tx as unknown as typeof sql, { weekEnd: content.weekEnd, topic: weekly.topic, runId: run!.id, content });
+      return insertWeekly(tx as unknown as typeof sql, {
+        weekEnd: content.weekEnd,
+        topic: weekly.topic,
+        runId: run!.id,
+        content,
+      });
     });
     return { status: 'done', weeklyId, storylines: claimsOf.size, brief: !!summaryClaims, costUsd: cost() };
   } catch (e) {

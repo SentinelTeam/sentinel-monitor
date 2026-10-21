@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { getArticleText, type Deps } from '../article';
 import { isSkippedHost, withFrontend } from '../fetch';
 
-const para = 'The ministry said on Tuesday that the convoy had crossed the border at dawn and that talks would resume. ';
+const para =
+  'The ministry said on Tuesday that the convoy had crossed the border at dawn and that talks would resume. ';
 const articlePage = `<html><body><nav>Menu</nav><article><h1>Convoy</h1>${`<p>${para}</p>`.repeat(6)}</article></body></html>`;
 const emptyPage = '<html><body><p>Hi</p></body></html>';
 const longDump = 'Convoy crosses border\n\n' + para.repeat(6);
@@ -57,7 +58,11 @@ describe('getArticleText', () => {
   });
 
   it('falls back to lynx on the address when the download failed (403)', async () => {
-    const d = deps({ fetchHtml: vi.fn(async () => { throw new Error('HTTP 403'); }) });
+    const d = deps({
+      fetchHtml: vi.fn(async () => {
+        throw new Error('HTTP 403');
+      }),
+    });
     const r = await getArticleText('https://example.com/a', d);
     expect(r).toEqual({ text: longDump });
     expect(d.lynxDump).toHaveBeenCalledWith({ url: 'https://example.com/a' });
@@ -65,14 +70,21 @@ describe('getArticleText', () => {
 
   it('fails with every reason when both readers fail', async () => {
     const d = deps({
-      fetchHtml: vi.fn(async () => { throw new Error('HTTP 403'); }),
+      fetchHtml: vi.fn(async () => {
+        throw new Error('HTTP 403');
+      }),
       lynxDump: vi.fn(async () => 'Cookies'),
     });
     expect(await getArticleText('https://example.com/a', d)).toEqual({ why: 'HTTP 403; lynx: text too short' });
   });
 
   it('says so when lynx is not installed', async () => {
-    const d = deps({ fetchHtml: vi.fn(async () => emptyPage), lynxDump: vi.fn(async () => { throw new Error('lynx is not installed'); }) });
+    const d = deps({
+      fetchHtml: vi.fn(async () => emptyPage),
+      lynxDump: vi.fn(async () => {
+        throw new Error('lynx is not installed');
+      }),
+    });
     const r = await getArticleText('https://example.com/a', d);
     expect(r).toEqual({ why: 'article too short; lynx: lynx is not installed' });
   });

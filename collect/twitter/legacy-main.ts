@@ -14,7 +14,10 @@ const arg = (name: string) => {
 const isDate = (s: string | undefined): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
 
 const legacyUrl = process.env.LEGACY_DATABASE_URL;
-if (!legacyUrl) throw new Error("LEGACY_DATABASE_URL is not set: the old worker's pooler URL. Type it for this run: read -rs LEGACY_DATABASE_URL; export LEGACY_DATABASE_URL");
+if (!legacyUrl)
+  throw new Error(
+    "LEGACY_DATABASE_URL is not set: the old worker's pooler URL. Type it for this run: read -rs LEGACY_DATABASE_URL; export LEGACY_DATABASE_URL",
+  );
 
 let from: Date;
 let to: Date;
@@ -32,7 +35,8 @@ if (arg('from') !== undefined || arg('to') !== undefined) {
 
 const target = new URL(process.env.DATABASE_URL ?? 'postgres://unset/unset');
 const targetDb = target.pathname.replace(/^\//, '');
-if (targetDb === 'defaultdb') throw new Error('DATABASE_URL points at defaultdb, which belongs to other tools. Not writing.');
+if (targetDb === 'defaultdb')
+  throw new Error('DATABASE_URL points at defaultdb, which belongs to other tools. Not writing.');
 
 const legacy = legacyPostgres(legacyUrl);
 console.log(`Reading (read only) from "${legacy.database}" on ${legacy.host}`);
@@ -40,11 +44,19 @@ console.log(`Writing to "${targetDb}" on ${target.hostname}`);
 console.log(`Tweets created ${from.toISOString()} → ${to.toISOString()}`);
 const started = Date.now();
 try {
-  const r = await runLegacyImport({ source: legacy, from, to, pauseMs: 300, log: (m) => console.log(`${new Date().toISOString()} ${m}`) });
+  const r = await runLegacyImport({
+    source: legacy,
+    from,
+    to,
+    pauseMs: 300,
+    log: (m) => console.log(`${new Date().toISOString()} ${m}`),
+  });
   console.log(`\ndone in ${((Date.now() - started) / 60_000).toFixed(1)} min`);
   console.log(`  old rows read              ${r.scanned}`);
   console.log(`  created in the range       ${r.inRange}  (${r.retweets} of the imported ones are retweets)`);
-  console.log(`  from accounts we lack      ${r.unknownAccount}${r.unknownNames.length ? `  (${r.unknownNames.join(', ')})` : ''}  → not imported`);
+  console.log(
+    `  from accounts we lack      ${r.unknownAccount}${r.unknownNames.length ? `  (${r.unknownNames.join(', ')})` : ''}  → not imported`,
+  );
   console.log(`  new rows saved             ${r.inserted}`);
   console.log(`  already in our table       ${r.alreadyThere}`);
 } finally {
