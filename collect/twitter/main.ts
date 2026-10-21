@@ -43,7 +43,7 @@ async function runJob(job: Claimed): Promise<void> {
 
 async function worker(): Promise<void> {
   while (running) {
-    let job: Claimed | null = null;
+    let job: Claimed | null;
     try {
       job = await claimJob();
     } catch (e) {

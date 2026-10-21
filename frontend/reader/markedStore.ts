@@ -12,7 +12,7 @@ let last: Marked[] = EMPTY;
 const listeners = new Set<() => void>();
 
 function read(): Marked[] {
-  let raw: string | null = null;
+  let raw: string | null;
   try {
     raw = window.localStorage.getItem(KEY);
   } catch {

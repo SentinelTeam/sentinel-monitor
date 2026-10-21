@@ -92,7 +92,7 @@ async function loop(
 ): Promise<void> {
   while (!stopping) {
     const started = Date.now();
-    let waitMs = Math.max(0, everyMs - 0);
+    let waitMs: number;
     const disarm = exitIfHung(`A 4chan ${label} step`, hungAfterMinutes);
     try {
       await step();

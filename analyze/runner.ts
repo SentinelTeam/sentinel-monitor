@@ -47,7 +47,7 @@ export function startPipeline(opts: PipelineOptions = {}): { stop: () => Promise
   // step() returns how much work it did; 0 = nothing, so wait.
   async function loop(name: string, waitMs: number, step: () => Promise<number>, hungAfterMinutes = 20) {
     while (!stopping) {
-      let did = 0;
+      let did: number;
       // A step is a few LLM calls (each up to 3 minutes, 3 tries) and some queries; longer than this it is stuck.
       const disarm = exitIfHung(`[${name}]`, hungAfterMinutes);
       try {
