@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { decide } from '../decide';
-import { extractText } from '../extract';
+import { decide, olderPageDate } from '../decide';
+import { extractPage, extractText } from '../extract';
 import { isPublicHttpUrl } from '../fetch';
 
 const para =
@@ -29,8 +29,58 @@ describe('extractText', () => {
   });
 });
 
+describe('extractPage', () => {
+  const body = `<article><h1>Convoy crosses border</h1>${`<p>${para}</p>`.repeat(6)}</article>`;
+
+  it('gives the date the page states, from a meta tag or JSON-LD', () => {
+    const meta = `<html><head><meta property="article:published_time" content="2026-02-28T09:00:00Z"></head><body>${body}</body></html>`;
+    expect(extractPage(meta, 'https://example.com/a', 20_000)?.publishedTime).toBe('2026-02-28T09:00:00Z');
+    const ld = `<html><head><script type="application/ld+json">{"@context":"https://schema.org","@type":"NewsArticle","datePublished":"2026-02-28T09:00:00Z"}</script></head><body>${body}</body></html>`;
+    expect(extractPage(ld, 'https://example.com/a', 20_000)?.publishedTime).toBe('2026-02-28T09:00:00Z');
+  });
+  it('gives null when the page states none', () => {
+    expect(extractPage(page(body), 'https://example.com/a', 20_000)?.publishedTime).toBeNull();
+  });
+});
+
+describe('olderPageDate', () => {
+  const now = new Date('2026-10-21T12:00:00Z');
+  const gdelt = {
+    id: 1,
+    origin: 'gdelt',
+    url: 'https://example.com/a',
+    body: null,
+    publishedAt: new Date('2026-10-10T11:30:00Z'),
+  };
+
+  it('takes a page date that is much older, for GDELT', () => {
+    expect(olderPageDate(gdelt, '2026-02-28T09:00:00Z', now)).toEqual(new Date('2026-02-28T09:00:00Z'));
+    expect(olderPageDate(gdelt, '2026-02-28', now)).toEqual(new Date('2026-02-28T00:00:00Z'));
+  });
+  it('leaves other origins alone', () => {
+    expect(olderPageDate({ ...gdelt, origin: 'rss:x' }, '2026-02-28', now)).toBeNull();
+  });
+  it('ignores a date that is not older by a day (a time zone, not an old story), or newer', () => {
+    expect(olderPageDate(gdelt, '2026-10-10T02:00:00Z', now)).toBeNull();
+    expect(olderPageDate(gdelt, '2026-10-12T00:00:00Z', now)).toBeNull();
+  });
+  it('ignores a future date, an unparseable one and a broken tag', () => {
+    expect(olderPageDate({ ...gdelt, publishedAt: new Date('2026-12-01T00:00:00Z') }, '2026-11-30', now)).toBeNull();
+    expect(olderPageDate(gdelt, 'yesterday-ish', now)).toBeNull();
+    expect(olderPageDate(gdelt, '1970-01-01T00:00:00Z', now)).toBeNull();
+    expect(olderPageDate(gdelt, '0001-01-01T00:00:00Z', now)).toBeNull();
+    expect(olderPageDate(gdelt, null, now)).toBeNull();
+  });
+});
+
 describe('decide', () => {
-  const row = { id: 1, origin: 'rss:x', url: 'https://example.com/a', body: 'short snippet' };
+  const row = {
+    id: 1,
+    origin: 'rss:x',
+    url: 'https://example.com/a',
+    body: 'short snippet',
+    publishedAt: new Date('2026-10-10T11:30:00Z'),
+  };
   const long = 'x'.repeat(500);
 
   it('keeps a body that is already long', () => {
@@ -46,6 +96,23 @@ describe('decide', () => {
   it('keeps the GDELT counts line above the text', () => {
     const gdelt = { ...row, origin: 'gdelt', body: 'GDELT GKG counts: 120 killed, 3 wounded' };
     expect(decide(gdelt, long)).toEqual({ status: 'fetched', body: `${gdelt.body}\n\n${long}` });
+  });
+
+  it('carries an older page date for GDELT, also when the text is too short to use', () => {
+    const gdelt = { ...row, origin: 'gdelt' };
+    expect(decide(gdelt, long, '2026-02-28T09:00:00Z')).toMatchObject({
+      status: 'fetched',
+      publishedAt: new Date('2026-02-28T09:00:00Z'),
+    });
+    expect(decide(gdelt, null, '2026-02-28T09:00:00Z')).toEqual({
+      status: 'failed',
+      publishedAt: new Date('2026-02-28T09:00:00Z'),
+    });
+  });
+  it('does not set a date for other origins, or for a kept row', () => {
+    expect(decide(row, long, '2026-02-28T09:00:00Z')).not.toHaveProperty('publishedAt');
+    const gdeltKept = { ...row, origin: 'gdelt', body: 'y'.repeat(2000) };
+    expect(decide(gdeltKept, long, '2026-02-28T09:00:00Z')).toEqual({ status: 'kept' });
   });
 });
 

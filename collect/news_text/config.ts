@@ -38,4 +38,14 @@ export const TEXT_CONFIG = {
     'twitter.com',
     'vimeo.com',
   ],
+
+  // GDELT's date is when GDELT crawled the page, so an old article can look new (2026-10-21: a February story dated 10 Oct).
+  // For these origins the date the page gives replaces published_at, but only to make it older.
+  pageDate: {
+    origins: ['gdelt'],
+    // The page must be at least this much older than the stored date: a few hours either way is a time zone, not an old story.
+    minGapDays: 1,
+    // A date before this is a broken tag (the epoch, 0001-01-01), not an article.
+    earliest: '2000-01-01',
+  },
 };

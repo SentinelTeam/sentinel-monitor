@@ -5,11 +5,12 @@
 // Where it differs: videos and social pages are not requested; Readability runs here, not on a separate service; lynx
 // reads the page we already have when there is one; the final text must reach 400 characters; a failure says why.
 import { TEXT_CONFIG } from './config';
-import { extractText } from './extract';
+import { extractPage } from './extract';
 import { fetchHtml, isSkippedHost, withFrontend } from './fetch';
 import { lynxDump } from './lynx';
 
-export type ArticleText = { text: string } | { why: string };
+// publishedTime is the page's own date, only when Readability read the page (lynx's text has none).
+export type ArticleText = { text: string; publishedTime?: string | null } | { why: string };
 
 // What the steps need from outside, so tests can replace them.
 export interface Deps {
@@ -29,9 +30,9 @@ export async function getArticleText(articleUrl: string, deps: Deps = real): Pro
   let html: string | null = null;
   try {
     html = await deps.fetchHtml(url);
-    const text = extractText(html, url, TEXT_CONFIG.maxTextChars);
-    if (text && text.length >= TEXT_CONFIG.readabilityMinChars) return { text };
-    reasons.push(text ? 'article too short' : 'no article found in the page');
+    const page = extractPage(html, url, TEXT_CONFIG.maxTextChars);
+    if (page && page.text.length >= TEXT_CONFIG.readabilityMinChars) return page;
+    reasons.push(page ? 'article too short' : 'no article found in the page');
   } catch (e) {
     reasons.push((e as Error).message);
   }
