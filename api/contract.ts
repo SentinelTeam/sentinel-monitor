@@ -333,7 +333,6 @@ export const MapCountry = z.strictObject({
   name: z.string(),
   items: z.number().int(), // items that passed stage 2 in the period
   important: z.number().int(), // how many of them are rated 7 or more (of 10): the highest importance is 9 or 10 in nearly every country, a count tells them apart
-  previous: z.number().int().nullable(), // items in the period just before (the same number of days); null unless asked for with ?compare=1
 });
 export const MapResponse = z.strictObject({ days: z.number().int(), countries: z.array(MapCountry) });
 export type MapCountry = z.infer<typeof MapCountry>;

@@ -10,8 +10,7 @@ import type { MapCountry, MapCountryItem } from './contract';
 import { tagLabel } from './tags';
 
 export interface MapStore {
-  // `compare` also counts the period just before, for what changed (a country with items only then comes back with 0 items).
-  countries(days: number, compare?: boolean): Promise<MapCountry[]>;
+  countries(days: number): Promise<MapCountry[]>;
   items(code: string, days: number, limit: number): Promise<MapCountryItem[]>;
 }
 
@@ -28,25 +27,18 @@ const sources = sql`
 const published = sql`coalesce(n.published_at, p.published_at, c.published_at, t.published_at, ch.published_at)`;
 
 export const dbMap: MapStore = {
-  async countries(days, compare = false) {
-    // Twice the period when comparing: this one, and the one before it, counted in one pass.
-    const rows = await sql<{ code: string; items: number; important: number; previous: number }[]>`
+  async countries(days) {
+    const rows = await sql<{ code: string; items: number; important: number }[]>`
       WITH kept AS (
         SELECT q.scopes, q.importance, ${published} AS published_at
         FROM analyzable_items q
         ${sources}
-        WHERE q.state IN ('ready', 'reported') AND q.enqueued_at >= now() - make_interval(days => ${compare ? days * 2 : days}))
-      SELECT substr(s, 9) AS code,
-             (count(*) FILTER (WHERE published_at >= now() - make_interval(days => ${days})))::int AS items,
-             (count(*) FILTER (WHERE published_at >= now() - make_interval(days => ${days}) AND importance >= 7))::int AS important,
-             (count(*) FILTER (WHERE published_at < now() - make_interval(days => ${days}) AND published_at >= now() - make_interval(days => ${days * 2})))::int AS previous
+        WHERE q.state IN ('ready', 'reported') AND q.enqueued_at >= now() - make_interval(days => ${days}))
+      SELECT substr(s, 9) AS code, count(*)::int AS items, (count(*) FILTER (WHERE importance >= 7))::int AS important
       FROM kept, unnest(scopes) AS s
-      WHERE s LIKE 'country:%' AND published_at >= now() - make_interval(days => ${compare ? days * 2 : days})
-      GROUP BY 1 HAVING count(*) FILTER (WHERE published_at >= now() - make_interval(days => ${days})) > 0 ${compare ? sql`OR count(*) FILTER (WHERE published_at < now() - make_interval(days => ${days})) > 0` : sql``}
-      ORDER BY items DESC, previous DESC, code`;
-    return rows.map((r) => ({
-      code: r.code, numeric: numeric(r.code), name: tagLabel(`country:${r.code}`), items: r.items, important: r.important, previous: compare ? r.previous : null,
-    }));
+      WHERE s LIKE 'country:%' AND published_at >= now() - make_interval(days => ${days})
+      GROUP BY 1 ORDER BY items DESC, code`;
+    return rows.map((r) => ({ code: r.code, numeric: numeric(r.code), name: tagLabel(`country:${r.code}`), items: r.items, important: r.important }));
   },
 
   async items(code, days, limit) {

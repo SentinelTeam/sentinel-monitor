@@ -7,12 +7,11 @@ import { MapCountryResponse, MapResponse } from './contract';
 import type { MapStore } from './map';
 import { mockSource } from './mock/source';
 
-let asked: { code?: string; days: number; limit?: number; compare?: boolean }[] = [];
+let asked: { code?: string; days: number; limit?: number }[] = [];
 const store: MapStore = {
-  countries: async (days, compare = false) => {
-    asked.push({ days, compare });
-    const previous = (n: number) => (compare ? n : null);
-    return [{ code: 'IRN', numeric: '364', name: 'Iran', items: 12, important: 5, previous: previous(8) }, { code: 'XKX', numeric: null, name: 'XKX', items: 1, important: 0, previous: previous(0) }];
+  countries: async (days) => {
+    asked.push({ days });
+    return [{ code: 'IRN', numeric: '364', name: 'Iran', items: 12, important: 5 }, { code: 'XKX', numeric: null, name: 'XKX', items: 1, important: 0 }];
   },
   items: async (code, days, limit) => {
     asked.push({ code, days, limit });
@@ -42,15 +41,7 @@ describe('GET /map', () => {
     const r = await get('/map');
     expect(r.status).toBe(200);
     expect(MapResponse.parse(r.body).countries[0]).toMatchObject({ code: 'IRN', numeric: '364', items: 12 });
-    expect(asked).toEqual([{ days: 7, compare: false }]);
-    expect(MapResponse.parse(r.body).countries[0]?.previous).toBeNull();
-  });
-
-  it('counts the period before as well when asked (?compare=1), and only then', async () => {
-    const r = await get('/map?days=3&compare=1');
-    expect(MapResponse.parse(r.body).countries[0]).toMatchObject({ items: 12, previous: 8 });
-    expect(asked).toEqual([{ days: 3, compare: true }]);
-    expect((await get('/map?compare=2')).status).toBe(400);
+    expect(asked).toEqual([{ days: 7 }]);
   });
 
   it('keeps a country that has no outline, with a null number', async () => {

@@ -91,8 +91,8 @@ export async function getTwitterAsk(id: number): Promise<TwitterAsk | null> {
 // Every read of the pages goes through here, with the cookie of the person who asked: the API reads it, and refuses a request that has none
 // (a 401), so a page that forgot to check still shows nothing. A person who is not signed in goes to the login.
 // The map: the countries the items of the last `days` days are about, and the top items of one of them. Open to anyone, like the Digest.
-export async function getMap(days: number, compare = false): Promise<MapResponse> {
-  const res = await call(`/map?days=${days}${compare ? '&compare=1' : ''}`);
+export async function getMap(days: number): Promise<MapResponse> {
+  const res = await call(`/map?days=${days}`);
   if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
   return res.json();
 }

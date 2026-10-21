@@ -1,9 +1,8 @@
-// What the shades mean, in numbers: the steps from the most at the top, each a swatch and what it stands for, and a blank one for "nothing"
-// (on a count; on a change, blank is "too few to say", which the note explains). In the map's corner, by the buttons. Drawn on the server
-// from the same Shading the map is.
+// What the shades mean, in numbers: the steps from the most at the top, each a swatch and what it stands for, and a blank one for "nothing".
+// In the map's corner, by the buttons. Drawn on the server from the same Shading the map is.
 import type { Legend } from './scale';
 
-export function MapLegend({ legend, count }: { legend: Legend; count: boolean }) {
+export function MapLegend({ legend }: { legend: Legend }) {
   return (
     <div className="map-key" role="group" aria-label="Legend">
       <div className="map-key-title">{legend.title}</div>
@@ -14,14 +13,11 @@ export function MapLegend({ legend, count }: { legend: Legend; count: boolean })
             <span>{s.label}</span>
           </li>
         ))}
-        {count && (
-          <li>
-            <span className="map-swatch none" />
-            <span>none</span>
-          </li>
-        )}
+        <li>
+          <span className="map-swatch none" />
+          <span>none</span>
+        </li>
       </ol>
-      {legend.note && <div className="map-key-note muted">{legend.note}</div>}
     </div>
   );
 }

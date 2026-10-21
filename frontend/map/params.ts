@@ -3,8 +3,8 @@
 
 export const PERIODS = [1, 3, 7, 30] as const;
 export const DEFAULT_DAYS = 7;
-export type Measure = 'items' | 'serious' | 'change';
-export const MEASURES: { key: Measure; label: string }[] = [{ key: 'items', label: 'How many' }, { key: 'serious', label: 'How serious' }, { key: 'change', label: "What's new" }];
+export type Measure = 'items' | 'serious';
+export const MEASURES: { key: Measure; label: string }[] = [{ key: 'items', label: 'How many' }, { key: 'serious', label: 'How serious' }];
 
 
 export interface View {
@@ -20,7 +20,7 @@ export function parseView(sp: Record<string, string | string[] | undefined>): Vi
   const country = one(sp.country);
   return {
     days: (PERIODS as readonly number[]).includes(days) ? days : DEFAULT_DAYS,
-    measure: one(sp.by) === 'serious' ? 'serious' : one(sp.by) === 'change' ? 'change' : 'items',
+    measure: one(sp.by) === 'serious' ? 'serious' : 'items',
     country: country && /^[A-Z]{3}$/.test(country) ? country : null,
   };
 }
