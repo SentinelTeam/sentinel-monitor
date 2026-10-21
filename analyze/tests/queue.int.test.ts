@@ -72,6 +72,29 @@ describe('queue', () => {
     expect((await row(a!)).text_chars).toBe(900);
   });
 
+  it('stage 2 rejects an item the model calls old, whatever its importance, and keeps the flag', async () => {
+    const [a, b, c] = await seedQueue(3, 'pending_2');
+    await claim('pending_2', 'news_article', 3, 'w');
+    await finishStage2(
+      { id: a!, summary: 'S', importance: 9, reason: 'r', textChars: 900, oldNews: true },
+      'w',
+      'm',
+      'p',
+      6,
+    );
+    await finishStage2(
+      { id: b!, summary: 'S', importance: 9, reason: 'r', textChars: 900, oldNews: false },
+      'w',
+      'm',
+      'p',
+      6,
+    );
+    await finishStage2({ id: c!, summary: 'S', importance: 9, reason: 'r', textChars: 900 }, 'w', 'm', 'p', 6);
+    expect(await row(a!)).toMatchObject({ state: 'rejected_2', old_news: true, importance: 9, summary: 'S' });
+    expect(await row(b!)).toMatchObject({ state: 'ready', old_news: false });
+    expect(await row(c!)).toMatchObject({ state: 'ready', old_news: null }); // the prompt did not ask
+  });
+
   it('a provider failure releases the items, counts nothing, and they wait before the next claim', async () => {
     const [id] = await seedQueue(1);
     await claim('pending_1', 'news_article', 1, 'w');

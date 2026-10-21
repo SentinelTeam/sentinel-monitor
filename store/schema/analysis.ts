@@ -63,6 +63,9 @@ export const analyzableItems = pgTable(
     // Stage 2: the full text, a stronger model.
     summary: text('summary'),
     importance: smallint('importance'), // 1–10
+    // Stage 2 says the item itself is old: a repost or a page crawled long after it was written, not new reporting that
+    // mentions an old event. Such an item ends as rejected_2 whatever its importance. Null: the prompt did not ask (before review.v2).
+    oldNews: boolean('old_news'),
     reason2: text('reason_2'),
     model2: text('model_2'),
     prompt2: text('prompt_2'),

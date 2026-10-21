@@ -121,6 +121,7 @@ export interface Stage2Result {
   importance: number;
   reason: string;
   textChars: number;
+  oldNews?: boolean; // the model says the item itself is old (review.v2); absent when the prompt did not ask
 }
 
 export async function finishStage2(
@@ -130,10 +131,12 @@ export async function finishStage2(
   prompt: string,
   passImportance: number,
 ): Promise<boolean> {
-  const next = r.importance >= passImportance ? 'ready' : 'rejected_2';
+  // An old item is rejected whatever its importance: a story from February is not today's news, however big it was.
+  const next = r.importance >= passImportance && !r.oldNews ? 'ready' : 'rejected_2';
   const rows = await sql`
     UPDATE analyzable_items
     SET state = ${next}, summary = ${r.summary}, importance = ${r.importance}, reason_2 = ${r.reason}, text_chars = ${r.textChars},
+        old_news = ${r.oldNews ?? null},
         model_2 = ${model}, prompt_2 = ${prompt}, last_error = NULL, lease_owner = NULL, lease_expires_at = NULL, updated_at = now()
     WHERE id = ${r.id} AND lease_owner = ${owner}
     RETURNING id`;
