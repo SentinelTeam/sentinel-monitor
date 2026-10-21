@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assignDesks, cleanPoints, itemLinks, reportWindow, windowOfDate } from '../steps/report';
+import { assignDesks, cleanLink, cleanPoints, itemLinks, reportWindow, windowOfDate } from '../steps/report';
 
 describe('reportWindow', () => {
   it('after the report hour, the day that ended today', () => {
@@ -115,5 +115,41 @@ describe('itemLinks', () => {
       discussionUrl: null,
     });
     expect(itemLinks('news_article', null, null)).toEqual({ url: null, discussionUrl: null });
+  });
+});
+
+describe('itemLinks, comments', () => {
+  const own = 'https://www.reddit.com/r/law/comments/1x5st2k/tool_and_target/pgp3tvx/';
+  const guardian = 'https://www.theguardian.com/technology/ng-interactive/2026/oct/14/ai-terror-plots-fbi-extremism';
+  it("a comment under a link post: the post's link is the source, the comment's page the discussion", () => {
+    expect(itemLinks('reddit_comment', own, null, guardian)).toEqual({ url: guardian, discussionUrl: own });
+  });
+  it("the tracking parameters Reddit adds to the post's link are dropped", () => {
+    expect(
+      itemLinks('reddit_comment', own, null, `${guardian}?referring_host=Reddit&utm_campaign=guardianacct`),
+    ).toEqual({
+      url: guardian,
+      discussionUrl: own,
+    });
+  });
+  it('under a text post, or a post that links to Reddit itself, the comment keeps its own page', () => {
+    const expected = { url: own, discussionUrl: null };
+    expect(itemLinks('reddit_comment', own, null, null)).toEqual(expected);
+    expect(
+      itemLinks('reddit_comment', own, null, 'https://www.reddit.com/r/law/comments/1x5st2k/tool_and_target/'),
+    ).toEqual(expected);
+    expect(itemLinks('reddit_comment', own, null, '/r/law/comments/abc/x/')).toEqual(expected);
+    expect(itemLinks('reddit_comment', own, null, 'https://i.redd.it/abc.jpg')).toEqual(expected);
+  });
+});
+
+describe('cleanLink', () => {
+  it('drops only the parameters that say where the visitor came from, and keeps the others', () => {
+    expect(cleanLink('https://a.test/p?id=7&utm_source=x&fbclid=1&page=2')).toBe('https://a.test/p?id=7&page=2');
+    expect(cleanLink('https://a.test/p?utm_medium=x')).toBe('https://a.test/p');
+  });
+  it('returns an address with none of them exactly as it was', () => {
+    for (const u of ['https://a.test', 'https://a.test/p?id=7', 'https://a.test/a%20b?q=%C3%A9', 'not a url'])
+      expect(cleanLink(u)).toBe(u);
   });
 });

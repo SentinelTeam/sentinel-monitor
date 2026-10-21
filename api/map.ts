@@ -104,6 +104,7 @@ export const dbMap: MapStore = {
         importance: number;
         url: string | null;
         permalink: string | null;
+        thread_url: string | null;
         published_at: string;
       }[]
     >`
@@ -112,7 +113,7 @@ export const dbMap: MapStore = {
                          WHEN 'reddit_comment' THEN 'r/' || cs.name WHEN 'chan_post' THEN '4chan/' || ch.board ELSE '@' || t.author END AS source,
              CASE q.kind WHEN 'news_article' THEN n.title WHEN 'reddit_post' THEN p.title WHEN 'reddit_comment' THEN cp.title
                          WHEN 'chan_post' THEN ch.thread_subject END AS title,
-             coalesce(n.url, p.url, c.url, t.url, ch.url) AS url, p.permalink,
+             coalesce(n.url, p.url, c.url, t.url, ch.url) AS url, p.permalink, cp.url AS thread_url,
              coalesce(n.published_at, p.published_at, c.published_at, t.published_at, ch.published_at)::text AS published_at
       FROM analyzable_items q
       LEFT JOIN news_articles n ON n.id = q.news_article_id
@@ -136,7 +137,7 @@ export const dbMap: MapStore = {
       summary: r.summary ?? '',
       importance: r.importance,
       publishedAt: new Date(r.published_at).toISOString(),
-      ...itemLinks(r.kind, r.url, r.permalink),
+      ...itemLinks(r.kind, r.url, r.permalink, r.thread_url),
     }));
   },
 

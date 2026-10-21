@@ -54,13 +54,39 @@ interface Ready extends ReportItem {
 // Links a reader can click. A Reddit post's `url` is what it links to (usually an article, sometimes a relative path for a
 // crosspost: "/r/x/comments/…"); its `permalink` is its own page. The link to the source is the first, the discussion the second.
 const absolute = (u: string | null | undefined): string | null =>
-  !u ? null : u.startsWith('/') ? `https://www.reddit.com${u}` : /^https?:\/\//.test(u) ? u : null;
+  !u ? null : u.startsWith('/') ? `https://www.reddit.com${u}` : /^https?:\/\//.test(u) ? cleanLink(u) : null;
 
+// An address without the parts that only say where a visitor came from (utm_*, referring_host, fbclid...): Reddit's own share of an
+// article adds them, and a link copied into notes should be the article's. An address with none of them is returned unchanged.
+const TRACKING = /^(utm_.*|referring_host|fbclid|gclid|igshid|mc_cid|mc_eid)$/i;
+export function cleanLink(u: string): string {
+  try {
+    const x = new URL(u);
+    const drop = [...x.searchParams.keys()].filter((k) => TRACKING.test(k));
+    if (drop.length === 0) return u;
+    for (const k of drop) x.searchParams.delete(k);
+    return x.toString();
+  } catch {
+    return u;
+  }
+}
+
+// Reddit's own pages and media: what a post links to when it has nothing outside Reddit to link to.
+const isReddit = (u: string) => /^https?:\/\/([a-z0-9-]+\.)*(reddit\.com|redd\.it|redditmedia\.com)\//i.test(u);
+
+// `threadUrl` is what the post a comment was made under links to. A comment under a link post stands for that link (the article is
+// the source, the comment's page the discussion); under a text post it has nothing outside Reddit and keeps its own page.
 export function itemLinks(
   kind: string,
   url: string | null,
   permalink: string | null,
+  threadUrl?: string | null,
 ): { url: string | null; discussionUrl: string | null } {
+  if (kind === 'reddit_comment') {
+    const own = absolute(url);
+    const thread = absolute(threadUrl);
+    return thread && !isReddit(thread) ? { url: thread, discussionUrl: own } : { url: own, discussionUrl: null };
+  }
   if (kind !== 'reddit_post') return { url: absolute(url), discussionUrl: null };
   const link = absolute(url) ?? absolute(permalink);
   const own = absolute(permalink);
@@ -76,6 +102,7 @@ async function readReady(limit: number, window?: { start: Date; end: Date }): Pr
       published_at: string;
       url: string | null;
       permalink: string | null;
+      thread_url: string | null;
       state: string;
     })[]
   >`
@@ -86,7 +113,7 @@ async function readReady(limit: number, window?: { start: Date; end: Date }): Pr
              -- a 4chan post, first or reply, is titled by its thread's subject: the thread is what a reader opens
              CASE q.kind WHEN 'news_article' THEN n.title WHEN 'reddit_post' THEN p.title WHEN 'reddit_comment' THEN cp.title
                          WHEN 'chan_post' THEN ch.thread_subject END AS title,
-             coalesce(n.url, p.url, c.url, t.url, ch.url) AS url, p.permalink,
+             coalesce(n.url, p.url, c.url, t.url, ch.url) AS url, p.permalink, cp.url AS thread_url,
              coalesce(n.published_at, p.published_at, c.published_at, t.published_at, ch.published_at)::text AS published_at
       FROM analyzable_items q
       LEFT JOIN news_articles n ON n.id = q.news_article_id
@@ -98,9 +125,9 @@ async function readReady(limit: number, window?: { start: Date; end: Date }): Pr
       WHERE ${window ? sql`q.state IN ('ready', 'reported') AND ${published} >= ${window.start.toISOString()}::timestamptz AND ${published} < ${window.end.toISOString()}::timestamptz` : sql`q.state = 'ready'`}) ready
     ORDER BY importance DESC, published_at DESC
     LIMIT ${limit}`;
-  return rows.map(({ published_at, url, permalink, ...r }) => ({
+  return rows.map(({ published_at, url, permalink, thread_url, ...r }) => ({
     ...r,
-    ...itemLinks(r.kind, url, permalink),
+    ...itemLinks(r.kind, url, permalink, thread_url),
     publishedAt: new Date(published_at).toISOString(),
     summary: r.summary ?? '',
     reason: r.reason ?? undefined,

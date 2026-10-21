@@ -54,6 +54,40 @@ describe('report', () => {
     ).toBeGreaterThan(0);
   });
 
+  it('links a Reddit comment to what its post links to, with the comment as the discussion, and a comment under a text post to itself', async () => {
+    const [sub] = await sql<{ id: number }[]>`
+      INSERT INTO reddit_subreddits (name, tier, status, discovered_via) VALUES ('law', 0, 'active', 'test') RETURNING id::int`;
+    const guardian = 'https://www.theguardian.com/technology/2026/oct/14/story';
+    const post = async (id: string, url: string) =>
+      (
+        await sql<{ id: number }[]>`
+          INSERT INTO reddit_posts (external_id, url, author, title, body, published_at, subreddit_id, permalink, content_hash)
+          VALUES (${id}, ${url}, 'bob', 'A post', '', now(), ${sub!.id}, ${`/r/law/comments/${id}/x/`}, ${`h${id}`}) RETURNING id::int`
+      )[0]!.id;
+    const comment = async (id: string, postId: number) => {
+      const [c] = await sql<{ id: number }[]>`
+        INSERT INTO reddit_comments (external_id, url, author, body, published_at, post_id, parent_external_id, content_hash)
+        VALUES (${id}, ${`https://www.reddit.com/r/law/comments/p/x/${id}/`}, 'carol', 'A comment', now(), ${postId}, 't3_p', ${`h${id}`})
+        RETURNING id::int`;
+      const [q] = await sql<{ id: number }[]>`
+        INSERT INTO analyzable_items (kind, reddit_comment_id, state, summary, importance, scopes, enqueued_at)
+        VALUES ('reddit_comment', ${c!.id}, 'ready', 'Summary of the comment', 8, ${['military']}::text[], now()) RETURNING id::int`;
+      return q!.id;
+    };
+    const underLink = await comment('c1', await post('p1', `${guardian}?utm_source=reddit&referring_host=Reddit`));
+    const underText = await comment('c2', await post('p2', 'https://www.reddit.com/r/law/comments/p2/x/'));
+    await reportOnce('r1', { now: NOW });
+    const items = ReportContent.parse((await digests())[0]!.content).items;
+    expect(items[String(underLink)]).toMatchObject({
+      url: guardian,
+      discussionUrl: 'https://www.reddit.com/r/law/comments/p/x/c1/',
+    });
+    expect(items[String(underText)]).toMatchObject({
+      url: 'https://www.reddit.com/r/law/comments/p/x/c2/',
+      discussionUrl: null,
+    });
+  });
+
   it('puts 4chan posts in the report, named by their board and titled by their thread, and the report stays valid', async () => {
     // The first version of the report query gave a 4chan item no source: the report failed its own validation and was retried for ever.
     await ready(1, ['military']);
