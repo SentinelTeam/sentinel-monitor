@@ -36,5 +36,17 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
+      # The migrations must match the schema: generate must find nothing to write.
+      # It never connects; the URL only has to parse.
+      - name: Migrations match the schema
+        env:
+          DATABASE_URL: postgres://ci:ci@localhost:5433/ci
+        run: |
+          pnpm db:generate
+          if [ -n "$(git status --porcelain store/migrations)" ]; then
+            echo "::error::store/migrations is out of date with store/schema. Run pnpm db:generate and commit the result."
+            git status --short store/migrations
+            exit 1
+          fi
       - run: pnpm test
       - run: pnpm test:integration
