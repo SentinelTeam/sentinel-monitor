@@ -7,13 +7,17 @@
 import countries from 'i18n-iso-countries';
 import { client as sql } from '../store/db';
 import { itemLinks } from '../analyze/steps/report';
-import type { MapCountry, MapCountryItem } from './contract';
+import type { MapCountry, MapCountryItem, MapPlace } from './contract';
 import { levelOf, recentDays } from './map-level';
+import { placeKey, splitPlaceKey } from './map-place';
 import { tagLabel } from './tags';
 
 export interface MapStore {
   countries(days: number): Promise<MapCountry[]>;
-  items(code: string, days: number, limit: number): Promise<MapCountryItem[]>;
+  // `place`: only the items that say what happens at that place (api/map-place.ts).
+  items(code: string, days: number, limit: number, place?: string | null): Promise<MapCountryItem[]>;
+  // The places the items of the country name, the most named first.
+  places(code: string, days: number, limit: number): Promise<MapPlace[]>;
 }
 
 // The map draws countries by their ISO number (the outlines' ids); the analysis tags them by their three letters.
@@ -27,6 +31,21 @@ const sources = sql`
   LEFT JOIN tweets t ON t.id = q.tweet_id
   LEFT JOIN chan_posts ch ON ch.id = q.chan_post_id`;
 const published = sql`coalesce(n.published_at, p.published_at, c.published_at, t.published_at, ch.published_at)`;
+
+// The places need migration 0011 (docs/designs/map-places.md). Until it is run, the map still works and names no places, instead of every click
+// on a country failing: a deploy of the API before `db:migrate`, or a developer's machine on an older database. Only this error (42P01,
+// undefined_table) is taken: anything else is a real failure.
+let warned = false;
+export async function orNoPlaces<T>(run: () => Promise<T[]>): Promise<T[]> {
+  try {
+    return await run();
+  } catch (e) {
+    if ((e as { code?: string }).code !== '42P01') throw e;
+    if (!warned) console.warn('map: the table item_places does not exist yet (migration 0011): no places are named');
+    warned = true;
+    return [];
+  }
+}
 
 export const dbMap: MapStore = {
   async countries(days) {
@@ -64,8 +83,9 @@ export const dbMap: MapStore = {
     }));
   },
 
-  async items(code, days, limit) {
-    const rows = await sql<{ id: number; kind: string; source: string; title: string | null; summary: string | null; importance: number; url: string | null; permalink: string | null; published_at: string }[]>`
+  async items(code, days, limit, place = null) {
+    const at = place ? splitPlaceKey(place) : null;
+    const query = () => sql<{ id: number; kind: string; source: string; title: string | null; summary: string | null; importance: number; url: string | null; permalink: string | null; published_at: string }[]>`
       SELECT q.id::int AS id, q.kind, q.summary, q.importance::int AS importance,
              CASE q.kind WHEN 'news_article' THEN n.origin WHEN 'reddit_post' THEN 'r/' || ps.name
                          WHEN 'reddit_comment' THEN 'r/' || cs.name WHEN 'chan_post' THEN '4chan/' || ch.board ELSE '@' || t.author END AS source,
@@ -82,8 +102,11 @@ export const dbMap: MapStore = {
       LEFT JOIN chan_posts ch ON ch.id = q.chan_post_id
       WHERE q.state IN ('ready', 'reported') AND q.enqueued_at >= now() - make_interval(days => ${days}) AND ${published} >= now() - make_interval(days => ${days})
         AND ${`country:${code}`} = ANY(q.scopes)
+        ${at ? sql`AND EXISTS (SELECT 1 FROM item_places ip WHERE ip.item_id = q.id AND ip.role = 'event' AND ip.kind = ${at.kind} AND ip.name_key = ${at.nameKey})` : sql``}
       ORDER BY q.importance DESC, ${published} DESC
       LIMIT ${limit}`;
+    // Only a filter by place needs item_places: the plain list does not touch it.
+    const rows = at ? await orNoPlaces(query) : await query();
     return rows.map((r) => ({
       id: r.id,
       kind: r.kind as MapCountryItem['kind'],
@@ -95,7 +118,25 @@ export const dbMap: MapStore = {
       ...itemLinks(r.kind, r.url, r.permalink),
     }));
   },
+
+  async places(code, days, limit) {
+    // The same items the panel lists (kept, published in the period, tagged with the country), and the places they say something happens at.
+    const query = () => sql<{ kind: MapPlace['kind']; name_key: string; name: string; country: string; items: number; max_importance: number }[]>`
+      SELECT ip.kind, ip.name_key, mode() WITHIN GROUP (ORDER BY ip.name) AS name,
+             coalesce(mode() WITHIN GROUP (ORDER BY ip.country) FILTER (WHERE ip.country <> ''), '') AS country,
+             count(DISTINCT q.id)::int AS items, max(q.importance)::int AS max_importance
+      FROM item_places ip
+      JOIN analyzable_items q ON q.id = ip.item_id
+      ${sources}
+      WHERE ip.role = 'event' AND q.state IN ('ready', 'reported') AND q.enqueued_at >= now() - make_interval(days => ${days})
+        AND ${published} >= now() - make_interval(days => ${days}) AND ${`country:${code}`} = ANY(q.scopes)
+      GROUP BY ip.kind, ip.name_key
+      ORDER BY items DESC, max_importance DESC, name
+      LIMIT ${limit}`;
+    const rows = await orNoPlaces(query);
+    return rows.map((r) => ({ key: placeKey(r.kind, r.name_key), name: r.name, kind: r.kind, country: r.country, items: r.items, maxImportance: r.max_importance }));
+  },
 };
 
 // For a server with no database (the mock source) and for tests that do not care.
-export const noMap: MapStore = { countries: async () => [], items: async () => [] };
+export const noMap: MapStore = { countries: async () => [], items: async () => [], places: async () => [] };

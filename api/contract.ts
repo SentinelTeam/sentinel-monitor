@@ -357,7 +357,24 @@ export const MapCountryItem = z.strictObject({
   url: z.string().nullable(),
   discussionUrl: z.string().nullable(),
 });
-export const MapCountryResponse = z.strictObject({ days: z.number().int(), country: z.string(), name: z.string(), items: z.array(MapCountryItem) });
+// A place the items of a country name below country level (docs/designs/map-places.md), counted over the items the panel lists.
+export const MapPlace = z.strictObject({
+  key: z.string(), // `<kind>:<name key>`, api/map-place.ts: what ?place= takes
+  name: z.string(), // as most often written
+  kind: z.enum(['city', 'region', 'water', 'facility', 'other']),
+  country: z.string(), // ISO alpha-3 of the country the place is in, as most often said; empty when none or unsure: it may not be the country picked
+  items: z.number().int(), // items of the country (in the period) that say what happens there
+  maxImportance: z.number().int(),
+});
+export const MapCountryResponse = z.strictObject({
+  days: z.number().int(),
+  country: z.string(),
+  name: z.string(),
+  place: z.string().nullable(), // the key the items are filtered by, if any
+  places: z.array(MapPlace), // the most named, by items
+  items: z.array(MapCountryItem),
+});
+export type MapPlace = z.infer<typeof MapPlace>;
 export type MapCountryItem = z.infer<typeof MapCountryItem>;
 export type MapCountryResponse = z.infer<typeof MapCountryResponse>;
 

@@ -131,7 +131,11 @@ describe('what each role reaches, over HTTP, with real sessions', () => {
     const cookie = await cookieOf('a@sentinel-team.org', 'analyst');
     expect(await status(cookie, '/items')).toBe(200);
     await sql`UPDATE auth_user SET banned = true WHERE email = 'a@sentinel-team.org'`;
+    // A banned person is a stranger: nothing that needs a person, but what anyone may read (the Digest, the Map) stays open to them as to everyone.
     expect(await status(cookie, '/items')).toBe(401);
-    expect(await status(cookie, '/digests')).toBe(401);
+    expect(await status(cookie, '/me')).toBe(401);
+    expect(await status(cookie, '/twitter/lists')).toBe(401);
+    expect(await status(cookie, '/digests')).toBe(200);
+    expect(await status(cookie, '/map')).toBe(200);
   });
 });

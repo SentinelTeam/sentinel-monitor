@@ -4,10 +4,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from './app';
 import { everyone } from './auth/access';
 import { MapCountryResponse, MapResponse } from './contract';
-import type { MapStore } from './map';
+import { orNoPlaces, type MapStore } from './map';
 import { mockSource } from './mock/source';
 
-let asked: { code?: string; days: number; limit?: number }[] = [];
+let asked: { code?: string; days: number; limit?: number; place?: string | null; places?: boolean }[] = [];
 const store: MapStore = {
   countries: async (days) => {
     asked.push({ days });
@@ -16,9 +16,13 @@ const store: MapStore = {
       { code: 'XKX', numeric: null, name: 'XKX', items: 1, level: 'low', maxImportance: 6, sources: 0, headline: null },
     ];
   },
-  items: async (code, days, limit) => {
-    asked.push({ code, days, limit });
+  items: async (code, days, limit, place = null) => {
+    asked.push({ code, days, limit, place });
     return [{ id: 7, kind: 'news_article', source: 'Reuters', title: 'Talks stall', summary: 'Talks stalled again.', importance: 9, publishedAt: '2026-10-19T08:00:00.000Z', url: 'https://example.org/a', discussionUrl: null }];
+  },
+  places: async (code, days, limit) => {
+    asked.push({ code, days, limit, places: true });
+    return [{ key: 'water:strait of hormuz', name: 'Strait of Hormuz', kind: 'water', country: '', items: 11, maxImportance: 9 }];
   },
 };
 
@@ -64,15 +68,41 @@ describe('GET /map', () => {
 });
 
 describe('GET /map/:code', () => {
-  it('answers with the top 20 items of the country, named', async () => {
+  it('answers with the top 20 items of the country and the 30 places they name, named', async () => {
     const r = await get('/map/IRN?days=3');
     expect(r.status).toBe(200);
-    expect(MapCountryResponse.parse(r.body)).toMatchObject({ days: 3, country: 'IRN', name: 'Iran' });
-    expect(asked).toEqual([{ code: 'IRN', days: 3, limit: 20 }]);
+    expect(MapCountryResponse.parse(r.body)).toMatchObject({ days: 3, country: 'IRN', name: 'Iran', place: null });
+    expect(r.body.places).toEqual([{ key: 'water:strait of hormuz', name: 'Strait of Hormuz', kind: 'water', country: '', items: 11, maxImportance: 9 }]);
+    expect(asked).toEqual(expect.arrayContaining([{ code: 'IRN', days: 3, limit: 20, place: null }, { code: 'IRN', days: 3, limit: 30, places: true }]));
+  });
+
+  it('keeps only the items of a place, and says which', async () => {
+    const r = await get('/map/IRN?place=water:strait%20of%20hormuz');
+    expect(r.status).toBe(200);
+    expect(r.body.place).toBe('water:strait of hormuz');
+    expect(asked).toEqual(expect.arrayContaining([{ code: 'IRN', days: 7, limit: 20, place: 'water:strait of hormuz' }]));
+  });
+
+  it.each(['strait of hormuz', 'water:', 'harbour:x', 'water:a;drop', "water:a'b"])('refuses the place %s', async (place) => {
+    expect((await get(`/map/IRN?place=${encodeURIComponent(place)}`)).status).toBe(400);
+    expect(asked).toEqual([]);
   });
 
   it.each(['iran', 'IR', 'IRNN', '12A'])('refuses the code %s', async (code) => {
     expect((await get(`/map/${code}`)).status).toBe(400);
     expect(asked).toEqual([]);
+  });
+});
+
+describe('the places before migration 0011', () => {
+  it('names none when the table does not exist (Postgres 42P01), so every click on a country does not fail', async () => {
+    const missing = Object.assign(new Error('relation "item_places" does not exist'), { code: '42P01' });
+    expect(await orNoPlaces(async () => { throw missing; })).toEqual([]);
+    expect(await orNoPlaces(async () => [1, 2])).toEqual([1, 2]);
+  });
+
+  it('lets any other failure through: a real error is not hidden', async () => {
+    await expect(orNoPlaces(async () => { throw Object.assign(new Error('boom'), { code: '57014' }); })).rejects.toThrow('boom');
+    await expect(orNoPlaces(async () => { throw new Error('plain'); })).rejects.toThrow('plain');
   });
 });

@@ -14,7 +14,7 @@
 //   both take ?topic=ai for the weekly about a topic; without it, only the general weekly
 //   GET /items?kind=&source=&q=&list=&since=&before=&limit=   the items we store, of every source, newest first (see ItemsQuery below)
 //   GET /map?days=7               the countries the analysis found items about, with how severe each is (api/map-level.ts)
-//   GET /map/IRN?days=7           the top items about one country
+//   GET /map/IRN?days=7&place=    the top items about one country, and the places they name; place=<kind>:<name> keeps the items of that place
 //   /twitter/...                  the accounts and lists we follow, and the asks (see api/twitter.ts); the changes are for administrators
 // Every response is checked against api/contract.ts before it's sent.
 import { fromNodeHeaders } from 'better-auth/node';
@@ -33,6 +33,7 @@ import { noAsks, type AskStore } from './twitter-asks';
 import { noItems, type ItemStore } from './items';
 import { noMap, type MapStore } from './map';
 import { CRITICAL_SOURCES, recentDays } from './map-level';
+import { PLACE_KEY } from './map-place';
 import { tagLabel } from './tags';
 import { twitterRouter } from './twitter';
 import { noUsers, usersRouter, type UserStore } from './users';
@@ -51,6 +52,7 @@ const ItemsQuery = z.object({
 const MAP_MAX_DAYS = 30;
 const MapQuery = z.object({ days: z.coerce.number().int().min(1).max(MAP_MAX_DAYS).default(7) });
 const CountryCode = z.string().regex(/^[A-Z]{3}$/);
+const CountryQuery = MapQuery.extend({ place: z.string().regex(PLACE_KEY).optional() });
 
 const ReportQuery = z.object({
   date: z.iso.date().optional(),
@@ -182,10 +184,11 @@ export function createApp(source: Source, options: AppOptions) {
   app.get('/map/:code', async (req, res) => {
     const code = CountryCode.safeParse(req.params.code);
     if (!code.success) return badRequest(res, `bad country code "${req.params.code}": use three capital letters, like IRN`);
-    const query = MapQuery.safeParse(req.query);
+    const query = CountryQuery.safeParse(req.query);
     if (!query.success) return badRequest(res, z.prettifyError(query.error));
-    const found = await map.items(code.data, query.data.days, 20);
-    res.json(MapCountryResponse.parse({ days: query.data.days, country: code.data, name: tagLabel(`country:${code.data}`), items: found }));
+    const { days, place } = query.data;
+    const [found, places] = await Promise.all([map.items(code.data, days, 20, place ?? null), map.places(code.data, days, 30)]);
+    res.json(MapCountryResponse.parse({ days, country: code.data, name: tagLabel(`country:${code.data}`), place: place ?? null, places, items: found }));
   });
 
   app.get('/items', async (req, res) => {
