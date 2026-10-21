@@ -40,7 +40,7 @@ export function ZoomableMap({ children }: { children: ReactNode }) {
       <div className="map-zoom" role="group" aria-label="Zoom">
         <button type="button" onClick={() => by(1.6)} aria-label="Zoom in" title="Zoom in">+</button>
         <button type="button" onClick={() => by(1 / 1.6)} aria-label="Zoom out" title="Zoom out">−</button>
-        <button type="button" onClick={reset} aria-label="Show the whole world" title="Show the whole world">⤢</button>
+        <button type="button" onClick={reset} aria-label="Reset the zoom" title="Reset the zoom (show the whole world)">⟲</button>
       </div>
     </>
   );

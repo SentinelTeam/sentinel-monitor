@@ -518,9 +518,13 @@ a.st-side-item:hover { color: var(--accent); }
    folds away without a script). Under 900px the list sits at the bottom instead. */
 .map-full { position: relative; height: calc(100dvh - 132px); min-height: 420px; margin-top: 14px; border-top: 1px solid var(--rule2); overflow: hidden; }
 .map-measure { margin-left: 0; }
+/* The full window: over the header and everything else. */
+.map-full.is-full { position: fixed; inset: 0; z-index: 100; height: auto; min-height: 0; margin: 0; border: 0; background: var(--bg); }
+.map-fs { position: absolute; left: 14px; bottom: 14px; width: 34px; height: 34px; font-size: 17px; line-height: 1; color: var(--ink2); background: var(--bg); border: 1px solid var(--rule); border-radius: 3px; }
+.map-fs:hover { background: var(--panel); color: var(--ink); }
 .map-svg { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; user-select: none; }
 .map-svg:active { cursor: grabbing; }
-/* With the list open the map takes what is left beside it, so nothing is hidden under the list; folded away, the map has the whole width. */
+/* The map has the whole width. A country picked brings its items in a panel, and then the map takes what is left beside it, so nothing is hidden under it; fold the panel away and it has the whole width again. */
 @media (min-width: 901px) { .map-full:has(.map-panel[open]) .map-svg { width: calc(100% - 374px); } }
 .map-empty { padding: 24px var(--gutter); }
 .map-land { vector-effect: non-scaling-stroke; stroke: var(--bg); stroke-width: 0.6px; fill: var(--rule2); transition: fill 0.1s; }
@@ -531,7 +535,7 @@ a.st-side-item:hover { color: var(--accent); }
 .map-land.m-5 { fill: var(--accent); }
 a:hover .map-land { stroke: var(--ink); stroke-width: 1.4px; }
 .map-land.picked { stroke: var(--ink); stroke-width: 2px; }
-.map-zoom { position: absolute; left: 14px; bottom: 14px; display: flex; flex-direction: column; border: 1px solid var(--rule); border-radius: 3px; background: var(--bg); overflow: hidden; }
+.map-zoom { position: absolute; left: 14px; bottom: 58px; display: flex; flex-direction: column; border: 1px solid var(--rule); border-radius: 3px; background: var(--bg); overflow: hidden; }
 .map-zoom button { width: 34px; height: 34px; font-size: 18px; line-height: 1; color: var(--ink2); }
 .map-zoom button + button { border-top: 1px solid var(--rule2); }
 .map-zoom button:hover { background: var(--panel); color: var(--ink); }
@@ -544,9 +548,7 @@ a:hover .map-land { stroke: var(--ink); stroke-width: 1.4px; }
 .map-panel h2 { margin: 0; font: 500 20px/1.2 var(--serif); }
 .map-panel[open] summary { margin-bottom: 8px; }
 .map-back { display: inline-block; margin-bottom: 4px; font-size: 13px; }
-.map-rank, .map-items { list-style: none; margin: 0; padding: 0; }
-.map-rank a { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--rule2); }
-.map-legend { margin: 8px 0 0; font-size: 12px; }
+.map-items { list-style: none; margin: 0; padding: 0; }
 .map-items li { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--rule2); }
 .map-imp { flex: none; width: 22px; color: var(--ink3); text-align: right; }
 .map-item-title { font: 500 15px/1.3 var(--serif); text-wrap: pretty; }
@@ -554,5 +556,6 @@ a:hover .map-land { stroke: var(--ink); stroke-width: 1.4px; }
 .map-item-summary { margin: 6px 0 0; color: var(--ink2); text-wrap: pretty; }
 @media (max-width: 900px) {
   .map-panel { top: auto; right: 0; left: 0; bottom: 0; width: auto; max-height: 45%; border-radius: 4px 4px 0 0; }
-  .map-zoom { bottom: auto; top: 14px; }
+  .map-fs { bottom: auto; top: 14px; }
+  .map-zoom { bottom: auto; top: 58px; }
 }
