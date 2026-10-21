@@ -12,3 +12,7 @@ docs/
 frontend/next-env.d.ts
 # recorded API responses used as test fixtures
 **/tests/**/*.json
+# rewritten by `next dev` / `next typegen` in its own layout
+frontend/tsconfig.json
+# hand-written compact rules; reformatting them is noise
+frontend/app/globals.css
