@@ -42,7 +42,7 @@ export async function asksOnce(owner: string, dailyCapUsd?: number): Promise<num
   try {
     if (ask.status === 'queued')
       await sql`UPDATE ask_jobs SET status = 'filtering' WHERE id = ${ask.id} AND status = 'queued'`;
-    const judged = await filterSlice(ask, owner);
+    const judged = await filterSlice(ask);
     if (judged !== null) return Math.max(judged, 1);
     await summarize(ask);
     return 1;
@@ -67,7 +67,7 @@ const addCost = (id: number, usd: number) =>
   sql`UPDATE ask_jobs SET cost_usd = cost_usd + ${usd.toFixed(6)} WHERE id = ${id}`;
 
 // A few batches of tweets in parallel. Null when no tweet is left to judge (the summary is next); otherwise how many were judged.
-async function filterSlice(ask: Ask, owner: string): Promise<number | null> {
+async function filterSlice(ask: Ask): Promise<number | null> {
   const ids = (
     await sql<{ id: string }[]>`
       SELECT tweet_id::text AS id FROM ask_items WHERE ask_id = ${ask.id} AND pass IS NULL ORDER BY tweet_id LIMIT ${ASK.batch * LIMITS.concurrency}`

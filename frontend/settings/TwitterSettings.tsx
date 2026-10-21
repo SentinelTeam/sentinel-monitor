@@ -76,7 +76,7 @@ export function TwitterSettings({
 
       <ChangeNotice changes={changes} />
       {view === 'accounts' ? (
-        <AccountsView accounts={accounts} lists={lists} change={change} busy={busy} say={changes.say} />
+        <AccountsView accounts={accounts} lists={lists} change={change} busy={busy} />
       ) : (
         <ListsView lists={lists} change={change} busy={busy} say={changes.say} />
       )}

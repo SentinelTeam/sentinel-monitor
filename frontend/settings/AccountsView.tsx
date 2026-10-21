@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import * as f from '../lib/format';
 import { twitterApi } from '../lib/browserApi';
-import type { Change, Say } from './TwitterSettings';
+import type { Change } from './TwitterSettings';
 import { everyLabel, filterAccounts, NO_LIST, type Account, type AccountStatus, type List } from './twitter';
 
 const SHOWN = 30;
@@ -13,13 +13,11 @@ export function AccountsView({
   lists,
   change,
   busy,
-  say,
 }: {
   accounts: Account[];
   lists: List[];
   change: Change;
   busy: boolean;
-  say: Say;
 }) {
   const [paste, setPaste] = useState('');
   const [intoList, setIntoList] = useState('');
