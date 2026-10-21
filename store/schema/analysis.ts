@@ -46,6 +46,12 @@ export const analyzableItems = pgTable(
 
     reportId: bigint('report_id', { mode: 'number' }).references(() => digests.id),
 
+    // Places (docs/designs/map-places.md): when the places named in the item's title and summary were extracted, and with which prompt.
+    // Null: not yet. An item with no places is marked too, or it would be read again for ever. A bad answer counts an attempt.
+    placesAt: timestamp('places_at', { withTimezone: true }),
+    placesPrompt: text('places_prompt'),
+    placesAttempts: smallint('places_attempts').notNull().default(0),
+
     // Work bookkeeping. A worker owns the item while lease_expires_at is in the future.
     attempts: smallint('attempts').notNull().default(0), // bad answers; the provider failing does not count
     lastError: text('last_error'),
@@ -67,6 +73,33 @@ export const analyzableItems = pgTable(
     // What a worker looks for: items in a state, of one kind, newest first.
     index('analyzable_items_claim_idx').on(t.state, t.kind, t.enqueuedAt),
     index('analyzable_items_report_idx').on(t.reportId),
+    // What the places worker looks for: kept items whose places are not extracted yet (a small slice of the table).
+    index('analyzable_items_places_idx').on(t.id).where(sql`state IN ('ready','reported') AND places_at IS NULL AND places_attempts < 3`),
+  ],
+);
+
+// The places an item is about, below country level (docs/designs/map-places.md). `name_key` is the name made comparable (lowercase, no accents
+// or punctuation, no leading "the"), so "the Strait of Hormuz" and "Strait of Hormuz" group; `country` is the ISO alpha-3 of the country the
+// place is in, or empty; `role` is whether what the item says happens there ("event") or it is only a dateline or a passing mention.
+export const PLACE_KINDS = ['city', 'region', 'water', 'facility', 'other'] as const;
+export const PLACE_ROLES = ['event', 'mention'] as const;
+export const itemPlaces = pgTable(
+  'item_places',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    itemId: bigint('item_id', { mode: 'number' }).notNull().references(() => analyzableItems.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    nameKey: text('name_key').notNull(),
+    kind: text('kind').notNull(),
+    country: text('country').notNull().default(''),
+    role: text('role').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check('item_places_kind', sql`${t.kind} IN ('city','region','water','facility','other')`),
+    check('item_places_role', sql`${t.role} IN ('event','mention')`),
+    uniqueIndex('item_places_item_key').on(t.itemId, t.nameKey, t.kind), // a second write of the same item changes nothing
+    index('item_places_key_idx').on(t.nameKey, t.kind),
   ],
 );
 
@@ -83,7 +116,7 @@ export const llmSpend = pgTable(
   {
     id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
     at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
-    stage: text('stage').notNull(), // stage1 | stage2 | report
+    stage: text('stage').notNull(), // stage1 | stage2 | report | ask | places
     model: text('model').notNull(),
     costUsd: numeric('cost_usd', { precision: 10, scale: 6 }).notNull(),
     inputTokens: integer('input_tokens').notNull().default(0),
