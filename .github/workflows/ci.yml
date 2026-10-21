@@ -1,4 +1,4 @@
-# Checks every push to main and every pull request: types, migrations vs schema, frontend build, unit tests, integration tests.
+# Checks every push to main and every pull request: lint, format, types, migrations vs schema, frontend build, unit tests, integration tests.
 # Integration tests use a throwaway Postgres started by GitHub (same image as deploy/test-db.yml),
 # never the shared cluster. Nothing here needs secrets or calls an outside API.
 name: CI
@@ -35,6 +35,9 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Style first: the quickest checks, and no database or env vars.
+      - run: pnpm lint
+      - run: pnpm format:check
       - run: pnpm typecheck
       # The migrations must match the schema: generate must find nothing to write.
       # It never connects; the URL only has to parse.
