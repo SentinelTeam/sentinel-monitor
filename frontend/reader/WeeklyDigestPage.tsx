@@ -362,7 +362,11 @@ function StorylineBody({
       <MarkdownActions
         id={`${scope}:${l.id}`}
         headline={l.headline}
-        text={storylineMarkdown(l, points, desk)}
+        desk={desk}
+        texts={{
+          plain: storylineMarkdown(l, points, desk, 'plain'),
+          markdown: storylineMarkdown(l, points, desk, 'markdown'),
+        }}
         fileName={markdownFileName(l.headline)}
       />
     </>

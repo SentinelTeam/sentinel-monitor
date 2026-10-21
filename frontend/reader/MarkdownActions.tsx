@@ -1,8 +1,11 @@
 'use client';
-// "mark", "copy as markdown" and "download .md" for one point or storyline. The markdown is built on the server and passed in.
-// Marked items are collected in the bar at the bottom of the page (MarkedBar).
+// "mark", "copy as markdown" and "download .md" for one point or storyline. The text is built on the server, in both formats, and
+// passed in; the format chosen in Settings → Export decides which one is copied. Marked items are collected in the bar at the bottom
+// of the page (MarkedBar).
 import { useState } from 'react';
 import { copyText, downloadMarkdown } from './files';
+import type { ExportFormat } from './markdown';
+import { useExportFormat } from './exportFormatStore';
 import { toggle, useMarked } from './markedStore';
 
 type State = 'idle' | 'copied' | 'failed';
@@ -10,15 +13,20 @@ type State = 'idle' | 'copied' | 'failed';
 export function MarkdownActions({
   id,
   headline,
-  text,
+  desk,
+  texts,
   fileName,
 }: {
   id: string;
   headline: string;
-  text: string;
+  desk: string;
+  texts: Record<ExportFormat, string>;
   fileName: string;
 }) {
   const [state, setState] = useState<State>('idle');
+  const format = useExportFormat();
+  const text = texts[format];
+  const what = format === 'plain' ? 'plain text' : 'markdown';
   const marked = useMarked().some((m) => m.id === id);
 
   async function copy() {
@@ -33,7 +41,7 @@ export function MarkdownActions({
           type="checkbox"
           data-action="mark"
           checked={marked}
-          onChange={() => toggle({ id, headline, markdown: text })}
+          onChange={() => toggle({ id, headline, desk, texts })}
         />{' '}
         mark
       </label>
@@ -42,7 +50,7 @@ export function MarkdownActions({
         data-action="copy"
         className="link dg-copy"
         onClick={copy}
-        title="Copy this and its sources as markdown"
+        title={`Copy this and its sources as ${what}`}
       >
         {state === 'copied' ? 'copied ✓' : state === 'failed' ? 'could not copy' : 'copy as markdown'}
       </button>
@@ -51,7 +59,7 @@ export function MarkdownActions({
         data-action="download"
         className="link dg-copy"
         onClick={() => downloadMarkdown(text, fileName)}
-        title={`Save this and its sources as ${fileName}`}
+        title={`Save this and its sources as ${fileName} (${what})`}
       >
         download .md
       </button>

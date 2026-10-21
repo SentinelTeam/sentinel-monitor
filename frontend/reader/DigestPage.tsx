@@ -216,7 +216,11 @@ function PointView({
       <MarkdownActions
         id={`day:${date}:${point.id}`}
         headline={point.headline}
-        text={pointMarkdown(point, items, home ?? desk)}
+        desk={home ?? desk}
+        texts={{
+          plain: pointMarkdown(point, items, home ?? desk, 'plain'),
+          markdown: pointMarkdown(point, items, home ?? desk, 'markdown'),
+        }}
         fileName={markdownFileName(point.headline)}
       />
       <div className="dg-sources">

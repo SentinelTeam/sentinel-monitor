@@ -1,11 +1,17 @@
 // Items an analyst has marked to download together. They live in the browser (localStorage), so they follow the analyst across the
-// Daily, Weekly and AI pages but not across devices. Each mark keeps the item's markdown as it was when marked, so "download all"
+// Daily, Weekly and AI pages but not across devices. Each mark keeps the item's text as it was when marked, so "download all"
 // works on any page, not only the one the item came from.
 // This file is plain functions; the storage and the React hook are in markedStore.ts.
+import type { ExportFormat } from './markdown';
 
-export type Marked = { id: string; headline: string; markdown: string };
+// `texts` has the item written in each format, so "download all" follows the format chosen in Settings → Export at the time of the
+// download, not at the time of the mark. `desk` is the threat it was filed under, as the page names it ("Military").
+export type Marked = { id: string; headline: string; desk: string; texts: Record<ExportFormat, string> };
 
-// What was stored, read defensively: a hand-edited or older value must not break a page.
+const isText = (v: unknown): v is string => typeof v === 'string';
+
+// What was stored, read defensively: a hand-edited or older value must not break a page. A mark made before there were two formats
+// has one `markdown` text and no desk: it is kept, with that text in both formats and no threat (it lands under "Other").
 export function parseMarked(raw: string | null): Marked[] {
   if (!raw) return [];
   let data: unknown;
@@ -15,10 +21,15 @@ export function parseMarked(raw: string | null): Marked[] {
     return [];
   }
   if (!Array.isArray(data)) return [];
-  return data.filter(
-    (m): m is Marked =>
-      !!m && typeof m.id === 'string' && typeof m.headline === 'string' && typeof m.markdown === 'string',
-  );
+  return data.flatMap((m): Marked[] => {
+    if (!m || !isText(m.id) || !isText(m.headline)) return [];
+    const desk = isText(m.desk) ? m.desk : '';
+    if (m.texts && isText(m.texts.plain) && isText(m.texts.markdown))
+      return [{ id: m.id, headline: m.headline, desk, texts: { plain: m.texts.plain, markdown: m.texts.markdown } }];
+    if (isText(m.markdown))
+      return [{ id: m.id, headline: m.headline, desk, texts: { plain: m.markdown, markdown: m.markdown } }];
+    return [];
+  });
 }
 
 // Marking an item that is already marked unmarks it. New marks go last, so the file follows the order they were marked in.
@@ -40,27 +51,44 @@ export function markedSplit(list: Marked[]): string {
   return [weekly > 0 && `${weekly} weekly`, daily > 0 && `${daily} daily`].filter(Boolean).join(' · ');
 }
 
-// All marked items as one markdown file: a title, then the weekly storylines and the daily points under a heading each, every item
-// as it was written, in the order marked. The two are written differently (a storyline groups its sources by day), so they are not mixed.
-export function joinMarked(list: Marked[], today: string): string {
-  const weekly = list.filter((m) => !isDaily(m));
-  const daily = list.filter(isDaily);
-  const counts = [
-    weekly.length > 0 && plural(weekly.length, 'weekly storyline', 'weekly storylines'),
-    daily.length > 0 && plural(daily.length, 'daily point', 'daily points'),
-  ]
-    .filter(Boolean)
-    .join(', ');
-  const parts = [
-    `# Marked items\n\n${plural(list.length, 'item', 'items')} (${counts}), from the Sentinel digest, ${today}.\n`,
-  ];
-  for (const [title, group] of [
-    ['Weekly storylines', weekly],
-    ['Daily points', daily],
-  ] as const) {
-    if (group.length === 0) continue;
-    parts.push(`## ${title}\n\n` + group.map((m) => m.markdown.trimEnd() + '\n').join('\n---\n\n'));
+// The threats in the order the desks are defined (TOPIC_SCOPES in analyze/config.ts), by the names the pages show. Any other desk (a
+// country) comes after them, alphabetically, and what has no desk, or "Other", last.
+const THREAT_ORDER = [
+  'AI',
+  'Military',
+  'Nuclear',
+  'Cyber',
+  'Biosecurity',
+  'Disasters',
+  'Finance',
+  'Extremism',
+  'Disinformation',
+];
+const OTHER = 'Other';
+
+// The marked items grouped by threat, each group in the order marked.
+export function threatGroups(list: Marked[]): { desk: string; items: Marked[] }[] {
+  const groups = new Map<string, Marked[]>();
+  for (const m of list) {
+    const desk = m.desk || OTHER;
+    groups.set(desk, [...(groups.get(desk) ?? []), m]);
   }
+  const rank = (desk: string) => (desk === OTHER ? 2 : THREAT_ORDER.includes(desk) ? 0 : 1);
+  return [...groups.entries()]
+    .sort(
+      ([a], [b]) =>
+        rank(a) - rank(b) || (rank(a) === 0 ? THREAT_ORDER.indexOf(a) - THREAT_ORDER.indexOf(b) : a.localeCompare(b)),
+    )
+    .map(([desk, items]) => ({ desk, items }));
+}
+
+// All marked items as one file: a title, then one heading per threat with its items, each as it was written, in the order marked.
+// In plain text an item has blank lines of its own (between its sources), so items are set apart by two.
+export function joinMarked(list: Marked[], today: string, format: ExportFormat): string {
+  const gap = format === 'plain' ? '\n\n' : '\n';
+  const parts = [`# Marked items\n\n${plural(list.length, 'item', 'items')} from the Sentinel digest, ${today}.\n`];
+  for (const g of threatGroups(list))
+    parts.push(`## ${g.desk}\n\n${g.items.map((m) => m.texts[format].trimEnd() + '\n').join(gap)}`);
   return parts.join('\n');
 }
 

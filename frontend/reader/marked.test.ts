@@ -1,7 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { joinMarked, markedFileName, markedSplit, onlyKind, parseMarked, toggleMarked, type Marked } from './marked';
+import {
+  joinMarked,
+  markedFileName,
+  markedSplit,
+  onlyKind,
+  parseMarked,
+  threatGroups,
+  toggleMarked,
+  type Marked,
+} from './marked';
 
-const m = (id: string, markdown = `### ${id}\n\ntext\n`): Marked => ({ id, headline: id, markdown });
+const m = (id: string, desk = 'Military', headline = id): Marked => ({
+  id,
+  headline,
+  desk,
+  texts: { plain: `${headline}\ntext\nThreat: ${desk}\n`, markdown: `### ${headline}\n\ntext\n` },
+});
 
 describe('parseMarked', () => {
   it('reads what was stored', () => {
@@ -13,7 +27,14 @@ describe('parseMarked', () => {
     expect(parseMarked('{"id":"a"}')).toEqual([]);
   });
   it('drops entries that are not complete and keeps the rest', () => {
-    expect(parseMarked(JSON.stringify([m('a'), { id: 'b' }, null, 7, m('c')]))).toEqual([m('a'), m('c')]);
+    const half = { id: 'h', headline: 'h', desk: 'Nuclear', texts: { plain: 'only one format' } };
+    expect(parseMarked(JSON.stringify([m('a'), { id: 'b' }, null, 7, half, m('c')]))).toEqual([m('a'), m('c')]);
+  });
+  it('keeps a mark made before there were two formats: its one text in both, no threat', () => {
+    const old = { id: 'day:2026-10-12:x', headline: 'Old', markdown: '### Old\n\ntext\n' };
+    expect(parseMarked(JSON.stringify([old]))).toEqual([
+      { id: old.id, headline: 'Old', desk: '', texts: { plain: old.markdown, markdown: old.markdown } },
+    ]);
   });
 });
 
@@ -31,24 +52,53 @@ describe('toggleMarked', () => {
   });
 });
 
-const day = (n: string) => m(`day:2026-10-12:${n}`, `### ${n}\n\ntext\n`);
-const week = (n: string) => m(`/digest/week/2026-10-09:${n}`, `### ${n}\n\ntext\n`);
+const day = (n: string, desk = 'Military') => m(`day:2026-10-12:${n}`, desk, n);
+const week = (n: string, desk = 'Military') => m(`/digest/week/2026-10-09:${n}`, desk, n);
+
+describe('threatGroups', () => {
+  it('orders the threats as the desks are defined, then other desks alphabetically, then Other; each group in the order marked', () => {
+    const list = [
+      m('a', 'Iran'),
+      m('b', 'Nuclear'),
+      m('c', ''),
+      m('d', 'AI'),
+      m('e', 'Nuclear'),
+      m('f', 'Cuba'),
+      m('g', 'Other'),
+    ];
+    expect(threatGroups(list).map((g) => [g.desk, g.items.map((x) => x.id)])).toEqual([
+      ['AI', ['d']],
+      ['Nuclear', ['b', 'e']],
+      ['Cuba', ['f']],
+      ['Iran', ['a']],
+      ['Other', ['c', 'g']],
+    ]);
+  });
+});
 
 describe('joinMarked', () => {
-  it('puts the weekly storylines first and the daily points after, each in the order marked', () => {
-    expect(joinMarked([day('d1'), week('w1'), day('d2'), week('w2')], '2026-10-13')).toBe(
+  it('plain: one heading per threat, items in the order marked, two blank lines between items', () => {
+    expect(joinMarked([day('d1'), week('w1', 'Nuclear'), day('d2')], '2026-10-13', 'plain')).toBe(
       [
-        '# Marked items\n\n4 items (2 weekly storylines, 2 daily points), from the Sentinel digest, 2026-10-13.\n',
-        '## Weekly storylines\n\n### w1\n\ntext\n\n---\n\n### w2\n\ntext\n',
-        '## Daily points\n\n### d1\n\ntext\n\n---\n\n### d2\n\ntext\n',
+        '# Marked items\n\n3 items from the Sentinel digest, 2026-10-13.\n',
+        '## Military\n\nd1\ntext\nThreat: Military\n\n\nd2\ntext\nThreat: Military\n',
+        '## Nuclear\n\nw1\ntext\nThreat: Nuclear\n',
       ].join('\n'),
     );
   });
-  it('writes only the heading that has items, and says "1 item" for one', () => {
-    const out = joinMarked([day('d1')], '2026-10-13');
-    expect(out).toContain('1 item (1 daily point),');
-    expect(out).toContain('## Daily points');
-    expect(out).not.toContain('## Weekly storylines');
+  it('markdown: the same grouping with the markdown texts, items one blank line apart', () => {
+    expect(joinMarked([day('d1'), week('w1', 'Nuclear'), day('d2')], '2026-10-13', 'markdown')).toBe(
+      [
+        '# Marked items\n\n3 items from the Sentinel digest, 2026-10-13.\n',
+        '## Military\n\n### d1\n\ntext\n\n### d2\n\ntext\n',
+        '## Nuclear\n\n### w1\n\ntext\n',
+      ].join('\n'),
+    );
+  });
+  it('says "1 item" for one, and puts an item with no threat under Other', () => {
+    const out = joinMarked([m('x', '')], '2026-10-13', 'plain');
+    expect(out).toContain('1 item from the Sentinel digest');
+    expect(out).toContain('## Other');
   });
 });
 
@@ -70,7 +120,7 @@ describe('markedFileName', () => {
 describe('onlyKind', () => {
   it('keeps the weekly storylines or the daily points, in order', () => {
     const list = [day('d1'), week('w1'), day('d2')];
-    expect(onlyKind(list, 'weekly').map((x) => x.headline)).toEqual(['/digest/week/2026-10-09:w1']);
+    expect(onlyKind(list, 'weekly').map((x) => x.id)).toEqual(['/digest/week/2026-10-09:w1']);
     expect(onlyKind(list, 'daily').map((x) => x.id)).toEqual(['day:2026-10-12:d1', 'day:2026-10-12:d2']);
   });
 });
