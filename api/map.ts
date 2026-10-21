@@ -1,6 +1,8 @@
 // The map: the countries the analysis found items about, over the last days (GET /map, GET /map/:code in api/app.ts). Only items that passed
 // stage 2 count (states ready and reported: the ones the digests are made of), and a country is one of an item's scopes ("country:IRN",
-// set by stage 1). The period is by when the item entered the analysis, which is within hours of its collection: no join is needed to count.
+// set by stage 1). The period is by when the item was published (not when the analysis took it in: a catch-up or a backfill would put a week's
+// items in the wrong week). That takes a join to the five source tables, but only over the items that passed stage 2, and enqueued_at (never
+// before the publication) bounds how many are read.
 import countries from 'i18n-iso-countries';
 import { client as sql } from '../store/db';
 import { itemLinks } from '../analyze/steps/report';
@@ -8,21 +10,43 @@ import type { MapCountry, MapCountryItem } from './contract';
 import { tagLabel } from './tags';
 
 export interface MapStore {
-  countries(days: number): Promise<MapCountry[]>;
+  // `compare` also counts the period just before, for what changed (a country with items only then comes back with 0 items).
+  countries(days: number, compare?: boolean): Promise<MapCountry[]>;
   items(code: string, days: number, limit: number): Promise<MapCountryItem[]>;
 }
 
 // The map draws countries by their ISO number (the outlines' ids); the analysis tags them by their three letters.
 const numeric = (alpha3: string): string | null => countries.alpha3ToNumeric(alpha3) ?? null;
 
+// The joins that tell when an item was published, whatever its kind, and the date itself.
+const sources = sql`
+  LEFT JOIN news_articles n ON n.id = q.news_article_id
+  LEFT JOIN reddit_posts p ON p.id = q.reddit_post_id
+  LEFT JOIN reddit_comments c ON c.id = q.reddit_comment_id
+  LEFT JOIN tweets t ON t.id = q.tweet_id
+  LEFT JOIN chan_posts ch ON ch.id = q.chan_post_id`;
+const published = sql`coalesce(n.published_at, p.published_at, c.published_at, t.published_at, ch.published_at)`;
+
 export const dbMap: MapStore = {
-  async countries(days) {
-    const rows = await sql<{ code: string; items: number; important: number }[]>`
-      SELECT substr(s, 9) AS code, count(*)::int AS items, (count(*) FILTER (WHERE importance >= 7))::int AS important
-      FROM analyzable_items, unnest(scopes) AS s
-      WHERE state IN ('ready', 'reported') AND enqueued_at >= now() - make_interval(days => ${days}) AND s LIKE 'country:%'
-      GROUP BY 1 ORDER BY items DESC, code`;
-    return rows.map((r) => ({ code: r.code, numeric: numeric(r.code), name: tagLabel(`country:${r.code}`), items: r.items, important: r.important }));
+  async countries(days, compare = false) {
+    // Twice the period when comparing: this one, and the one before it, counted in one pass.
+    const rows = await sql<{ code: string; items: number; important: number; previous: number }[]>`
+      WITH kept AS (
+        SELECT q.scopes, q.importance, ${published} AS published_at
+        FROM analyzable_items q
+        ${sources}
+        WHERE q.state IN ('ready', 'reported') AND q.enqueued_at >= now() - make_interval(days => ${compare ? days * 2 : days}))
+      SELECT substr(s, 9) AS code,
+             (count(*) FILTER (WHERE published_at >= now() - make_interval(days => ${days})))::int AS items,
+             (count(*) FILTER (WHERE published_at >= now() - make_interval(days => ${days}) AND importance >= 7))::int AS important,
+             (count(*) FILTER (WHERE published_at < now() - make_interval(days => ${days}) AND published_at >= now() - make_interval(days => ${days * 2})))::int AS previous
+      FROM kept, unnest(scopes) AS s
+      WHERE s LIKE 'country:%' AND published_at >= now() - make_interval(days => ${compare ? days * 2 : days})
+      GROUP BY 1 HAVING count(*) FILTER (WHERE published_at >= now() - make_interval(days => ${days})) > 0 ${compare ? sql`OR count(*) FILTER (WHERE published_at < now() - make_interval(days => ${days})) > 0` : sql``}
+      ORDER BY items DESC, previous DESC, code`;
+    return rows.map((r) => ({
+      code: r.code, numeric: numeric(r.code), name: tagLabel(`country:${r.code}`), items: r.items, important: r.important, previous: compare ? r.previous : null,
+    }));
   },
 
   async items(code, days, limit) {
@@ -41,8 +65,9 @@ export const dbMap: MapStore = {
         LEFT JOIN reddit_subreddits cs ON cs.id = cp.subreddit_id
       LEFT JOIN tweets t ON t.id = q.tweet_id
       LEFT JOIN chan_posts ch ON ch.id = q.chan_post_id
-      WHERE q.state IN ('ready', 'reported') AND q.enqueued_at >= now() - make_interval(days => ${days}) AND ${`country:${code}`} = ANY(q.scopes)
-      ORDER BY q.importance DESC, q.enqueued_at DESC
+      WHERE q.state IN ('ready', 'reported') AND q.enqueued_at >= now() - make_interval(days => ${days}) AND ${published} >= now() - make_interval(days => ${days})
+        AND ${`country:${code}`} = ANY(q.scopes)
+      ORDER BY q.importance DESC, ${published} DESC
       LIMIT ${limit}`;
     return rows.map((r) => ({
       id: r.id,

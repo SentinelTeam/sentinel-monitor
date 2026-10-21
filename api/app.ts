@@ -13,7 +13,7 @@
 //   GET /weekly-digests/2026-10-09   the week whose last daily report is that date; /weekly-digests/latest is the newest
 //   both take ?topic=ai for the weekly about a topic; without it, only the general weekly
 //   GET /items?kind=&source=&q=&list=&since=&before=&limit=   the items we store, of every source, newest first (see ItemsQuery below)
-//   GET /map?days=7               the countries the analysis found items about, with how many and how important
+//   GET /map?days=7&compare=1     the countries the analysis found items about, with how many and how important; compare=1 adds the period before
 //   GET /map/IRN?days=7           the top items about one country
 //   /twitter/...                  the accounts and lists we follow, and the asks (see api/twitter.ts); the changes are for administrators
 // Every response is checked against api/contract.ts before it's sent.
@@ -48,7 +48,7 @@ const ItemsQuery = z.object({
 });
 
 const MAP_MAX_DAYS = 30;
-const MapQuery = z.object({ days: z.coerce.number().int().min(1).max(MAP_MAX_DAYS).default(7) });
+const MapQuery = z.object({ days: z.coerce.number().int().min(1).max(MAP_MAX_DAYS).default(7), compare: z.enum(['0', '1']).optional() });
 const CountryCode = z.string().regex(/^[A-Z]{3}$/);
 
 const ReportQuery = z.object({
@@ -175,7 +175,7 @@ export function createApp(source: Source, options: AppOptions) {
   app.get('/map', async (req, res) => {
     const query = MapQuery.safeParse(req.query);
     if (!query.success) return badRequest(res, z.prettifyError(query.error));
-    res.json(MapResponse.parse({ days: query.data.days, countries: await map.countries(query.data.days) }));
+    res.json(MapResponse.parse({ days: query.data.days, countries: await map.countries(query.data.days, query.data.compare === '1') }));
   });
 
   app.get('/map/:code', async (req, res) => {
