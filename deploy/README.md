@@ -125,7 +125,7 @@ Built 2026-10-21; nothing of it is deployed. The order matters a little, and not
 
 1. **Migration `0011_places`**: `pnpm db:migrate` with the direct connection string. It adds three columns to `analyzable_items` (cheap: no row is rewritten), the table `item_places`, and a partial index that reads `analyzable_items` once and blocks writes to it for those seconds. To avoid even that, build the index by hand first, as the header of `store/migrations/0011_places.sql` says (`CREATE INDEX CONCURRENTLY IF NOT EXISTS`).
 2. **Deploy `api` and `report`** (`make deploy s="api report"`): the panel lists the places once they exist.
-3. **Grade the prompt before turning it on**: about 100 items read by hand (is each place right, is each "event" right, what was missed), with the result written in [docs/designs/map-places.md](../docs/designs/map-places.md). Cents.
+3. **The prompt is not graded** (waived 2026-10-21 after skimming a sheet of 100 items: see [docs/designs/map-places.md](../docs/designs/map-places.md)). Instead, after step 4, look at the first results on real data: `SELECT name, kind, country, role, count(*) FROM item_places GROUP BY 1,2,3,4 ORDER BY 5 DESC LIMIT 40;`.
 4. **Turn it on**: `PLACES=on` in the server's `.env`, then `make deploy s=places`. It works through the kept items of the last 30 days, newest first: about **$4 to $5** for the backfill, then about $0.15 a day. Watch the first day: `make logs s=places`, `make status`, and the spend.
 5. **Turn it off**: remove the line and recreate the service. What is stored stays.
 

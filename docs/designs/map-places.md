@@ -1,6 +1,6 @@
 # Places on the map
 
-**Phase 1 built 2026-10-21 (decisions D1 to D7 as below), off by default, not deployed, and the prompt is not graded yet** (the graded set below is still to do: until it is, turn nothing on). Phase 2 is not designed. The map is [frontend/map](../../frontend/map) and [api/map.ts](../../api/map.ts); this adds the places inside a country (cities, regions, straits, facilities) to what a click on a country shows. The decisions are marked **D1** to **D7**, each with the default this plan assumes.
+**Phase 1 built 2026-10-21 (decisions D1 to D7 as below), off by default, not deployed. The prompt is **not graded**: on 2026-10-21 the owner skimmed a sheet of 100 random kept items with the model's places (60 name a place, 96 places, 83% of the names appear in the text it saw, nothing else measured) and judged it "broadly right", and **chose to go ahead without grading it**. No precision or recall is known; the day-one watch in "Rollout" is the real check. Phase 2 is not designed. The map is [frontend/map](../../frontend/map) and [api/map.ts](../../api/map.ts); this adds the places inside a country (cities, regions, straits, facilities) to what a click on a country shows. The decisions are marked **D1** to **D7**, each with the default this plan assumes.
 
 ## Why, and what a sample showed
 
@@ -35,7 +35,7 @@ One item has zero or more places. They are **stored per item**, so that every co
 
 ## Phase 1
 
-> **As built, and where it differs from the plan.** (1) A third column, `places_attempts`, bounds the retries of an item the model skips or answers badly (three, as stage 1): with no lease and no attempts an item that always fails would be read again for ever, and paid for. The partial index says the same number. (2) `places_at` is also set for an item with no places. (3) The API names **no places instead of failing** when `item_places` does not exist yet (Postgres 42P01, `orNoPlaces` in [api/map.ts](../../api/map.ts)): a deploy of the API before `db:migrate`, or a developer's database that is not migrated, would otherwise fail every click on a country. (4) At most 12 places are kept per item (`PLACES.maxPlaces`): more than that is a list. (5) The panel's places are chips; the country code of a place shows beside it when it is not the country picked. Tests: unit (`analyze/lib/places.test.ts`, `api/map-place.test.ts`, `frontend/map`), integration on the test database (`analyze/tests/places.int.test.ts`, `api/map.int.test.ts`: the real SQL), and the page driven in a browser on seeded data. **Not done: the graded set of 100 items, and any run of the worker on the real database or the real model** (the 200-item sample used a script, not this code).
+> **As built, and where it differs from the plan.** (1) A third column, `places_attempts`, bounds the retries of an item the model skips or answers badly (three, as stage 1): with no lease and no attempts an item that always fails would be read again for ever, and paid for. The partial index says the same number. (2) `places_at` is also set for an item with no places. (3) The API names **no places instead of failing** when `item_places` does not exist yet (Postgres 42P01, `orNoPlaces` in [api/map.ts](../../api/map.ts)): a deploy of the API before `db:migrate`, or a developer's database that is not migrated, would otherwise fail every click on a country. (4) At most 12 places are kept per item (`PLACES.maxPlaces`): more than that is a list. (5) The panel's places are chips; the country code of a place shows beside it when it is not the country picked. Tests: unit (`analyze/lib/places.test.ts`, `api/map-place.test.ts`, `frontend/map`), integration on the test database (`analyze/tests/places.int.test.ts`, `api/map.int.test.ts`: the real SQL), and the page driven in a browser on seeded data. **Not done: the graded set of 100 items (waived, see the top), and any run of the worker on the real database** (the 200-item sample and the 100-item sheet used scripts with the same prompt and cleaning, not the worker itself).
 
 ### Data (migration `0011_places`)
 
@@ -69,13 +69,13 @@ In the panel, above the items: a **Places** list (name, a small mark for the kin
 - Unit: `name_key`, the cleaning of the model's answer (a missing id, a bad kind, a country that is not three letters), the grouping.
 - Integration (the test database, as [ask.int.test.ts](../../analyze/tests/ask.int.test.ts)): the step with a fake `callJson` writes the places and marks items with none; a second run writes nothing; a skipped id is left unmarked; the daily cap stops it.
 - API: the contract, `?place=` filtering, only `event` places.
-- **Before turning it on**: a **graded set of 100 items**, read by hand (is each place right, is each `event` right, what was missed). Precision and recall written in this file. The sample above was 200 items and was only skimmed.
+- **The graded set of 100 items** (is each place right, is each `event` right, what was missed; precision and recall written in this file) was planned as the gate before turning it on. It was **waived on 2026-10-21**: the sheet was built and skimmed, not graded. To do it later: the grading page and its 100 ids were made by a throwaway script; the method is a random sample of kept items, the real prompt and cleaning, and a page with a button per place.
 
 ### Rollout
 
 1. `db:migrate` (`0011`), then deploy `analyze`, `api` and `report` (an `item_places`-aware API on a database without the table would fail).
-2. A dry run of the prompt on the real model on 100 items (cents), graded as above.
-3. `PLACES=on`, recreate the `places` service. Watch the first day: `make status`, the spend, `make logs s=places`.
+2. ~~A dry run of the prompt on 100 items, graded as above.~~ Waived (2026-10-21): a sheet of 100 was made and skimmed. **Instead, look at the first results on real data** (below).
+3. `PLACES=on`, recreate the `places` service. Watch the first day: `make logs s=places` (no repeated errors), the spend (`make status`: about $4 to $5 for the backfill, and it should not keep climbing), and the panel itself on a few countries: do the places make sense, do datelines or capitals dominate, are there absurd ones? Query for the first look: `SELECT name, kind, country, role, count(*) FROM item_places GROUP BY 1,2,3,4 ORDER BY 5 DESC LIMIT 40;`
 4. Off: remove the line and recreate the service. What is stored stays.
 
 ## Decisions
