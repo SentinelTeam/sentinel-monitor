@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { assignDesks, cleanLink, cleanPoints, itemLinks, reportWindow, windowOfDate } from '../steps/report';
+import { firstLink, firstOutsideLink, isOutside } from '../lib/links';
 
 describe('reportWindow', () => {
   it('after the report hour, the day that ended today', () => {
@@ -164,6 +165,56 @@ describe('itemLinks, tweets', () => {
     expect(itemLinks('tweet', own, null, undefined)).toEqual(expected);
     expect(itemLinks('tweet', own, null, 'https://t.co/abc')).toEqual(expected);
     expect(itemLinks('tweet', own, null, 'https://x.com/other/status/2')).toEqual(expected);
+  });
+});
+
+describe('itemLinks, text posts and the text of comments', () => {
+  const permalink = 'https://www.reddit.com/r/edmonton/comments/abc/title/';
+  const own = `${permalink}def/`;
+  const article = 'https://www.ctvnews.ca/edmonton/article/fire/';
+  it('a text post that links to an article in its text stands for the article', () => {
+    expect(itemLinks('reddit_post', permalink, permalink, article)).toEqual({ url: article, discussionUrl: permalink });
+    expect(itemLinks('reddit_post', 'self', permalink, article)).toEqual({ url: article, discussionUrl: permalink });
+  });
+  it('a post that already links outside keeps its link, and a link that leads back to Reddit changes nothing', () => {
+    expect(itemLinks('reddit_post', 'https://lava.security/x', permalink, article)).toEqual({
+      url: 'https://lava.security/x',
+      discussionUrl: permalink,
+    });
+    expect(itemLinks('reddit_post', permalink, permalink, 'https://www.reddit.com/r/x/comments/1/')).toEqual({
+      url: permalink,
+      discussionUrl: null,
+    });
+  });
+  it('a comment with a link in its own text stands for it', () => {
+    expect(itemLinks('reddit_comment', own, null, article)).toEqual({ url: article, discussionUrl: own });
+  });
+});
+
+describe('firstLink, firstOutsideLink, isOutside', () => {
+  it('reads a markdown link, cutting the bracket', () => {
+    expect(firstLink('He [detonated](https://www.nbcnews.com/news/a-rcna207675) a bomb')).toBe(
+      'https://www.nbcnews.com/news/a-rcna207675',
+    );
+  });
+  it('for Reddit text, passes over links to Reddit and to Twitter pages and takes the first one outside', () => {
+    const body =
+      'See [this thread](https://www.reddit.com/r/x/comments/1/) and https://x.com/u/status/2 then [CTV](https://ctvnews.ca/a)';
+    expect(firstOutsideLink(body)).toBe('https://ctvnews.ca/a');
+    expect(firstOutsideLink('only https://redd.it/abc and https://i.redd.it/p.jpg')).toBeNull();
+    expect(firstOutsideLink(null)).toBeNull();
+  });
+  it('isOutside is true only for an address outside Reddit and Twitter', () => {
+    expect(isOutside('https://www.reuters.com/a')).toBe(true);
+    for (const u of [
+      'https://www.reddit.com/r/x/',
+      'https://t.co/a',
+      'https://x.com/u/status/1',
+      '/r/x/comments/1/',
+      null,
+      '',
+    ])
+      expect(isOutside(u), String(u)).toBe(false);
   });
 });
 

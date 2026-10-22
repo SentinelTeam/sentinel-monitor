@@ -9,7 +9,15 @@ import { client as sql } from '../../store/db';
 import { EFFORT, MODELS, PIPELINE, PROMPTS, TOPIC_SCOPES } from '../config';
 import { clip, loadPrompt } from '../items';
 import { isAnswerError } from '../lib/llm-error';
-import { cleanLink, firstLink, isReddit, isTwitterAddress, resolveLinks } from '../lib/links';
+import {
+  cleanLink,
+  firstLink,
+  firstOutsideLink,
+  isOutside,
+  isReddit,
+  isTwitterAddress,
+  resolveLinks,
+} from '../lib/links';
 import { callJson } from '../lib/openrouter';
 import { dropLease, takeLease } from '../lib/queue';
 import { overBudget, recordSpend } from '../lib/spend';
@@ -61,9 +69,10 @@ interface Ready extends ReportItem {
 const absolute = (u: string | null | undefined): string | null =>
   !u ? null : u.startsWith('/') ? `https://www.reddit.com${u}` : /^https?:\/\//.test(u) ? cleanLink(u) : null;
 
-// `linkedUrl` is what an item points at outside its own site: for a comment, what the post it was made under links to; for a tweet,
-// where the link in its text leads. Such an item stands for that link (the article is the source, the item's own page the
-// discussion). Under a text post, or with a link that leads back to Reddit or Twitter, it has nothing outside and keeps its own page.
+// `linkedUrl` is what an item points at outside its own site: for a comment, what the post it was made under links to, or else where a
+// link in its own text leads; for a tweet, where the link in its text leads; for a text post, where a link in its text leads. Such an
+// item stands for that link (the article is the source, the item's own page the discussion). With none, or with a link that leads
+// back to Reddit (or, for a tweet, Twitter), it has nothing outside and keeps its own page.
 export function itemLinks(
   kind: string,
   url: string | null,
@@ -79,6 +88,9 @@ export function itemLinks(
   if (kind !== 'reddit_post') return { url: absolute(url), discussionUrl: null };
   const link = absolute(url) ?? absolute(permalink);
   const own = absolute(permalink);
+  // A text post (its link is its own page) that links to an article in its text stands for the article.
+  const linked = absolute(linkedUrl);
+  if (linked && !isReddit(linked) && (!link || isReddit(link))) return { url: linked, discussionUrl: own };
   return { url: link, discussionUrl: own && own !== link ? own : null };
 }
 
@@ -92,7 +104,7 @@ async function readReady(limit: number, window?: { start: Date; end: Date }): Pr
       url: string | null;
       permalink: string | null;
       thread_url: string | null;
-      tweet_body: string | null;
+      text_body: string | null;
       state: string;
     })[]
   >`
@@ -103,7 +115,7 @@ async function readReady(limit: number, window?: { start: Date; end: Date }): Pr
              -- a 4chan post, first or reply, is titled by its thread's subject: the thread is what a reader opens
              CASE q.kind WHEN 'news_article' THEN n.title WHEN 'reddit_post' THEN p.title WHEN 'reddit_comment' THEN cp.title
                          WHEN 'chan_post' THEN ch.thread_subject END AS title,
-             coalesce(n.url, p.url, c.url, t.url, ch.url) AS url, p.permalink, cp.url AS thread_url, CASE q.kind WHEN 'tweet' THEN t.body END AS tweet_body,
+             coalesce(n.url, p.url, c.url, t.url, ch.url) AS url, p.permalink, cp.url AS thread_url, CASE q.kind WHEN 'tweet' THEN t.body WHEN 'reddit_comment' THEN c.body WHEN 'reddit_post' THEN p.body END AS text_body,
              coalesce(n.published_at, p.published_at, c.published_at, t.published_at, ch.published_at)::text AS published_at
       FROM analyzable_items q
       LEFT JOIN news_articles n ON n.id = q.news_article_id
@@ -115,24 +127,34 @@ async function readReady(limit: number, window?: { start: Date; end: Date }): Pr
       WHERE ${window ? sql`q.state IN ('ready', 'reported') AND ${published} >= ${window.start.toISOString()}::timestamptz AND ${published} < ${window.end.toISOString()}::timestamptz` : sql`q.state = 'ready'`}) ready
     ORDER BY importance DESC, published_at DESC
     LIMIT ${limit}`;
-  // A tweet links to where the link in its text leads. The report must never fail for want of the network: a link that could not be
-  // followed leaves the tweet linking to itself.
-  const tweetLinks = new Map(
-    rows.flatMap((r) => (r.kind === 'tweet' ? [[r.id, firstLink(r.tweet_body)] as const] : [])),
-  );
+  // An item with no link outside Reddit and Twitter of its own links to where a link in its text leads: a tweet's, or the text of a Reddit
+  // comment (under a post that links nowhere) or post (a text post). The report must never fail for want of the network: a link that
+  // could not be followed leaves the item linking to itself.
+  const textLink = (r: (typeof rows)[number]): string | null => {
+    if (r.kind === 'tweet') return firstLink(r.text_body);
+    if (r.kind === 'reddit_comment') return isOutside(r.thread_url) ? null : firstOutsideLink(r.text_body);
+    if (r.kind === 'reddit_post') return isOutside(r.url) ? null : firstOutsideLink(r.text_body);
+    return null;
+  };
+  const inText = new Map(rows.map((r) => [r.id, textLink(r)] as const));
   let followed = new Map<string, string | null>();
   try {
-    followed = await resolveLinks([...tweetLinks.values()].filter((l): l is string => !!l));
+    followed = await resolveLinks([...inText.values()].filter((l): l is string => !!l));
   } catch (e) {
     console.warn(`links not followed: ${errorText(e)}`);
   }
-  return rows.map(({ published_at, url, permalink, thread_url, tweet_body: _body, ...r }) => ({
-    ...r,
-    ...itemLinks(r.kind, url, permalink, r.kind === 'tweet' ? followed.get(tweetLinks.get(r.id) ?? '') : thread_url),
-    publishedAt: new Date(published_at).toISOString(),
-    summary: r.summary ?? '',
-    reason: r.reason ?? undefined,
-  }));
+  const linkedOf = (r: (typeof rows)[number]): string | null | undefined =>
+    r.kind === 'reddit_comment' && isOutside(r.thread_url) ? r.thread_url : followed.get(inText.get(r.id) ?? '');
+  return rows.map((row) => {
+    const { published_at, url, permalink, thread_url: _thread, text_body: _text, ...r } = row;
+    return {
+      ...r,
+      ...itemLinks(r.kind, url, permalink, linkedOf(row)),
+      publishedAt: new Date(published_at).toISOString(),
+      summary: r.summary ?? '',
+      reason: r.reason ?? undefined,
+    };
+  });
 }
 
 // Each item sits in one desk: the biggest of its scopes today (ties: alphabetical), or "other" when it has none.

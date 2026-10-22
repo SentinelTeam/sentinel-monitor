@@ -88,6 +88,52 @@ describe('report', () => {
     });
   });
 
+  it('links a Reddit text post and a comment under one to the article their text links to, following a short link', async () => {
+    const [sub] = await sql<{ id: number }[]>`
+      INSERT INTO reddit_subreddits (name, tier, status, discovered_via) VALUES ('edmonton', 0, 'active', 'test') RETURNING id::int`;
+    const permalink = '/r/edmonton/comments/p1/fire/';
+    const [post] = await sql<{ id: number }[]>`
+      INSERT INTO reddit_posts (external_id, url, author, title, body, published_at, subreddit_id, permalink, content_hash)
+      VALUES ('p1', ${`https://www.reddit.com${permalink}`}, 'bob', 'Fire at the base', 'Details: [CTV](https://ctv.test/short) and [the thread](https://www.reddit.com/r/x/comments/9/)', now(), ${sub!.id}, ${permalink}, 'h1') RETURNING id::int`;
+    const [comment] = await sql<{ id: number }[]>`
+      INSERT INTO reddit_comments (external_id, url, author, body, published_at, post_id, parent_external_id, content_hash)
+      VALUES ('c1', 'https://www.reddit.com/r/edmonton/comments/p1/fire/c1/', 'carol', 'More at https://cbc.test/short2.', now(), ${post!.id}, 't3_p1', 'h2') RETURNING id::int`;
+    const queue = async (col: 'reddit_post_id' | 'reddit_comment_id', id: number) =>
+      (
+        await sql<{ id: number }[]>`
+          INSERT INTO analyzable_items (kind, ${sql(col)}, state, summary, importance, scopes, enqueued_at)
+          VALUES (${col === 'reddit_post_id' ? 'reddit_post' : 'reddit_comment'}, ${id}, 'ready', 'Summary', 8, ${['military']}::text[], now()) RETURNING id::int`
+      )[0]!.id;
+    const postItem = await queue('reddit_post_id', post!.id);
+    const commentItem = await queue('reddit_comment_id', comment!.id);
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url === 'https://ctv.test/short')
+        return new Response(null, {
+          status: 301,
+          headers: { location: 'https://www.ctvnews.ca/edmonton/article/fire/?utm_source=reddit' },
+        });
+      if (url === 'https://cbc.test/short2')
+        return new Response(null, { status: 301, headers: { location: 'https://www.cbc.ca/news/fire' } });
+      return new Response(null, { status: 404 });
+    });
+    try {
+      await reportOnce('r1', { now: NOW });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    const items = ReportContent.parse((await digests())[0]!.content).items;
+    // the post's first link outside Reddit is the short link, followed
+    expect(items[String(postItem)]).toMatchObject({
+      url: 'https://www.ctvnews.ca/edmonton/article/fire/',
+      discussionUrl: `https://www.reddit.com${permalink}`,
+    });
+    // the comment's link is followed too
+    expect(items[String(commentItem)]).toMatchObject({
+      url: 'https://www.cbc.ca/news/fire',
+      discussionUrl: 'https://www.reddit.com/r/edmonton/comments/p1/fire/c1/',
+    });
+  });
+
   it('links a tweet to where the link in its text leads, and keeps its own page when the link cannot be followed', async () => {
     const [acct] = await sql<{ id: number }[]>`
       INSERT INTO twitter_accounts (username, lists, added_via, interval_seconds, next_poll_at) VALUES ('Reuters', ${['news']}, 'test', 900, now()) RETURNING id::int`;

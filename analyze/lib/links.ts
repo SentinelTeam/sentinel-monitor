@@ -11,14 +11,18 @@ const TWITTER_PAGE = /^https?:\/\/([a-z0-9-]+\.)*(x\.com|twitter\.com)\//i;
 const TWITTER_ANY = /^https?:\/\/([a-z0-9-]+\.)*(x\.com|twitter\.com|t\.co|twimg\.com)\//i;
 export const isTwitterAddress = (u: string) => TWITTER_ANY.test(u);
 
-// The first address in a tweet that is not a page of Twitter itself (a quote of another tweet), without the punctuation after it.
-export function firstLink(body: string | null): string | null {
+// The first address in a text that is not a page of Twitter itself (a quoted tweet) or one `skip` says to pass over, without the
+// punctuation after it. Reddit text has its links in markdown, `[word](https://…)`: the closing bracket is cut with the rest.
+export function firstLink(body: string | null, skip: (link: string) => boolean = () => false): string | null {
   for (const m of body?.matchAll(/https?:\/\/[^\s<>"]+/gi) ?? []) {
     const link = m[0].replace(/[.,;:!?)\]}'”’]+$/, '');
-    if (!TWITTER_PAGE.test(link)) return link;
+    if (!TWITTER_PAGE.test(link) && !skip(link)) return link;
   }
   return null;
 }
+
+// The first address in the text of a Reddit post or comment that leads outside Reddit.
+export const firstOutsideLink = (body: string | null): string | null => firstLink(body, (l) => isReddit(l));
 
 // One request: the status and, for a redirect, where it points. Replaceable, so tests need no network.
 export type Fetcher = (url: string, signal: AbortSignal) => Promise<{ status: number; location: string | null }>;
@@ -95,3 +99,7 @@ export function cleanLink(u: string): string {
 
 // Reddit's own pages and media: what a post links to when it has nothing outside Reddit to link to.
 export const isReddit = (u: string) => /^https?:\/\/([a-z0-9-]+\.)*(reddit\.com|redd\.it|redditmedia\.com)\//i.test(u);
+
+// An address that leads outside Reddit and Twitter: what an item can stand for as its original.
+export const isOutside = (u: string | null | undefined): u is string =>
+  !!u && /^https?:\/\//i.test(u) && !isReddit(u) && !isTwitterAddress(u);
