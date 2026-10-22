@@ -75,6 +75,36 @@ describe('pointMarkdown', () => {
     );
   });
 
+  it('marks an address found by a web search, so the person editing checks it', () => {
+    const found: Report['items'] = {
+      a: item({
+        kind: 'tweet',
+        source: '@Reuters',
+        title: 'Missiles hit Aden',
+        url: 'https://www.reuters.com/world/aden/',
+        discussionUrl: 'https://x.com/Reuters/status/9',
+        urlFoundBy: 'search',
+      }),
+    };
+    const one = { ...point, items: ['a'] } as Point;
+    expect(pointMarkdown(one, found, 'Iran')).toBe(
+      [
+        'A headline',
+        'The text.',
+        'Threat: Iran',
+        '',
+        'Missiles hit Aden (@Reuters, tweet, 7 Oct 01:05 UTC)',
+        'https://www.reuters.com/world/aden/',
+        '(found by search, check it)',
+        'discussion: https://x.com/Reuters/status/9',
+        '',
+      ].join('\n'),
+    );
+    expect(pointMarkdown(one, found, 'Iran', 'markdown')).toContain(
+      '- [Missiles hit Aden](https://www.reuters.com/world/aden/) (@Reuters, tweet, 7 Oct 01:05 UTC) · found by search, check it · [discussion](https://x.com/Reuters/status/9)',
+    );
+  });
+
   it('lists only the three best sources, in either format', () => {
     const many: Report['items'] = Object.fromEntries(
       [4, 9, 6, 8, 5].map((importance, n) => [

@@ -24,6 +24,7 @@ type Source = {
   title: string;
   url: string | null;
   discussionUrl?: string | null;
+  urlFoundBy?: 'search' | null; // the address was found by a web search and picked by a model, not read from the item
   publishedAt: string;
   importance: number;
 };
@@ -41,6 +42,9 @@ export function topSources<T extends { importance: number; publishedAt: string; 
     .slice(0, n);
 }
 
+// A web search and a model found the address, so it may be wrong; the line is for the person editing the copy to check and delete.
+const FOUND_BY_SEARCH = 'found by search, check it';
+
 const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim();
 const where = (it: Source) =>
   `${f.sourceName(it.source)}, ${f.ITEM_KIND_LABEL[it.kind]}, ${f.dayMonthTime(it.publishedAt)} UTC`;
@@ -48,7 +52,8 @@ const where = (it: Source) =>
 function markdownSource(it: Source): string {
   const title = oneLine(it.title);
   const link = it.url ? `[${title}](${it.url})` : title;
-  return `- ${link} (${where(it)})${it.discussionUrl ? ` · [discussion](${it.discussionUrl})` : ''}`;
+  const note = it.urlFoundBy === 'search' ? ` · ${FOUND_BY_SEARCH}` : '';
+  return `- ${link} (${where(it)})${note}${it.discussionUrl ? ` · [discussion](${it.discussionUrl})` : ''}`;
 }
 
 // Title (where, kind, time), then the address on its own line, so it is the one thing to replace; a source with no address has no line.
@@ -56,6 +61,7 @@ function plainSource(it: Source): string[] {
   return [
     `${oneLine(it.title)} (${where(it)})`,
     ...(it.url ? [it.url] : []),
+    ...(it.urlFoundBy === 'search' ? [`(${FOUND_BY_SEARCH})`] : []),
     ...(it.discussionUrl ? [`discussion: ${it.discussionUrl}`] : []),
   ];
 }
