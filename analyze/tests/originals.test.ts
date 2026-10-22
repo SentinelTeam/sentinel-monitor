@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { candidateIds, listedIds, queryOf, renderJudge } from '../steps/originals';
+import { candidateIds, listedIds, namesSource, queryOf, renderJudge } from '../steps/originals';
 import type { ReportContent } from '../steps/report-schema';
 import type { z } from 'zod';
 
@@ -68,6 +68,16 @@ describe('listedIds', () => {
   });
 });
 
+describe('candidateIds, attribution', () => {
+  it('leaves out an item whose summary names no source', () => {
+    const items = {
+      cited: item({ importance: 9 }),
+      bare: item({ importance: 8, summary: 'A drone struck a vehicle near the Shaybah oil field on October 21.' }),
+    };
+    expect(candidateIds(content(items, [['cited', 'bare']]))).toEqual(['cited']);
+  });
+});
+
 describe('candidateIds', () => {
   it('takes the listed sources that cite articles but have no link outside Reddit or Twitter', () => {
     const items = {
@@ -87,6 +97,28 @@ describe('candidateIds', () => {
     };
     expect(candidateIds(content(items, [['a'], ['a', 'b'], ['c']]))).toEqual(['a', 'b', 'c']);
     expect(candidateIds(content(items, [['a'], ['a', 'b'], ['c']]), 2)).toEqual(['a', 'b']);
+  });
+});
+
+describe('namesSource', () => {
+  it('is true when the summary attributes its news to a source', () => {
+    for (const s of [
+      'Reuters reported that missiles hit Aden.',
+      'A Reddit commenter cited CBS News on the trip.',
+      'Taiwan Monitor, citing Naval News, said the coast guard is buying vessels.',
+      'According to the ministry, three were killed.',
+      'The Guardian said it had seen 80 documents.',
+      'The USDA announced it in a press release.',
+    ])
+      expect(namesSource(s), s).toBe(true);
+  });
+  it('is false for a statement of what happened with no source', () => {
+    for (const s of [
+      'Ukraine’s 71st Air Assault Brigade said its troops used a ground robot.',
+      'Trump said he is open to meeting Putin.',
+      'A drone struck a vehicle near the Shaybah field.',
+    ])
+      expect(namesSource(s), s).toBe(false);
   });
 });
 

@@ -1,7 +1,7 @@
 // The original article of the sources a report lists. A tweet or a Reddit post that says "Reuters reported…" but links to nothing gets
 // its article found: a web search from the first sentence of its summary, then a cheap model picks the result that reports the same
 // event from the outlet named, or none. Only the top sources of each point (the ones the copy lists) that have no link outside
-// Reddit or Twitter are searched, at most ORIGINALS.maxPerReport a report, and only when BRAVE_KEY is in .env.
+// Reddit or Twitter and attribute their news to a source are searched, at most ORIGINALS.maxPerReport a report, and only when BRAVE_KEY is in .env.
 // The item then links to the article and keeps its own page as the discussion, marked urlFoundBy 'search', because a model picked it.
 import { z } from 'zod';
 import { mapLimited, errorText } from '../../collect/_shared/util';
@@ -9,7 +9,7 @@ import { client as sql } from '../../store/db';
 import { EFFORT, MODELS, ORIGINALS, PROMPTS } from '../config';
 import { loadPrompt } from '../items';
 import { braveSearch, type Search, type WebResult } from '../lib/brave';
-import { cleanLink, isReddit, isTwitterAddress } from '../lib/links';
+import { cleanLink, isOutside } from '../lib/links';
 import { callJson } from '../lib/openrouter';
 import { recordSpend } from '../lib/spend';
 import { ReportContent } from './report-schema';
@@ -18,7 +18,15 @@ type Content = z.infer<typeof ReportContent>;
 type Item = Content['items'][string];
 
 const SOURCES_LISTED = 3; // frontend/reader/markdown.ts SOURCES_COPIED: the sources the copy lists
-const isOutside = (u: string | null | undefined): u is string => !!u && !isReddit(u) && !isTwitterAddress(u);
+
+// Whether a summary attributes its news to a source: a verb of attribution, or a well-known outlet. Only these items are searched. A
+// tweet that says what happened without saying where it comes from has no original to find, and the search only turns up other
+// articles about the same event (the trial of 2026-10-21: 9 of 10 such items got one, none of them the item's source).
+const ATTRIBUTION =
+  /\b(report(s|ed|ing)?|according to|citing|cites|cited|investigation|press release|statement|published)\b/i;
+const OUTLET =
+  /\b(Reuters|Associated Press|AP|AFP|BBC|CNN|CBS|NBC|ABC News|Fox News|NPR|Bloomberg|Guardian|New York Times|Washington Post|Wall Street Journal|Financial Times|Axios|Politico|Al Jazeera|Haaretz|Times of Israel|Kyiv Independent)\b/;
+export const namesSource = (summary: string): boolean => ATTRIBUTION.test(summary) || OUTLET.test(summary);
 
 // The sources of a point the copy lists, by the same rule as frontend/reader/markdown.ts topSources: the most important first, the
 // newest first among equals, an address once, three in all.
@@ -38,14 +46,14 @@ export function listedIds(point: { items: string[] }, items: Content['items']): 
     .slice(0, SOURCES_LISTED);
 }
 
-// The listed sources that have no link outside Reddit or Twitter and are of a kind that cites articles.
+// The listed sources that have no link outside Reddit or Twitter, are of a kind that cites articles and attribute their news to a source.
 export function candidateIds(content: Content, max = ORIGINALS.maxPerReport): string[] {
   const ids = new Set<string>();
   for (const s of content.sections)
     for (const p of s.points)
       for (const id of listedIds(p, content.items)) {
         const it = content.items[id]!;
-        if (ORIGINALS.kinds.includes(it.kind) && !isOutside(it.url)) ids.add(id);
+        if (ORIGINALS.kinds.includes(it.kind) && !isOutside(it.url) && namesSource(it.summary)) ids.add(id);
       }
   return [...ids].slice(0, max);
 }
