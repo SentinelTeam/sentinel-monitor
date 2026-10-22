@@ -153,7 +153,7 @@ export const llmSpend = pgTable(
   {
     id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
     at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
-    stage: text('stage').notNull(), // stage1 | stage2 | report | ask | places
+    stage: text('stage').notNull(), // stage1 | stage2 | report | ask | places | original
     model: text('model').notNull(),
     costUsd: numeric('cost_usd', { precision: 10, scale: 6 }).notNull(),
     inputTokens: integer('input_tokens').notNull().default(0),
@@ -168,4 +168,19 @@ export const resolvedLinks = pgTable('resolved_links', {
   url: text('url').primaryKey(),
   finalUrl: text('final_url'),
   resolvedAt: timestamp('resolved_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+// The original article of an item that names one but links to none (analyze/steps/originals.ts): a search found it, and a model picked
+// it from the results. One row per item and decision, so a report made again does not search again. status 'found' has the url;
+// 'none': the search had no result that qualified. A search that failed (the network, the key) leaves no row and is tried again.
+export const itemOriginals = pgTable('item_originals', {
+  itemId: bigint('item_id', { mode: 'number' })
+    .primaryKey()
+    .references(() => analyzableItems.id, { onDelete: 'cascade' }),
+  status: text('status').notNull(), // found | none
+  url: text('url'),
+  title: text('title'),
+  query: text('query').notNull(),
+  model: text('model').notNull(),
+  searchedAt: timestamp('searched_at', { withTimezone: true }).notNull().defaultNow(),
 });

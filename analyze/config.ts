@@ -14,6 +14,8 @@ export const MODELS = {
   askSummary: process.env.MODEL_ASK_SUMMARY ?? 'openai/gpt-5.6-sol',
   // The places an item names below country level (docs/designs/map-places.md): a list from a title and a summary, so the cheap model.
   places: process.env.MODEL_PLACES ?? 'openai/gpt-5.6-luna',
+  // Picks the original article among a web search's results (analyze/steps/originals.ts): a title and a few lines per result, so the cheap model.
+  original: process.env.MODEL_ORIGINAL ?? 'openai/gpt-5.6-luna',
 };
 
 export const EFFORT: Record<keyof typeof MODELS, Effort> = {
@@ -25,6 +27,7 @@ export const EFFORT: Record<keyof typeof MODELS, Effort> = {
   askFilter: 'low',
   askSummary: 'low',
   places: 'low',
+  original: 'low',
 };
 
 export const PROMPTS = {
@@ -48,6 +51,7 @@ export const PROMPTS = {
   askFilter: 'ask-filter.v1',
   askSummary: 'ask-summary.v1',
   places: 'places.v1',
+  original: 'original.v1',
 };
 
 // Desks. Every relevant item is tagged with one or more of these; each desk groups its own stories.
@@ -201,4 +205,14 @@ export const LINKS = {
   retryFailedAfterHours: 24, // a link that could not be followed is tried again after this
   // Not a browser's: shorteners answer a browser with a page that redirects by script, and a plain client with a 301.
   userAgent: 'curl/8.5.0',
+};
+
+// The original source of an item that names an article but links to none (analyze/steps/originals.ts). Only runs when BRAVE_KEY is in .env.
+export const ORIGINALS = {
+  maxPerReport: 100, // items searched in one report (a search costs about $0.005 and the model call about as much again)
+  results: 5, // web results shown to the model
+  concurrency: 4,
+  queryChars: 200, // the query is the first sentence of the item's summary, cut here
+  snippetChars: 200, // what the model sees of a result's description
+  kinds: ['tweet', 'reddit_comment', 'reddit_post'] as string[], // 4chan posts almost never cite an article
 };

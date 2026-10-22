@@ -85,6 +85,7 @@ async function readDailies(
                   title: it.title || it.summary.slice(0, 120),
                   url: it.url,
                   discussionUrl: it.discussionUrl ?? null,
+                  urlFoundBy: it.urlFoundBy,
                   publishedAt: it.publishedAt,
                   importance: it.importance,
                 },

@@ -77,3 +77,21 @@ export async function resolveLinks(urls: string[], get: Fetcher = real): Promise
   );
   return out;
 }
+
+// An address without the parts that only say where a visitor came from (utm_*, referring_host, fbclid...): Reddit's own share of an
+// article adds them, and a link copied into notes should be the article's. An address with none of them is returned unchanged.
+const TRACKING = /^(utm_.*|referring_host|fbclid|gclid|igshid|mc_cid|mc_eid|taid|ftag|linkid)$/i;
+export function cleanLink(u: string): string {
+  try {
+    const x = new URL(u);
+    const drop = [...x.searchParams.keys()].filter((k) => TRACKING.test(k));
+    if (drop.length === 0) return u;
+    for (const k of drop) x.searchParams.delete(k);
+    return x.toString();
+  } catch {
+    return u;
+  }
+}
+
+// Reddit's own pages and media: what a post links to when it has nothing outside Reddit to link to.
+export const isReddit = (u: string) => /^https?:\/\/([a-z0-9-]+\.)*(reddit\.com|redd\.it|redditmedia\.com)\//i.test(u);

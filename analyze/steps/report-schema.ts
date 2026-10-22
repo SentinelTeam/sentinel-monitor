@@ -9,6 +9,7 @@ export const ReportItem = z.strictObject({
   title: z.string().nullable(),
   url: z.string().nullable(), // where the item is: the article a Reddit post links to, the tweet, the news article
   discussionUrl: z.string().nullable().optional(), // a Reddit post's own page, when `url` is something else; otherwise null (absent in the first report)
+  urlFoundBy: z.literal('search').optional(), // `url` was found by a web search and picked by a model, not read from the item: to be checked
   publishedAt: z.iso.datetime(),
   summary: z.string(),
   importance: z.number().int().min(1).max(10),

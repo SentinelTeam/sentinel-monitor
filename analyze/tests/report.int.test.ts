@@ -125,6 +125,39 @@ describe('report', () => {
     expect(items[String(plain)]).toMatchObject({ url: 'https://x.com/Reuters/status/3', discussionUrl: null });
   });
 
+  it('finds the article a tweet cites and marks the link as found by search, when Brave is set up', async () => {
+    const [acct] = await sql<{ id: number }[]>`
+      INSERT INTO twitter_accounts (username, lists, added_via, interval_seconds, next_poll_at) VALUES ('Reuters', ${['news']}, 'test', 900, now()) RETURNING id::int`;
+    const [t] = await sql<{ id: number }[]>`
+      INSERT INTO tweets (external_id, url, author, body, published_at, account_id, timeline_username, is_retweet)
+      VALUES ('9', 'https://x.com/Reuters/status/9', 'Reuters', 'Missiles hit Aden', now(), ${acct!.id}, 'Reuters', false) RETURNING id::int`;
+    const [q] = await sql<{ id: number }[]>`
+      INSERT INTO analyzable_items (kind, tweet_id, state, summary, importance, scopes, enqueued_at)
+      VALUES ('tweet', ${t!.id}, 'ready', 'Reuters reported that missiles hit Aden airport.', 8, ${['military']}::text[], now()) RETURNING id::int`;
+    process.env.BRAVE_KEY = 'test-key';
+    vi.stubGlobal('fetch', async (url: string) =>
+      String(url).startsWith('https://api.search.brave.com/')
+        ? Response.json({
+            web: {
+              results: [{ title: 'Missiles hit Aden', url: 'https://www.reuters.com/world/aden/', description: 'x' }],
+            },
+          })
+        : new Response(null, { status: 404 }),
+    );
+    try {
+      await reportOnce('r1', { now: NOW });
+    } finally {
+      vi.unstubAllGlobals();
+      delete process.env.BRAVE_KEY;
+    }
+    const items = ReportContent.parse((await digests())[0]!.content).items;
+    expect(items[String(q!.id)]).toMatchObject({
+      url: 'https://www.reuters.com/world/aden/',
+      discussionUrl: 'https://x.com/Reuters/status/9',
+      urlFoundBy: 'search',
+    });
+  });
+
   it('puts 4chan posts in the report, named by their board and titled by their thread, and the report stays valid', async () => {
     // The first version of the report query gave a 4chan item no source: the report failed its own validation and was retried for ever.
     await ready(1, ['military']);

@@ -9,11 +9,14 @@ import { client as sql } from '../../store/db';
 import { EFFORT, MODELS, PIPELINE, PROMPTS, TOPIC_SCOPES } from '../config';
 import { clip, loadPrompt } from '../items';
 import { isAnswerError } from '../lib/llm-error';
-import { firstLink, isTwitterAddress, resolveLinks } from '../lib/links';
+import { cleanLink, firstLink, isReddit, isTwitterAddress, resolveLinks } from '../lib/links';
 import { callJson } from '../lib/openrouter';
 import { dropLease, takeLease } from '../lib/queue';
 import { overBudget, recordSpend } from '../lib/spend';
 import { ReportContent, type ReportItem } from './report-schema';
+import { findOriginals } from './originals';
+
+export { cleanLink }; // moved to lib/links.ts; the tests import it from here
 
 const LEASE_NAME = 'report';
 const LEASE_SECONDS = 30 * 60;
@@ -57,24 +60,6 @@ interface Ready extends ReportItem {
 // crosspost: "/r/x/comments/…"); its `permalink` is its own page. The link to the source is the first, the discussion the second.
 const absolute = (u: string | null | undefined): string | null =>
   !u ? null : u.startsWith('/') ? `https://www.reddit.com${u}` : /^https?:\/\//.test(u) ? cleanLink(u) : null;
-
-// An address without the parts that only say where a visitor came from (utm_*, referring_host, fbclid...): Reddit's own share of an
-// article adds them, and a link copied into notes should be the article's. An address with none of them is returned unchanged.
-const TRACKING = /^(utm_.*|referring_host|fbclid|gclid|igshid|mc_cid|mc_eid|taid|ftag|linkid)$/i;
-export function cleanLink(u: string): string {
-  try {
-    const x = new URL(u);
-    const drop = [...x.searchParams.keys()].filter((k) => TRACKING.test(k));
-    if (drop.length === 0) return u;
-    for (const k of drop) x.searchParams.delete(k);
-    return x.toString();
-  } catch {
-    return u;
-  }
-}
-
-// Reddit's own pages and media: what a post links to when it has nothing outside Reddit to link to.
-const isReddit = (u: string) => /^https?:\/\/([a-z0-9-]+\.)*(reddit\.com|redd\.it|redditmedia\.com)\//i.test(u);
 
 // `linkedUrl` is what an item points at outside its own site: for a comment, what the post it was made under links to; for a tweet,
 // where the link in its text leads. Such an item stands for that link (the article is the source, the item's own page the
@@ -326,7 +311,7 @@ export async function reportOnce(
     // Build the report and check it before anything is written.
     const window = opts.window ?? reportWindow(now);
     const used = new Set(sections.flatMap((s) => s.points.flatMap((p) => p.items)));
-    const content = ReportContent.parse({
+    const built = ReportContent.parse({
       version: 1,
       date: window.date,
       window: { start: window.start.toISOString(), end: window.end.toISOString() },
@@ -357,6 +342,20 @@ export async function reportOnce(
         sections: sections.length,
       },
     });
+
+    // The top sources that name an article but link to none get it found, when Brave is set up. Never a reason for the report to fail.
+    let content = built;
+    try {
+      if (!(await overBudget(opts.dailyCapUsd))) {
+        const o = await findOriginals(built, { log });
+        content = o.content;
+        cost += o.costUsd;
+        if (o.searched > 0)
+          log(`originals: ${o.searched} searched, ${o.found} items now link to an article found by search`);
+      }
+    } catch (e) {
+      log(`originals: skipped (${(e as Error).message})`);
+    }
 
     // One transaction: the run, the report, the items.
     const digestId = await sql.begin(async (tx) => {

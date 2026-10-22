@@ -212,6 +212,7 @@ export const WeeklyDigest = z.strictObject({
           title: z.string(), // the item's title, or the start of its summary when it has none (tweets, comments)
           url: z.string().nullable(),
           discussionUrl: z.string().nullable(),
+          urlFoundBy: z.literal('search').optional(), // `url` was found by a web search and picked by a model: to be checked
           publishedAt: Time,
           importance: z.number().int().min(1).max(10),
         }),
