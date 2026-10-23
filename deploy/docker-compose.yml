@@ -135,6 +135,14 @@ services:
     command: ['pnpm', '-s', 'analyze:places']
     stop_grace_period: 5m
 
+  # The novelty of the kept items (docs/designs/new-kind.md): embeds each kept item once (text-embedding-3-small through OpenRouter, about
+  # $0.06 for 27,000 items) and scores each English one against the English items published before it. Needs migration 0015 (db:migrate).
+  # Off unless NOVELTY=on in .env: it starts and waits. One instance only. Its cost counts toward ANALYSIS_DAILY_CAP_USD.
+  novelty:
+    <<: *app
+    command: ['pnpm', '-s', 'analyze:novelty']
+    stop_grace_period: 5m
+
   # The reading API (api/): reports and story pages as JSON, for the reading pages. Serves mock data for now
   # (api/mock/source.ts). Not published: only `report` reaches it, over the compose network (http://api:3006).
   api:

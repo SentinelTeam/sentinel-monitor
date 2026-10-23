@@ -94,6 +94,13 @@ A worker of its own, `pnpm analyze:places` (compose service `places`), that is *
 
 Off unless `PLACES=on`; one worker only (a second would only repeat work: the insert is idempotent). Cost about $0.0001 an item, counted toward the same daily cap under the stage `places`; `PLACES_LOOKBACK_DAYS` (30) bounds how far back it reads. A bad answer or an item the model skipped counts an attempt (`places_attempts`; three and it is left alone); the provider failing counts nothing. To redo items with a better prompt: `UPDATE analyzable_items SET places_at = NULL, places_attempts = 0 WHERE places_prompt = 'places.v1'` (and delete their rows in `item_places`). Needs migration `0011`.
 
+
+## Novelty ([steps/novelty.ts](steps/novelty.ts), design: [new-kind.md](../docs/designs/new-kind.md))
+
+A worker of its own, `pnpm analyze:novelty` (compose service `novelty`), **not part of the stages**: it embeds the title and summary of each **kept** item (`ready` or `reported`) that has no vector yet, **oldest first by publication**, one batch of 100 at a time (`MODEL_EMBED`, default `openai/text-embedding-3-small`, through OpenRouter, the first 512 numbers of each vector, `item_embeddings`), and scores each **English** item against the English items published before it: the closest earlier item and the cosine similarity to it (`item_novelty`; the similarity is empty when nothing is earlier). English is decided from the text alone ([lib/english.ts](lib/english.ts)); other items are embedded and not scored. The first run is the backfill of the whole kept history, about $0.06 for 27,000 items.
+
+Off unless `NOVELTY=on`; one worker only (the inserts are idempotent). Cost counted toward the same daily cap under the stage `novelty`. The score says what we knew when the item was kept: an earlier item that is kept later is missed by the items scored before it. A batch the service answers with something unusable is set aside until the process restarts; the provider failing counts nothing and is tried again. To score again with another model: set `MODEL_EMBED` (a second set of vectors sits beside the first; `item_novelty` holds one row per item, so delete its rows first). Needs migration `0015`. What is not built yet: the API and the page that list the flagged items, and the feedback.
+
 ## Looking at it
 
 `make status` on the server (or `pnpm analyze:status`) prints the queue by state, how long ago each collector stored its last row (a `STALE` flag and a warning when one has been silent too long: Reddit 30 min, news and tweets 3 h; thresholds in [lib/collect-health.ts](lib/collect-health.ts)), what is waiting by kind, the spend, the latest digests and what failed. For more:
