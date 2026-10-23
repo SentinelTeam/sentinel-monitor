@@ -134,3 +134,29 @@ describe('orNone', () => {
     expect(await orNone(async () => [1, 2], [])).toEqual([1, 2]);
   });
 });
+
+describe('a stranger', () => {
+  it('may read the list, which is asked for no one in particular, and may not answer', async () => {
+    const seen: NoveltyQuery[] = [];
+    const strangerStore: NoveltyStore = { list: async (q) => (seen.push(q), []), feedback: async () => true };
+    const server2 = createApp(mockSource, { authenticate: async () => null, novelty: strangerStore }).listen(
+      0,
+      '127.0.0.1',
+    );
+    await new Promise((resolve) => server2.once('listening', resolve));
+    const url = `http://127.0.0.1:${(server2.address() as AddressInfo).port}/possibly-new`;
+    try {
+      const read = await fetch(url);
+      expect(read.status).toBe(200);
+      expect(seen[0]!.email).toBeNull();
+      const answer = await fetch(`${url}/12/feedback`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ useful: true }),
+      });
+      expect(answer.status).toBe(401);
+    } finally {
+      await new Promise((resolve) => server2.close(resolve));
+    }
+  });
+});

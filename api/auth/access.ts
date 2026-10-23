@@ -16,8 +16,9 @@ export type Verdict = 'ok' | 401 | 403;
 
 // The least role that may make a request, or null when nobody may (a change that nobody has opened). `path` is the path of the request,
 // without its query: /twitter/accounts/Alice. Reading is by page:
-//   reader   who is asking (/me), the Digest and the Weekly (the digests, the weekly digests, the reports, the stories) and the Map
-//   analyst  Browse (/items), Possibly new (/possibly-new: read, and answer whether a flag was useful), Ask (/twitter/asks: read, start, cancel) and the lists of Twitter accounts, which the pickers of Browse and Ask need
+//   reader   who is asking (/me), the Digest and the Weekly (the digests, the weekly digests, the reports, the stories), the Map and Possibly
+//            new (/possibly-new: read; answering whether a flag was useful needs a person signed in, as the answer is theirs)
+//   analyst  Browse (/items), Ask (/twitter/asks: read, start, cancel) and the lists of Twitter accounts, which the pickers of Browse and Ask need
 //   admin    Settings (the Twitter accounts, and changing the lists) and the Users screen (/users)
 // Anything else that changes something is refused, so a new kind of change is closed until someone opens it here.
 export function requiredRole(method: string, path: string): Role | null {
@@ -30,15 +31,15 @@ export function requiredRole(method: string, path: string): Role | null {
     if (what === 'lists') return read ? 'analyst' : 'admin';
   }
   if (area === 'possibly-new' && !read)
-    return /^\/possibly-new\/\d+\/feedback\/?$/.test(path) && method === 'POST' ? 'analyst' : null;
+    return /^\/possibly-new\/\d+\/feedback\/?$/.test(path) && method === 'POST' ? 'reader' : null;
   if (!read) return null;
-  if (area === 'items' || area === 'possibly-new') return 'analyst';
+  if (area === 'items') return 'analyst';
   return 'reader'; // /me, the digests, the reports, the stories; and whatever does not exist, which will answer 404
 }
 
 // What a person who is not signed in may read: what a reader reads (the Digest and the Weekly), listed by name so that /me and a page that
 // does not exist still answer 401, as they say nothing about the site to a stranger.
-const OPEN_AREAS = ['digests', 'weekly-digests', 'reports', 'stories', 'map'];
+const OPEN_AREAS = ['digests', 'weekly-digests', 'reports', 'stories', 'map', 'possibly-new'];
 export function openToAnyone(method: string, path: string): boolean {
   const [area] = path.split('/').filter(Boolean);
   return (method === 'GET' || method === 'HEAD') && area !== undefined && OPEN_AREAS.includes(area);

@@ -14,7 +14,7 @@ export interface NoveltyQuery {
   kinds?: string[]; // missing: all
   source?: string; // part of the feed, subreddit, account or board
   limit: number;
-  email: string; // who asks: their own answers come back with the items
+  email: string | null; // who asks, when someone is signed in: their own answers come back with the items. A stranger reads the list too
 }
 
 export interface NoveltyStore {

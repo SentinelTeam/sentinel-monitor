@@ -15,8 +15,8 @@
 //   GET /items?kind=&source=&q=&list=&since=&before=&limit=   the items we store, of every source, newest first (see ItemsQuery below)
 //   GET /map?days=7               the countries the analysis found items about, with how severe each is (api/map-level.ts)
 //   GET /map/IRN?days=7&place=    the top items about one country, and the places they name; place=<kind>:<name> keeps the items of that place
-//   GET /possibly-new?days=7&kind=&source=&limit=   the kept items that nothing earlier resembles, each with its closest earlier item (api/possibly-new.ts)
-//   POST /possibly-new/12/feedback   { useful: true|false }: the person's answer to whether the flag was useful
+//   GET /possibly-new?days=7&kind=&source=&limit=   the kept items that nothing earlier resembles, each with its closest earlier item (api/possibly-new.ts); open to anyone
+//   POST /possibly-new/12/feedback   { useful: true|false }: the answer of the person signed in to whether the flag was useful
 //   /twitter/...                  the accounts and lists we follow, and the asks (see api/twitter.ts); the changes are for administrators
 // Every response is checked against api/contract.ts before it's sent.
 import { fromNodeHeaders } from 'better-auth/node';
@@ -300,8 +300,8 @@ export function createApp(source: Source, options: AppOptions) {
         return badRequest(res, `unknown kind "${kind}": use ${ItemKind.options.join(', ')}`);
       kinds = parsed.map((k) => k.data!);
     }
-    const me = res.locals.me as Me;
-    const found = await novelty.list({ days, kinds, source: source || undefined, limit, email: me.email });
+    const me = res.locals.me as Me | null; // null: a stranger, who may read the list (api/auth/access.ts)
+    const found = await novelty.list({ days, kinds, source: source || undefined, limit, email: me?.email ?? null });
     res.json(PossiblyNewResponse.parse({ days, ...POSSIBLY_NEW, items: found }));
   });
 
