@@ -37,7 +37,7 @@ export const itemEmbeddings = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.itemId, t.model] }),
-    // What the search reads: the English rows of a model, by date. No vector index yet: tens of thousands of rows are scanned in milliseconds.
+    // What the search reads: the English rows of a model, by date. No vector index yet: about 0.1 s an item at 24,000 rows (measured), so one is needed at about 100,000 (docs/designs/new-kind.md).
     index('item_embeddings_search_idx')
       .on(t.model, t.publishedAt)
       .where(sql`english`),

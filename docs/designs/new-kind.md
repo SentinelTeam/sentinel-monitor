@@ -13,7 +13,7 @@ Two throwaway scripts ([analyze/experiments](../../analyze/experiments), commit 
 | all languages | the top of both lists is Hindi, Russian and Chinese feeds: their closest earlier items are in another language, so they look new |
 | English only (24,452 of 27,177 kept items, 90%) | the top is specific stories; **13 of the top 40** are in both lists (a voting-machine story, a NATO shipbuilder breach, a database breach claim, an emissions report, a helium shortage) |
 | not shown | whether those are really new. Novel text is not always a new kind of thing: a routine security advisory ranks high because its CVE number and product names are unlike earlier advisories |
-| cost | embedding every kept item once: **$0.056**; scoring one item against the rest takes milliseconds |
+| cost | embedding every kept item once: **$0.056**; scoring one item against the rest takes about **0.1 s at 24,000 rows** (measured on random vectors on the test database: 9.3 s for a batch of 100, the worst case, the newest items seeing all the earlier ones) |
 
 ## The model
 
@@ -28,7 +28,7 @@ Only new tables; `analyzable_items` is not touched, so there is no lock on the h
 - **`item_embeddings`**: `item_id` (→ `analyzable_items.id`, on delete cascade), `model` (text), `embedding` (`vector(512)`: the first 512 numbers of the model's answer, normalized again, as in the experiment), `english` (bool), `published_at`, `created_at`. Primary key `(item_id, model)`. The date and the language are kept here so the search needs no join to the five source tables.
 - **`item_novelty`**: `item_id` (primary key, → `analyzable_items.id`), `model`, `nearest_item_id`, `similarity` (real), `scored_at`. The score is stored as the raw similarity; what counts as flagged is decided when it is read (D6).
 - **`item_novelty_feedback`**: `item_id`, `user_id` (→ the login's users), `useful` (bool), `created_at`; one row per user and item. These are the labels.
-- No vector index in version 1: the search scans the English rows (about 24,000 now, and a few thousand a week) in milliseconds. An HNSW index is added when the table passes a few hundred thousand rows.
+- No vector index in version 1: the search scans the English rows (about 24,000 now, and a few thousand a week). That is about 0.1 s an item now, so the backfill of the kept history takes roughly 25 to 30 minutes with the embedding calls, and a few items a minute afterwards cost nothing. The cost grows with the table, about one second an item at 240,000 rows, so **an index is needed well before a few hundred thousand rows: at about 100,000**. pgvector's HNSW index with a filter on date ("published before this item") can return too few rows, and version 0.8's iterative scan (`hnsw.iterative_scan`) is the setting for that; to be tried then, not now.
 
 ## The worker
 
