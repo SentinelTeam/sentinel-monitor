@@ -1,4 +1,4 @@
-<title>Event Groups Plan</title>
+<title>Story Attach Plan</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&display=swap" rel="stylesheet">
@@ -59,40 +59,40 @@
 
 <main>
   <header>
-    <h1>Event groups: which items are about the same thing</h1>
-    <p class="lede">Every kept item, from any source, goes into the group of the event it reports. Novelty and escalation are built on top of these groups later. This page is the plan for the grouper only.</p>
-    <p class="status">Design of 2026-10-22. Nothing is built and no decision is taken. Full text: docs/designs/event-groups.md.</p>
+    <h1>Attaching items to stories by embeddings</h1>
+    <p class="lede">Every kept item, from any source, goes into the story of the event it reports. The <code>stories</code> table already exists in the schema; this plan only changes how an item is attached: by a distance between embeddings, with a model called only for the doubtful pairs.</p>
+    <p class="status">Design of 2026-10-22, corrected 2026-10-23: the first version drew new tables for what <code>stories</code> already is. Nothing is built, no decision is taken, and the plan is on hold. Full text: docs/designs/event-groups.md.</p>
   </header>
 
   <section>
     <h2>1. What happens to one item</h2>
     <p>Items are taken in the order they were published, so the same run can be repeated with other thresholds. Only the grey zone between the two thresholds costs a model call.</p>
-    <div class="sheet"><svg id="flow" viewBox="0 0 900 470" role="img" aria-label="Flow of one item: embed, find nearest open group, join, ask the model, or start a new group"></svg></div>
+    <div class="sheet"><svg id="flow" viewBox="0 0 900 470" role="img" aria-label="Flow of one item: embed, find nearest open story, join, ask the model, or start a new story"></svg></div>
   </section>
 
   <section>
     <h2>2. Where the two thresholds sit</h2>
     <p>The numbers are placeholders. A sheet of 300 pairs, marked by a person, sets them. It also becomes the fixed gold set that every later change is measured on.</p>
-    <div class="sheet"><svg id="bands" viewBox="0 0 900 250" role="img" aria-label="Similarity line from 0.5 to 1.0 with a new group below 0.70, a model judgment between 0.70 and 0.85, and a join above 0.85"></svg></div>
+    <div class="sheet"><svg id="bands" viewBox="0 0 900 250" role="img" aria-label="Similarity line from 0.5 to 1.0 with a new story below 0.70, a model judgment between 0.70 and 0.85, and a join above 0.85"></svg></div>
   </section>
 
   <section>
-    <h2>3. What gets stored</h2>
-    <p>Vectors live in their own table, keyed by model, so the fine-tuned encoder can sit beside the first one. The old <code>embedding</code> columns on the source tables stay empty.</p>
-    <div class="sheet"><svg id="tables" viewBox="0 0 900 340" role="img" aria-label="Four new tables and how they point to analyzable_items"></svg></div>
+    <h2>3. What already exists and what is new</h2>
+    <p>Dashed grey boxes exist in the schema today. Only two things are new: a place for the vectors (undecided, see D3) and the pairs the grouper decided. <code>stories.centroid</code> is sized 1536, so a model with another size needs a migration.</p>
+    <div class="sheet"><svg id="tables" viewBox="0 0 900 340" role="img" aria-label="Existing story tables and the two new ones"></svg></div>
   </section>
 
   <section>
     <h2>Decisions, with the default each assumes</h2>
     <div class="scroll"><table>
       <tr><th></th><th>Decision</th><th>Default</th></tr>
-      <tr><td>D1</td><td>Embedding model</td><td>text-embedding-3-small by API (about $0.20 a month); local bge-small later</td></tr>
+      <tr><td>D1</td><td>Embedding model</td><td>Open: compare text-embedding-3-small (API, about $0.20 a month, size 1536) and bge-m3 (open, multilingual, size 1024) on the pair sheet</td></tr>
       <tr><td>D2</td><td>Which items</td><td>Kept ones (ready, reported). Stage 2 lags, so a live alert would need earlier ones</td></tr>
-      <tr><td>D3</td><td>Where vectors live</td><td>New table <code>item_embeddings</code>, one row per item and model</td></tr>
+      <tr><td>D3</td><td>Where vectors live</td><td>Open: the existing empty embedding columns (one model, one size) or a new item_embeddings table (one row per item and model). Decided together with D1</td></tr>
       <tr><td>D4</td><td>Thresholds</td><td>0.85 and 0.70 as placeholders, set from the pair sheet</td></tr>
       <tr><td>D5</td><td>The judge</td><td>Cheap model, only in the grey zone, answers stored</td></tr>
-      <tr><td>D6</td><td>Merging two groups later</td><td>Not in version 1; the gold set measures how often an event is split</td></tr>
-      <tr><td>D7</td><td>Replay</td><td>Every row carries a version; a replay writes a new one</td></tr>
+      <tr><td>D6</td><td>Merging two stories later</td><td>stories.merged_into exists; not in version 1, the gold set measures how often an event is split</td></tr>
+      <tr><td>D7</td><td>Replay</td><td>Open: a version column on stories and story_items, or a scratch database</td></tr>
     </table></div>
   </section>
 </main>
@@ -152,13 +152,13 @@
     var p = new Pen(svg), c = p.c;
     p.node(10, 190, 150, 80, ['a kept item', 'title + summary'], c.ink, null);
     p.node(210, 190, 130, 80, ['embed it', '(a vector)'], c.ink, null);
-    p.node(390, 175, 180, 110, ['nearest OPEN group', 'by its centroid', '(last item < 72 h)'], c.ink, null);
+    p.node(390, 175, 180, 110, ['nearest OPEN story', 'by its centroid', '(last_seen < 72 h)'], c.ink, null);
     p.arrow(160, 230, 208, 230, c.ink);
     p.arrow(340, 230, 388, 230, c.ink);
 
-    p.node(640, 20, 250, 80, ['JOIN the group', 'how = near'], c.blue, c.fb);
+    p.node(640, 20, 250, 80, ['JOIN the story', 'a row in story_items'], c.blue, c.fb);
     p.node(640, 175, 250, 110, ['ask a cheap model:', 'same event?', 'the answer is kept as a pair'], c.orange, c.fo);
-    p.node(640, 360, 250, 80, ['START a new group', 'how = started'], c.green, c.fg);
+    p.node(640, 360, 250, 80, ['START a new story', 'a row in stories'], c.green, c.fg);
 
     p.arrow(570, 200, 638, 70, c.blue);
     p.text(560, 105, ['s ≥ HIGH'], 'tag', 'end', c.blue);
@@ -173,7 +173,7 @@
     p.text(775, 330, ['different'], 'tag', 'start', c.green);
 
     p.box(10, 360, 540, 80, c.muted, null, true);
-    p.text(280, 392, ['after every item: update the group’s centroid (running mean),', 'count and last time. 72 h with no new item closes it.'], 'small');
+    p.text(280, 392, ['after every item: update the story’s centroid (running mean)', 'and last_seen. 72 h with no new item closes it.'], 'small');
   }
 
   function bands() {
@@ -184,7 +184,7 @@
     p.box(X(0.5), 70, X(0.70) - X(0.5), 70, c.green, c.fg);
     p.box(X(0.70), 70, X(0.85) - X(0.70), 70, c.orange, c.fo);
     p.box(X(0.85), 70, X(1.0) - X(0.85), 70, c.blue, c.fb);
-    p.text((X(0.5) + X(0.70)) / 2, 100, ['new group'], 'tag', 'middle', c.green);
+    p.text((X(0.5) + X(0.70)) / 2, 100, ['new story'], 'tag', 'middle', c.green);
     p.text((X(0.70) + X(0.85)) / 2, 100, ['ask the model'], 'tag', 'middle', c.orange);
     p.text((X(0.85) + X(1.0)) / 2, 100, ['join'], 'tag', 'middle', c.blue);
     p.text((X(0.70) + X(0.85)) / 2, 126, ['pair kept for training'], 'small');
@@ -194,18 +194,18 @@
     });
     p.text(X(0.70), 50, ['LOW = 0.70?'], 'tag', 'middle', c.orange);
     p.text(X(0.85), 50, ['HIGH = 0.85?'], 'tag', 'middle', c.blue);
-    p.text(x0, 28, ['cosine similarity of the item to the group’s centroid'], 'small', 'start');
+    p.text(x0, 28, ['cosine similarity of the item to the story’s centroid'], 'small', 'start');
     p.text(450, 215, ['300 pairs sampled in bands, marked by a person: same event / same topic, other event / different.', 'Precision per band picks both numbers.'], 'small');
   }
 
   function tables() {
     var svg = document.getElementById('tables'); svg.innerHTML = '';
     var p = new Pen(svg), c = p.c;
-    p.node(10, 20, 220, 90, ['analyzable_items', '(exists; kept = ready, reported)'], c.muted, null, true);
-    p.node(300, 10, 270, 110, ['item_embeddings', 'item_id · model · embedding', 'one row per item and model'], c.blue, c.fb);
-    p.node(640, 10, 250, 110, ['event_groups', 'version · status · centroid', 'first / last published'], c.green, c.fg);
-    p.node(300, 200, 270, 120, ['event_group_items', 'group_id · item_id', 'how · similarity · version'], c.green, c.fg);
-    p.node(640, 200, 250, 120, ['group_pair_judgments', 'item · group · similarity', 'same? · model · prompt'], c.orange, c.fo);
+    p.node(10, 20, 220, 90, ['analyzable_items', '(kept = ready, reported)', 'exists'], c.muted, null, true);
+    p.node(300, 10, 270, 110, ['vectors: where?', 'source tables’ empty embedding', 'or a new item_embeddings'], c.blue, c.fb);
+    p.node(640, 10, 250, 110, ['stories', 'centroid vector(1536) · status', 'first_seen / last_seen', 'merged_into · exists'], c.muted, null, true);
+    p.node(300, 200, 270, 120, ['story_items', 'story · item', 'kind: evidence | restatement', 'similarity · exists'], c.muted, null, true);
+    p.node(640, 200, 250, 120, ['story_pair_judgments', 'item · story · similarity', 'same? · model · prompt', 'NEW: the training pairs'], c.orange, c.fo);
     p.arrow(230, 60, 298, 60, c.ink);
     p.arrow(570, 260, 638, 260, c.ink);
     p.arrow(435, 200, 435, 122, c.ink);
