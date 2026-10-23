@@ -112,6 +112,16 @@ export const PLACES = {
   maxPlaces: 12, // places kept per item: more than this is a list, not a place
 };
 
+// Novelty (docs/designs/new-kind.md). OFF unless NOVELTY=on in .env, as PLACES: the code and the migration can be deployed first and the switch
+// turned on after, and off again (what is stored stays). The first run embeds every kept item once (about $0.06 for 27,000).
+export const NOVELTY = {
+  enabled: process.env.NOVELTY === 'on',
+  model: process.env.MODEL_EMBED ?? 'openai/text-embedding-3-small', // stored with every vector, so a second model can sit beside it
+  dimensions: 512, // store/schema/novelty.ts: the size of the column
+  batch: 100, // texts per embedding call
+  itemChars: 900, // title and summary of one item sent to the model
+};
+
 export const COUNTRY_SCOPE = /^country:[A-Z]{3}$/; // ISO 3166-1 alpha-3, e.g. country:CHN
 
 export const isValidScope = (s: string) => s in TOPIC_SCOPES || COUNTRY_SCOPE.test(s);

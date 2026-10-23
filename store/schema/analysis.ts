@@ -153,7 +153,7 @@ export const llmSpend = pgTable(
   {
     id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
     at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
-    stage: text('stage').notNull(), // stage1 | stage2 | report | ask | places | original
+    stage: text('stage').notNull(), // stage1 | stage2 | report | ask | places | original | novelty
     model: text('model').notNull(),
     costUsd: numeric('cost_usd', { precision: 10, scale: 6 }).notNull(),
     inputTokens: integer('input_tokens').notNull().default(0),
