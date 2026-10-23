@@ -17,6 +17,7 @@ export type Place =
   | { section: 'reports'; report: ReportKey }
   | { section: 'explore' }
   | { section: 'map' }
+  | { section: 'possibly-new' }
   | { section: 'browse' }
   | { section: 'ask' }
   | { section: 'settings' }
@@ -61,6 +62,15 @@ export async function Header({
           >
             Map
           </Link>
+          {canOpen(role, 'possibly-new') && (
+            <Link
+              href="/possibly-new"
+              className={`nav-item${place?.section === 'possibly-new' ? ' active' : ''}`}
+              aria-current={place?.section === 'possibly-new' ? 'page' : undefined}
+            >
+              Possibly new
+            </Link>
+          )}
           {canOpen(role, 'browse') && (
             <Link
               href="/browse"

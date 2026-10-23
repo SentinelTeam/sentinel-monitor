@@ -7,6 +7,7 @@ import type {
   MapCountryResponse,
   MapResponse,
   Period,
+  PossiblyNewResponse,
   Report,
   StoryDetail,
   TwitterAccount,
@@ -114,6 +115,21 @@ export async function getMap(days: number): Promise<MapResponse> {
 
 export async function getMapCountry(code: string, days: number, place?: string | null): Promise<MapCountryResponse> {
   const res = await call(`/map/${code}?days=${days}${place ? `&place=${encodeURIComponent(place)}` : ''}`);
+  if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
+  return res.json();
+}
+
+// The kept items that nothing earlier resembles, for the last `days` days. Open to anyone; a person signed in gets their own answers back.
+export async function getPossiblyNew(q: {
+  days: number;
+  kind?: string;
+  source?: string;
+  limit?: number;
+}): Promise<PossiblyNewResponse> {
+  const params = new URLSearchParams({ days: String(q.days), limit: String(q.limit ?? 50) });
+  if (q.kind) params.set('kind', q.kind);
+  if (q.source) params.set('source', q.source);
+  const res = await call(`/possibly-new?${params}`);
   if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
   return res.json();
 }
