@@ -17,6 +17,8 @@ const TABLE: [string, string, Role][] = [
   ['GET', '/map', 'reader'],
   ['GET', '/map/IRN', 'reader'],
   ['GET', '/items', 'analyst'],
+  ['GET', '/possibly-new', 'analyst'],
+  ['POST', '/possibly-new/12/feedback', 'analyst'],
   ['GET', '/twitter/asks', 'analyst'],
   ['GET', '/twitter/asks/14', 'analyst'],
   ['POST', '/twitter/asks', 'analyst'],
@@ -42,6 +44,10 @@ describe('requiredRole', () => {
   it('refuses to everyone a change that nobody has opened', () => {
     for (const [m, p] of [
       ['POST', '/items'],
+      ['POST', '/possibly-new'],
+      ['PUT', '/possibly-new/12/feedback'],
+      ['POST', '/possibly-new/abc/feedback'],
+      ['DELETE', '/possibly-new/12'],
       ['PUT', '/twitter/something'],
       ['DELETE', '/'],
       ['POST', '/digests/latest'],

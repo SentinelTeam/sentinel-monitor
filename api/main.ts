@@ -13,6 +13,7 @@ import { createApp } from './app';
 import { dbDigests } from './digests';
 import { dbItems } from './items';
 import { dbMap } from './map';
+import { dbNovelty } from './possibly-new';
 import { mockSource } from './mock/source';
 import { dbTwitter } from './twitter-accounts';
 import { dbAsks } from './twitter-asks';
@@ -39,6 +40,7 @@ createApp(mockSource, {
   asks: dbAsks,
   items: dbItems,
   map: dbMap,
+  novelty: dbNovelty,
   users: dbUsers(),
 }).listen(port, host, () => {
   console.log(`reading API (stories: ${mockSource.name}, digests: database) on http://${host}:${port}`);

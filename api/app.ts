@@ -15,6 +15,8 @@
 //   GET /items?kind=&source=&q=&list=&since=&before=&limit=   the items we store, of every source, newest first (see ItemsQuery below)
 //   GET /map?days=7               the countries the analysis found items about, with how severe each is (api/map-level.ts)
 //   GET /map/IRN?days=7&place=    the top items about one country, and the places they name; place=<kind>:<name> keeps the items of that place
+//   GET /possibly-new?days=7&kind=&source=&limit=   the kept items that nothing earlier resembles, each with its closest earlier item (api/possibly-new.ts)
+//   POST /possibly-new/12/feedback   { useful: true|false }: the person's answer to whether the flag was useful
 //   /twitter/...                  the accounts and lists we follow, and the asks (see api/twitter.ts); the changes are for administrators
 // Every response is checked against api/contract.ts before it's sent.
 import { fromNodeHeaders } from 'better-auth/node';
@@ -30,6 +32,8 @@ import {
   MapResponse,
   MeResponse,
   Period,
+  PossiblyNewFeedback,
+  PossiblyNewResponse,
   Report,
   StoryDetail,
   WeeklyDigest,
@@ -47,6 +51,7 @@ import { noItems, type ItemStore } from './items';
 import { noMap, type MapStore } from './map';
 import { CRITICAL_SOURCES, recentDays } from './map-level';
 import { PLACE_KEY } from './map-place';
+import { noNovelty, POSSIBLY_NEW, type NoveltyStore } from './possibly-new';
 import { tagLabel } from './tags';
 import { twitterRouter } from './twitter';
 import { noUsers, usersRouter, type UserStore } from './users';
@@ -63,6 +68,13 @@ const ItemsQuery = z.object({
 });
 
 const MAP_MAX_DAYS = 30;
+const PossiblyNewQuery = z.object({
+  days: z.coerce.number().int().min(1).max(MAP_MAX_DAYS).default(7),
+  kind: z.string().optional(), // as /items: one or more kinds separated by commas
+  source: z.string().trim().max(100).optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+});
+const ItemId = z.coerce.number().int().positive();
 const MapQuery = z.object({ days: z.coerce.number().int().min(1).max(MAP_MAX_DAYS).default(7) });
 const CountryCode = z.string().regex(/^[A-Z]{3}$/);
 const CountryQuery = MapQuery.extend({ place: z.string().regex(PLACE_KEY).optional() });
@@ -87,6 +99,7 @@ export interface AppOptions {
   asks?: AskStore;
   items?: ItemStore;
   map?: MapStore; // the map: countries over the last days
+  novelty?: NoveltyStore; // possibly new: the kept items that nothing earlier resembles
   users?: UserStore; // the Users screen: who has which role (administrators only)
 }
 
@@ -98,6 +111,7 @@ export function createApp(source: Source, options: AppOptions) {
   const asks = options.asks ?? noAsks;
   const items = options.items ?? noItems;
   const map = options.map ?? noMap;
+  const novelty = options.novelty ?? noNovelty;
   const users = options.users ?? noUsers;
   const app = express();
   app.disable('x-powered-by');
@@ -274,6 +288,38 @@ export function createApp(source: Source, options: AppOptions) {
       throw err;
     }
   });
+
+  app.get('/possibly-new', async (req, res) => {
+    const query = PossiblyNewQuery.safeParse(req.query);
+    if (!query.success) return badRequest(res, z.prettifyError(query.error));
+    const { days, kind, source, limit } = query.data;
+    let kinds: string[] | undefined;
+    if (kind !== undefined && kind !== '') {
+      const parsed = kind.split(',').map((k) => ItemKind.safeParse(k.trim()));
+      if (parsed.some((k) => !k.success))
+        return badRequest(res, `unknown kind "${kind}": use ${ItemKind.options.join(', ')}`);
+      kinds = parsed.map((k) => k.data!);
+    }
+    const me = res.locals.me as Me;
+    const found = await novelty.list({ days, kinds, source: source || undefined, limit, email: me.email });
+    res.json(PossiblyNewResponse.parse({ days, ...POSSIBLY_NEW, items: found }));
+  });
+
+  const json = express.json({ limit: '1kb' });
+  app.post(
+    '/possibly-new/:id/feedback',
+    (req, res, next) => json(req, res, (err?: unknown) => (err ? badRequest(res, 'the body is not JSON') : next())),
+    async (req, res) => {
+      const id = ItemId.safeParse(req.params.id);
+      const body = PossiblyNewFeedback.safeParse(req.body);
+      if (!id.success) return badRequest(res, 'the item id is a number');
+      if (!body.success) return badRequest(res, z.prettifyError(body.error));
+      const me = res.locals.me as Me;
+      if (!(await novelty.feedback(id.data, me.email, body.data.useful)))
+        return void res.status(404).json({ error: 'that item has no score to answer about' });
+      res.json({ useful: body.data.useful });
+    },
+  );
 
   app.use('/twitter', twitterRouter(twitter, asks));
   app.use('/users', usersRouter(users));

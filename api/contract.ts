@@ -392,6 +392,26 @@ export type MapPlace = z.infer<typeof MapPlace>;
 export type MapCountryItem = z.infer<typeof MapCountryItem>;
 export type MapCountryResponse = z.infer<typeof MapCountryResponse>;
 
+// ── possibly new: GET /possibly-new, the kept items that nothing earlier resembles (docs/designs/new-kind.md) ──────────────────────────
+
+// A flagged item: its card (as the map lists it), how alike its closest earlier kept item is (cosine, 1 is the same text), that earlier item,
+// and what the person asking said of the flag (null: nothing yet).
+export const PossiblyNewItem = MapCountryItem.extend({
+  similarity: z.number(),
+  nearest: MapCountryItem.nullable(), // null when the earlier item has since been deleted
+  useful: z.boolean().nullable(),
+});
+export const PossiblyNewResponse = z.strictObject({
+  days: z.number().int(),
+  share: z.number(), // the rule: the top this share by novelty of the last baselineDays days, among items rated minImportance or more
+  minImportance: z.number().int(),
+  baselineDays: z.number().int(),
+  items: z.array(PossiblyNewItem),
+});
+export const PossiblyNewFeedback = z.strictObject({ useful: z.boolean() });
+export type PossiblyNewItem = z.infer<typeof PossiblyNewItem>;
+export type PossiblyNewResponse = z.infer<typeof PossiblyNewResponse>;
+
 // ── the login: GET /me, who the cookie of the request belongs to ──────────────────────────────────────
 
 // `admin` is role === 'admin', for the pages' convenience.
