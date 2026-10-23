@@ -13,6 +13,7 @@ import {
   vector,
 } from 'drizzle-orm/pg-core';
 import { analyzableItems } from './analysis';
+import { authUser } from './auth';
 
 // ── novelty: items that nothing earlier resembles (docs/designs/new-kind.md) ─────────────────────────
 // All new tables and none of them on analyzable_items, the hot table of the analysis: nothing here locks it.
@@ -64,18 +65,20 @@ export const itemNovelty = pgTable(
   ],
 );
 
-// An analyst's answer to "was this flag useful?": one per person and item, a second answer replaces the first. The person is the email the
-// API knows them by (api/auth/access.ts: Me has an email, no id), not a key into the login's tables: with the login off in development the
-// one person has no row there, and these answers should not depend on it.
+// An analyst's answer to "was this flag useful?": one per person and item. NOT USED: the answers are switched off (docs/designs/new-kind.md), and
+// this is the shape migration 0015 gave the table, which is applied. When the answers come back the person should be kept by the email the
+// API knows them by (it has no id, and with the login off in development the one person has no row in auth_user): a migration 0016.
 export const itemNoveltyFeedback = pgTable(
   'item_novelty_feedback',
   {
     itemId: bigint('item_id', { mode: 'number' })
       .notNull()
       .references(() => analyzableItems.id, { onDelete: 'cascade' }),
-    userEmail: text('user_email').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => authUser.id, { onDelete: 'cascade' }),
     useful: boolean('useful').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex('item_novelty_feedback_key').on(t.itemId, t.userEmail)],
+  (t) => [uniqueIndex('item_novelty_feedback_key').on(t.itemId, t.userId)],
 );
