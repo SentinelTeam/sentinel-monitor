@@ -14,13 +14,10 @@ export interface NoveltyQuery {
   kinds?: string[]; // missing: all
   source?: string; // part of the feed, subreddit, account or board
   limit: number;
-  email: string | null; // who asks, when someone is signed in: their own answers come back with the items. A stranger reads the list too
 }
 
 export interface NoveltyStore {
   list(q: NoveltyQuery): Promise<PossiblyNewItem[]>;
-  // Saves the person's answer (a second one replaces the first). False: there is no such flagged-able item (it has no score).
-  feedback(itemId: number, email: string, useful: boolean): Promise<boolean>;
 }
 
 interface CardRow {
@@ -89,14 +86,11 @@ export async function orNone<T>(run: () => Promise<T>, none: T): Promise<T> {
   }
 }
 
-export const dbNovelty: NoveltyStore = {
-  list: (q) => orNone(() => listFlagged(q), []),
-  feedback: (itemId, email, useful) => orNone(() => saveFeedback(itemId, email, useful), false),
-};
+export const dbNovelty: NoveltyStore = { list: (q) => orNone(() => listFlagged(q), []) };
 
 async function listFlagged(q: NoveltyQuery): Promise<PossiblyNewItem[]> {
   const { share, minImportance, baselineDays } = POSSIBLY_NEW;
-  const flagged = await sql<(CardRow & { nearest_id: number | null; similarity: number; useful: boolean | null })[]>`
+  const flagged = await sql<(CardRow & { nearest_id: number | null; similarity: number })[]>`
     WITH base AS (
       SELECT 1 - nv.similarity AS novelty
       FROM item_novelty nv
@@ -105,12 +99,11 @@ async function listFlagged(q: NoveltyQuery): Promise<PossiblyNewItem[]> {
       WHERE nv.similarity IS NOT NULL AND q.state IN ('ready', 'reported') AND q.importance >= ${minImportance}
         AND e.published_at >= now() - make_interval(days => ${baselineDays})
     ), cut AS (SELECT percentile_disc(${1 - share}::float8) WITHIN GROUP (ORDER BY novelty) AS threshold FROM base)
-    SELECT ${cardColumns}, nv.nearest_item_id::int AS nearest_id, nv.similarity::float8 AS similarity, fb.useful
+    SELECT ${cardColumns}, nv.nearest_item_id::int AS nearest_id, nv.similarity::float8 AS similarity
     FROM item_novelty nv
     JOIN item_embeddings e ON e.item_id = nv.item_id AND e.model = nv.model
     JOIN analyzable_items q ON q.id = nv.item_id
     ${cardJoins}
-    LEFT JOIN item_novelty_feedback fb ON fb.item_id = nv.item_id AND fb.user_email = ${q.email}
     WHERE nv.similarity IS NOT NULL AND q.state IN ('ready', 'reported') AND q.importance >= ${minImportance}
       AND e.published_at >= now() - make_interval(days => ${q.days})
       AND 1 - nv.similarity >= (SELECT threshold FROM cut)
@@ -131,18 +124,8 @@ async function listFlagged(q: NoveltyQuery): Promise<PossiblyNewItem[]> {
     ...toCard(r),
     similarity: r.similarity,
     nearest: r.nearest_id === null ? null : (nearest.get(r.nearest_id) ?? null),
-    useful: r.useful,
   }));
 }
 
-async function saveFeedback(itemId: number, email: string, useful: boolean): Promise<boolean> {
-  const rows = await sql`
-    INSERT INTO item_novelty_feedback (item_id, user_email, useful)
-    SELECT ${itemId}, ${email}, ${useful} WHERE EXISTS (SELECT 1 FROM item_novelty WHERE item_id = ${itemId})
-    ON CONFLICT (item_id, user_email) DO UPDATE SET useful = EXCLUDED.useful, created_at = now()
-    RETURNING item_id`;
-  return rows.length > 0;
-}
-
 // For a server with no database (the mock source) and for tests that do not care.
-export const noNovelty: NoveltyStore = { list: async () => [], feedback: async () => false };
+export const noNovelty: NoveltyStore = { list: async () => [] };

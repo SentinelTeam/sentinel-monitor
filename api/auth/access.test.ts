@@ -18,7 +18,6 @@ const TABLE: [string, string, Role][] = [
   ['GET', '/map/IRN', 'reader'],
   ['GET', '/items', 'analyst'],
   ['GET', '/possibly-new', 'reader'],
-  ['POST', '/possibly-new/12/feedback', 'reader'],
   ['GET', '/twitter/asks', 'analyst'],
   ['GET', '/twitter/asks/14', 'analyst'],
   ['POST', '/twitter/asks', 'analyst'],
@@ -45,8 +44,7 @@ describe('requiredRole', () => {
     for (const [m, p] of [
       ['POST', '/items'],
       ['POST', '/possibly-new'],
-      ['PUT', '/possibly-new/12/feedback'],
-      ['POST', '/possibly-new/abc/feedback'],
+      ['POST', '/possibly-new/12/feedback'], // the answers are switched off
       ['DELETE', '/possibly-new/12'],
       ['PUT', '/twitter/something'],
       ['DELETE', '/'],

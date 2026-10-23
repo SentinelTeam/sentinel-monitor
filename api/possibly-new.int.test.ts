@@ -1,5 +1,5 @@
-// The queries of "possibly new" (api/possibly-new.ts) on a real database: the rule that flags an item, the period, the filters, the closest
-// earlier item and the feedback.
+// The queries of "possibly new" (api/possibly-new.ts) on a real database: the rule that flags an item, the period, the filters and the closest
+// earlier item.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { client as sql } from '../store/db';
 import { resetData } from '../test/db';
@@ -35,7 +35,7 @@ async function item(o: Seed): Promise<number> {
   return q!.id;
 }
 const ask = (over: Partial<Parameters<typeof dbNovelty.list>[0]> = {}) =>
-  dbNovelty.list({ days: 7, limit: 50, email: 'a@example.org', ...over });
+  dbNovelty.list({ days: 7, limit: 50, ...over });
 
 // 40 candidates with similarities 0.99 down to 0.60 (novelty 0.01 to 0.40): the top 3% of 40 is the two most novel.
 async function forty(): Promise<number[]> {
@@ -92,7 +92,6 @@ describe('possibly new: what comes with an item', () => {
       title: 'Something new',
       importance: 8,
       similarity: expect.closeTo(0.2, 5),
-      useful: null,
       nearest: { id: earlier, title: 'The first report', source: 'rss:test' },
     });
     expect(first!.url).toMatch(/^https:\/\/site\d+\.example\//);
@@ -126,38 +125,5 @@ describe('possibly new: filters', () => {
     expect(await ask({ source: '%' })).toHaveLength(1);
     expect(await ask({ source: '_' })).toHaveLength(1);
     expect(await ask({ source: 'zzz%' })).toHaveLength(0);
-  });
-});
-
-describe('possibly new: feedback', () => {
-  beforeEach(resetData);
-
-  it('is returned with the item for the person who gave it, and not for another', async () => {
-    await forty();
-    const novel = await item({ similarity: 0.1 });
-    expect(await dbNovelty.feedback(novel, 'a@example.org', true)).toBe(true);
-    expect((await ask({ email: 'a@example.org' }))[0]).toMatchObject({ id: novel, useful: true });
-    expect((await ask({ email: 'b@example.org' }))[0]).toMatchObject({ id: novel, useful: null });
-  });
-
-  it('is replaced by a second answer of the same person, and kept apart from another person', async () => {
-    const novel = await item({ similarity: 0.1 });
-    await dbNovelty.feedback(novel, 'a@example.org', true);
-    await dbNovelty.feedback(novel, 'a@example.org', false);
-    await dbNovelty.feedback(novel, 'b@example.org', true);
-    const rows = await sql<
-      { user_email: string; useful: boolean }[]
-    >`SELECT user_email, useful FROM item_novelty_feedback ORDER BY user_email`;
-    expect(rows).toEqual([
-      { user_email: 'a@example.org', useful: false },
-      { user_email: 'b@example.org', useful: true },
-    ]);
-  });
-
-  it('says false for an item with no score, and stores nothing', async () => {
-    const unscored = await item({ similarity: 0.1, scored: false });
-    expect(await dbNovelty.feedback(unscored, 'a@example.org', true)).toBe(false);
-    expect(await dbNovelty.feedback(999_999, 'a@example.org', true)).toBe(false);
-    expect(await sql`SELECT 1 FROM item_novelty_feedback`).toHaveLength(0);
   });
 });

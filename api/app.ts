@@ -16,7 +16,6 @@
 //   GET /map?days=7               the countries the analysis found items about, with how severe each is (api/map-level.ts)
 //   GET /map/IRN?days=7&place=    the top items about one country, and the places they name; place=<kind>:<name> keeps the items of that place
 //   GET /possibly-new?days=7&kind=&source=&limit=   the kept items that nothing earlier resembles, each with its closest earlier item (api/possibly-new.ts); open to anyone
-//   POST /possibly-new/12/feedback   { useful: true|false }: the answer of the person signed in to whether the flag was useful
 //   /twitter/...                  the accounts and lists we follow, and the asks (see api/twitter.ts); the changes are for administrators
 // Every response is checked against api/contract.ts before it's sent.
 import { fromNodeHeaders } from 'better-auth/node';
@@ -32,7 +31,6 @@ import {
   MapResponse,
   MeResponse,
   Period,
-  PossiblyNewFeedback,
   PossiblyNewResponse,
   Report,
   StoryDetail,
@@ -74,7 +72,6 @@ const PossiblyNewQuery = z.object({
   source: z.string().trim().max(100).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
 });
-const ItemId = z.coerce.number().int().positive();
 const MapQuery = z.object({ days: z.coerce.number().int().min(1).max(MAP_MAX_DAYS).default(7) });
 const CountryCode = z.string().regex(/^[A-Z]{3}$/);
 const CountryQuery = MapQuery.extend({ place: z.string().regex(PLACE_KEY).optional() });
@@ -300,26 +297,9 @@ export function createApp(source: Source, options: AppOptions) {
         return badRequest(res, `unknown kind "${kind}": use ${ItemKind.options.join(', ')}`);
       kinds = parsed.map((k) => k.data!);
     }
-    const me = res.locals.me as Me | null; // null: a stranger, who may read the list (api/auth/access.ts)
-    const found = await novelty.list({ days, kinds, source: source || undefined, limit, email: me?.email ?? null });
+    const found = await novelty.list({ days, kinds, source: source || undefined, limit });
     res.json(PossiblyNewResponse.parse({ days, ...POSSIBLY_NEW, items: found }));
   });
-
-  const json = express.json({ limit: '1kb' });
-  app.post(
-    '/possibly-new/:id/feedback',
-    (req, res, next) => json(req, res, (err?: unknown) => (err ? badRequest(res, 'the body is not JSON') : next())),
-    async (req, res) => {
-      const id = ItemId.safeParse(req.params.id);
-      const body = PossiblyNewFeedback.safeParse(req.body);
-      if (!id.success) return badRequest(res, 'the item id is a number');
-      if (!body.success) return badRequest(res, z.prettifyError(body.error));
-      const me = res.locals.me as Me;
-      if (!(await novelty.feedback(id.data, me.email, body.data.useful)))
-        return void res.status(404).json({ error: 'that item has no score to answer about' });
-      res.json({ useful: body.data.useful });
-    },
-  );
 
   app.use('/twitter', twitterRouter(twitter, asks));
   app.use('/users', usersRouter(users));
