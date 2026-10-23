@@ -1,6 +1,6 @@
 # New kind: flagging items that nothing earlier resembles
 
-**Design only, 2026-10-23. Nothing is built.** The decisions are marked **D1** to **D10**, each with the default this plan assumes; none is taken yet. A page lists the kept items for which no earlier kept item is close (a "new kind" of thing), each with its closest earlier item beside it, and an analyst can say whether the flag was useful. **The daily and weekly reports are left alone** (decided 2026-10-23): they may take the best flagged items later, once the page has shown the flag is worth it.
+**Designed 2026-10-23. Built so far (local, not deployed): the tables, the embedding client, the worker and the API; not the page.** The decisions are marked **D1** to **D10**, each with the default this plan assumes; none is taken yet. A page lists the kept items for which no earlier kept item is close (a "new kind" of thing), each with its closest earlier item beside it, and an analyst can say whether the flag was useful. **The daily and weekly reports are left alone** (decided 2026-10-23): they may take the best flagged items later, once the page has shown the flag is worth it.
 
 The idea is old and has a name, **first story detection**: compare each new document with all earlier ones, and call it new if its nearest neighbour is far ([Petrović, Osborne and Lavrenko, 2010](https://preview.aclanthology.org/fix_video/N10-1021.pdf), for Twitter). What is not settled is how well it works across sources and languages, so version 1 is English only and carries a feedback button.
 
@@ -38,15 +38,15 @@ The first run is the backfill: the whole kept history, about $0.06.
 
 ## The API and the page
 
-- `GET /new-kinds?days=&kind=&source=`: the flagged items of the period, most novel first, each with its closest earlier item (text, source, date, similarity). Open to analysts and above, like Browse.
-- `POST /new-kinds/:id/feedback` with `useful`: one per user and item; a second one replaces the first.
-- The page `/new-kinds`: a list for the last 1, 3, 7 or 30 days, filtered by kind and source. **The closest earlier item is shown beside each flagged one**, so the flag can be checked at a glance. A pair of buttons, useful or not, per item. Hover text in plain words; no counters beyond what is needed.
+- `GET /possibly-new?days=&kind=&source=&limit=` (**built 2026-10-23**, `api/possibly-new.ts`): the flagged items of the period, most novel first, each with its closest earlier item (card, similarity) and the answer of the person asking. Open to analysts and above, like Browse. The rule (the top 3% of the last 7 days among items rated 7 or more) is fixed against that 7-day baseline, so an item is flagged or not whatever period is asked.
+- `POST /possibly-new/:id/feedback` with `{ useful }` (built): one per person and item; a second one replaces the first.
+- The page `/possibly-new` (not built): a list for the last 1, 3, 7 or 30 days, filtered by kind and source. **The closest earlier item is shown beside each flagged one**, so the flag can be checked at a glance. A pair of buttons, useful or not, per item. Hover text in plain words; no counters beyond what is needed.
 
 ## Decisions
 
 | | Question | Default of this plan |
 |---|---|---|
-| **D1** | What the feature is called in the page | **New kind** |
+| **D1** | What the feature is called in the page | **"Possibly new"** (chosen 2026-10-23). "New story" would clash with `stories` and its `new` bucket, and the flag compares items, not events; "possibly" says it is a flag to check. The file keeps its name, and the code says `novelty` |
 | **D2** | Which items are scored, and against what | **Kept items, English only, against earlier kept English items.** Other languages wait for the language question; the sources are 90% English |
 | **D3** | The text embedded | **Title and stage 2 summary**, 900 characters, as in the experiment |
 | **D4** | The embedding model | **`text-embedding-3-small` through OpenRouter, 512 numbers**; the model's name is stored, so another sits beside it |
