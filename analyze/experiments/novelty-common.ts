@@ -2,6 +2,7 @@
 // Reads the real database in a READ ONLY transaction; writes nothing but the report file.
 import { writeFileSync } from 'node:fs';
 import { client as sql } from '../../store/db';
+import { isEnglish } from '../lib/english';
 
 export const arg = (name: string, fallback: string) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -26,21 +27,6 @@ interface Row {
   title: string | null;
   summary: string;
   lang: string | null;
-}
-
-const EN_WORDS = new Set('the and of to in that for with said on by is was are as at from'.split(' '));
-
-// English when the feed says so. When it says nothing (or something that is not a language: "und", "zxx"), when at least 95% of
-// the letters are Latin and common English words make up at least 8% of the words. A Russian or Hindi title in front of an
-// English summary fails the first test, on purpose: the item is then mostly not English.
-export function isEnglish(d: { lang: string | null; text: string }): boolean {
-  if (d.lang && d.lang.length === 2) return d.lang === 'en';
-  const letters = d.text.match(/\p{L}/gu) ?? [];
-  if (letters.length === 0) return false;
-  const latin = letters.filter((c) => /\p{Script=Latin}/u.test(c)).length;
-  if (latin / letters.length < 0.95) return false;
-  const words = d.text.toLowerCase().match(/[a-z]+/g) ?? [];
-  return words.length > 0 && words.filter((w) => EN_WORDS.has(w)).length / words.length >= 0.08;
 }
 
 // Every kept item with a summary, oldest first (ties by id), so "before it" is "a smaller index".
@@ -77,7 +63,7 @@ export async function loadDocs(): Promise<Doc[]> {
     }))
     .sort((a, b) => a.publishedAt.getTime() - b.publishedAt.getTime() || a.id - b.id);
   if (arg('lang', 'all') !== 'en') return all;
-  const english = all.filter(isEnglish);
+  const english = all.filter((d) => isEnglish(d.text));
   console.log(`--lang en: ${english.length} of ${all.length} kept items are English`);
   return english;
 }
