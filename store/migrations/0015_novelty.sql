@@ -23,7 +23,7 @@ CREATE TABLE "item_novelty" (
 --> statement-breakpoint
 CREATE TABLE "item_novelty_feedback" (
 	"item_id" bigint NOT NULL,
-	"user_id" text NOT NULL,
+	"user_email" text NOT NULL,
 	"useful" boolean NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
@@ -32,7 +32,6 @@ ALTER TABLE "item_embeddings" ADD CONSTRAINT "item_embeddings_item_id_analyzable
 ALTER TABLE "item_novelty" ADD CONSTRAINT "item_novelty_item_id_analyzable_items_id_fk" FOREIGN KEY ("item_id") REFERENCES "public"."analyzable_items"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "item_novelty" ADD CONSTRAINT "item_novelty_nearest_item_id_analyzable_items_id_fk" FOREIGN KEY ("nearest_item_id") REFERENCES "public"."analyzable_items"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "item_novelty_feedback" ADD CONSTRAINT "item_novelty_feedback_item_id_analyzable_items_id_fk" FOREIGN KEY ("item_id") REFERENCES "public"."analyzable_items"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "item_novelty_feedback" ADD CONSTRAINT "item_novelty_feedback_user_id_auth_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."auth_user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "item_embeddings_search_idx" ON "item_embeddings" USING btree ("model","published_at") WHERE english;--> statement-breakpoint
 CREATE INDEX "item_novelty_similarity_idx" ON "item_novelty" USING btree ("similarity");--> statement-breakpoint
-CREATE UNIQUE INDEX "item_novelty_feedback_key" ON "item_novelty_feedback" USING btree ("item_id","user_id");
+CREATE UNIQUE INDEX "item_novelty_feedback_key" ON "item_novelty_feedback" USING btree ("item_id","user_email");

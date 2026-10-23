@@ -56,12 +56,12 @@ describe('novelty tables', () => {
     expect(n?.nearest).toBeNull();
   });
 
-  it('feedback is one answer per person and item', async () => {
+  it('feedback is one answer per person (by email) and item, and another person may answer', async () => {
     const [a] = await seedQueue(1, 'ready');
-    await sql`INSERT INTO auth_user (id, name, email, "emailVerified") VALUES ('u1', 'U', 'u@example.org', true)`;
-    const say = (useful: boolean) =>
-      sql`INSERT INTO item_novelty_feedback (item_id, user_id, useful) VALUES (${a!}, 'u1', ${useful})`;
-    await say(true);
-    await expect(say(false)).rejects.toThrow(/item_novelty_feedback_key/);
+    const say = (email: string, useful: boolean) =>
+      sql`INSERT INTO item_novelty_feedback (item_id, user_email, useful) VALUES (${a!}, ${email}, ${useful})`;
+    await say('u@example.org', true);
+    await expect(say('u@example.org', false)).rejects.toThrow(/item_novelty_feedback_key/);
+    await say('v@example.org', false);
   });
 });
