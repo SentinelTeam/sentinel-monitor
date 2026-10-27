@@ -18,7 +18,7 @@ export type Verdict = 'ok' | 401 | 403;
 // without its query: /twitter/accounts/Alice. Reading is by page:
 //   reader   who is asking (/me), the Digest and the Weekly (the digests, the weekly digests, the reports, the stories), the Map and Possibly
 //            new (/possibly-new, read only)
-//   analyst  Browse (/items), Ask (/twitter/asks: read, start, cancel) and the lists of Twitter accounts, which the pickers of Browse and Ask need
+//   analyst  Browse (/items) and 4chan's unrated list in Possibly new (/possibly-new-chan, raw text), Ask (/twitter/asks: read, start, cancel) and the lists of Twitter accounts, which the pickers of Browse and Ask need
 //   admin    Settings (the Twitter accounts, and changing the lists) and the Users screen (/users)
 // Anything else that changes something is refused, so a new kind of change is closed until someone opens it here.
 export function requiredRole(method: string, path: string): Role | null {
@@ -31,7 +31,7 @@ export function requiredRole(method: string, path: string): Role | null {
     if (what === 'lists') return read ? 'analyst' : 'admin';
   }
   if (!read) return null;
-  if (area === 'items') return 'analyst';
+  if (area === 'items' || area === 'possibly-new-chan') return 'analyst';
   return 'reader'; // /me, the digests, the reports, the stories; and whatever does not exist, which will answer 404
 }
 

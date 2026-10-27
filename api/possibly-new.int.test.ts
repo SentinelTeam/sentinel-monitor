@@ -3,7 +3,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { client as sql } from '../store/db';
 import { resetData } from '../test/db';
-import { dbNovelty, POSSIBLY_NEW } from './possibly-new';
+import { CHAN_NEW, dbNovelty, POSSIBLY_NEW } from './possibly-new';
+import { seedChanThread } from '../test/analysis';
 
 const ZERO = `[${new Array<number>(512).fill(0).join(',')}]`;
 let n = 0;
@@ -125,5 +126,59 @@ describe('possibly new: filters', () => {
     expect(await ask({ source: '%' })).toHaveLength(1);
     expect(await ask({ source: '_' })).toHaveLength(1);
     expect(await ask({ source: 'zzz%' })).toHaveLength(0);
+  });
+});
+
+describe('possibly new on 4chan', () => {
+  beforeEach(resetData);
+
+  // A thread opener with a 'chan' vector and a score; `similarity` null: nothing earlier. Returns its queue id.
+  async function opener(o: {
+    similarity: number | null;
+    nearest?: number;
+    subject?: string;
+    board?: string;
+    daysAgo?: number;
+    pool?: string;
+  }) {
+    const t = await seedChanThread({
+      board: o.board ?? 'g',
+      subject: o.subject ?? `Subject ${n++}`,
+      op: 'The first post, as written.',
+      publishedAgo: `${(o.daysAgo ?? 1) * 24} hours`,
+      queue: { op: 'rejected_1', replies: 'rejected_1' },
+    });
+    const id = t.opQueueId!;
+    await sql`INSERT INTO item_embeddings (item_id, model, embedding, english, published_at, pool)
+              VALUES (${id}, 'm', ${ZERO}::vector, true, now() - make_interval(days => ${o.daysAgo ?? 1}), ${o.pool ?? 'chan'})`;
+    await sql`INSERT INTO item_novelty (item_id, model, nearest_item_id, similarity) VALUES (${id}, 'm', ${o.nearest ?? null}, ${o.similarity})`;
+    return id;
+  }
+
+  it('flags the top share of the baseline by novelty, unrated, most novel first, with the closest earlier thing', async () => {
+    const kept = await item({ similarity: 0.5, title: 'A kept item' });
+    // 100 openers, similarity 0.99 down to 0.00: the top 1% is the two most novel (the cut is a value of the list, as for the other list)
+    const ids: number[] = [];
+    for (let i = 0; i < 100; i++)
+      ids.push(await opener({ similarity: 0.99 - i * 0.0099, nearest: i === 99 ? kept : undefined }));
+    const found = await dbNovelty.listChan({ days: 7, limit: 50 });
+    expect(CHAN_NEW.share).toBe(0.01);
+    expect(found.map((f) => f.id)).toEqual([ids[99], ids[98]]);
+    expect(found[0]).toMatchObject({ board: 'g', text: 'The first post, as written.' });
+    expect(found[0]!.nearest).toMatchObject({
+      source: 'rss:test',
+      title: 'A kept item',
+      text: expect.stringContaining('Summary'),
+    });
+  });
+
+  it('looks only at the chan vectors, filters by board, and leaves out what has nothing earlier to compare with', async () => {
+    await item({ similarity: 0.1 }); // a kept item, however novel, is not on this list
+    await opener({ similarity: null });
+    const a = await opener({ similarity: 0.2, board: 'biz' });
+    await opener({ similarity: 0.2, board: 'g', pool: 'unwatched' });
+    expect((await dbNovelty.listChan({ days: 7, limit: 50 })).map((f) => f.id)).toEqual([a]);
+    expect(await dbNovelty.listChan({ days: 7, board: 'g', limit: 50 })).toEqual([]);
+    expect((await dbNovelty.listChan({ days: 7, board: 'BIZ', limit: 50 })).map((f) => f.id)).toEqual([a]);
   });
 });

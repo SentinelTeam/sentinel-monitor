@@ -409,6 +409,34 @@ export const PossiblyNewResponse = z.strictObject({
 export type PossiblyNewItem = z.infer<typeof PossiblyNewItem>;
 export type PossiblyNewResponse = z.infer<typeof PossiblyNewResponse>;
 
+// ── possibly new on 4chan: GET /possibly-new-chan, the first posts of threads that nothing earlier resembles, no model having judged them ──
+// Analysts only: the text is 4chan's own, as written, not a summary. `nearest` is the closest earlier thing (a kept item or an earlier opener).
+export const ChanNearest = z.strictObject({
+  source: z.string(),
+  title: z.string().nullable(),
+  text: z.string(),
+  url: z.string().nullable(),
+  publishedAt: z.string(),
+});
+export const ChanNewItem = z.strictObject({
+  id: z.number().int(),
+  board: z.string(),
+  subject: z.string().nullable(),
+  text: z.string(),
+  url: z.string().nullable(),
+  publishedAt: z.string(),
+  similarity: z.number(),
+  nearest: ChanNearest.nullable(),
+});
+export const ChanNewResponse = z.strictObject({
+  days: z.number().int(),
+  share: z.number(), // the rule: the top this share by novelty of the last baselineDays days
+  baselineDays: z.number().int(),
+  items: z.array(ChanNewItem),
+});
+export type ChanNewItem = z.infer<typeof ChanNewItem>;
+export type ChanNewResponse = z.infer<typeof ChanNewResponse>;
+
 // ── the login: GET /me, who the cookie of the request belongs to ──────────────────────────────────────
 
 // `admin` is role === 'admin', for the pages' convenience.

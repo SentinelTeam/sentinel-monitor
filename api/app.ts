@@ -15,6 +15,7 @@
 //   GET /items?kind=&source=&q=&list=&since=&before=&limit=   the items we store, of every source, newest first (see ItemsQuery below)
 //   GET /map?days=7               the countries the analysis found items about, with how severe each is (api/map-level.ts)
 //   GET /map/IRN?days=7&place=    the top items about one country, and the places they name; place=<kind>:<name> keeps the items of that place
+//   GET /possibly-new-chan?days=7&board=&limit=   the first posts of 4chan threads that nothing earlier resembles, unrated; analysts and above
 //   GET /possibly-new?days=7&kind=&source=&limit=   the kept items that nothing earlier resembles, each with its closest earlier item (api/possibly-new.ts); open to anyone
 //   /twitter/...                  the accounts and lists we follow, and the asks (see api/twitter.ts); the changes are for administrators
 // Every response is checked against api/contract.ts before it's sent.
@@ -31,6 +32,7 @@ import {
   MapResponse,
   MeResponse,
   Period,
+  ChanNewResponse,
   PossiblyNewResponse,
   Report,
   StoryDetail,
@@ -49,7 +51,7 @@ import { noItems, type ItemStore } from './items';
 import { noMap, type MapStore } from './map';
 import { CRITICAL_SOURCES, recentDays } from './map-level';
 import { PLACE_KEY } from './map-place';
-import { noNovelty, POSSIBLY_NEW, type NoveltyStore } from './possibly-new';
+import { CHAN_NEW, noNovelty, POSSIBLY_NEW, type NoveltyStore } from './possibly-new';
 import { tagLabel } from './tags';
 import { twitterRouter } from './twitter';
 import { noUsers, usersRouter, type UserStore } from './users';
@@ -70,6 +72,11 @@ const PossiblyNewQuery = z.object({
   days: z.coerce.number().int().min(1).max(MAP_MAX_DAYS).default(7),
   kind: z.string().optional(), // as /items: one or more kinds separated by commas
   source: z.string().trim().max(100).optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+});
+const ChanNewQuery = z.object({
+  days: z.coerce.number().int().min(1).max(MAP_MAX_DAYS).default(7),
+  board: z.string().trim().max(20).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
 });
 const MapQuery = z.object({ days: z.coerce.number().int().min(1).max(MAP_MAX_DAYS).default(7) });
@@ -299,6 +306,15 @@ export function createApp(source: Source, options: AppOptions) {
     }
     const found = await novelty.list({ days, kinds, source: source || undefined, limit });
     res.json(PossiblyNewResponse.parse({ days, ...POSSIBLY_NEW, items: found }));
+  });
+
+  // The first posts of 4chan threads nothing earlier resembles, no model having judged them. Analysts and above (api/auth/access.ts): the text is 4chan's own.
+  app.get('/possibly-new-chan', async (req, res) => {
+    const query = ChanNewQuery.safeParse(req.query);
+    if (!query.success) return badRequest(res, z.prettifyError(query.error));
+    const { days, board, limit } = query.data;
+    const found = await novelty.listChan({ days, board: board || undefined, limit });
+    res.json(ChanNewResponse.parse({ days, ...CHAN_NEW, items: found }));
   });
 
   app.use('/twitter', twitterRouter(twitter, asks));

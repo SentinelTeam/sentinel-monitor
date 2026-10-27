@@ -5,9 +5,11 @@
 // item is flagged or not whatever period the page asks for.
 import { client as sql } from '../store/db';
 import { itemLinks } from '../analyze/steps/report';
-import type { MapCountryItem, PossiblyNewItem } from './contract';
+import type { ChanNewItem, MapCountryItem, PossiblyNewItem } from './contract';
 
 export const POSSIBLY_NEW = { share: 0.03, minImportance: 7, baselineDays: 7 } as const;
+// 4chan's thread openers are about 4,000 a day and nothing rates them, so the share is smaller: about 40 a day.
+export const CHAN_NEW = { share: 0.01, baselineDays: 7 } as const;
 
 export interface NoveltyQuery {
   days: number;
@@ -16,8 +18,15 @@ export interface NoveltyQuery {
   limit: number;
 }
 
+export interface ChanNoveltyQuery {
+  days: number;
+  board?: string; // part of the board name: g, biz, int…
+  limit: number;
+}
+
 export interface NoveltyStore {
   list(q: NoveltyQuery): Promise<PossiblyNewItem[]>;
+  listChan(q: ChanNoveltyQuery): Promise<ChanNewItem[]>;
 }
 
 interface CardRow {
@@ -86,7 +95,10 @@ export async function orNone<T>(run: () => Promise<T>, none: T): Promise<T> {
   }
 }
 
-export const dbNovelty: NoveltyStore = { list: (q) => orNone(() => listFlagged(q), []) };
+export const dbNovelty: NoveltyStore = {
+  list: (q) => orNone(() => listFlagged(q), []),
+  listChan: (q) => orNone(() => listChanFlagged(q), []),
+};
 
 async function listFlagged(q: NoveltyQuery): Promise<PossiblyNewItem[]> {
   const { share, minImportance, baselineDays } = POSSIBLY_NEW;
@@ -127,5 +139,68 @@ async function listFlagged(q: NoveltyQuery): Promise<PossiblyNewItem[]> {
   }));
 }
 
+// The first posts of 4chan threads that nothing earlier resembles (the 'chan' vectors of item_embeddings, written by the novelty worker). The rule is
+// like the other list's but without a rating: the top CHAN_NEW.share of the last baselineDays days by novelty. The text is shown as written, which is
+// why only analysts reach it.
+const EXCERPT = 600;
+interface ChanRow {
+  id: number;
+  board: string;
+  subject: string | null;
+  text: string | null;
+  url: string | null;
+  published_at: string;
+  similarity: number;
+  nearest_id: number | null;
+}
+async function listChanFlagged(q: ChanNoveltyQuery): Promise<ChanNewItem[]> {
+  const { share, baselineDays } = CHAN_NEW;
+  const rows = await sql<ChanRow[]>`
+    WITH base AS (
+      SELECT 1 - nv.similarity AS novelty
+      FROM item_novelty nv JOIN item_embeddings e ON e.item_id = nv.item_id AND e.model = nv.model
+      WHERE e.pool = 'chan' AND nv.similarity IS NOT NULL AND e.published_at >= now() - make_interval(days => ${baselineDays})
+    ), cut AS (SELECT percentile_disc(${1 - share}::float8) WITHIN GROUP (ORDER BY novelty) AS threshold FROM base)
+    SELECT q.id::int AS id, ch.board, ch.thread_subject AS subject, left(ch.body, ${EXCERPT}) AS text, ch.url,
+           ch.published_at::text AS published_at, nv.similarity::float8 AS similarity, nv.nearest_item_id::int AS nearest_id
+    FROM item_novelty nv
+    JOIN item_embeddings e ON e.item_id = nv.item_id AND e.model = nv.model
+    JOIN analyzable_items q ON q.id = nv.item_id
+    JOIN chan_posts ch ON ch.id = q.chan_post_id
+    WHERE e.pool = 'chan' AND nv.similarity IS NOT NULL
+      AND e.published_at >= now() - make_interval(days => ${q.days})
+      AND 1 - nv.similarity >= (SELECT threshold FROM cut)
+      ${q.board ? sql`AND ch.board ILIKE ${like(q.board)}` : sql``}
+    ORDER BY nv.similarity ASC, e.published_at DESC
+    LIMIT ${q.limit}`;
+  if (!rows.length) return [];
+
+  const ids = [...new Set(rows.flatMap((r) => (r.nearest_id === null ? [] : [r.nearest_id])))];
+  const nearest = new Map<number, NonNullable<ChanNewItem['nearest']>>();
+  if (ids.length) {
+    const found = await sql<(CardRow & { text: string | null })[]>`
+      SELECT ${cardColumns}, left(coalesce(q.summary, ch.body), ${EXCERPT}) AS text
+      FROM analyzable_items q ${cardJoins} WHERE q.id = ANY(${ids}::bigint[])`;
+    for (const r of found)
+      nearest.set(r.id, {
+        source: r.source,
+        title: r.title,
+        text: r.text ?? '',
+        url: r.url,
+        publishedAt: new Date(r.published_at).toISOString(),
+      });
+  }
+  return rows.map((r) => ({
+    id: r.id,
+    board: r.board,
+    subject: r.subject,
+    text: r.text ?? '',
+    url: r.url,
+    publishedAt: new Date(r.published_at).toISOString(),
+    similarity: r.similarity,
+    nearest: r.nearest_id === null ? null : (nearest.get(r.nearest_id) ?? null),
+  }));
+}
+
 // For a server with no database (the mock source) and for tests that do not care.
-export const noNovelty: NoveltyStore = { list: async () => [] };
+export const noNovelty: NoveltyStore = { list: async () => [], listChan: async () => [] };

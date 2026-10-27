@@ -18,6 +18,7 @@ const TABLE: [string, string, Role][] = [
   ['GET', '/map/IRN', 'reader'],
   ['GET', '/items', 'analyst'],
   ['GET', '/possibly-new', 'reader'],
+  ['GET', '/possibly-new-chan', 'analyst'],
   ['GET', '/twitter/asks', 'analyst'],
   ['GET', '/twitter/asks/14', 'analyst'],
   ['POST', '/twitter/asks', 'analyst'],
