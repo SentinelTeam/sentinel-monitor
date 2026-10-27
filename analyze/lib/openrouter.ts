@@ -3,6 +3,7 @@
 import 'dotenv/config';
 import { z } from 'zod';
 import { LlmError } from './llm-error';
+import { routeFor } from './routing';
 
 const ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
 const MAX_ATTEMPTS = 3;
@@ -46,6 +47,7 @@ export async function callJson<T extends z.ZodType>(opts: CallOptions<T>): Promi
       json_schema: { name: opts.schemaName, strict: true, schema: jsonSchemaOf(opts.schema) },
     },
     reasoning: opts.effort ? { effort: opts.effort } : undefined,
+    provider: routeFor(opts.model), // which hosts may answer: analyze/lib/routing.ts
     max_tokens: opts.maxTokens,
     usage: { include: true }, // OpenRouter returns the call's cost in usage.cost
   };

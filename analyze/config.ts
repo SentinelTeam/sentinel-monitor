@@ -3,19 +3,19 @@ import 'dotenv/config';
 import type { Effort } from './lib/openrouter';
 
 export const MODELS = {
-  triage: process.env.MODEL_TRIAGE ?? 'openai/gpt-6-luna', // cheap: sees every item
+  triage: process.env.MODEL_TRIAGE ?? 'deepseek/deepseek-v4-flash', // cheap: sees every item (DeepSeek on pinned hosts: analyze/lib/routing.ts)
   attach: process.env.MODEL_ATTACH ?? 'openai/gpt-6-sol', // judgement: same story or not
   update: process.env.MODEL_UPDATE ?? 'openai/gpt-6-sol', // writes titles and summaries
   // The item-by-item pipeline (docs/designs/analysis-pipeline.md): stage 1 uses `triage`.
   review: process.env.MODEL_REVIEW ?? 'openai/gpt-6-sol', // stage 2: reads the full text
   report: process.env.MODEL_REPORT ?? 'openai/gpt-6-sol', // writes the daily report
   // Asks over a list of accounts (docs/designs/twitter-ask.html): a yes or no per tweet, then one summary.
-  askFilter: process.env.MODEL_ASK_FILTER ?? 'openai/gpt-6-luna',
+  askFilter: process.env.MODEL_ASK_FILTER ?? 'deepseek/deepseek-v4-flash',
   askSummary: process.env.MODEL_ASK_SUMMARY ?? 'openai/gpt-6-sol',
   // The places an item names below country level (docs/designs/map-places.md): a list from a title and a summary, so the cheap model.
-  places: process.env.MODEL_PLACES ?? 'openai/gpt-6-luna',
+  places: process.env.MODEL_PLACES ?? 'deepseek/deepseek-v4-flash',
   // Picks the original article among a web search's results (analyze/steps/originals.ts): a title and a few lines per result, so the cheap model.
-  original: process.env.MODEL_ORIGINAL ?? 'openai/gpt-6-luna',
+  original: process.env.MODEL_ORIGINAL ?? 'deepseek/deepseek-v4-flash',
 };
 
 export const EFFORT: Record<keyof typeof MODELS, Effort> = {
