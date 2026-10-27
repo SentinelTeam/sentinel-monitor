@@ -35,6 +35,7 @@ Everything runs on one droplet from [deploy/docker-compose.yml](../deploy/docker
 | `swpc` | NOAA space weather alerts, every 15 min | built 2026-10-14, not deployed yet |
 | `gdelt` | GDELT GKG, every 15 min | live  |
 | `text` | Article text service: fetches the page for news rows that have only a snippet | live |
+| `watch` | Every 5 min checks the OpenRouter credit (warns below $25) and that the analysis still pays for calls (silent for 60 min); says so in Slack (`SLACK_WEBHOOK_URL`). Built 2026-10-26 after the credit ran out and the analysis stopped for 37 hours unnoticed | built, not deployed; needs the webhook in `.env` |
 | `analyze` | Item-by-item pipeline: enqueue, stage 1, stage 2, daily report after 06:00 UTC, weekly report | live, **no daily cost cap** (`ANALYSIS_DAILY_CAP_USD=none`|
 | `api` | Reading API (Express), not published | live |
 | `report` | Reading pages (Next.js) | live |
