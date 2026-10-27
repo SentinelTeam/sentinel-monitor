@@ -40,3 +40,43 @@ export function addPage(shown: BrowseItem[], page: BrowseItem[]): BrowseItem[] {
   const have = new Set(shown.map((i) => i.key));
   return [...shown, ...page.filter((i) => !have.has(i.key))];
 }
+
+// ── the address ─────────────────────────────────────────────────────────
+// The filters of Browse live in the address (/browse?kind=tweet&q=hormuz&hours=168), so a view can be sent to someone and a reload keeps it.
+// What is the default is left out of it.
+
+export interface Filters {
+  kind: string; // a value of KIND_OPTIONS; '' is everything
+  source: string; // part of a feed, subreddit, account or board
+  q: string; // the words searched
+  list: string; // a Twitter list; only for tweets
+  hours: number; // one of PERIODS
+}
+
+export const DEFAULT_HOURS = 24;
+
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+
+export function parseFilters(sp: Record<string, string | string[] | undefined>): Filters {
+  const kind = one(sp.kind) ?? '';
+  const hours = Number(one(sp.hours));
+  return {
+    kind: KIND_OPTIONS.some((k) => k.value === kind) ? kind : '',
+    source: (one(sp.source) ?? '').trim().slice(0, 100),
+    q: (one(sp.q) ?? '').trim().slice(0, 200),
+    list: kind === 'tweet' ? (one(sp.list) ?? '').trim().slice(0, 100) : '',
+    hours: PERIODS.some((p) => p.hours === hours) ? hours : DEFAULT_HOURS,
+  };
+}
+
+// The address for these filters: the path alone when they are all the default.
+export function filtersHref(f: Filters): string {
+  const q = new URLSearchParams();
+  if (f.kind) q.set('kind', f.kind);
+  if (f.source.trim()) q.set('source', f.source.trim());
+  if (f.q.trim()) q.set('q', f.q.trim());
+  if (f.kind === 'tweet' && f.list) q.set('list', f.list);
+  if (f.hours !== DEFAULT_HOURS) q.set('hours', String(f.hours));
+  const s = q.toString();
+  return s ? `/browse?${s}` : '/browse';
+}

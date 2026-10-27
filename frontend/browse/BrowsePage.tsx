@@ -6,8 +6,9 @@ import { requireRole } from '../lib/session';
 import { reportLinks } from '../lib/urls';
 import { Header } from '../reader/Header';
 import { BrowseView } from './BrowseView';
+import type { Filters } from './browse';
 
-export async function BrowsePage() {
+export async function BrowsePage({ filters }: { filters: Filters }) {
   await connection();
   await requireRole('analyst');
   const lists = await getTwitterLists();
@@ -30,7 +31,7 @@ export async function BrowsePage() {
         </div>
       </div>
       <div className="page st-main">
-        <BrowseView lists={lists} />
+        <BrowseView lists={lists} initial={filters} />
       </div>
     </>
   );

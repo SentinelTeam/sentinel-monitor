@@ -6,16 +6,16 @@ import { itemsApi } from '../lib/browserApi';
 import * as f from '../lib/format';
 import { KIND_CLASS } from '../reader/kinds';
 import type { List } from '../settings/twitter';
-import { addPage, excerpt, KIND_LABEL, KIND_OPTIONS, PERIODS } from './browse';
+import { addPage, excerpt, filtersHref, KIND_LABEL, KIND_OPTIONS, PERIODS, type Filters } from './browse';
 
 const PAGE = 50;
 
-export function BrowseView({ lists }: { lists: List[] }) {
-  const [kind, setKind] = useState('');
-  const [source, setSource] = useState('');
-  const [q, setQ] = useState('');
-  const [list, setList] = useState('');
-  const [hours, setHours] = useState<number>(24);
+export function BrowseView({ lists, initial }: { lists: List[]; initial: Filters }) {
+  const [kind, setKind] = useState(initial.kind);
+  const [source, setSource] = useState(initial.source);
+  const [q, setQ] = useState(initial.q);
+  const [list, setList] = useState(initial.list);
+  const [hours, setHours] = useState<number>(initial.hours);
   const [items, setItems] = useState<BrowseItem[]>([]);
   const [more, setMore] = useState(false);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
@@ -51,6 +51,11 @@ export function BrowseView({ lists }: { lists: List[] }) {
     },
     [kind, source, q, list, hours],
   );
+
+  // The address follows the filters (replaced, not added, so that the back button does not step through every key typed).
+  useEffect(() => {
+    window.history.replaceState(null, '', filtersHref({ kind, source, q, list, hours }));
+  }, [kind, source, q, list, hours]);
 
   // A new search when a filter changes; what is typed is waited for.
   const typed = source !== '' || q !== '';
