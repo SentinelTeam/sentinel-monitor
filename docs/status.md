@@ -92,6 +92,8 @@ What the manager asked for next (a CLI, markdown export, a subdomain, original-s
 
 ## Costs so far
 
+- **Models (2026-10-27):** the defaults moved from `gpt-5.6-luna` / `gpt-5.6-sol` to `gpt-6-luna` / `gpt-6-sol`, the same tiers at about half the price per token ($0.10/$0.50 and $2/$10 per million tokens, against $0.20/$1.20 and $4/$20). Estimated from the token counts of Oct 10–24: about $85 a day down to about $41. **Not tried on the real model**: the prompts were written on 5.6, and a newer model can score differently (stage 1's pass score of 5 sits on those scores). Watch the stage 1 pass rate (4.1% over the last 10 days under 5.6) and the stage 2 keep rate (16% kept) after the switch. A server `.env` that sets `MODEL_*` keeps its own choice.
+
 - OpenRouter: about $165 in total by 2026-10-09 (item 1), after ~$11.30 in the first real runs on 2026-10-04.
 - Reddit API: free tier (2 keys × 1,000 requests / 10 min).
 - RapidAPI twitter-api45: our own key on the 100k-requests/31-days plan. The old worker has its own 1.5M plan.
