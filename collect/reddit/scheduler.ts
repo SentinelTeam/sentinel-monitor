@@ -38,14 +38,14 @@ const col = (kind: JobKind) => ({
   interval: kind === 'posts' ? 'posts_interval_seconds' : 'comments_interval_seconds',
 });
 
-// The most urgent due job (lowest tier first, then the longest overdue), claimed with a lease.
+// The most urgent due job (lowest tier first, then the longest overdue), claimed with a lease. A 'sampled' subreddit has posts jobs only.
 // Two workers can pick the same candidate; only one wins the conditional UPDATE, the other retries.
 export async function claimJob(): Promise<Claimed | null> {
   for (let attempt = 0; attempt < 5; attempt++) {
     const [candidate] = await sql<{ id: number; kind: JobKind }[]>`
       SELECT id, kind FROM (
         SELECT id, 'posts' AS kind, tier, next_posts_at AS due_at FROM reddit_subreddits
-        WHERE status = 'active' AND next_posts_at <= now()
+        WHERE status IN ('active', 'sampled') AND next_posts_at <= now()
           AND (posts_claimed_until IS NULL OR posts_claimed_until < now())
         UNION ALL
         SELECT id, 'comments', tier, next_comments_at FROM reddit_subreddits
@@ -116,7 +116,9 @@ export async function recordFailure(job: Claimed, error: unknown): Promise<strin
 // Seconds until the next job is due (0 if one is due now), or null if nothing is scheduled.
 export async function secondsUntilNextJob(): Promise<number | null> {
   const [row] = await sql<{ s: number | null }[]>`
-    SELECT extract(epoch FROM least(min(next_posts_at), min(next_comments_at)) - now())::float AS s
-    FROM reddit_subreddits WHERE status = 'active'`;
+    SELECT extract(epoch FROM least(
+             min(next_posts_at) FILTER (WHERE status IN ('active', 'sampled')),
+             min(next_comments_at) FILTER (WHERE status = 'active')) - now())::float AS s
+    FROM reddit_subreddits WHERE status IN ('active', 'sampled')`;
   return row?.s === null || row?.s === undefined ? null : Math.max(0, row.s);
 }

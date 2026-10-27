@@ -27,6 +27,7 @@
     "collect:gdelt:backfill": "tsx collect/news/gdelt/backfill-main.ts",
     "collect:text": "tsx collect/news_text/main.ts",
     "collect:reddit:seed": "tsx collect/reddit/seed.ts",
+    "collect:reddit:sample": "tsx collect/reddit/sample.ts",
     "collect:reddit:check": "tsx collect/reddit/check.ts",
     "collect:reddit": "tsx collect/reddit/main.ts",
     "collect:reddit:backfill": "tsx collect/reddit/backfill-main.ts",
