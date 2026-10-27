@@ -6,6 +6,8 @@ import { getPossiblyNew } from '../lib/api';
 import * as f from '../lib/format';
 import { reportLinks } from '../lib/urls';
 import { KIND_LABEL, KIND_OPTIONS, excerpt } from '../browse/browse';
+import { currentUser } from '../lib/session';
+import { atLeast } from '../lib/roles';
 import { Header } from '../reader/Header';
 import { KIND_CLASS } from '../reader/kinds';
 import { alike, PERIODS, viewHref, type View } from './params';
@@ -14,6 +16,7 @@ export async function PossiblyNewPage({ view }: { view: View }) {
   await connection();
   const found = await getPossiblyNew({ days: view.days, kind: view.kind, source: view.source });
   const pct = Math.round(found.share * 100);
+  const me = await currentUser();
   return (
     <>
       <Header place={{ section: 'possibly-new' }} reportLinks={reportLinks({})} />
@@ -61,6 +64,11 @@ export async function PossiblyNewPage({ view }: { view: View }) {
           <button type="submit" className="st-btn">
             Filter
           </button>
+          {me && atLeast(me.role, 'analyst') && (
+            <Link href="/possibly-new/chan" className="muted">
+              4chan, unrated →
+            </Link>
+          )}
           <span className="mono muted st-count">{f.plural(found.items.length, 'item')}</span>
         </form>
 

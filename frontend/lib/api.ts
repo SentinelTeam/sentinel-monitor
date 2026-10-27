@@ -7,6 +7,7 @@ import type {
   MapCountryResponse,
   MapResponse,
   Period,
+  ChanNewResponse,
   PossiblyNewResponse,
   Report,
   StoryDetail,
@@ -130,6 +131,15 @@ export async function getPossiblyNew(q: {
   if (q.kind) params.set('kind', q.kind);
   if (q.source) params.set('source', q.source);
   const res = await call(`/possibly-new?${params}`);
+  if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
+  return res.json();
+}
+
+// The first posts of 4chan threads that nothing earlier resembles, unrated. Analysts and above (the API refuses anyone else).
+export async function getChanNew(q: { days: number; board?: string; limit?: number }): Promise<ChanNewResponse> {
+  const params = new URLSearchParams({ days: String(q.days), limit: String(q.limit ?? 50) });
+  if (q.board) params.set('board', q.board);
+  const res = await call(`/possibly-new-chan?${params}`);
   if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
   return res.json();
 }
