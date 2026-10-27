@@ -1,5 +1,5 @@
 {
-  "id": "0d7488f7-ffc4-4920-b5be-4b1c24cb0e0c",
+  "id": "5ec1ea2f-3087-4c56-ac30-2539d4cad25d",
   "prevId": "54ae71f2-65e7-43b4-bf0f-eba5e9833285",
   "version": "7",
   "dialect": "postgresql",
@@ -4460,12 +4460,12 @@
           "primaryKey": false,
           "notNull": true
         },
-        "unwatched": {
-          "name": "unwatched",
-          "type": "boolean",
+        "pool": {
+          "name": "pool",
+          "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "default": false
+          "default": "'kept'"
         },
         "published_at": {
           "name": "published_at",

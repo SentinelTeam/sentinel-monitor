@@ -2,7 +2,7 @@
 // so that texts sharing words are close.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { client as sql } from '../../store/db';
-import { seedQueue } from '../../test/analysis';
+import { seedChanThread, seedQueue } from '../../test/analysis';
 import { resetData } from '../../test/db';
 import { NOVELTY } from '../config';
 import { LlmError } from '../lib/llm-error';
@@ -33,6 +33,8 @@ vi.mock('../lib/embed', () => ({
 
 const TANKER = 'The tankers are burning near the Strait of Hormuz and the fire is spreading, officials said.';
 const TANKER_AGAIN = 'Tankers burn near the Strait of Hormuz and the fire is spreading, the officials said.';
+const COMMODITY_CHAN =
+  'Wheat futures in Chicago fell sharply on Tuesday after a bumper harvest was reported in Canada.';
 const OTHER = 'The central bank of Brazil raised its interest rate for the third time this year, analysts said.';
 
 // Kept items with the given titles and summaries, published `hoursAgo[i]` hours ago (default: in order, oldest first).
@@ -286,7 +288,7 @@ describe('novelty worker', () => {
       await noveltyOnce();
       expect((await state(far1!)).state).toBe('skipped');
 
-      await sql`DELETE FROM item_embeddings WHERE unwatched`; // again, with the setting
+      await sql`DELETE FROM item_embeddings WHERE pool = 'unwatched'`; // again, with the setting
       await sql`DELETE FROM item_novelty WHERE item_id = ANY(${[near!, far1!, far2!]}::bigint[])`;
       NOVELTY.unwatched.promoteBelow = 0.5;
       NOVELTY.unwatched.promoteMaxPerBatch = 1;
@@ -311,6 +313,71 @@ describe('novelty worker', () => {
       ]);
       expect(await noveltyOnce()).toBe(2);
       expect(await noveltyOnce()).toBe(0);
+    });
+  });
+
+  describe('first posts of 4chan threads', () => {
+    const saved = { ...NOVELTY.chan };
+    beforeEach(() => {
+      Object.assign(NOVELTY.chan, saved, { enabled: true });
+    });
+    afterEach(() => {
+      Object.assign(NOVELTY.chan, saved);
+    });
+    // A thread whose first post stage 1 already rejected, `hoursAgo` hours old.
+    async function thread(subject: string, op: string, hoursAgo = 1, replies: string[] = []): Promise<number> {
+      const t = await seedChanThread({
+        subject,
+        op,
+        replies: replies.map((text) => ({ text })),
+        publishedAgo: `${hoursAgo} hours`,
+        queue: { op: 'rejected_1', replies: 'rejected_1' },
+      });
+      return t.opQueueId!;
+    }
+    const pools = () =>
+      sql<{ item_id: number; pool: string }[]>`SELECT item_id::int, pool FROM item_embeddings ORDER BY item_id`;
+
+    it('does nothing about them while the switch is off', async () => {
+      NOVELTY.chan.enabled = false;
+      await thread('Tankers', TANKER);
+      expect(await noveltyOnce()).toBe(0);
+    });
+
+    it('embeds the openers whatever stage 1 made of them, but not the replies', async () => {
+      const op = await thread('Tankers burn', TANKER, 5, ['Replying with a long enough sentence about the strait.']);
+      expect(await noveltyOnce()).toBe(1);
+      expect(await pools()).toEqual([{ item_id: op, pool: 'chan' }]);
+      expect(h.texts.at(-1)![0]).toMatch(/^Tankers burn\. The tankers are burning/);
+    });
+
+    it('scores an opener against the kept items and against earlier openers, and is never a neighbour of a kept item', async () => {
+      const [keptOne] = await kept([{ title: 'Wheat', summary: COMMODITY_CHAN, hoursAgo: 100 }]);
+      const first = await thread('Tankers burn', TANKER, 30);
+      const again = await thread('Tankers still burning', TANKER_AGAIN, 20);
+      const novel = await thread('Brazil', OTHER, 10);
+      expect(await noveltyOnce()).toBe(1); // the kept item
+      expect(await noveltyOnce()).toBe(3); // then the openers
+      const s = await scores();
+      const get = (id: number) => s.find((x) => x.item_id === id)!;
+      expect(get(first).nearest).toBe(keptOne); // only the kept item was there before it
+      expect(get(again).nearest).toBe(first); // the earlier opener, not the kept item
+      expect(get(again).similarity).toBeGreaterThan(0.8);
+      expect(get(novel).similarity!).toBeLessThan(get(again).similarity! - 0.3);
+
+      const [later] = await kept([{ title: 'Another', summary: TANKER_AGAIN, hoursAgo: -1 }]);
+      await noveltyOnce();
+      expect((await scores()).find((x) => x.item_id === later)!.nearest).not.toBe(first);
+    });
+
+    it('does not compare an opener with openers older than the comparison window', async () => {
+      await thread('Old tankers', TANKER, 24 * (NOVELTY.chan.compareDays - 1) + 20);
+      await sql`UPDATE chan_posts SET published_at = now() - interval '13 days' WHERE thread_subject = 'Old tankers'`;
+      const recent = await thread('Tankers again', TANKER_AGAIN, 1);
+      await sql`UPDATE chan_posts SET published_at = now() - interval '1 hour' WHERE thread_subject = 'Tankers again'`;
+      NOVELTY.chan.compareDays = 5;
+      await noveltyOnce();
+      expect((await scores()).find((x) => x.item_id === recent)!.nearest).toBeNull();
     });
   });
 });

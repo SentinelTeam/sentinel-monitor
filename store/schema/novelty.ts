@@ -23,6 +23,8 @@ import { authUser } from './auth';
 // model's answer, made unit length again (text-embedding-3 is trained so that a prefix still works); another size needs another column.
 // `english` and `published_at` are kept here so that the search for the closest earlier item needs no join to the five source tables.
 export const NOVELTY_DIMENSIONS = 512;
+export const EMBEDDING_POOLS = ['kept', 'unwatched', 'chan'] as const;
+export type EmbeddingPool = (typeof EMBEDDING_POOLS)[number];
 export const itemEmbeddings = pgTable(
   'item_embeddings',
   {
@@ -32,9 +34,10 @@ export const itemEmbeddings = pgTable(
     model: text('model').notNull(),
     embedding: vector('embedding', { dimensions: NOVELTY_DIMENSIONS }).notNull(),
     english: boolean('english').notNull(),
-    // The raw text of a post from a subreddit nobody watches, not the summary of a kept item: the search for the closest earlier item never
-    // returns these rows (docs/designs/unwatched-subreddits.md), only the kept items.
-    unwatched: boolean('unwatched').notNull().default(false),
+    // Whose vector this is: 'kept' (a kept item's summary: the only rows the search of a kept item looks at), 'unwatched' (the raw text of a post
+    // of a subreddit nobody watches) or 'chan' (the raw text of a 4chan thread's first post). A raw vector is not comparable with a summary's, so it
+    // never counts as the closest earlier item of a kept one (docs/designs/unwatched-subreddits.md, docs/designs/chan-new.md).
+    pool: text('pool', { enum: EMBEDDING_POOLS }).notNull().default('kept'),
     publishedAt: timestamp('published_at', { withTimezone: true }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },

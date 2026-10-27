@@ -123,6 +123,14 @@ export const NOVELTY = {
   // Posts of subreddits nobody watches (docs/designs/unwatched-subreddits.md). OFF unless NOVELTY_UNWATCHED=on. Their raw text is embedded and
   // scored against the kept items; the most novel go to stage 1, the others stay set aside. Nothing goes to stage 1 until
   // NOVELTY_PROMOTE_BELOW is set: a similarity (0 to 1) under which a post is handed on, to be chosen by looking at real scores.
+  // First posts of 4chan threads, no model judging them (docs/designs/chan-new.md). OFF unless NOVELTY_CHAN=on. They are scored against the kept items and
+  // against the earlier openers of the last compareDays days, and listed on the analysts' page /possibly-new/chan.
+  chan: {
+    enabled: process.env.NOVELTY_CHAN === 'on',
+    perDay: Number(process.env.NOVELTY_CHAN_PER_DAY ?? 20_000), // embedded per UTC day, at most (about 4,000 openers a day are collected)
+    lookbackDays: 14, // the first run embeds the openers of this many days
+    compareDays: 14,
+  },
   unwatched: {
     enabled: process.env.NOVELTY_UNWATCHED === 'on',
     perDay: Number(process.env.NOVELTY_UNWATCHED_PER_DAY ?? 60_000), // embedded per UTC day, at most

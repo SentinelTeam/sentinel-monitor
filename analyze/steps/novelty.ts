@@ -10,6 +10,7 @@
 //   bad answer  a batch the service answered with something unusable (a missing vector) is set aside for this process (`skipped`) and logged;
 //               the provider failing is thrown and counts nothing
 import { client as sql } from '../../store/db';
+import type { EmbeddingPool } from '../../store/schema/novelty';
 import { NOVELTY } from '../config';
 import { embedTexts } from '../lib/embed';
 import { isEnglish } from '../lib/english';
@@ -55,7 +56,7 @@ async function waiting(limit: number): Promise<Row[]> {
 async function waitingUnwatched(limit: number): Promise<Row[]> {
   const [today] = await sql<{ n: number }[]>`
     SELECT count(*)::int AS n FROM item_embeddings
-    WHERE unwatched AND created_at >= date_trunc('day', now() AT TIME ZONE 'utc') AT TIME ZONE 'utc'`;
+    WHERE pool = 'unwatched' AND created_at >= date_trunc('day', now() AT TIME ZONE 'utc') AT TIME ZONE 'utc'`;
   const room = NOVELTY.unwatched.perDay - (today?.n ?? 0);
   if (room <= 0) return [];
   return sql<Row[]>`
@@ -68,14 +69,41 @@ async function waitingUnwatched(limit: number): Promise<Row[]> {
     LIMIT ${Math.min(limit, room)}`;
 }
 
+// The next first posts of 4chan threads without a vector, oldest first, from the last NOVELTY.chan.lookbackDays days. Every one counts whatever stage 1
+// made of it (almost all were rejected: that is why this exists): no model judges them. Replies are left out, they are short and mostly noise.
+// Only while today's quota is not used up (NOVELTY.chan.perDay).
+async function waitingChan(limit: number): Promise<Row[]> {
+  const [today] = await sql<{ n: number }[]>`
+    SELECT count(*)::int AS n FROM item_embeddings
+    WHERE pool = 'chan' AND created_at >= date_trunc('day', now() AT TIME ZONE 'utc') AT TIME ZONE 'utc'`;
+  const room = NOVELTY.chan.perDay - (today?.n ?? 0);
+  if (room <= 0) return [];
+  return sql<Row[]>`
+    SELECT q.id::int AS id, ch.thread_subject AS title, coalesce(ch.body, '') AS summary, ch.published_at::text AS published_at
+    FROM analyzable_items q JOIN chan_posts ch ON ch.id = q.chan_post_id
+    WHERE ch.is_op AND ch.published_at > now() - make_interval(days => ${NOVELTY.chan.lookbackDays})
+      AND length(coalesce(ch.thread_subject, '') || coalesce(ch.body, '')) >= 25
+      AND q.id <> ALL(${[...skipped]}::bigint[])
+      AND NOT EXISTS (SELECT 1 FROM item_embeddings e WHERE e.item_id = q.id AND e.model = ${NOVELTY.model})
+    ORDER BY ch.published_at, q.id
+    LIMIT ${Math.min(limit, room)}`;
+}
+
 // One slice: one batch. Returns how many items were embedded (0: nothing to do, or over budget: the caller waits). A provider failure is
 // thrown and nothing of the batch is saved.
 export async function noveltyOnce(dailyCapUsd?: number): Promise<number> {
   if (await overBudget(dailyCapUsd)) return 0;
-  // The kept items first: the flag on them is what the page shows, and they are few.
+  // The kept items first: the flag on them is what the page shows, and they are few. Then 4chan's thread openers, then the unwatched posts.
+  let pool: EmbeddingPool = 'kept';
   let rows = await waiting(NOVELTY.batch);
-  const unwatched = rows.length === 0 && NOVELTY.unwatched.enabled;
-  if (unwatched) rows = await waitingUnwatched(NOVELTY.batch);
+  if (!rows.length && NOVELTY.chan.enabled) {
+    pool = 'chan';
+    rows = await waitingChan(NOVELTY.batch);
+  }
+  if (!rows.length && NOVELTY.unwatched.enabled) {
+    pool = 'unwatched';
+    rows = await waitingUnwatched(NOVELTY.batch);
+  }
   if (!rows.length) return 0;
 
   const texts = rows.map((r) => noveltyText(r.title, r.summary));
@@ -99,12 +127,13 @@ export async function noveltyOnce(dailyCapUsd?: number): Promise<number> {
       model: NOVELTY.model,
       embedding: JSON.stringify(vectors[i]),
       english: isEnglish(texts[i] as string),
-      unwatched,
+      pool,
       published_at: r.published_at,
     }));
     await tx`INSERT INTO item_embeddings ${tx(stored)} ON CONFLICT (item_id, model) DO NOTHING`;
     // The closest English item published before each English one of the batch (equal times are ordered by id, as everywhere), the batch's
-    // own earlier items included because they were just saved. Similarity is 1 minus the cosine distance, kept inside [-1, 1] against rounding, and empty when there is no earlier item (GREATEST and LEAST skip a NULL, so that case is spelled out).
+    // own earlier items included because they were just saved. Among the kept items' vectors, and for a 4chan opener also among the earlier
+    // openers of the last NOVELTY.chan.compareDays days (a thread that comes back every day is not new on the fourth day). Similarity is 1 minus the cosine distance, kept inside [-1, 1] against rounding, and empty when there is no earlier item (GREATEST and LEAST skip a NULL, so that case is spelled out).
     await tx`
       INSERT INTO item_novelty (item_id, model, nearest_item_id, similarity)
       SELECT e.item_id, e.model, nb.item_id,
@@ -113,13 +142,14 @@ export async function noveltyOnce(dailyCapUsd?: number): Promise<number> {
       LEFT JOIN LATERAL (
         SELECT e2.item_id, e2.embedding <=> e.embedding AS dist
         FROM item_embeddings e2
-        WHERE e2.model = e.model AND e2.english AND NOT e2.unwatched AND (e2.published_at, e2.item_id) < (e.published_at, e.item_id)
+        WHERE e2.model = e.model AND e2.english AND (e2.published_at, e2.item_id) < (e.published_at, e.item_id)
+          AND (e2.pool = 'kept' OR (e.pool = 'chan' AND e2.pool = 'chan' AND e2.published_at > e.published_at - make_interval(days => ${NOVELTY.chan.compareDays})))
         ORDER BY e2.embedding <=> e.embedding
         LIMIT 1
       ) nb ON true
       WHERE e.model = ${NOVELTY.model} AND e.english AND e.item_id = ANY(${rows.map((r) => r.id)}::bigint[])
       ON CONFLICT (item_id) DO NOTHING`;
-    if (unwatched)
+    if (pool === 'unwatched')
       await promote(
         tx,
         rows.map((r) => r.id),
