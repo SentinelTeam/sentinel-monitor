@@ -1,5 +1,5 @@
 // Turn GKG lines into news_articles rows. Ported from usul (gdelt/fetch.ts, filters.ts, transform.ts).
-import { canonicalUrl, sha256 } from '../../_shared/util';
+import { canonicalUrl, decodeEntities, sha256 } from '../../_shared/util';
 import type { NewsArticleInsert } from '../../../store/schema';
 import { GDELT_CONFIG } from './config';
 import { GKG_COLUMN, GKG_COLUMN_COUNT, type GkgNode, type GkgRecord } from './types';
@@ -7,9 +7,11 @@ import { GKG_COLUMN, GKG_COLUMN_COUNT, type GkgNode, type GkgRecord } from './ty
 const NO_TITLE = 'New GKG node with high casualties (GKG can be unreliable)';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// The extras column is a small XML string; the page title is the only part we use.
-function pageTitle(extras: string): string {
-  return extras.match(/<PAGE_TITLE>(.*?)<\/PAGE_TITLE>/)?.[1] || NO_TITLE;
+// The extras column is a small XML string; the page title is the only part we use. GDELT leaves the page's own
+// entities in it (&#x2013;, &amp;), so they are decoded here, once, before the title is stored.
+export function pageTitle(extras: string): string {
+  const raw = extras.match(/<PAGE_TITLE>(.*?)<\/PAGE_TITLE>/)?.[1];
+  return (raw && decodeEntities(raw)) || NO_TITLE;
 }
 
 // Counts look like "KILL#12#people#1#...;WOUND#3#...". Returns the biggest numbers

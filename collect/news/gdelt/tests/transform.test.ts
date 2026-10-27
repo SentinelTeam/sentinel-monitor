@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { sha256 } from '../../../_shared/util';
 import { gkgUrlFrom } from '../fetch';
-import { isFresh, isGoodHost, parseGkg, readRecord, toArticle } from '../transform';
+import { isFresh, isGoodHost, pageTitle, parseGkg, readRecord, toArticle } from '../transform';
 import { GKG_COLUMN_COUNT } from '../types';
 
 // Five real lines from the 2026-10-06 16:45 UTC GKG file: one with no casualties, three with KILL
@@ -76,6 +76,18 @@ describe('filters', () => {
     expect(isGoodHost('https://www.youtube.com/watch?v=1')).toBe(false);
     expect(isGoodHost('nonsense')).toBe(false);
     expect(isGoodHost('https://aa.com.tr/x')).toBe(true);
+  });
+});
+
+describe('pageTitle', () => {
+  it('decodes the entities GDELT leaves in a title', () => {
+    expect(pageTitle('<PAGE_TITLE>Gaza &#x2013; strike &amp; aftermath &#039;live&#039;</PAGE_TITLE>')).toBe(
+      "Gaza \u2013 strike & aftermath 'live'",
+    );
+  });
+
+  it('falls back when there is no title', () => {
+    expect(pageTitle('<PAGE_AUTHORS>x</PAGE_AUTHORS>')).toMatch(/New GKG node/);
   });
 });
 
