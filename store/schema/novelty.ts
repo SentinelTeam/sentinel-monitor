@@ -32,6 +32,9 @@ export const itemEmbeddings = pgTable(
     model: text('model').notNull(),
     embedding: vector('embedding', { dimensions: NOVELTY_DIMENSIONS }).notNull(),
     english: boolean('english').notNull(),
+    // The raw text of a post from a subreddit nobody watches, not the summary of a kept item: the search for the closest earlier item never
+    // returns these rows (docs/designs/unwatched-subreddits.md), only the kept items.
+    unwatched: boolean('unwatched').notNull().default(false),
     publishedAt: timestamp('published_at', { withTimezone: true }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },

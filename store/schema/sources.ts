@@ -21,6 +21,7 @@ import { coreColumns } from './_shared';
 export const redditSubredditStatus = pgEnum('reddit_subreddit_status', [
   'candidate', // discovered, not polled yet
   'active', // polled on schedule
+  'sampled', // posts only, about once a day, for the "Possibly new" flag (docs/designs/unwatched-subreddits.md); never comments
   'paused', // stopped by hand
   'private', // Reddit returns 403
   'banned', // Reddit returns 404 or "banned"
