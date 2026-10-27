@@ -2,13 +2,22 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { creditLeftUsd, creditProblem, messagesFor, say, silenceProblem, WATCH, type Problem } from '../lib/watch';
 
 const HOUR = 3_600_000;
-const credit: Problem = { key: 'credit', text: 'credit is gone' };
+const credit: Problem = { key: 'credit', text: 'credit is gone', fixed: 'OpenRouter credit is fine again' };
 
 describe('creditProblem', () => {
-  it('is quiet above the warning, warns below it, and says "used up" at about zero', () => {
-    expect(creditProblem(WATCH.lowCreditUsd + 1)).toBeNull();
-    expect(creditProblem(10)?.text).toMatch(/low: \$10\.00/);
-    expect(creditProblem(-0.005396742)?.text).toMatch(/used up \(\$0\.00 left\)/);
+  it('says "used up" at about zero', () => {
+    expect(creditProblem(-0.005396742, 105)?.text).toMatch(/used up \(\$0\.00 left\)/);
+  });
+
+  it("warns on runway at the last day's spend: $150 lasts 1.4 days at $105 a day, $300 does not warn", () => {
+    expect(creditProblem(150, 105)?.text).toMatch(/\$150\.00 left ≈ 1\.4 days at the last day's \$105/);
+    expect(creditProblem(300, 105)).toBeNull();
+    expect(creditProblem(30, 105)?.text).toMatch(/≈ 7 h/);
+  });
+
+  it('falls back on the floor when little was spent lately, since a runway of "forever" says nothing', () => {
+    expect(creditProblem(WATCH.lowCreditUsd + 1, 0.2)).toBeNull();
+    expect(creditProblem(10, 0.2)?.text).toMatch(/low: \$10\.00 left$/);
   });
 });
 
@@ -36,6 +45,19 @@ describe('messagesFor', () => {
     const gone = messagesFor([], again.told, WATCH.remindMs + 2);
     expect(gone.messages).toEqual([':white_check_mark: OpenRouter credit is fine again']);
     expect(gone.told.size).toBe(0);
+  });
+
+  it('keeps problems apart by key: one collector stale and the credit low are two things, each said once and each cleared on its own', () => {
+    const stale: Problem = {
+      key: 'collector:tweets',
+      text: 'Collector stale: tweets 8.1 h',
+      fixed: 'tweets is collecting again',
+    };
+    const both = messagesFor([credit, stale], new Map(), 0);
+    expect(both.messages).toHaveLength(2);
+    const one = messagesFor([credit], both.told, HOUR);
+    expect(one.messages).toEqual([':white_check_mark: tweets is collecting again']);
+    expect(messagesFor([credit], one.told, 2 * HOUR).messages).toEqual([]);
   });
 });
 

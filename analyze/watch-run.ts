@@ -1,10 +1,11 @@
-// The watcher: every 5 minutes checks the OpenRouter credit and that the analysis is still paying for calls, and says so in Slack when not.
+// The watcher: every 5 minutes checks the OpenRouter credit (as days of runway), that the analysis is still paying for calls and that each collector stores something, and says so in Slack when not.
 // What it checks: analyze/lib/watch.ts. Run: pnpm analyze:watch
 // SLACK_WEBHOOK_URL in .env is where it speaks (an incoming webhook); without it the messages only go to the log.
-// WATCH_LOW_CREDIT_USD (25), WATCH_SILENCE_MINUTES (60) and WATCH_REMIND_HOURS (6) change the limits. It only reads, and has no other effect.
+// WATCH_MIN_RUNWAY_DAYS (2), WATCH_LOW_CREDIT_USD (25, the floor when little was spent lately), WATCH_SILENCE_MINUTES (60) and
+// WATCH_REMIND_HOURS (6) change the limits. It only reads, and has no other effect.
 import { errorText } from '../collect/_shared/util';
 import { client as sql } from '../store/db';
-import { lookOnce, messagesFor, say, WATCH, type Problem } from './lib/watch';
+import { lookOnce, messagesFor, say, WATCH } from './lib/watch';
 
 let stopping = false;
 let wake: () => void = () => {};
@@ -18,10 +19,10 @@ const sleep = (ms: number) =>
   });
 
 console.log(
-  `Watcher started · credit warning below $${WATCH.lowCreditUsd} · silence after ${WATCH.silenceMinutes} min · ${process.env.SLACK_WEBHOOK_URL ? 'Slack on' : 'no SLACK_WEBHOOK_URL: log only'}`,
+  `Watcher started · credit warning under ${WATCH.minRunwayDays} days of runway · silence after ${WATCH.silenceMinutes} min · ${process.env.SLACK_WEBHOOK_URL ? 'Slack on' : 'no SLACK_WEBHOOK_URL: log only'}`,
 );
 const loop = (async () => {
-  let told = new Map<Problem['key'], number>();
+  let told: Parameters<typeof messagesFor>[1] = new Map();
   while (!stopping) {
     try {
       const out = messagesFor(await lookOnce(), told, Date.now());

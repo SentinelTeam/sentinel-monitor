@@ -1,14 +1,18 @@
 // What the watcher looks at and when it speaks (analyze/watch-run.ts). The analysis stopped for 37 hours on 2026-10-25 because the
 // OpenRouter account ran out of credit, and nothing said so: every call failed, a provider failure is not counted against an item, and the
-// queue just stayed still. Two checks, so that this and any other cause of the same silence are caught.
+// queue just stayed still. Three checks, so that this and any other cause of the same silence are caught: the credit (as days of runway at
+// the spend of the last 24 hours), the time since a call was paid for, and each collector storing something.
 import { client as sql } from '../../store/db';
+import { COLLECTORS, describe, lastCollected } from './collect-health';
 import { overBudget } from './spend';
 
-export type Problem = { key: 'credit' | 'silence' | 'watcher'; text: string };
+// `fixed` is what is said when the problem goes away. A key is one thing that can be wrong: credit, silence, watcher, or collector:<name>.
+export type Problem = { key: string; text: string; fixed: string };
 
 export const WATCH = {
   intervalMs: 5 * 60_000,
-  lowCreditUsd: Number(process.env.WATCH_LOW_CREDIT_USD ?? 25),
+  minRunwayDays: Number(process.env.WATCH_MIN_RUNWAY_DAYS ?? 2), // warn when the credit lasts less than this at the spend of the last 24 hours
+  lowCreditUsd: Number(process.env.WATCH_LOW_CREDIT_USD ?? 25), // the floor when little was spent lately, so the runway says nothing
   silenceMinutes: Number(process.env.WATCH_SILENCE_MINUTES ?? 60),
   remindMs: Number(process.env.WATCH_REMIND_HOURS ?? 6) * 3_600_000,
 };
@@ -36,13 +40,31 @@ export async function minutesSinceLastSpend(): Promise<number | null> {
   return row?.minutes ?? null;
 }
 
-export function creditProblem(left: number): Problem | null {
-  if (left >= WATCH.lowCreditUsd) return null;
-  const text =
-    left <= 0.5
-      ? `OpenRouter credit is used up ($${Math.max(0, left).toFixed(2)} left): every analysis call fails until it is topped up`
-      : `OpenRouter credit is low: $${left.toFixed(2)} left (warning below $${WATCH.lowCreditUsd})`;
-  return { key: 'credit', text };
+// Dollars paid for LLM calls in the last 24 hours.
+export async function spentLastDay(): Promise<number> {
+  const [row] = await sql<
+    { spent: string | null }[]
+  >`SELECT sum(cost_usd)::text AS spent FROM llm_spend WHERE at > now() - interval '24 hours'`;
+  return Number(row?.spent ?? 0);
+}
+
+// Used up, or lasting less than minRunwayDays at the last day's spend (the floor lowCreditUsd when that spend is too small to tell).
+export function creditProblem(left: number, spent24h: number): Problem | null {
+  const fixed = 'OpenRouter credit is fine again';
+  if (left <= 0.5) {
+    return {
+      key: 'credit',
+      fixed,
+      text: `OpenRouter credit is used up ($${Math.max(0, left).toFixed(2)} left): every analysis call fails until it is topped up`,
+    };
+  }
+  const days = spent24h >= 1 ? left / spent24h : null;
+  if (days !== null ? days >= WATCH.minRunwayDays : left >= WATCH.lowCreditUsd) return null;
+  const runway =
+    days === null
+      ? ''
+      : ` ≈ ${days < 1 ? `${Math.round(days * 24)} h` : `${days.toFixed(1)} days`} at the last day's $${spent24h.toFixed(0)}`;
+  return { key: 'credit', fixed, text: `OpenRouter credit is low: $${left.toFixed(2)} left${runway}` };
 }
 
 // No paid call for a long time while the day's budget is not the reason.
@@ -51,6 +73,7 @@ export function silenceProblem(minutes: number | null, overCap: boolean): Proble
   const h = minutes / 60;
   return {
     key: 'silence',
+    fixed: 'Analysis calls are being paid for again',
     text: `No analysis call has been paid for in ${h < 48 ? `${h.toFixed(1)} h` : `${Math.round(h / 24)} d`}: the pipeline looks stopped`,
   };
 }
@@ -59,10 +82,14 @@ export function silenceProblem(minutes: number | null, overCap: boolean): Proble
 export async function lookOnce(): Promise<Problem[]> {
   const problems: Problem[] = [];
   try {
-    const p = creditProblem(await creditLeftUsd());
+    const p = creditProblem(await creditLeftUsd(), await spentLastDay());
     if (p) problems.push(p);
   } catch (e) {
-    problems.push({ key: 'watcher', text: `The credit check failed: ${(e as Error).message}` });
+    problems.push({
+      key: 'watcher:credit',
+      fixed: 'The credit check works again',
+      text: `The credit check failed: ${(e as Error).message}`,
+    });
   }
   try {
     const cap = process.env.ANALYSIS_DAILY_CAP_USD;
@@ -72,7 +99,30 @@ export async function lookOnce(): Promise<Problem[]> {
     );
     if (p) problems.push(p);
   } catch (e) {
-    problems.push({ key: 'watcher', text: `The silence check failed: ${(e as Error).message}` });
+    problems.push({
+      key: 'watcher:silence',
+      fixed: 'The silence check works again',
+      text: `The silence check failed: ${(e as Error).message}`,
+    });
+  }
+  try {
+    const last = await lastCollected();
+    const now = new Date();
+    for (const { name } of COLLECTORS) {
+      const d = describe(last[name], now, name);
+      if (d.stale)
+        problems.push({
+          key: `collector:${name}`,
+          text: `Collector stale: ${d.text}`,
+          fixed: `${name} is collecting again`,
+        });
+    }
+  } catch (e) {
+    problems.push({
+      key: 'watcher:collectors',
+      fixed: 'The collector check works again',
+      text: `The collector check failed: ${(e as Error).message}`,
+    });
   }
   return problems;
 }
@@ -81,26 +131,21 @@ export async function lookOnce(): Promise<Problem[]> {
 // WATCH.remindMs, and one that went away says so. Pure: returns the messages and the new `told`.
 export function messagesFor(
   problems: Problem[],
-  told: ReadonlyMap<Problem['key'], number>,
+  told: ReadonlyMap<string, { at: number; fixed: string }>,
   now: number,
-): { messages: string[]; told: Map<Problem['key'], number> } {
-  const next = new Map<Problem['key'], number>();
+): { messages: string[]; told: Map<string, { at: number; fixed: string }> } {
+  const next = new Map<string, { at: number; fixed: string }>();
   const messages: string[] = [];
   for (const p of problems) {
     const last = told.get(p.key);
-    if (last === undefined || now - last >= WATCH.remindMs) {
+    if (last === undefined || now - last.at >= WATCH.remindMs) {
       messages.push(`${last === undefined ? ':rotating_light:' : ':repeat: still'} ${p.text}`);
-      next.set(p.key, now);
+      next.set(p.key, { at: now, fixed: p.fixed });
     } else {
-      next.set(p.key, last);
+      next.set(p.key, { at: last.at, fixed: p.fixed });
     }
   }
-  for (const key of told.keys()) {
-    if (!next.has(key))
-      messages.push(
-        `:white_check_mark: ${key === 'credit' ? 'OpenRouter credit is fine again' : key === 'silence' ? 'Analysis calls are being paid for again' : 'The watcher can check again'}`,
-      );
-  }
+  for (const [key, was] of told) if (!next.has(key)) messages.push(`:white_check_mark: ${was.fixed}`);
   return { messages, told: next };
 }
 
