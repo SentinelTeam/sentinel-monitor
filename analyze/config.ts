@@ -120,6 +120,15 @@ export const NOVELTY = {
   dimensions: 512, // store/schema/novelty.ts: the size of the column
   batch: 100, // texts per embedding call
   itemChars: 900, // title and summary of one item sent to the model
+  // Posts of subreddits nobody watches (docs/designs/unwatched-subreddits.md). OFF unless NOVELTY_UNWATCHED=on. Their raw text is embedded and
+  // scored against the kept items; the most novel go to stage 1, the others stay set aside. Nothing goes to stage 1 until
+  // NOVELTY_PROMOTE_BELOW is set: a similarity (0 to 1) under which a post is handed on, to be chosen by looking at real scores.
+  unwatched: {
+    enabled: process.env.NOVELTY_UNWATCHED === 'on',
+    perDay: Number(process.env.NOVELTY_UNWATCHED_PER_DAY ?? 60_000), // embedded per UTC day, at most
+    promoteBelow: process.env.NOVELTY_PROMOTE_BELOW ? Number(process.env.NOVELTY_PROMOTE_BELOW) : null,
+    promoteMaxPerBatch: Number(process.env.NOVELTY_PROMOTE_MAX_PER_BATCH ?? 3), // of a batch of 100, the most novel only
+  },
 };
 
 export const COUNTRY_SCOPE = /^country:[A-Z]{3}$/; // ISO 3166-1 alpha-3, e.g. country:CHN

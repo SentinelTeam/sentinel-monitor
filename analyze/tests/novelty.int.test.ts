@@ -1,6 +1,6 @@
 // The novelty worker's slice, on a real database (pgvector) and a fake embedding function that turns the words of a text into a vector,
 // so that texts sharing words are close.
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { client as sql } from '../../store/db';
 import { seedQueue } from '../../test/analysis';
 import { resetData } from '../../test/db';
@@ -210,5 +210,107 @@ describe('novelty worker', () => {
     expect(await vectors()).toEqual([]);
     forgetSkipped(); // what a restart does
     expect(await noveltyOnce()).toBe(1);
+  });
+
+  describe('posts of unwatched subreddits', () => {
+    const COMMODITY = 'Wheat futures in Chicago fell sharply on Tuesday after a bumper harvest was reported in Canada.';
+    // Posts set aside by the enqueue rule, in a sampled subreddit, published `hoursAgo` hours ago.
+    async function unwatched(posts: { title: string; body: string; hoursAgo?: number }[]): Promise<number[]> {
+      const [sub] = await sql<{ id: number }[]>`
+        INSERT INTO reddit_subreddits (name, discovered_via, status, tier) VALUES (${`s${Math.random()}`}, 'test', 'sampled', 3) RETURNING id::int`;
+      const ids: number[] = [];
+      for (const [i, p] of posts.entries()) {
+        const [post] = await sql<{ id: number }[]>`
+          INSERT INTO reddit_posts (external_id, subreddit_id, title, body, permalink, content_hash, published_at)
+          VALUES (${`u${Math.random()}`}, ${sub!.id}, ${p.title}, ${p.body}, 'https://reddit.com/x', ${`h${i}${Math.random()}`},
+                  now() - make_interval(hours => ${p.hoursAgo ?? 0}))
+          RETURNING id::int`;
+        const [q] = await sql<{ id: number }[]>`
+          INSERT INTO analyzable_items (kind, reddit_post_id, state, skip_reason) VALUES ('reddit_post', ${post!.id}, 'skipped', 'unwatched') RETURNING id::int`;
+        ids.push(q!.id);
+      }
+      return ids;
+    }
+    const state = (id: number) =>
+      sql<
+        { state: string; skip_reason: string | null }[]
+      >`SELECT state, skip_reason FROM analyzable_items WHERE id = ${id}`.then((r) => r[0]!);
+
+    const saved = { ...NOVELTY.unwatched };
+    beforeEach(() => {
+      Object.assign(NOVELTY.unwatched, saved, { enabled: true });
+    });
+    afterEach(() => {
+      Object.assign(NOVELTY.unwatched, saved);
+    });
+
+    it('does nothing about them while the switch is off', async () => {
+      NOVELTY.unwatched.enabled = false;
+      await unwatched([{ title: 'Tankers', body: TANKER }]);
+      expect(await noveltyOnce()).toBe(0);
+      expect(h.calls).toBe(0);
+    });
+
+    it('embeds the raw text, scores it against the kept items only, and never lets it be a neighbour', async () => {
+      const [keptTanker] = await kept([{ title: 'Tanker fire', summary: TANKER }]);
+      const [same, other] = await unwatched([
+        { title: 'Tankers burn', body: TANKER_AGAIN, hoursAgo: 0 },
+        { title: 'Wheat', body: COMMODITY, hoursAgo: 0 },
+      ]);
+      await noveltyOnce(); // the kept item first
+      expect(await noveltyOnce()).toBe(2); // then the posts
+      expect(h.texts.at(-1)![0]).toContain('Tankers burn. ');
+      expect(h.texts.at(-1)![0]).toContain('Tankers burn near the Strait');
+
+      const s = await scores();
+      const mine = s.find((x) => x.item_id === same)!;
+      expect(mine.nearest).toBe(keptTanker);
+      expect(mine.similarity).toBeGreaterThan(0.8);
+      expect(s.find((x) => x.item_id === other)!.similarity).toBeLessThan(0.3);
+
+      // a later kept item does not take an unwatched post as its closest earlier one
+      const [later] = await kept([{ title: 'Another', summary: TANKER_AGAIN, hoursAgo: -1 }]);
+      await noveltyOnce();
+      expect((await scores()).find((x) => x.item_id === later)!.nearest).toBe(keptTanker);
+      expect((await vectors()).filter((v) => v.item_id === same || v.item_id === other)).toHaveLength(2);
+    });
+
+    it('hands on nothing without NOVELTY_PROMOTE_BELOW, and the most novel few under it when it is set', async () => {
+      await kept([{ title: 'Tanker fire', summary: TANKER }]);
+      const [near, far1, far2] = await unwatched([
+        { title: 'Tankers burn', body: TANKER_AGAIN },
+        { title: 'Wheat', body: COMMODITY },
+        { title: 'Brazil', body: OTHER },
+      ]);
+      await noveltyOnce();
+      await noveltyOnce();
+      expect((await state(far1!)).state).toBe('skipped');
+
+      await sql`DELETE FROM item_embeddings WHERE unwatched`; // again, with the setting
+      await sql`DELETE FROM item_novelty WHERE item_id = ANY(${[near!, far1!, far2!]}::bigint[])`;
+      NOVELTY.unwatched.promoteBelow = 0.5;
+      NOVELTY.unwatched.promoteMaxPerBatch = 1;
+      await noveltyOnce();
+
+      const states = await Promise.all([near!, far1!, far2!].map(state));
+      expect(states.map((x) => x.state).sort()).toEqual(['pending_1', 'skipped', 'skipped']);
+      expect(states[0]!.state).toBe('skipped'); // the near one is not novel
+      const promoted = [far1!, far2!][states.slice(1).findIndex((x) => x.state === 'pending_1')]!;
+      expect((await state(promoted)).skip_reason).toBeNull();
+      // its raw vector and score are gone, so that its summary is embedded once it is kept
+      expect((await vectors()).map((v) => v.item_id)).not.toContain(promoted);
+      expect((await scores()).map((x) => x.item_id)).not.toContain(promoted);
+    });
+
+    it('stops at the quota of the day', async () => {
+      NOVELTY.unwatched.perDay = 2;
+      await unwatched([
+        { title: 'A', body: TANKER },
+        { title: 'B', body: COMMODITY },
+        { title: 'C', body: OTHER },
+      ]);
+      expect(await noveltyOnce()).toBe(2);
+      expect(await noveltyOnce()).toBe(0);
+    });
   });
 });

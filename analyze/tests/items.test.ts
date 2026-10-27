@@ -25,6 +25,11 @@ describe('ruleOut', () => {
   it('a removed body does not count toward the length', () =>
     expect(ruleOut(item({ title: 'Short title', text: '[removed]' }))).toBe('too short'));
 
+  it('sets aside a post of an unwatched subreddit, but names a worse fault first', () => {
+    expect(ruleOut(item({ unwatched: true }))).toBe('unwatched');
+    expect(ruleOut(item({ unwatched: true, title: 'Hi', text: '' }))).toBe('too short');
+  });
+
   it('keeps only the first copy of a retweeted original within a run', () => {
     const seen = new Set<string>();
     const tweet = (key: string, original: string) =>

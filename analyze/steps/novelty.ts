@@ -19,7 +19,7 @@ import { overBudget, recordSpend } from '../lib/spend';
 interface Row {
   id: number;
   title: string | null;
-  summary: string;
+  summary: string; // of an unwatched post: its body, as written
   published_at: string; // as text: a Date would drop the microseconds, and equal times are ordered by id
 }
 
@@ -50,11 +50,32 @@ async function waiting(limit: number): Promise<Row[]> {
     LIMIT ${limit}`;
 }
 
+// The next posts of unwatched subreddits without a vector, oldest first: set aside by the enqueue rule ('unwatched'), never judged by a model.
+// Only while today's quota is not used up (NOVELTY.unwatched.perDay).
+async function waitingUnwatched(limit: number): Promise<Row[]> {
+  const [today] = await sql<{ n: number }[]>`
+    SELECT count(*)::int AS n FROM item_embeddings
+    WHERE unwatched AND created_at >= date_trunc('day', now() AT TIME ZONE 'utc') AT TIME ZONE 'utc'`;
+  const room = NOVELTY.unwatched.perDay - (today?.n ?? 0);
+  if (room <= 0) return [];
+  return sql<Row[]>`
+    SELECT q.id::int AS id, p.title, coalesce(p.body, '') AS summary, p.published_at::text AS published_at
+    FROM analyzable_items q JOIN reddit_posts p ON p.id = q.reddit_post_id
+    WHERE q.state = 'skipped' AND q.skip_reason = 'unwatched'
+      AND q.id <> ALL(${[...skipped]}::bigint[])
+      AND NOT EXISTS (SELECT 1 FROM item_embeddings e WHERE e.item_id = q.id AND e.model = ${NOVELTY.model})
+    ORDER BY p.published_at, q.id
+    LIMIT ${Math.min(limit, room)}`;
+}
+
 // One slice: one batch. Returns how many items were embedded (0: nothing to do, or over budget: the caller waits). A provider failure is
 // thrown and nothing of the batch is saved.
 export async function noveltyOnce(dailyCapUsd?: number): Promise<number> {
   if (await overBudget(dailyCapUsd)) return 0;
-  const rows = await waiting(NOVELTY.batch);
+  // The kept items first: the flag on them is what the page shows, and they are few.
+  let rows = await waiting(NOVELTY.batch);
+  const unwatched = rows.length === 0 && NOVELTY.unwatched.enabled;
+  if (unwatched) rows = await waitingUnwatched(NOVELTY.batch);
   if (!rows.length) return 0;
 
   const texts = rows.map((r) => noveltyText(r.title, r.summary));
@@ -78,6 +99,7 @@ export async function noveltyOnce(dailyCapUsd?: number): Promise<number> {
       model: NOVELTY.model,
       embedding: JSON.stringify(vectors[i]),
       english: isEnglish(texts[i] as string),
+      unwatched,
       published_at: r.published_at,
     }));
     await tx`INSERT INTO item_embeddings ${tx(stored)} ON CONFLICT (item_id, model) DO NOTHING`;
@@ -91,12 +113,41 @@ export async function noveltyOnce(dailyCapUsd?: number): Promise<number> {
       LEFT JOIN LATERAL (
         SELECT e2.item_id, e2.embedding <=> e.embedding AS dist
         FROM item_embeddings e2
-        WHERE e2.model = e.model AND e2.english AND (e2.published_at, e2.item_id) < (e.published_at, e.item_id)
+        WHERE e2.model = e.model AND e2.english AND NOT e2.unwatched AND (e2.published_at, e2.item_id) < (e.published_at, e.item_id)
         ORDER BY e2.embedding <=> e.embedding
         LIMIT 1
       ) nb ON true
       WHERE e.model = ${NOVELTY.model} AND e.english AND e.item_id = ANY(${rows.map((r) => r.id)}::bigint[])
       ON CONFLICT (item_id) DO NOTHING`;
+    if (unwatched)
+      await promote(
+        tx,
+        rows.map((r) => r.id),
+      );
   });
   return rows.length;
+}
+
+// The most novel posts of a scored batch of unwatched ones go to stage 1 (state pending_1), at most NOVELTY.unwatched.promoteMaxPerBatch of them,
+// and only those under NOVELTY_PROMOTE_BELOW; without that setting none does. Their raw-text vector and score are deleted: the vector of
+// a raw post is not comparable with the summaries the kept items are embedded from, so once stage 2 keeps one, this worker embeds its summary
+// like any kept item and the flag is worked out from that.
+async function promote(tx: Parameters<Parameters<typeof sql.begin>[1]>[0], ids: number[]): Promise<void> {
+  const below = NOVELTY.unwatched.promoteBelow;
+  if (below === null || !Number.isFinite(below)) return;
+  const picked = await tx<{ id: number }[]>`
+    UPDATE analyzable_items SET state = 'pending_1', skip_reason = NULL, updated_at = now()
+    WHERE id IN (
+      SELECT n.item_id FROM item_novelty n
+      JOIN analyzable_items q ON q.id = n.item_id
+      WHERE n.item_id = ANY(${ids}::bigint[]) AND n.model = ${NOVELTY.model} AND n.similarity < ${below}
+        AND q.state = 'skipped' AND q.skip_reason = 'unwatched'
+      ORDER BY n.similarity
+      LIMIT ${NOVELTY.unwatched.promoteMaxPerBatch})
+    RETURNING id::int AS id`;
+  if (!picked.length) return;
+  const gone = picked.map((p) => p.id);
+  await tx`DELETE FROM item_novelty WHERE item_id = ANY(${gone}::bigint[])`;
+  await tx`DELETE FROM item_embeddings WHERE item_id = ANY(${gone}::bigint[])`;
+  console.log(`[novelty] ${picked.length} posts of unwatched subreddits go to stage 1`);
 }

@@ -21,6 +21,7 @@ export interface Item {
   isOp?: boolean; // 4chan posts: the first post of its thread (false: a reply)
   quote?: string; // 4chan replies: the start of the post it answers (its >>12345), when that is not the first post
   original?: string; // tweets: the original tweet's id (itself, or the one it retweets)
+  unwatched?: boolean; // Reddit posts: from a 'sampled' subreddit, read for the novelty flag only (ruleOut: 'unwatched')
 }
 
 // Which column of an exclusive arc (story_items, item_labels) points at this kind of item.
@@ -68,6 +69,7 @@ interface Row {
   original: string | null;
   is_op?: boolean | null; // only the 4chan query has these two
   quote?: string | null;
+  unwatched?: boolean | null; // only the Reddit post query has it
 }
 
 // Everything collected in (since, until], oldest first, at most `limit` items.
@@ -120,6 +122,7 @@ function rowToItem(r: Row): Item {
     original: r.original ?? undefined,
     isOp: r.kind === 'chan_post' ? r.is_op === true : undefined,
     quote: r.quote ?? undefined,
+    unwatched: r.unwatched ? true : undefined,
   };
 }
 
@@ -165,7 +168,8 @@ async function selectKind(kind: ItemKind, which: Which, limit: number): Promise<
     case 'reddit_post':
       return sql<Row[]>`
         SELECT 'reddit_post' AS kind, p.id::text, 'r/' || s.name AS source, p.title, p.body, p.author, s.lang,
-               p.published_at::text, p.collected_at::text, NULL AS post_id, NULL AS post_title, NULL AS original
+               p.published_at::text, p.collected_at::text, NULL AS post_id, NULL AS post_title, NULL AS original,
+               (s.status = 'sampled') AS unwatched
         FROM reddit_posts p JOIN reddit_subreddits s ON s.id = p.subreddit_id
         WHERE ${cond} ORDER BY ${order} LIMIT ${limit}`;
     case 'reddit_comment':
@@ -294,6 +298,9 @@ export function ruleOut(item: Item, seenOriginals: Set<string> = new Set(), now:
     if (seenOriginals.has(item.original)) return 'duplicate retweet';
     seenOriginals.add(item.original);
   }
+  // Last, so that the reasons above still tell what was wrong with the post. Such a post is not judged by a model; the novelty worker
+  // (analyze/steps/novelty.ts) embeds it and hands the most novel ones to stage 1 (docs/designs/unwatched-subreddits.md).
+  if (item.unwatched) return 'unwatched';
   return null;
 }
 
