@@ -464,7 +464,13 @@ export type ApiUser = z.infer<typeof ApiUser>;
 
 // ── Settings → Analysis: GET /analysis-settings, what the analysis runs with now (read only; api/analysis-settings.ts) ──
 
-export const AnalysisSetting = z.strictObject({ label: z.string(), value: z.string(), info: z.string() });
+// `spend`: what the calls behind a setting cost, in dollars (UTC today, and the last 7 days); null for a setting that makes no calls.
+export const AnalysisSetting = z.strictObject({
+  label: z.string(),
+  value: z.string(),
+  info: z.string(),
+  spend: z.strictObject({ today: z.number(), week: z.number() }).nullable(),
+});
 export const AnalysisSettingsSection = z.strictObject({ title: z.string(), settings: z.array(AnalysisSetting) });
 export const AnalysisSettings = z.strictObject({ sections: z.array(AnalysisSettingsSection) });
 export type AnalysisSettings = z.infer<typeof AnalysisSettings>;

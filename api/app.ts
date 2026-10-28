@@ -55,7 +55,7 @@ import { PLACE_KEY } from './map-place';
 import { CHAN_NEW, noNovelty, POSSIBLY_NEW, type NoveltyStore } from './possibly-new';
 import { tagLabel } from './tags';
 import { twitterRouter } from './twitter';
-import { analysisSettings } from './analysis-settings';
+import { analysisSettings, noSpend, type SpendStore } from './analysis-settings';
 import { noUsers, usersRouter, type UserStore } from './users';
 
 const BROWSE_MAX_DAYS = 30; // how far back a browse may start: the tables are large, and older items are not what one browses
@@ -106,6 +106,7 @@ export interface AppOptions {
   items?: ItemStore;
   map?: MapStore; // the map: countries over the last days
   novelty?: NoveltyStore; // possibly new: the kept items that nothing earlier resembles
+  spend?: SpendStore; // the cost of each stage, on Settings → Analysis
   users?: UserStore; // the Users screen: who has which role (administrators only)
 }
 
@@ -119,6 +120,7 @@ export function createApp(source: Source, options: AppOptions) {
   const map = options.map ?? noMap;
   const novelty = options.novelty ?? noNovelty;
   const users = options.users ?? noUsers;
+  const spend = options.spend ?? noSpend;
   const app = express();
   app.disable('x-powered-by');
 
@@ -321,8 +323,8 @@ export function createApp(source: Source, options: AppOptions) {
 
   app.use('/twitter', twitterRouter(twitter, asks));
   app.use('/users', usersRouter(users));
-  app.get('/analysis-settings', (_req, res) => {
-    res.json(AnalysisSettings.parse(analysisSettings()));
+  app.get('/analysis-settings', async (_req, res) => {
+    res.json(AnalysisSettings.parse(analysisSettings(await spend())));
   });
 
   app.use((_req, res) => {

@@ -4,6 +4,8 @@ import { getAnalysisSettings } from '../lib/api';
 import { requireRole } from '../lib/session';
 import { SettingsShell } from './SettingsShell';
 
+const money = (usd: number) => (usd === 0 ? '$0' : usd < 0.01 ? '<$0.01' : `$${usd.toFixed(2)}`);
+
 export async function AnalysisPage() {
   await connection();
   await requireRole('admin');
@@ -29,7 +31,14 @@ export async function AnalysisPage() {
                   </span>
                 </span>
               </span>
-              <span className="as-value">{s.value}</span>
+              <span className="as-value">
+                {s.value}
+                {s.spend && (
+                  <span className="muted as-spend">
+                    today {money(s.spend.today)} · 7 days {money(s.spend.week)}
+                  </span>
+                )}
+              </span>
             </div>
           ))}
         </section>

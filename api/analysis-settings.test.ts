@@ -16,7 +16,10 @@ const authenticate: Authenticate = async (h) => {
 let server: ReturnType<ReturnType<typeof createApp>['listen']>;
 let base = '';
 beforeAll(async () => {
-  server = createApp(mockSource, { authenticate }).listen(0, '127.0.0.1');
+  server = createApp(mockSource, { authenticate, spend: async () => ({ stage1: { today: 1.5, week: 12 } }) }).listen(
+    0,
+    '127.0.0.1',
+  );
   await new Promise((resolve) => server.once('listening', resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -46,7 +49,16 @@ describe('GET /analysis-settings', () => {
     const body = AnalysisSettings.parse(await (await get('admin')).json());
     const all = body.sections.flatMap((s) => s.settings);
     expect(all.find((s) => s.label === 'Stage 1 passes at')?.value).toBe('5 or more');
-    expect(all.find((s) => s.label === 'Weekly report')?.value).toBe('Friday after 23:00 UTC');
+    expect(all.find((s) => s.label === 'Weekly report runs')?.value).toBe('Friday after 23:00 UTC');
+  });
+
+  it('puts the spend of a stage on its model, and none on a setting that makes no calls', async () => {
+    const body = AnalysisSettings.parse(await (await get('admin')).json());
+    const all = body.sections.flatMap((s) => s.settings);
+    expect(all.find((s) => s.label === 'Stage 1: every item')?.spend).toEqual({ today: 1.5, week: 12 });
+    expect(all.find((s) => s.label === 'Stage 2: the full text')?.spend).toEqual({ today: 0, week: 0 }); // no row: nothing spent
+    expect(all.find((s) => s.label === 'Stage 1 passes at')?.spend).toBeNull();
+    expect(all.find((s) => s.label === 'Places on the map')?.spend).toBeNull(); // the switch; the model's row is "Places"
   });
 
   it('refuses everyone else', async () => {
