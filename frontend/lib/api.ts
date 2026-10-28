@@ -2,6 +2,7 @@
 // Shapes come from api/contract.ts; the API checks its responses against it before sending them.
 import type {
   AnalysisSettings,
+  AnalysisUsage,
   ApiUser,
   Digest,
   DigestSummary,
@@ -155,6 +156,13 @@ export async function getUsers(): Promise<ApiUser[]> {
 // What the analysis runs with now (Settings → Analysis: administrators only).
 export async function getAnalysisSettings(): Promise<AnalysisSettings> {
   const res = await call('/analysis-settings');
+  if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
+  return res.json();
+}
+
+// What each kind of item cost and yielded over the last days (the first call waits for the count, about 12 s).
+export async function getAnalysisUsage(): Promise<AnalysisUsage> {
+  const res = await call('/analysis-settings/usage');
   if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
   return res.json();
 }

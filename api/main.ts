@@ -11,6 +11,7 @@ import { betterAuthenticate } from './auth/better';
 import { authDisabled } from './auth/mode';
 import { createApp } from './app';
 import { dbSpend } from './analysis-settings';
+import { dbUsage } from './analysis-usage';
 import { dbSettings } from './model-settings';
 import { dbDigests } from './digests';
 import { dbItems } from './items';
@@ -44,6 +45,7 @@ createApp(mockSource, {
   map: dbMap,
   novelty: dbNovelty,
   spend: dbSpend,
+  usage: dbUsage,
   settings: dbSettings,
   users: dbUsers(),
 }).listen(port, host, () => {

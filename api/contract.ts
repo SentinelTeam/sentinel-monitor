@@ -514,3 +514,24 @@ export const SetModelBody = z.strictObject({
     .max(20)
     .nullable(),
 });
+
+// ── Settings → Analysis: GET /analysis-settings/usage, what each kind of item costs and yields (api/analysis-usage.ts) ──
+
+// Items that were queued in the last `days` days, by kind: judged and passed at stage 1, judged and passed (kept) at stage 2. estimateUsd is an
+// estimate: the cost of the two stages is recorded by stage, not by item, so it is split between the kinds. perKeptUsd: estimateUsd / passed2.
+export const AnalysisUsageKind = z.strictObject({
+  kind: z.string(),
+  judged1: z.number().int(),
+  passed1: z.number().int(),
+  judged2: z.number().int(),
+  passed2: z.number().int(),
+  estimateUsd: z.number(),
+  perKeptUsd: z.number().nullable(),
+});
+// at: when the counts were made (they are kept for ten minutes); null with no database.
+export const AnalysisUsage = z.strictObject({
+  days: z.number().int(),
+  at: Time.nullable(),
+  kinds: z.array(AnalysisUsageKind),
+});
+export type AnalysisUsage = z.infer<typeof AnalysisUsage>;

@@ -25,6 +25,7 @@ import { z } from 'zod';
 import { authorize, originAllowed, refusal, type Authenticate, type Me } from './auth/access';
 import {
   AnalysisSettings,
+  AnalysisUsage,
   BrowseItemList,
   Digest,
   DigestList,
@@ -61,6 +62,7 @@ import { openRouterHosts, type HostStore } from './model-hosts';
 import { modelSettingsRouter, noSettings, type SettingsStore } from './model-settings';
 import { openRouterModels, type ModelStore } from './models';
 import { analysisSettings, noSpend, type SpendStore } from './analysis-settings';
+import { analysisUsage, noUsage, type UsageStore } from './analysis-usage';
 import { noUsers, usersRouter, type UserStore } from './users';
 
 const BROWSE_MAX_DAYS = 30; // how far back a browse may start: the tables are large, and older items are not what one browses
@@ -111,6 +113,7 @@ export interface AppOptions {
   items?: ItemStore;
   map?: MapStore; // the map: countries over the last days
   novelty?: NoveltyStore; // possibly new: the kept items that nothing earlier resembles
+  usage?: UsageStore; // what each kind of item costs and yields, on Settings → Analysis
   settings?: SettingsStore; // the models chosen on Settings → Analysis
   hosts?: HostStore; // the hosts of a model, for its pin
   models?: ModelStore; // the models a setting could use, on Settings → Analysis
@@ -131,6 +134,7 @@ export function createApp(source: Source, options: AppOptions) {
   const spend = options.spend ?? noSpend;
   const models = options.models ?? openRouterModels;
   const settings = options.settings ?? noSettings;
+  const usage = options.usage ?? noUsage;
   const hostsOf = options.hosts ?? openRouterHosts;
   const app = express();
   app.disable('x-powered-by');
@@ -343,6 +347,10 @@ export function createApp(source: Source, options: AppOptions) {
     res.json(ModelList.parse({ models: await models() }));
   });
   app.use('/analysis-settings', modelSettingsRouter(settings, models, hostsOf));
+  app.get('/analysis-settings/usage', async (_req, res) => {
+    const [counted, spent] = await Promise.all([usage(), spend()]);
+    res.json(AnalysisUsage.parse(analysisUsage(counted.rows, spent, counted.at)));
+  });
   app.get('/analysis-settings', async (_req, res) => {
     res.json(AnalysisSettings.parse(analysisSettings(await spend(), await settings.all())));
   });
