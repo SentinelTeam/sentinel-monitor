@@ -7,8 +7,11 @@
 //   pnpm analyze:cite -- --dry-run             make it and print it, store nothing (it still costs the model calls, about $0.30)
 // Safe to run while `analyze` is running: only one weekly job at a time (a lease).
 import { client as sql } from '../store/db';
+import { startOverrides } from './lib/overrides';
 import { workerName } from './lib/queue';
 import { citeWeekly } from './steps/weekly-cite';
+
+await startOverrides(); // the models chosen on Settings → Analysis
 
 const arg = (name: string) => {
   const i = process.argv.indexOf(`--${name}`);

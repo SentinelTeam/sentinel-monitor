@@ -470,7 +470,10 @@ export const AnalysisSetting = z.strictObject({
   value: z.string(),
   info: z.string(),
   spend: z.strictObject({ today: z.number(), week: z.number() }).nullable(),
-  model: z.boolean(), // the value is a model (OpenRouter's id): the page lets a person look through the models for it
+  // The name in analyze/config.ts's MODELS when the value is a model a person can change (OpenRouter's id), else null.
+  key: z.string().nullable(),
+  pin: z.array(z.string()).nullable(), // for a model: the hosts it is pinned to (analyze/lib/routing.ts); null: no pin
+  changed: z.strictObject({ by: z.string(), at: Time }).nullable(), // set on this page by whom and when; null: as .env and config.ts say
 });
 export const AnalysisSettingsSection = z.strictObject({ title: z.string(), settings: z.array(AnalysisSetting) });
 export const AnalysisSettings = z.strictObject({ sections: z.array(AnalysisSettingsSection) });
@@ -487,3 +490,27 @@ export const ModelOption = z.strictObject({
 });
 export const ModelList = z.strictObject({ models: z.array(ModelOption) });
 export type ModelOption = z.infer<typeof ModelOption>;
+
+// A host of a model (OpenRouter's endpoints list) and whether the rule suggests pinning to it (api/model-hosts.ts).
+export const ModelHost = z.strictObject({
+  name: z.string(), // the part of OpenRouter's tag before the "/": what a pin names
+  inputPerMillion: z.number(),
+  quantization: z.string(),
+  uptimeDay: z.number(), // percent, last 24 hours
+  up: z.boolean(), // its status now is the best one
+  structured: z.boolean(), // supports structured outputs: every call here needs it
+  suggested: z.boolean(),
+});
+// pin: whether a pin is suggested at all. A model with few hosts (the OpenAI ones) has no use for one.
+export const ModelHosts = z.strictObject({ model: z.string(), pin: z.boolean(), hosts: z.array(ModelHost) });
+export type ModelHost = z.infer<typeof ModelHost>;
+export type ModelHosts = z.infer<typeof ModelHosts>;
+
+// PUT /analysis-settings/models/:key. hosts: null leaves the pin to the defaults (analyze/lib/routing.ts), a list pins to those hosts, [] pins none.
+export const SetModelBody = z.strictObject({
+  model: z.string().min(1).max(200),
+  hosts: z
+    .array(z.string().regex(/^[A-Za-z0-9._-]{1,60}$/))
+    .max(20)
+    .nullable(),
+});

@@ -120,6 +120,13 @@
       "when": 1793070813923,
       "tag": "0016_unwatched_subreddits",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1793207407705,
+      "tag": "0017_analysis_settings",
+      "breakpoints": true
     }
   ]
 }

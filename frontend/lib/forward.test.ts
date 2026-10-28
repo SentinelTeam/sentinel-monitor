@@ -13,6 +13,9 @@ describe('upstream', () => {
     expect(upstream(API, ['items'], '?kind=tweet&limit=2')).toBe('http://api:3006/items?kind=tweet&limit=2');
     expect(upstream(API, ['users', 'u1', 'ban'], '')).toBe('http://api:3006/users/u1/ban');
     expect(upstream(API, ['models'], '')).toBe('http://api:3006/models');
+    expect(upstream(API, ['analysis-settings', 'models', 'triage'], '')).toBe(
+      'http://api:3006/analysis-settings/models/triage',
+    );
   });
   it('knows nothing else', () => {
     for (const p of [['digests'], ['me'], ['health'], ['admin'], ['..', 'etc'], []])

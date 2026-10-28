@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ModelOption } from '../../api/contract';
-import { context, dollars, filterModels } from './models';
+import { context, dollars, filterModels, priceChange } from './models';
 
 const m = (id: string, name: string): ModelOption => ({
   id,
@@ -33,4 +33,13 @@ describe('dollars and context', () => {
     expect(context(2_500_000)).toBe('2.5M');
     expect(context(131_072)).toBe('131K');
   });
+});
+
+describe('priceChange', () => {
+  const cheap = { ...m('a/cheap', 'Cheap'), inputPerMillion: 0.09, outputPerMillion: 0.18 };
+  const dear = { ...m('a/dear', 'Dear'), inputPerMillion: 2, outputPerMillion: 10 };
+  it('shows both prices', () =>
+    expect(priceChange(cheap, dear)).toBe('input $0.09 → $2.00, output $0.18 → $10 per million tokens'));
+  it('shows only the new one when the old model is not listed', () =>
+    expect(priceChange(undefined, dear)).toBe('input $2.00, output $10 per million tokens'));
 });

@@ -1,8 +1,10 @@
 // What the analysis runs with now, for Settings → Analysis (read only). It is built from analyze/config.ts, so it is the numbers the workers use,
 // with whatever .env changes (every service reads the same .env). Words, not names from the code: the page is for a person who does not read it.
 import { ASK, MODELS, NOVELTY, PIPELINE, PLACES } from '../analyze/config';
+import { DEFAULT_ROUTES } from '../analyze/lib/routing';
 import { client as sql } from '../store/db';
 import type { AnalysisSettings } from './contract';
+import type { ModelKey, StoredModel } from './model-settings';
 
 type Setting = AnalysisSettings['sections'][number]['settings'][number];
 
@@ -36,8 +38,19 @@ const STAGE_OF: Record<string, string> = {
   'Original source': 'original',
 };
 
-export function analysisSettings(spend: Spend = {}): AnalysisSettings {
-  const sections: { title: string; settings: Omit<Setting, 'spend' | 'model'>[] }[] = [
+// The name in config.ts's MODELS behind each row of the Models section.
+const KEY_OF: Record<string, ModelKey> = {
+  'Stage 1: every item': 'triage',
+  'Stage 2: the full text': 'review',
+  'Daily report': 'report',
+  'Asks: the filter': 'askFilter',
+  'Asks: the summary': 'askSummary',
+  Places: 'places',
+  'Original source': 'original',
+};
+
+export function analysisSettings(spend: Spend = {}, stored: StoredModel[] = []): AnalysisSettings {
+  const sections: { title: string; settings: Omit<Setting, 'spend' | 'key' | 'pin' | 'changed'>[] }[] = [
     {
       title: 'Models',
       settings: [
@@ -184,10 +197,17 @@ export function analysisSettings(spend: Spend = {}): AnalysisSettings {
       ...section,
       settings: section.settings.map((setting) => {
         const stage = STAGE_OF[setting.label];
+        const key = section.title === 'Models' ? (KEY_OF[setting.label] ?? null) : null;
+        const own = stored.find((r) => r.key === key); // the value is the stored model, or what .env and config.ts say
+        const value = own?.value ?? setting.value;
+        const pin = key ? (own?.hosts ?? DEFAULT_ROUTES[value] ?? null) : null;
         return {
           ...setting,
+          value,
           spend: stage ? (spend[stage] ?? { today: 0, week: 0 }) : null,
-          model: section.title === 'Models',
+          key,
+          pin: pin?.length ? pin : null,
+          changed: own ? { by: own.changedBy, at: own.changedAt } : null,
         };
       }),
     })),

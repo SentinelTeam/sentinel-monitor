@@ -32,6 +32,7 @@ import {
   MapCountryResponse,
   MapResponse,
   MeResponse,
+  ModelHosts,
   ModelList,
   Period,
   ChanNewResponse,
@@ -56,6 +57,8 @@ import { PLACE_KEY } from './map-place';
 import { CHAN_NEW, noNovelty, POSSIBLY_NEW, type NoveltyStore } from './possibly-new';
 import { tagLabel } from './tags';
 import { twitterRouter } from './twitter';
+import { openRouterHosts, type HostStore } from './model-hosts';
+import { modelSettingsRouter, noSettings, type SettingsStore } from './model-settings';
 import { openRouterModels, type ModelStore } from './models';
 import { analysisSettings, noSpend, type SpendStore } from './analysis-settings';
 import { noUsers, usersRouter, type UserStore } from './users';
@@ -108,6 +111,8 @@ export interface AppOptions {
   items?: ItemStore;
   map?: MapStore; // the map: countries over the last days
   novelty?: NoveltyStore; // possibly new: the kept items that nothing earlier resembles
+  settings?: SettingsStore; // the models chosen on Settings → Analysis
+  hosts?: HostStore; // the hosts of a model, for its pin
   models?: ModelStore; // the models a setting could use, on Settings → Analysis
   spend?: SpendStore; // the cost of each stage, on Settings → Analysis
   users?: UserStore; // the Users screen: who has which role (administrators only)
@@ -125,6 +130,8 @@ export function createApp(source: Source, options: AppOptions) {
   const users = options.users ?? noUsers;
   const spend = options.spend ?? noSpend;
   const models = options.models ?? openRouterModels;
+  const settings = options.settings ?? noSettings;
+  const hostsOf = options.hosts ?? openRouterHosts;
   const app = express();
   app.disable('x-powered-by');
 
@@ -327,11 +334,17 @@ export function createApp(source: Source, options: AppOptions) {
 
   app.use('/twitter', twitterRouter(twitter, asks));
   app.use('/users', usersRouter(users));
+  app.get('/models/hosts', async (req, res) => {
+    const model = typeof req.query.model === 'string' ? req.query.model : '';
+    if (!(await models()).some((m) => m.id === model)) return badRequest(res, `unknown model "${model}"`);
+    res.json(ModelHosts.parse(await hostsOf(model)));
+  });
   app.get('/models', async (_req, res) => {
     res.json(ModelList.parse({ models: await models() }));
   });
+  app.use('/analysis-settings', modelSettingsRouter(settings, models, hostsOf));
   app.get('/analysis-settings', async (_req, res) => {
-    res.json(AnalysisSettings.parse(analysisSettings(await spend())));
+    res.json(AnalysisSettings.parse(analysisSettings(await spend(), await settings.all())));
   });
 
   app.use((_req, res) => {

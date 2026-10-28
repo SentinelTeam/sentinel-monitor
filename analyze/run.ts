@@ -2,10 +2,12 @@
 // Run: pnpm analyze
 // Daily budget: ANALYSIS_DAILY_CAP_USD, in USD (default 20); "none" lifts it.
 import { client as sql } from '../store/db';
+import { startOverrides } from './lib/overrides';
 import { startPipeline } from './runner';
 
 const raw = process.env.ANALYSIS_DAILY_CAP_USD;
 const cap = raw === 'none' ? undefined : Number(raw ?? 20);
+await startOverrides(); // the models chosen on Settings → Analysis, read now and every minute
 const pipeline = startPipeline({ dailyCapUsd: cap });
 console.log(`Analysis started · daily budget ${cap === undefined ? 'none' : `$${cap}`}`);
 

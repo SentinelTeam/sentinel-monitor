@@ -21,3 +21,11 @@ export function context(tokens: number): string {
   if (tokens >= 1_000_000) return `${(tokens / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
   return `${Math.round(tokens / 1000)}K`;
 }
+
+// What a change of model does to the price, in words: "input $0.09 → $2.00, output $0.18 → $10.00 per million tokens". `from` is not in the list
+// (an id that OpenRouter no longer offers): then only the new price is given.
+export function priceChange(from: ModelOption | undefined, to: ModelOption): string {
+  const now = `input ${dollars(to.inputPerMillion)}, output ${dollars(to.outputPerMillion)}`;
+  if (!from) return `${now} per million tokens`;
+  return `input ${dollars(from.inputPerMillion)} → ${dollars(to.inputPerMillion)}, output ${dollars(from.outputPerMillion)} → ${dollars(to.outputPerMillion)} per million tokens`;
+}

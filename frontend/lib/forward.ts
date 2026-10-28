@@ -6,6 +6,7 @@
 //   /api/items        → the API's /items
 //   /api/users        → the API's /users (the Users screen: administrators only, the API says so)
 //   /api/models       → the API's /models (the model list of Settings → Analysis: administrators only)
+//   /api/analysis-settings → the API's /analysis-settings (changing a model there: administrators only)
 // Anything else is a 404. The answer comes back as it came, including every Set-Cookie and a redirect (the Google callback ends in one):
 // a redirect is passed on, not followed, because the browser has to follow it with the cookie it was just given.
 
@@ -18,7 +19,13 @@ export function upstream(apiUrl: string, path: string[], search: string): string
   const [first, ...rest] = path;
   const enc = (parts: string[]) => parts.map(encodeURIComponent).join('/');
   if (first === 'auth') return `${apiUrl}/api/auth/${enc(rest)}${search}`;
-  if (first === 'twitter' || first === 'items' || first === 'users' || first === 'models')
+  if (
+    first === 'twitter' ||
+    first === 'items' ||
+    first === 'users' ||
+    first === 'models' ||
+    first === 'analysis-settings'
+  )
     return `${apiUrl}/${enc(path)}${search}`;
   return null;
 }

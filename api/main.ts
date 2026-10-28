@@ -11,6 +11,7 @@ import { betterAuthenticate } from './auth/better';
 import { authDisabled } from './auth/mode';
 import { createApp } from './app';
 import { dbSpend } from './analysis-settings';
+import { dbSettings } from './model-settings';
 import { dbDigests } from './digests';
 import { dbItems } from './items';
 import { dbMap } from './map';
@@ -43,6 +44,7 @@ createApp(mockSource, {
   map: dbMap,
   novelty: dbNovelty,
   spend: dbSpend,
+  settings: dbSettings,
   users: dbUsers(),
 }).listen(port, host, () => {
   console.log(`reading API (stories: ${mockSource.name}, digests: database) on http://${host}:${port}`);

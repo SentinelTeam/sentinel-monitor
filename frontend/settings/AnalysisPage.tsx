@@ -35,6 +35,12 @@ export async function AnalysisPage() {
                 </span>
                 <span className="as-value">
                   {s.value}
+                  {s.pin && <span className="muted as-spend">pinned to {s.pin.join(', ')}</span>}
+                  {s.changed && (
+                    <span className="muted as-spend">
+                      set by {s.changed.by}, {s.changed.at.slice(0, 16).replace('T', ' ')} UTC
+                    </span>
+                  )}
                   {s.spend && (
                     <span className="muted as-spend">
                       today {money(s.spend.today)} · 7 days {money(s.spend.week)}
@@ -42,7 +48,7 @@ export async function AnalysisPage() {
                   )}
                 </span>
               </div>
-              {s.model && <ModelPicker current={s.value} />}
+              {s.key && <ModelPicker settingKey={s.key} current={s.value} changed={s.changed !== null} />}
             </div>
           ))}
         </section>

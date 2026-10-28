@@ -2,6 +2,7 @@
 // sends the person to the login; a change the person may not make comes back as the server's message.
 import type {
   ApiUser,
+  ModelHosts,
   ModelOption,
   BrowseItem,
   TwitterAddResult,
@@ -92,4 +93,9 @@ export const usersApi = {
 // The models a setting could use (Settings → Analysis: administrators only).
 export const modelsApi = {
   list: () => call<{ models: ModelOption[] }>('GET', 'models').then((r) => r.models),
+  hosts: (model: string) => call<ModelHosts>('GET', `models/hosts?model=${encodeURIComponent(model)}`),
+  // hosts: null leaves the pin to the defaults, a list pins to those hosts, [] pins none.
+  use: (key: string, model: string, hosts: string[] | null) =>
+    call<unknown>('PUT', `analysis-settings/models/${encodeURIComponent(key)}`, { model, hosts }),
+  reset: (key: string) => call<unknown>('DELETE', `analysis-settings/models/${encodeURIComponent(key)}`),
 };

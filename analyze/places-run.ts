@@ -5,6 +5,7 @@
 import { errorText, exitIfHung } from '../collect/_shared/util';
 import { client as sql } from '../store/db';
 import { PLACES } from './config';
+import { startOverrides } from './lib/overrides';
 import { placesOnce } from './steps/places';
 
 const raw = process.env.ANALYSIS_DAILY_CAP_USD;
@@ -12,6 +13,8 @@ const cap = raw === 'none' ? undefined : Number(raw ?? 20);
 const IDLE_MS = 60_000; // nothing to do: kept items arrive a few at a time
 const OFF_MS = 5 * 60_000;
 const ERROR_MS = 30_000;
+
+await startOverrides(); // the models chosen on Settings → Analysis, read now and every minute
 
 let stopping = false;
 let wake: () => void = () => {};

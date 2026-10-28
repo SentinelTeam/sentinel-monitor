@@ -23,8 +23,13 @@ export const DEFAULT_ROUTES: Record<string, string[]> = {
   'deepseek/deepseek-v4-pro-0813': ['deepinfra', 'nebius', 'coreweave', 'together'],
 };
 
+// Pins chosen on Settings → Analysis (analyze/lib/overrides.ts): model -> hosts. They replace the defaults above for that model; PROVIDER_ROUTES in .env
+// still replaces both.
+let stored: Record<string, string[]> = {};
+export const setStoredRoutes = (routes: Record<string, string[]>) => void (stored = routes);
+
 export function routeFor(model: string, env: NodeJS.ProcessEnv = process.env): ProviderPreferences | undefined {
-  let routes = DEFAULT_ROUTES;
+  let routes = { ...DEFAULT_ROUTES, ...stored };
   if (env.PROVIDER_ROUTES) {
     let extra: unknown;
     try {
@@ -39,7 +44,7 @@ export function routeFor(model: string, env: NodeJS.ProcessEnv = process.env): P
     ) {
       throw new Error('PROVIDER_ROUTES must map a model to a list of host names');
     }
-    routes = { ...DEFAULT_ROUTES, ...(extra as Record<string, string[]>) };
+    routes = { ...routes, ...(extra as Record<string, string[]>) };
   }
   const hosts = routes[model];
   if (!hosts?.length) return undefined;

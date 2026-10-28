@@ -4,6 +4,7 @@
 import { errorText, exitIfHung } from '../collect/_shared/util';
 import { client as sql } from '../store/db';
 import { workerName } from './lib/queue';
+import { startOverrides } from './lib/overrides';
 import { asksOnce } from './steps/ask';
 
 const raw = process.env.ANALYSIS_DAILY_CAP_USD;
@@ -11,6 +12,8 @@ const cap = raw === 'none' ? undefined : Number(raw ?? 20);
 const owner = workerName('asks');
 const IDLE_MS = 5_000;
 const ERROR_MS = 30_000;
+
+await startOverrides(); // the models chosen on Settings → Analysis, read now and every minute
 
 let stopping = false;
 let wake: () => void = () => {};

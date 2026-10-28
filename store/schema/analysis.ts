@@ -184,3 +184,15 @@ export const itemOriginals = pgTable('item_originals', {
   model: text('model').notNull(),
   searchedAt: timestamp('searched_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+// Settings of the analysis that a person changes on Settings → Analysis, one row per setting that was changed (none: what .env and
+// analyze/config.ts say). For now only the models: key is the name in config.ts's MODELS (triage, review, ...), value an OpenRouter model id,
+// and hosts the hosts that model is pinned to (null: no pin of its own, so analyze/lib/routing.ts decides; empty: no pin at all).
+// The analysis processes read this table every minute (analyze/lib/overrides.ts).
+export const analysisSettings = pgTable('analysis_settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+  hosts: text('hosts').array(),
+  changedBy: text('changed_by').notNull(),
+  changedAt: timestamp('changed_at', { withTimezone: true }).notNull().defaultNow(),
+});
