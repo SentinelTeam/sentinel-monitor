@@ -37,7 +37,7 @@ const STAGE_OF: Record<string, string> = {
 };
 
 export function analysisSettings(spend: Spend = {}): AnalysisSettings {
-  const sections: { title: string; settings: Omit<Setting, 'spend'>[] }[] = [
+  const sections: { title: string; settings: Omit<Setting, 'spend' | 'model'>[] }[] = [
     {
       title: 'Models',
       settings: [
@@ -184,7 +184,11 @@ export function analysisSettings(spend: Spend = {}): AnalysisSettings {
       ...section,
       settings: section.settings.map((setting) => {
         const stage = STAGE_OF[setting.label];
-        return { ...setting, spend: stage ? (spend[stage] ?? { today: 0, week: 0 }) : null };
+        return {
+          ...setting,
+          spend: stage ? (spend[stage] ?? { today: 0, week: 0 }) : null,
+          model: section.title === 'Models',
+        };
       }),
     })),
   };

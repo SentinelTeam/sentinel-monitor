@@ -470,7 +470,20 @@ export const AnalysisSetting = z.strictObject({
   value: z.string(),
   info: z.string(),
   spend: z.strictObject({ today: z.number(), week: z.number() }).nullable(),
+  model: z.boolean(), // the value is a model (OpenRouter's id): the page lets a person look through the models for it
 });
 export const AnalysisSettingsSection = z.strictObject({ title: z.string(), settings: z.array(AnalysisSetting) });
 export const AnalysisSettings = z.strictObject({ sections: z.array(AnalysisSettingsSection) });
 export type AnalysisSettings = z.infer<typeof AnalysisSettings>;
+
+// ── Settings → Analysis: GET /models, the models a setting could use (OpenRouter's list, filtered; api/models.ts) ──
+
+export const ModelOption = z.strictObject({
+  id: z.string(), // OpenRouter's id, e.g. deepseek/deepseek-v4-flash: what the settings hold
+  name: z.string(),
+  inputPerMillion: z.number(), // dollars per million input tokens
+  outputPerMillion: z.number(),
+  contextLength: z.number(),
+});
+export const ModelList = z.strictObject({ models: z.array(ModelOption) });
+export type ModelOption = z.infer<typeof ModelOption>;

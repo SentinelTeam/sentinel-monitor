@@ -2,6 +2,7 @@
 // sends the person to the login; a change the person may not make comes back as the server's message.
 import type {
   ApiUser,
+  ModelOption,
   BrowseItem,
   TwitterAddResult,
   TwitterAsk,
@@ -86,4 +87,9 @@ export const usersApi = {
   ban: (id: string, reason: string) =>
     call<unknown>('POST', `users/${encodeURIComponent(id)}/ban`, reason.trim() ? { reason: reason.trim() } : {}),
   unban: (id: string) => call<unknown>('POST', `users/${encodeURIComponent(id)}/unban`, {}),
+};
+
+// The models a setting could use (Settings → Analysis: administrators only).
+export const modelsApi = {
+  list: () => call<{ models: ModelOption[] }>('GET', 'models').then((r) => r.models),
 };

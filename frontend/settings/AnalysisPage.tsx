@@ -2,6 +2,7 @@
 import { connection } from 'next/server';
 import { getAnalysisSettings } from '../lib/api';
 import { requireRole } from '../lib/session';
+import { ModelPicker } from './ModelPicker';
 import { SettingsShell } from './SettingsShell';
 
 const money = (usd: number) => (usd === 0 ? '$0' : usd < 0.01 ? '<$0.01' : `$${usd.toFixed(2)}`);
@@ -19,26 +20,29 @@ export async function AnalysisPage() {
         <section key={section.title} className="as-section">
           <h3>{section.title}</h3>
           {section.settings.map((s) => (
-            <div key={s.label} className="as-row">
-              <span className="as-label">
-                {s.label}
-                <span className="info">
-                  <button type="button" className="info-icon" aria-label={`About ${s.label}`}>
-                    i
-                  </button>
-                  <span className="info-tip" role="tooltip">
-                    {s.info}
+            <div key={s.label} className="as-item">
+              <div className="as-row">
+                <span className="as-label">
+                  {s.label}
+                  <span className="info">
+                    <button type="button" className="info-icon" aria-label={`About ${s.label}`}>
+                      i
+                    </button>
+                    <span className="info-tip" role="tooltip">
+                      {s.info}
+                    </span>
                   </span>
                 </span>
-              </span>
-              <span className="as-value">
-                {s.value}
-                {s.spend && (
-                  <span className="muted as-spend">
-                    today {money(s.spend.today)} · 7 days {money(s.spend.week)}
-                  </span>
-                )}
-              </span>
+                <span className="as-value">
+                  {s.value}
+                  {s.spend && (
+                    <span className="muted as-spend">
+                      today {money(s.spend.today)} · 7 days {money(s.spend.week)}
+                    </span>
+                  )}
+                </span>
+              </div>
+              {s.model && <ModelPicker current={s.value} />}
             </div>
           ))}
         </section>
