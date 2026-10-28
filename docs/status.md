@@ -93,6 +93,19 @@ What the manager asked for next (a CLI, markdown export, a subdomain, original-s
 
 ## Costs so far
 
+- **The spend ledger checked against OpenRouter (2026-10-28).** `llm_spend` (one row per call, the cost OpenRouter reports in `usage.cost`) was compared with OpenRouter's own figures for the key (`GET /api/v1/key`), read within seconds of each other, to see whether what Settings → Analysis shows can be trusted:
+
+  | Period | OpenRouter | `llm_spend` | Difference |
+  | --- | --- | --- | --- |
+  | Today (UTC) | $22.83 | $22.79 | $0.04 (0.2%) |
+  | This week (from Monday UTC; assumed to be how OpenRouter counts it, the match supports it) | $70.23 | $70.12 | $0.11 (0.2%) |
+  | This month (October) | $1,648.13 | $1,629.62 | **$18.51** |
+
+  So the ledger agrees with the bill to about 0.2% over a day and a week. **The $18.51 for October is not a leak we know of:** the ledger starts at `2026-10-09 02:25 UTC` (its first row), and the first eight days of the month, the runs of the stories pipeline, were not recorded in it. This was **not proven**: OpenRouter's day-by-day breakdown needs a management key, which we do not have, so the eight days could not be compared. If calls were going unrecorded now, the day and week rows would show it. What would still be missing, and is small: a call that times out on our side (after 180 s) or whose connection drops can be billed by OpenRouter and leave no row; the 0.2% bounds it at about $0.11 a week. Every place that calls a model records its cost (the 12 `callJson` sites and the embeddings).
+
+  **Still an estimate: the cost per kind of item** (Settings → Analysis → Usage). The ledger has the stage, not the item's kind, so stage 1 is split by items judged and stage 2 by text read; stage 1 probably overstates short items (Reddit comments showed about $166 for 2 million of them). The totals by stage and by day are exact. The exact way is to record the kind with each spend row (a migration and a change of the workers): not done.
+
+  The same check showed **$29.77 of OpenRouter credit left** (credits $2,385, used $2,355.23), about a day of spend at $20 to $47 a day. The automatic top-up and the Slack watcher cover it; see the [postmortem](postmortem-2026-10-openrouter-credit.md).
 - **Cheap jobs on DeepSeek (2026-10-27, the manager's request):** stage 1, the ask filter, places and the original-source search default to `deepseek/deepseek-v4-flash`, pinned to deepinfra, parasail and digitalocean (`analyze/lib/routing.ts`); sol stays `gpt-6-sol`. Estimate about $10 a day for stage 1 against about $20 on `gpt-6-luna`, if DeepSeek emits as many tokens. **Never called for real** (no credit): scores, pass rate, reasoning tokens and the China-topic behaviour are unknown. A server `.env` with `MODEL_*` keeps its own choice. The open-weight candidate for sol, with hosts and test plan: [open-source-sol-replacement.md](designs/open-source-sol-replacement.md).
 - **Models (2026-10-27):** the defaults moved from `gpt-5.6-luna` / `gpt-5.6-sol` to `gpt-6-luna` / `gpt-6-sol`, the same tiers at about half the price per token ($0.10/$0.50 and $2/$10 per million tokens, against $0.20/$1.20 and $4/$20). Estimated from the token counts of Oct 10–24: about $85 a day down to about $41. **Not tried on the real model**: the prompts were written on 5.6, and a newer model can score differently (stage 1's pass score of 5 sits on those scores). Watch the stage 1 pass rate (4.1% over the last 10 days under 5.6) and the stage 2 keep rate (16% kept) after the switch. A server `.env` that sets `MODEL_*` keeps its own choice.
 
