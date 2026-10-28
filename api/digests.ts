@@ -32,10 +32,15 @@ export const toSummary = (d: Digest): DigestSummary => ({
 
 export const dbDigests: DigestStore = {
   async list(limit = 60) {
-    const rows = await sql<Row[]>`
-      SELECT DISTINCT ON (date) id::int, date::text, created_at::text, content
+    // Only the counts and the summary are pulled out of the report in SQL: a whole report is hundreds of KB, and the list has up to 60.
+    const rows = await sql<(Omit<DigestSummary, 'createdAt'> & { created_at: string })[]>`
+      SELECT DISTINCT ON (date) id::int, date::text, created_at::text,
+        (content #>> '{counts,items}')::int AS items,
+        (content #>> '{counts,points}')::int AS points,
+        (content #>> '{counts,sections}')::int AS sections,
+        content ->> 'summary' AS summary
       FROM digests ORDER BY date DESC, id DESC LIMIT ${limit}`;
-    return rows.map(toDigest).map(toSummary);
+    return rows.map(({ created_at, ...r }) => ({ ...r, createdAt: iso(created_at) }));
   },
   async get(date) {
     const [row] =
