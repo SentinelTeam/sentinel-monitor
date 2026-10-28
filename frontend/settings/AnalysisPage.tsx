@@ -48,7 +48,9 @@ export async function AnalysisPage() {
                   )}
                 </span>
               </div>
-              {s.key && <ModelPicker settingKey={s.key} current={s.value} changed={s.changed !== null} />}
+              {s.key && (
+                <ModelPicker label={s.label} settingKey={s.key} current={s.value} changed={s.changed !== null} />
+              )}
             </div>
           ))}
         </section>
