@@ -19,12 +19,12 @@ export type Verdict = 'ok' | 401 | 403;
 //   reader   who is asking (/me), the Digest and the Weekly (the digests, the weekly digests, the reports, the stories), the Map and Possibly
 //            new (/possibly-new, read only)
 //   analyst  Browse (/items) and 4chan's unrated list in Possibly new (/possibly-new-chan, raw text), Ask (/twitter/asks: read, start, cancel) and the lists of Twitter accounts, which the pickers of Browse and Ask need
-//   admin    Settings (the Twitter accounts, and changing the lists) and the Users screen (/users)
+//   admin    Settings (the Twitter accounts, and changing the lists) and the Users screen (/users), and what the analysis runs with (/analysis-settings)
 // Anything else that changes something is refused, so a new kind of change is closed until someone opens it here.
 export function requiredRole(method: string, path: string): Role | null {
   const read = method === 'GET' || method === 'HEAD';
   const [area, what] = path.split('/').filter(Boolean);
-  if (area === 'users') return 'admin';
+  if (area === 'users' || area === 'analysis-settings') return 'admin';
   if (area === 'twitter') {
     if (what === 'asks') return 'analyst';
     if (what === 'accounts') return 'admin';

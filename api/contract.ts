@@ -461,3 +461,10 @@ export const ApiUser = z.strictObject({
 });
 export const ApiUserList = z.strictObject({ users: z.array(ApiUser) });
 export type ApiUser = z.infer<typeof ApiUser>;
+
+// ── Settings → Analysis: GET /analysis-settings, what the analysis runs with now (read only; api/analysis-settings.ts) ──
+
+export const AnalysisSetting = z.strictObject({ label: z.string(), value: z.string(), info: z.string() });
+export const AnalysisSettingsSection = z.strictObject({ title: z.string(), settings: z.array(AnalysisSetting) });
+export const AnalysisSettings = z.strictObject({ sections: z.array(AnalysisSettingsSection) });
+export type AnalysisSettings = z.infer<typeof AnalysisSettings>;

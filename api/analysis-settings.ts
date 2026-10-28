@@ -1,0 +1,155 @@
+// What the analysis runs with now, for Settings → Analysis (read only). It is built from analyze/config.ts, so it is the numbers the workers use,
+// with whatever .env changes (every service reads the same .env). Words, not names from the code: the page is for a person who does not read it.
+import { ASK, MODELS, NOVELTY, PIPELINE, PLACES } from '../analyze/config';
+import type { AnalysisSettings } from './contract';
+
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const hour = (h: number) => `${String(h).padStart(2, '0')}:00 UTC`;
+const onOff = (on: boolean) => (on ? 'on' : 'off');
+
+export function analysisSettings(): AnalysisSettings {
+  return {
+    sections: [
+      {
+        title: 'Models',
+        settings: [
+          {
+            label: 'Stage 1: every item',
+            value: MODELS.triage,
+            info: 'The cheap model that reads each new item (title and the start of its text) and says whether it matters and how much. It sees everything, so it has to be cheap.',
+          },
+          {
+            label: 'Stage 2: the full text',
+            value: MODELS.review,
+            info: 'The stronger model that reads the whole text of an item that passed stage 1, writes its summary and scores its importance.',
+          },
+          {
+            label: 'Daily report',
+            value: MODELS.report,
+            info: 'Writes the daily digest from the items that passed stage 2: the sections, the points and the summary on top.',
+          },
+          {
+            label: 'Asks: the filter',
+            value: MODELS.askFilter,
+            info: 'Says yes or no for each tweet of an ask (the question an analyst puts to a list of accounts).',
+          },
+          {
+            label: 'Asks: the summary',
+            value: MODELS.askSummary,
+            info: 'Writes the one answer of an ask from the tweets that passed the filter.',
+          },
+          {
+            label: 'Places',
+            value: MODELS.places,
+            info: 'Lists the places below country level that an item names, for the map.',
+          },
+          {
+            label: 'Original source',
+            value: MODELS.original,
+            info: 'Picks the original article among a web search’s results, for an item that names an article but links to none.',
+          },
+        ],
+      },
+      {
+        title: 'Thresholds',
+        settings: [
+          {
+            label: 'Stage 1 passes at',
+            value: `${PIPELINE.stage1Pass} or more`,
+            info: 'A relevant item needs at least this score from stage 1 to go on to stage 2. Higher: fewer items reach stage 2, and it costs less.',
+          },
+          {
+            label: 'Stage 2 passes at',
+            value: `${PIPELINE.stage2Pass} or more`,
+            info: 'An item needs at least this importance from stage 2 to be in the daily report.',
+          },
+          {
+            label: 'Comments need',
+            value: `${PIPELINE.commentOwnScore} on their own`,
+            info: 'Comments are most of the volume and rarely matter. A Reddit comment that scores less than this at stage 1 goes on only if its post passed.',
+          },
+        ],
+      },
+      {
+        title: 'Schedule',
+        settings: [
+          {
+            label: 'Daily report',
+            value: `after ${hour(PIPELINE.reportHourUtc)}`,
+            info: `The report runs once a day after this hour, and the day it covers ends then. It waits up to ${PIPELINE.reportMaxWaitMinutes} minutes for items still in stage 1 or 2.`,
+          },
+          {
+            label: 'Weekly report',
+            value: `${DAYS[PIPELINE.weeklyDayUtc]} after ${hour(PIPELINE.weeklyHourUtc)}`,
+            info: `Made once a week from the last ${PIPELINE.weeklyDays} daily reports.`,
+          },
+        ],
+      },
+      {
+        title: 'Speed and limits',
+        settings: [
+          {
+            label: 'Workers',
+            value: `${PIPELINE.stage1Workers} + ${PIPELINE.stage2Workers}`,
+            info: 'Loops running at once for stage 1 and for stage 2 (stage 1 + stage 2). Each makes one model call at a time, so more workers drain the queue faster and spend faster.',
+          },
+          {
+            label: 'Items in a report',
+            value: `${PIPELINE.reportMaxItems} at most`,
+            info: 'The most items one daily report is made from. The rest wait for the next report.',
+          },
+          {
+            label: 'Oldest item',
+            value: `${PIPELINE.maxItemAgeDays} days`,
+            info: 'An item published longer ago than this is skipped: the reports are about recent days.',
+          },
+          {
+            label: 'Text read at stage 2',
+            value: `${PIPELINE.stage2Chars.toLocaleString('en-US')} characters`,
+            info: 'How much of an item’s text stage 2 is given. A longer text is cut here.',
+          },
+          {
+            label: 'Tweets in an ask',
+            value: `${ASK.maxTweets.toLocaleString('en-US')} at most`,
+            info: 'An ask over more tweets than this is refused when it is made, to keep its cost in check.',
+          },
+        ],
+      },
+      {
+        title: 'Switches',
+        settings: [
+          {
+            label: '4chan analysis',
+            value: onOff(PIPELINE.chan.enabled),
+            info: 'Whether 4chan posts are analysed. Turned on in .env (ANALYSIS_CHAN=on).',
+          },
+          {
+            label: 'Places',
+            value: onOff(PLACES.enabled),
+            info: 'Whether the places an item names are found, for the map. Turned on in .env (PLACES=on).',
+          },
+          {
+            label: 'Possibly new',
+            value: onOff(NOVELTY.enabled),
+            info: 'Whether items are compared with earlier ones to find what is new. Turned on in .env (NOVELTY=on).',
+          },
+          {
+            label: 'Possibly new: 4chan',
+            value: onOff(NOVELTY.chan.enabled),
+            info: 'The same for the first post of each 4chan thread. Turned on in .env (NOVELTY_CHAN=on).',
+          },
+          {
+            label: 'Possibly new: unwatched subreddits',
+            value: onOff(NOVELTY.unwatched.enabled),
+            info: 'The same for posts of subreddits nobody watches. Turned on in .env (NOVELTY_UNWATCHED=on).',
+          },
+          {
+            label: 'Original-source search',
+            value: onOff(!!process.env.BRAVE_KEY),
+            info: 'Whether the report searches the web for the original article behind an item. On when BRAVE_KEY is in .env.',
+          },
+        ],
+      },
+    ],
+  };
+}

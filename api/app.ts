@@ -24,6 +24,7 @@ import express, { type ErrorRequestHandler, type RequestHandler, type Response }
 import { z } from 'zod';
 import { authorize, originAllowed, refusal, type Authenticate, type Me } from './auth/access';
 import {
+  AnalysisSettings,
   BrowseItemList,
   Digest,
   DigestList,
@@ -54,6 +55,7 @@ import { PLACE_KEY } from './map-place';
 import { CHAN_NEW, noNovelty, POSSIBLY_NEW, type NoveltyStore } from './possibly-new';
 import { tagLabel } from './tags';
 import { twitterRouter } from './twitter';
+import { analysisSettings } from './analysis-settings';
 import { noUsers, usersRouter, type UserStore } from './users';
 
 const BROWSE_MAX_DAYS = 30; // how far back a browse may start: the tables are large, and older items are not what one browses
@@ -319,6 +321,9 @@ export function createApp(source: Source, options: AppOptions) {
 
   app.use('/twitter', twitterRouter(twitter, asks));
   app.use('/users', usersRouter(users));
+  app.get('/analysis-settings', (_req, res) => {
+    res.json(AnalysisSettings.parse(analysisSettings()));
+  });
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'not found' });

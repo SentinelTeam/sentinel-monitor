@@ -1,0 +1,39 @@
+// Settings → Analysis: what the analysis runs with now. Read only: the numbers come from analyze/config.ts and .env, through the API. For administrators.
+import { connection } from 'next/server';
+import { getAnalysisSettings } from '../lib/api';
+import { requireRole } from '../lib/session';
+import { SettingsShell } from './SettingsShell';
+
+export async function AnalysisPage() {
+  await connection();
+  await requireRole('admin');
+  const { sections } = await getAnalysisSettings();
+  return (
+    <SettingsShell active="analysis">
+      <div className="head-title">
+        <h2 className="st-title">Analysis</h2>
+      </div>
+      {sections.map((section) => (
+        <section key={section.title} className="as-section">
+          <h3>{section.title}</h3>
+          {section.settings.map((s) => (
+            <div key={s.label} className="as-row">
+              <span className="as-label">
+                {s.label}
+                <span className="info">
+                  <button type="button" className="info-icon" aria-label={`About ${s.label}`}>
+                    i
+                  </button>
+                  <span className="info-tip" role="tooltip">
+                    {s.info}
+                  </span>
+                </span>
+              </span>
+              <span className="as-value">{s.value}</span>
+            </div>
+          ))}
+        </section>
+      ))}
+    </SettingsShell>
+  );
+}
