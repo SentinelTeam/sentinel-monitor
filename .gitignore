@@ -13,3 +13,7 @@ next-env.d.ts
 
 # local copies of stored reports, made by hand as a fallback
 backups/
+
+# Exports of other people's text for experiments (analyze/experiments/custos-export-comments.ts): never committed.
+analyze/experiments/data/
+analyze/experiments/*.jsonl
