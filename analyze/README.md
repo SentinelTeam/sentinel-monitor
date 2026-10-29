@@ -23,6 +23,7 @@ It starts the loops and runs until stopped (`Ctrl-C` or `docker stop`): each loo
 | `ANALYSIS_CHAN` | `on` queues 4chan posts for analysis (the posts the `chan` collector stores). Off by default, and off again is safe: what is queued is still worked through. Read [designs/analysis-chan.md](../docs/designs/analysis-chan.md) before turning it on | off |
 | `ANALYSIS_STAGE1_WORKERS`, `ANALYSIS_STAGE2_WORKERS` | parallel workers per stage; more drain the queue faster and spend faster | 2 and 2 |
 | `MODEL_TRIAGE`, `MODEL_REVIEW`, `MODEL_REPORT` | models for stage 1, stage 2 and the report | see [config.ts](config.ts) |
+| `COMMENT_MAX_AGE_HOURS` | a Reddit comment older than this is skipped (`stale`); 0: no limit. `pnpm analyze:expire-comments` clears the backlog already waiting | 24 |
 | `PREFILTER_COMMENTS`, `PREFILTER_COMMENT_MAX_CHARS`, `PREFILTER_AUDIT_EVERY` | the rule that skips short comments under a rejected post: `off` to turn it off; the length limit; ask every n-th anyway (0: none) | on, 100, 50 |
 | `OPENROUTER_API_KEY` | the key | none: required |
 

@@ -70,6 +70,16 @@ With 234 kept examples the plausible loss of kept comments is still up to about 
 
 **Not done:** the same rule for 4chan replies under a rejected thread opener (231,000 replies were rejected at stage 1 in a week); not measured yet.
 
+## Old comments: a 24-hour limit (2026-10-29)
+
+**Found:** 1.73 million comments were waiting for stage 1, and 1.39 million of them (80%) were published more than 24 hours before (853,000 more than 48 hours; the outage of 25 to 27 October made most of it). Stage 1 takes the newest first, so the old ones are never reached while new ones arrive. Two harms: **the daily report is held back every morning**, because `reportDue` waits until no item enqueued before the day's end is still pending in stage 1, up to `reportMaxWaitMinutes` (120): the 28 October digest was made at 08:09 UTC, two hours after the day ended; and a report takes every `ready` item whatever its date, so an old comment could one day appear in it as news.
+
+**The rule:** a Reddit comment published more than **24 hours** before (`PIPELINE.commentMaxAgeHours`, `COMMENT_MAX_AGE_HOURS` in `.env`, 0: no limit) is skipped, with the reason `stale` when it is enqueued ([analyze/items.ts](../../analyze/items.ts) `ruleOut`) and `stale-comment` when stage 1 takes it ([analyze/steps/stage1.ts](../../analyze/steps/stage1.ts), before the rule above). 24 hours is the length of the report's own day. The other kinds keep the 7-day limit. A comment that waits more than a day for stage 1 would have missed its day's report anyway.
+
+**The backlog:** `pnpm analyze:expire-comments` ([analyze/lib/expire.ts](../../analyze/lib/expire.ts)) is a dry run that only counts (1,385,107 on 2026-10-29); with `--apply` it skips them in chunks of 20,000, takes only comments still `pending_1` that no worker holds, and skips locked rows, so it is safe while `analyze` runs. On the server: `docker compose -f deploy/docker-compose.yml exec analyze pnpm -s analyze:expire-comments -- --apply`. To undo: `UPDATE analyzable_items SET state = 'pending_1', skip_reason = NULL WHERE skip_reason = 'stale-comment'`.
+
+**Tested:** unit tests of the limit and of the enqueue rule; integration tests of stage 1 (an old comment is skipped whatever its post says, a recent one asked, none asked when all are old, off with 0) and of the cleanup (dry run, only old waiting comments, a leased one left alone, chunks, repeatable, undone by its reason). **Not yet seen on the server.** Expected: the daily report is made at about 06:00 UTC and no longer waits the full two hours.
+
 ## The Custos test (2026-10-29)
 
 The verifier was merged and served on Modal (parity with its earlier scores: both drop 382 of 1,000 posts at the 99% threshold and differ on 2) and run on the 20,052-comment export in three input formats (343, 169 and 418 comments a second on the GPU; about 3.8 GPU-minutes in all). Compared with our stage 1 labels ([custos/reports/transfer_comments.md](https://github.com/jcl80/custos), aggregates only), share of **all** comments dropped at **99% recall of the comments that pass stage 1**:
