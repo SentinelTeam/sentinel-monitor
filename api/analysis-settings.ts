@@ -105,6 +105,11 @@ export function analysisSettings(spend: Spend = {}, stored: StoredModel[] = []):
           info: 'An item needs at least this importance from stage 2 to be in the daily report.',
         },
         {
+          label: 'Oldest comment',
+          value: PIPELINE.commentMaxAgeHours > 0 ? `${PIPELINE.commentMaxAgeHours} hours` : 'no limit',
+          info: `A Reddit comment published longer ago than this is not analysed: it is skipped when it is collected, or when stage 1 takes it. A comment is news for about a day (the daily report covers 24 hours), and a backlog of old comments that stage 1 never reaches would otherwise hold the daily report back every morning. Set with COMMENT_MAX_AGE_HOURS in .env (0: no limit).`,
+        },
+        {
           label: 'Short comments skipped',
           value: PIPELINE.commentPrefilter.enabled
             ? `under ${PIPELINE.commentPrefilter.maxChars} characters, when their post was rejected`

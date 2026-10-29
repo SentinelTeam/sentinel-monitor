@@ -42,6 +42,7 @@
     "analyze:report": "tsx analyze/report-cli.ts",
     "analyze:weekly": "tsx analyze/weekly-cli.ts",
     "analyze:cite": "tsx analyze/weekly-cite-cli.ts",
+    "analyze:expire-comments": "tsx analyze/expire-comments-cli.ts",
     "analyze:status": "tsx analyze/status.ts",
     "analyze:watch": "tsx analyze/watch-run.ts",
     "frontend:dev": "pnpm --filter frontend dev",

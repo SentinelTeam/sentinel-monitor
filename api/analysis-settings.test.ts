@@ -50,6 +50,7 @@ describe('GET /analysis-settings', () => {
     const all = body.sections.flatMap((s) => s.settings);
     expect(all.find((s) => s.label === 'Stage 1 passes at')?.value).toBe('5 or more');
     expect(all.find((s) => s.label === 'Weekly report runs')?.value).toBe('Friday after 23:00 UTC');
+    expect(all.find((s) => s.label === 'Oldest comment')?.value).toBe('24 hours');
     expect(all.find((s) => s.label === 'Short comments skipped')?.value).toBe(
       'under 100 characters, when their post was rejected',
     );

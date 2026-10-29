@@ -84,7 +84,7 @@ let nextRedditNo = 1;
 // `postState` is given (none: the post has no verdict at all). Returns the ids of the post, its queue row and the comments' source and queue rows.
 export async function seedRedditThread(opts: {
   postState?: string;
-  comments: { text: string; state?: string }[];
+  comments: { text: string; state?: string; ageHours?: number; leased?: boolean }[]; // ageHours: how long ago it was published (default: now)
   subreddit?: string;
 }): Promise<{ postId: number; postQueueId?: number; commentIds: number[]; commentQueueIds: number[] }> {
   const no = nextRedditNo++;
@@ -108,12 +108,13 @@ export async function seedRedditThread(opts: {
   for (const [i, c] of opts.comments.entries()) {
     const [row] = await sql<{ id: number }[]>`
       INSERT INTO reddit_comments (external_id, author, body, published_at, post_id, parent_external_id, content_hash)
-      VALUES (${`t1_test${no}_${i}`}, 'a commenter', ${c.text}, now(), ${post!.id}, ${`t3_test${no}`}, ${`c${no}_${i}`})
+      VALUES (${`t1_test${no}_${i}`}, 'a commenter', ${c.text}, now() - make_interval(hours => ${c.ageHours ?? 0}), ${post!.id}, ${`t3_test${no}`}, ${`c${no}_${i}`})
       RETURNING id::int`;
     commentIds.push(row!.id);
     const [q] = await sql<{ id: number }[]>`
-      INSERT INTO analyzable_items (kind, reddit_comment_id, state, enqueued_at)
-      VALUES ('reddit_comment', ${row!.id}, ${c.state ?? 'pending_1'}, now() + make_interval(secs => ${i}))
+      INSERT INTO analyzable_items (kind, reddit_comment_id, state, enqueued_at, lease_owner, lease_expires_at)
+      VALUES ('reddit_comment', ${row!.id}, ${c.state ?? 'pending_1'}, now() + make_interval(secs => ${i}),
+              ${c.leased ? 'someone' : null}, ${c.leased ? sql`now() + interval '5 minutes'` : null})
       RETURNING id::int`;
     commentQueueIds.push(q!.id);
   }

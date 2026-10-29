@@ -176,6 +176,10 @@ export const PIPELINE = {
     quoteChars: 200, // and with the post it answers (the >>12345 at its start), this much of it
   },
 
+  // A Reddit comment is news for about a day: the daily report covers 24 hours, and a comment judged later than that misses its day. One older than this
+  // when it is collected, or when stage 1 takes it, is skipped ('stale'). 0 turns it off. Without it, a backlog of old comments that stage 1 never reaches
+  // (it takes the newest first) holds the daily report back for the full reportMaxWaitMinutes every day, and would show up in a later report as new.
+  commentMaxAgeHours: Number(process.env.COMMENT_MAX_AGE_HOURS ?? 24),
   // Short comments under a post that stage 1 rejected are not sent to a model (docs/designs/comment-prefilter.md): measured on 14 days, a comment under a
   // rejected post that is under 100 characters was dropped from 31.7% of all comments and lost 0.66% of the comments that pass stage 1 and none that stage 2
   // finally kept. ON unless PREFILTER_COMMENTS=off. Every `auditEvery`-th comment (by queue id) that the rule would skip goes to stage 1 anyway: those can be

@@ -333,6 +333,42 @@ describe('stage 1: short comments under a rejected post', () => {
     expect(await states()).toEqual({ rejected_1: 1, pending_2: 1 });
   });
 
+  it('skips a comment older than the limit whatever its post says, and asks about a recent one', async () => {
+    const t = await seedRedditThread({
+      postState: 'pending_2', // the post passed: the short-comment rule would not apply
+      comments: [
+        { text: longComment, ageHours: 30 },
+        { text: longComment, ageHours: 2 },
+      ],
+    });
+    expect(await stage1Once('w1')).toBe(2);
+    expect(await stateOf(t.commentQueueIds[0]!)).toMatchObject({
+      state: 'skipped',
+      skip_reason: 'stale-comment',
+      relevant: null,
+    });
+    expect((await stateOf(t.commentQueueIds[1]!)).state).toBe('pending_2');
+    expect(last.user).toContain(`[c${t.commentIds[1]}]`);
+    expect(last.user).not.toContain(`[c${t.commentIds[0]}]`);
+  });
+
+  it('makes no model call when every comment is too old, and does nothing when the limit is off', async () => {
+    const t = await seedRedditThread({ postState: 'pending_2', comments: [{ text: longComment, ageHours: 40 }] });
+    await stage1Once('w1');
+    expect(calls.triage_labels ?? 0).toBe(0);
+    expect((await stateOf(t.commentQueueIds[0]!)).skip_reason).toBe('stale-comment');
+    await resetData();
+    const maxAge = PIPELINE.commentMaxAgeHours;
+    PIPELINE.commentMaxAgeHours = 0;
+    try {
+      const u = await seedRedditThread({ postState: 'pending_2', comments: [{ text: longComment, ageHours: 40 }] });
+      await stage1Once('w1');
+      expect((await stateOf(u.commentQueueIds[0]!)).state).toBe('pending_2');
+    } finally {
+      PIPELINE.commentMaxAgeHours = maxAge;
+    }
+  });
+
   it('a skipped comment is not claimed again, and the limit is the trimmed length', async () => {
     const t = await seedRedditThread({
       postState: 'rejected_1',

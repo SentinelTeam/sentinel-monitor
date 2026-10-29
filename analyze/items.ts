@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { client as sql } from '../store/db';
 import { LIMITS, PIPELINE } from './config';
+import { isStaleComment } from './lib/age';
 
 export type ItemKind = 'news_article' | 'reddit_post' | 'reddit_comment' | 'tweet' | 'chan_post';
 
@@ -294,6 +295,9 @@ export function ruleOut(item: Item, seenOriginals: Set<string> = new Set(), now:
   // The Reddit collector re-collects old posts, so collected_at says nothing about age (two thirds of the posts analyzed
   // on the first day were more than 3 days old, some from April). Older than a week is not news.
   if (now.getTime() - item.publishedAt.getTime() > PIPELINE.maxItemAgeDays * 86_400_000) return 'stale';
+  // A Reddit comment is stale much sooner (PIPELINE.commentMaxAgeHours).
+  if (item.kind === 'reddit_comment' && isStaleComment(item.publishedAt, now, PIPELINE.commentMaxAgeHours))
+    return 'stale';
   if (item.original) {
     if (seenOriginals.has(item.original)) return 'duplicate retweet';
     seenOriginals.add(item.original);
