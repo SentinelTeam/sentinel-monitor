@@ -29,6 +29,7 @@ Hand-drawn diagrams of the design, each as an **image** (shows on GitHub and in 
 | [../collect/README.md](../collect/README.md) | The collect layer: what a collector is, and the layout of `collect/` |
 | [../collect/new-collector-checklist.md](../collect/new-collector-checklist.md) | Checklist for adding a collector |
 | [sources.md](designs/sources.md) | Every source usul and eye-of-sauron pull or planned to pull, and whether we have it (update the Status column as sources are added) |
+| [comment-prefilter.md](designs/comment-prefilter.md) | A filter in front of stage 1, for Reddit comments (2026-10-29): the post's verdict says most of it (74% of comments sit under rejected posts), the length baseline, the Custos model, what was decided and the plan |
 | [news-parity.md](designs/news-parity.md) | News collection compared with usul and eye-of-sauron, source by source (as of 2026-10-06) |
 
 To regenerate the images after changing a diagram (needs Google Chrome and ImageMagick):
