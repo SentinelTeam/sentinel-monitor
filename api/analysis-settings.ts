@@ -105,6 +105,13 @@ export function analysisSettings(spend: Spend = {}, stored: StoredModel[] = []):
           info: 'An item needs at least this importance from stage 2 to be in the daily report.',
         },
         {
+          label: 'Short comments skipped',
+          value: PIPELINE.commentPrefilter.enabled
+            ? `under ${PIPELINE.commentPrefilter.maxChars} characters, when their post was rejected`
+            : 'off',
+          info: `A Reddit comment this short under a post that stage 1 rejected is not sent to a model: in 14 days that was about a third of all comments and lost under 1% of those that pass stage 1. About one in ${PIPELINE.commentPrefilter.auditEvery} of them is asked anyway, to measure what the rule misses. Turned off in .env with PREFILTER_COMMENTS=off.`,
+        },
+        {
           label: 'Comments need',
           value: `${PIPELINE.commentOwnScore} on their own`,
           info: 'Comments are most of the volume and rarely matter. A Reddit comment that scores less than this at stage 1 goes on only if its post passed.',

@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { client as sql } from '../../store/db';
 import { resetData } from '../../test/db';
-import { seedChanThread, seedQueue } from '../../test/analysis';
+import { seedChanThread, seedQueue, seedRedditThread } from '../../test/analysis';
 import { calls, fake, last, resetFake } from '../../test/fake-llm';
 import { LlmError } from '../lib/llm-error';
+import { PIPELINE } from '../config';
 import { QUEUE } from '../lib/queue';
 import { stage1Once } from '../steps/stage1';
 
@@ -86,7 +87,8 @@ describe('stage 1', () => {
   });
 
   describe('comments', () => {
-    // A subreddit, a post (in `postState`) and `n` comments on it, all pending_1.
+    // A subreddit, a post (in `postState`) and `n` comments on it, all pending_1. The comments are long (100 characters or more): short ones under a
+    // rejected post are skipped by the rule tested at the end of this file, and these tests are about how a comment is scored.
     async function seedThread(postState: string, n: number) {
       const [sub] = await sql<
         { id: number }[]
@@ -98,7 +100,7 @@ describe('stage 1', () => {
       for (let i = 0; i < n; i++) {
         const [c] = await sql<{ id: number }[]>`
           INSERT INTO reddit_comments (external_id, post_id, parent_external_id, body, content_hash, published_at)
-          VALUES (${`c${Math.random()}`}, ${post!.id}, 't3_x', ${`Eyewitness: about forty trucks passed ${i}`}, 'h', now()) RETURNING id::int`;
+          VALUES (${`c${Math.random()}`}, ${post!.id}, 't3_x', ${`Eyewitness: about forty trucks passed the crossing near the northern checkpoint early this morning and kept heading south, number ${i}`}, 'h', now()) RETURNING id::int`;
         await sql`INSERT INTO analyzable_items (kind, reddit_comment_id, state) VALUES ('reddit_comment', ${c!.id}, 'pending_1')`;
       }
     }
@@ -251,5 +253,94 @@ describe('stage 1, 4chan posts', () => {
     await seedQueue(2);
     expect(await stage1Once('w1')).toBe(2);
     expect(await sql`SELECT state FROM analyzable_items`).toEqual([{ state: 'pending_2' }, { state: 'pending_2' }]);
+  });
+});
+
+describe('stage 1: short comments under a rejected post', () => {
+  const longComment =
+    'The ministry confirmed the strike on the depot and said that repairs would take several weeks, adding details on the casualties.';
+  const rule = PIPELINE.commentPrefilter;
+  const original = { ...rule };
+
+  beforeEach(async () => {
+    await resetData();
+    resetFake();
+    Object.assign(rule, original);
+  });
+  afterEach(() => void Object.assign(rule, original));
+
+  const stateOf = async (id: number) =>
+    (await sql`SELECT state, skip_reason, relevant, score_1, lease_owner FROM analyzable_items WHERE id = ${id}`)[0]!;
+
+  it('skips a short comment under a rejected post without asking the model, and asks about the long one', async () => {
+    const t = await seedRedditThread({
+      postState: 'rejected_1',
+      comments: [{ text: 'lol this is crazy' }, { text: longComment }],
+    });
+    expect(await stage1Once('w1')).toBe(2); // both were handled
+    expect(await stateOf(t.commentQueueIds[0]!)).toMatchObject({
+      state: 'skipped',
+      skip_reason: 'post-rejected-short',
+      relevant: null,
+      lease_owner: null,
+    });
+    expect(await stateOf(t.commentQueueIds[1]!)).toMatchObject({ state: 'pending_2', skip_reason: null });
+    expect(last.user).toContain(`[c${t.commentIds[1]}]`);
+    expect(last.user).not.toContain(`[c${t.commentIds[0]}]`);
+    expect(calls.triage_labels).toBe(1);
+  });
+
+  it('makes no model call at all when every comment is skipped', async () => {
+    const t = await seedRedditThread({
+      postState: 'rejected_1',
+      comments: [{ text: 'ok' }, { text: 'same' }, { text: 'wow' }],
+    });
+    expect(await stage1Once('w1')).toBe(3);
+    expect(await states()).toEqual({ rejected_1: 1, skipped: 3 });
+    expect(calls.triage_labels ?? 0).toBe(0);
+    expect(t.commentQueueIds).toHaveLength(3);
+  });
+
+  it('asks about a short comment when its post passed stage 1', async () => {
+    await seedRedditThread({ postState: 'pending_2', comments: [{ text: 'short one' }] });
+    await stage1Once('w1');
+    expect(await states()).toEqual({ pending_2: 2 });
+  });
+
+  it('asks about a short comment when its post has no verdict yet', async () => {
+    await seedRedditThread({ comments: [{ text: 'short one' }] });
+    await stage1Once('w1');
+    expect(await states()).toEqual({ pending_2: 1 });
+    expect(calls.triage_labels).toBe(1);
+  });
+
+  it('asks anyway about every auditEvery-th comment it would skip', async () => {
+    rule.auditEvery = 2;
+    const t = await seedRedditThread({
+      postState: 'rejected_1',
+      comments: [{ text: 'a' }, { text: 'b' }, { text: 'c' }, { text: 'd' }],
+    });
+    await stage1Once('w1');
+    for (const id of t.commentQueueIds) {
+      expect((await stateOf(id)).state).toBe(id % 2 === 0 ? 'pending_2' : 'skipped');
+    }
+  });
+
+  it('does nothing when switched off', async () => {
+    rule.enabled = false;
+    await seedRedditThread({ postState: 'rejected_1', comments: [{ text: 'lol' }] });
+    await stage1Once('w1');
+    expect(await states()).toEqual({ rejected_1: 1, pending_2: 1 });
+  });
+
+  it('a skipped comment is not claimed again, and the limit is the trimmed length', async () => {
+    const t = await seedRedditThread({
+      postState: 'rejected_1',
+      comments: [{ text: `   ${'x'.repeat(99)}   ` }, { text: 'y'.repeat(100) }],
+    });
+    await stage1Once('w1');
+    expect((await stateOf(t.commentQueueIds[0]!)).state).toBe('skipped'); // 99 characters once trimmed
+    expect((await stateOf(t.commentQueueIds[1]!)).state).toBe('pending_2'); // 100: asked
+    expect(await stage1Once('w2')).toBe(0);
   });
 });

@@ -87,6 +87,18 @@ export async function badAnswer(ids: number[], owner: string, error: string): Pr
     WHERE id = ANY(${ids}::bigint[]) AND lease_owner = ${owner}`;
 }
 
+// A rule decided that stage 1 is not asked (analyze/lib/prefilter.ts): the items end as skipped, with the reason, and carry no label. Only the owner
+// can do it, and only for items it still holds in stage 1. Returns how many were skipped.
+export async function skipClaimed(ids: number[], owner: string, reason: string): Promise<number> {
+  if (!ids.length) return 0;
+  const rows = await sql`
+    UPDATE analyzable_items
+    SET state = 'skipped', skip_reason = ${reason}, last_error = NULL, lease_owner = NULL, lease_expires_at = NULL, updated_at = now()
+    WHERE id = ANY(${ids}::bigint[]) AND lease_owner = ${owner} AND state = 'pending_1'
+    RETURNING id`;
+  return rows.length;
+}
+
 // ── writing results: each only if the worker still owns the item ────────
 
 export interface Stage1Result {

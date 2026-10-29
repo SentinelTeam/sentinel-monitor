@@ -176,6 +176,16 @@ export const PIPELINE = {
     quoteChars: 200, // and with the post it answers (the >>12345 at its start), this much of it
   },
 
+  // Short comments under a post that stage 1 rejected are not sent to a model (docs/designs/comment-prefilter.md): measured on 14 days, a comment under a
+  // rejected post that is under 100 characters was dropped from 31.7% of all comments and lost 0.66% of the comments that pass stage 1 and none that stage 2
+  // finally kept. ON unless PREFILTER_COMMENTS=off. Every `auditEvery`-th comment (by queue id) that the rule would skip goes to stage 1 anyway: those can be
+  // told from the rest afterwards (same rule, id % auditEvery = 0) and measure what the rule loses.
+  commentPrefilter: {
+    enabled: process.env.PREFILTER_COMMENTS !== 'off',
+    maxChars: Number(process.env.PREFILTER_COMMENT_MAX_CHARS ?? 100), // a comment shorter than this (trimmed) is skipped
+    auditEvery: Number(process.env.PREFILTER_AUDIT_EVERY ?? 50),
+  },
+
   stage1Pass: 5, // stage 1: a relevant item needs at least this score to go to stage 2
   // A comment is 93% of the volume and 0.6% of what stage 2 passes (2026-10-09: ~$120 of $168 spent on comments for 4% of the
   // ready items). So a comment scoring below this goes to stage 2 only if its post passed stage 1 (or is further on).

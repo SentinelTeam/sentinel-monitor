@@ -4,7 +4,8 @@ import { PIPELINE, EFFORT, isValidScope, LIMITS, MODELS } from '../config';
 import { KEY_PREFIX, loadItems } from '../items';
 import { client as sql } from '../../store/db';
 import { callJson } from '../lib/openrouter';
-import { nextKind, claim, finishStage1, badAnswer } from '../lib/queue';
+import { rejectedPosts, skipsComment, SKIP_REASON } from '../lib/prefilter';
+import { nextKind, claim, finishStage1, badAnswer, skipClaimed } from '../lib/queue';
 import { overBudget, recordSpend } from '../lib/spend';
 import { failBatch } from '../lib/work';
 import { Answer, batchGroups, groupItems, isReply, render, triagePromptName, triageSystem } from '../lib/triage';
@@ -61,8 +62,39 @@ export async function stage1Once(owner: string, dailyCapUsd?: number): Promise<n
   const missing = claimed.filter((c) => !loaded.has(c.itemId)).map((c) => c.id);
   if (missing.length) await badAnswer(missing, owner, 'the item is not in its source table');
 
+  // A short comment under a post stage 1 rejected is not asked (analyze/lib/prefilter.ts). Any failure here asks for everything, as before.
+  let toAsk = items;
+  if (kind === 'reddit_comment' && PIPELINE.commentPrefilter.enabled) {
+    try {
+      const rejected = await rejectedPosts(items.flatMap((i) => (i.postKey ? [i.postKey] : [])));
+      const skip = items.filter((i) =>
+        skipsComment(
+          {
+            queueId: queueIdOf.get(i.id)!,
+            chars: i.text.trim().length,
+            postRejected: !!i.postKey && rejected.has(i.postKey),
+          },
+          PIPELINE.commentPrefilter,
+        ),
+      );
+      if (skip.length) {
+        await skipClaimed(
+          skip.map((i) => queueIdOf.get(i.id)!),
+          owner,
+          SKIP_REASON,
+        );
+        const skipped = new Set(skip.map((i) => i.key));
+        toAsk = items.filter((i) => !skipped.has(i.key));
+      }
+    } catch (e) {
+      console.error(
+        `${new Date().toISOString()} [stage1] the comment rule failed, asking the model for every comment: ${e}`,
+      );
+    }
+  }
+
   // Items are at most one batch, but a post's comments are split off when it is long, so go through the batches.
-  for (const batch of batchGroups(groupItems(items), LIMITS.triageBatch)) {
+  for (const batch of batchGroups(groupItems(toAsk), LIMITS.triageBatch)) {
     const keys = batch.flatMap((g) => g.items.map((i) => i.key));
     let answer;
     try {

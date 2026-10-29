@@ -77,3 +77,45 @@ export async function seedChanThread(
   }
   return { opId, replyIds, opQueueId, replyQueueIds, postNos };
 }
+
+let nextRedditNo = 1;
+
+// Insert a Reddit post and its comments, each comment in the queue in `state` (default pending_1). The post gets a row in the queue only when
+// `postState` is given (none: the post has no verdict at all). Returns the ids of the post, its queue row and the comments' source and queue rows.
+export async function seedRedditThread(opts: {
+  postState?: string;
+  comments: { text: string; state?: string }[];
+  subreddit?: string;
+}): Promise<{ postId: number; postQueueId?: number; commentIds: number[]; commentQueueIds: number[] }> {
+  const no = nextRedditNo++;
+  const name = opts.subreddit ?? 'worldnews';
+  const [sub] = await sql<{ id: number }[]>`
+    INSERT INTO reddit_subreddits (name, discovered_via) VALUES (${name}, 'test')
+    ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name RETURNING id::int`;
+  const [post] = await sql<{ id: number }[]>`
+    INSERT INTO reddit_posts (external_id, author, body, published_at, subreddit_id, title, permalink, content_hash)
+    VALUES (${`t3_test${no}`}, 'someone', 'The post body.', now(), ${sub!.id}, ${`A post about something ${no}`}, ${`/r/${name}/comments/test${no}/`}, ${`h${no}`})
+    RETURNING id::int`;
+  let postQueueId: number | undefined;
+  if (opts.postState) {
+    const [q] = await sql<
+      { id: number }[]
+    >`INSERT INTO analyzable_items (kind, reddit_post_id, state) VALUES ('reddit_post', ${post!.id}, ${opts.postState}) RETURNING id::int`;
+    postQueueId = q!.id;
+  }
+  const commentIds: number[] = [];
+  const commentQueueIds: number[] = [];
+  for (const [i, c] of opts.comments.entries()) {
+    const [row] = await sql<{ id: number }[]>`
+      INSERT INTO reddit_comments (external_id, author, body, published_at, post_id, parent_external_id, content_hash)
+      VALUES (${`t1_test${no}_${i}`}, 'a commenter', ${c.text}, now(), ${post!.id}, ${`t3_test${no}`}, ${`c${no}_${i}`})
+      RETURNING id::int`;
+    commentIds.push(row!.id);
+    const [q] = await sql<{ id: number }[]>`
+      INSERT INTO analyzable_items (kind, reddit_comment_id, state, enqueued_at)
+      VALUES ('reddit_comment', ${row!.id}, ${c.state ?? 'pending_1'}, now() + make_interval(secs => ${i}))
+      RETURNING id::int`;
+    commentQueueIds.push(q!.id);
+  }
+  return { postId: post!.id, postQueueId, commentIds, commentQueueIds };
+}
