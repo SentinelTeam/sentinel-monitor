@@ -23,6 +23,7 @@ It starts the loops and runs until stopped (`Ctrl-C` or `docker stop`): each loo
 | `ANALYSIS_CHAN` | `on` queues 4chan posts for analysis (the posts the `chan` collector stores). Off by default, and off again is safe: what is queued is still worked through. Read [designs/analysis-chan.md](../docs/designs/analysis-chan.md) before turning it on | off |
 | `ANALYSIS_STAGE1_WORKERS`, `ANALYSIS_STAGE2_WORKERS` | parallel workers per stage; more drain the queue faster and spend faster | 2 and 2 |
 | `MODEL_TRIAGE`, `MODEL_REVIEW`, `MODEL_REPORT` | models for stage 1, stage 2 and the report | see [config.ts](config.ts) |
+| `PREFILTER_COMMENTS`, `PREFILTER_COMMENT_MAX_CHARS`, `PREFILTER_AUDIT_EVERY` | the rule that skips short comments under a rejected post: `off` to turn it off; the length limit; ask every n-th anyway (0: none) | on, 100, 50 |
 | `OPENROUTER_API_KEY` | the key | none: required |
 
 Thresholds, batch sizes and the number of workers are in `PIPELINE` in [config.ts](config.ts). They are first guesses.
@@ -32,7 +33,7 @@ Thresholds, batch sizes and the number of workers are in `PIPELINE` in [config.t
 | Loop | Does | Code |
 |---|---|---|
 | enqueue | a row for every new item; the rules (deleted, bot, too short, duplicate retweet) mark items `skipped`; news waits for its text ([collect/news_text](../collect/news_text/README.md)) | [steps/enqueue.ts](steps/enqueue.ts) |
-| stage 1 (2 workers) | the cheap model: relevant or not, score, desks. Relevant and score ≥ 5 → `pending_2`, else `rejected_1`. **A comment needs score ≥ 8 of its own**, unless its post is in `pending_2`/`ready`/`reported` (`PIPELINE.commentOwnScore`) | [steps/stage1.ts](steps/stage1.ts) |
+| stage 1 (2 workers) | the cheap model: relevant or not, score, desks. Relevant and score ≥ 5 → `pending_2`, else `rejected_1`. **A comment needs score ≥ 8 of its own**, unless its post is in `pending_2`/`ready`/`reported` (`PIPELINE.commentOwnScore`). **A Reddit comment under 100 characters whose post was `rejected_1` is not sent to the model at all**: it ends `skipped` (reason `post-rejected-short`), except every 50th, which is asked as an audit (`PIPELINE.commentPrefilter`, [lib/prefilter.ts](lib/prefilter.ts); `PREFILTER_COMMENTS=off` turns it off; [design](../docs/designs/comment-prefilter.md)) | [steps/stage1.ts](steps/stage1.ts) |
 | stage 2 (2 workers) | a stronger model reads the full text: summary and importance. Importance ≥ 6 → `ready`, else `rejected_2` | [steps/stage2.ts](steps/stage2.ts) |
 | report | one report a day: groups the `ready` items by desk, writes the sections and the top, stores it in `digests` and marks the items `reported`, in one transaction | [steps/report.ts](steps/report.ts) |
 | weekly | once a week (Friday after 23:00 UTC): groups the points of the 7 daily reports that end on that Friday's report into storylines per desk and writes the top; stores it in `weekly_digests`. Reads digests, not items | [steps/weekly.ts](steps/weekly.ts) |
