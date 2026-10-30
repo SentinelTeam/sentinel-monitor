@@ -7,7 +7,7 @@ import { client as sql } from '../store/db';
 import { FILTER_SHADOW } from './config';
 import { filterShadowOnce } from './steps/filter-shadow';
 
-const IDLE_MS = 60_000; // nothing to do: judged comments arrive all day, in a few minutes there are more
+const IDLE_MS = 10 * 60_000; // nothing to do: the GPU on Modal starts cold for each wake-up and is billed while it waits to scale down, so wake rarely and score the lot
 const OFF_MS = 5 * 60_000;
 const ERROR_MS = 60_000; // the endpoint is down or slow: try again in a minute, whatever the reason (no GPU is billed while it fails)
 
