@@ -25,6 +25,8 @@ export const fake = {
   // item_places: the places the fake names for an item, given its text (default: none), and the item ids it leaves out of its answer.
   places: ((_text: string) => []) as (text: string) => { name: string; kind: string; country: string; role: string }[],
   skipPlaces: [] as number[],
+  // early_signal_leads: the leads the fake writes, given the user message and the ids of the comments in it (default: none).
+  signals: ((_user: string, _commentIds: number[]) => []) as (user: string, commentIds: number[]) => unknown[],
   // report_section: build the points from the item refs the model was given (default: one point with all of them).
   sectionPoints: null as null | ((refs: string[]) => { headline: string; text: string; items: string[] }[]),
   // story_assignments: return a story ref ("S12" or "NEW-1") for each item key, given the desk and the cards.
@@ -50,6 +52,7 @@ export function resetFake() {
   fake.askPass = () => true;
   fake.places = () => [];
   fake.skipPlaces = [];
+  fake.signals = () => [];
   fake.askSummary = (keys) => `The tweets say something [${keys[0] ?? 't0'}][t999999]. A second sentence.`;
   fake.assign = () => 'NEW-1';
 }
@@ -83,6 +86,12 @@ export async function callJson(opts: CallOptions<never>): Promise<unknown> {
         .filter((m) => !fake.skipPlaces.includes(Number(m[1])))
         .map((m) => ({ id: Number(m[1]), places: fake.places(m[2]!) })),
     };
+  }
+  if (opts.schemaName === 'early_signal_leads') {
+    const ids = [...opts.user.slice(opts.user.indexOf('COMMENTS:')).matchAll(/^\[(\d+)\] r\//gm)].map((m) =>
+      Number(m[1]),
+    );
+    return { leads: fake.signals(opts.user, ids) };
   }
   if (opts.schemaName === 'ask_filter') {
     const tweets = [...opts.user.matchAll(/^\[(t\d+)\] .*\nTEXT: (.*)$/gm)];

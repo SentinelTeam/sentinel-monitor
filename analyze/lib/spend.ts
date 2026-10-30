@@ -6,7 +6,7 @@ type Usage = Parameters<NonNullable<CallOptions<never>['onUsage']>>[0];
 
 // An onUsage callback that records each call under a stage name.
 export const recordSpend =
-  (stage: 'stage1' | 'stage2' | 'report' | 'ask' | 'places' | 'original' | 'novelty', model: string) =>
+  (stage: 'stage1' | 'stage2' | 'report' | 'ask' | 'places' | 'original' | 'novelty' | 'signals', model: string) =>
   async (u: Usage) => {
     await sql`
     INSERT INTO llm_spend (stage, model, cost_usd, input_tokens, output_tokens)

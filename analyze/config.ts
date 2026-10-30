@@ -16,6 +16,8 @@ export const MODELS = {
   places: process.env.MODEL_PLACES ?? 'deepseek/deepseek-v4-flash',
   // Picks the original article among a web search's results (analyze/steps/originals.ts): a title and a few lines per result, so the cheap model.
   original: process.env.MODEL_ORIGINAL ?? 'deepseek/deepseek-v4-flash',
+  // Early signals (docs/designs/early-signals.md): reads a day's sample of a country's comments and writes leads, so judgement: the stage 2 model.
+  signals: process.env.MODEL_SIGNALS ?? 'openai/gpt-6-sol',
 };
 
 export const EFFORT: Record<keyof typeof MODELS, Effort> = {
@@ -28,6 +30,7 @@ export const EFFORT: Record<keyof typeof MODELS, Effort> = {
   askSummary: 'low',
   places: 'low',
   original: 'low',
+  signals: 'medium',
 };
 
 export const PROMPTS = {
@@ -52,6 +55,7 @@ export const PROMPTS = {
   askSummary: 'ask-summary.v1',
   places: 'places.v1',
   original: 'original.v1',
+  earlySignals: 'early-signals.v1',
 };
 
 // Desks. Every relevant item is tagged with one or more of these; each desk groups its own stories.
@@ -270,4 +274,21 @@ export const FILTER_SHADOW = {
   windowHours: 24, // only comments enqueued this recently, as the 24-hour rule for comments
   clipChars: 2000, // a comment is cut here, as in the training export
   timeoutMs: 120_000, // one request, including a cold start of the GPU
+};
+
+// Early signals, daily (analyze/steps/early-signals.ts, docs/designs/early-signals.md): once a day, after the report's hour, for each country with a tagged community that had
+// enough comments the day before, a model reads a sample of them and writes leads. OFF unless EARLY_SIGNALS=on. Costs OpenRouter credit (about $0.075 a country and day
+// at the test run's prices), counted toward ANALYSIS_DAILY_CAP_USD.
+export const SIGNALS = {
+  enabled: process.env.EARLY_SIGNALS === 'on',
+  prompt: PROMPTS.earlySignals,
+  minComments: 500, // a country-day with fewer comments (of at least minChars) is not looked at
+  minChars: 40,
+  hourUtc: 6, // a day is looked at after it has ended and this hour has passed (UTC), as the daily report
+  lookbackDays: 2, // days back to catch up on after an outage; older ones are left alone
+  perHalf: 150, // the comments shown: this many with the highest stage 1 score, then this many by a fixed hash of the id
+  clipChars: 400, // a comment is cut here
+  keptMax: 40, // the report's items of the country shown to the model, the most important first
+  keptDaysBefore: 2, // ... enqueued from this many days before the day
+  maxLeads: 5, // the prompt's own limit; more than this in an answer are cut
 };

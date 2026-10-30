@@ -152,6 +152,15 @@ services:
     command: ['pnpm', '-s', 'analyze:filter-shadow']
     stop_grace_period: 2m
 
+  # Early signals (docs/designs/early-signals.md): once a day, after 06:00 UTC, for each country with a tagged community that had enough Reddit comments the day
+  # before, a model reads a sample of them and writes leads: what commenters report that the daily report does not have yet. Shown on the Countries page.
+  # Needs migration 0019 (db:migrate). Off unless EARLY_SIGNALS=on in .env: it starts and waits. One instance only. Calls the LLM (about $0.075 a country and
+  # day, so about $1 a day): its cost counts toward ANALYSIS_DAILY_CAP_USD.
+  signals:
+    <<: *app
+    command: ['pnpm', '-s', 'analyze:signals']
+    stop_grace_period: 5m
+
   # The watcher: every 5 minutes checks the OpenRouter credit and that the analysis still pays for calls, and says in Slack when not
   # (analyze/lib/watch.ts). Needs SLACK_WEBHOOK_URL in .env, else it only logs. Reads only. One instance only.
   watch:

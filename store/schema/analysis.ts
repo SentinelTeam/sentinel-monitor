@@ -3,6 +3,7 @@ import {
   bigint,
   boolean,
   check,
+  date,
   doublePrecision,
   index,
   integer,
@@ -155,7 +156,7 @@ export const llmSpend = pgTable(
   {
     id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
     at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
-    stage: text('stage').notNull(), // stage1 | stage2 | report | ask | places | original | novelty
+    stage: text('stage').notNull(), // stage1 | stage2 | report | ask | places | original | novelty | signals
     model: text('model').notNull(),
     costUsd: numeric('cost_usd', { precision: 10, scale: 6 }).notNull(),
     inputTokens: integer('input_tokens').notNull().default(0),
@@ -216,5 +217,57 @@ export const filterScores = pgTable(
   (t) => [
     primaryKey({ columns: [t.itemId, t.model] }),
     index('filter_scores_model_scored_at_idx').on(t.model, t.scoredAt),
+  ],
+);
+
+// Early signals (docs/designs/early-signals.md): for a country and a day, what a model found in a sample of that country's Reddit comments that the daily
+// report does not have yet. One row of country_lead_runs for every window that was looked at (a window with too few comments is marked too, with no model:
+// `model` is empty, so it is not looked at again); one row of country_leads for every lead it wrote. A day made again with the same prompt replaces its
+// leads. The leads are what commenters say: the comment ids and the report's item ids behind each are kept, so a page can link to them.
+export const countryLeadRuns = pgTable(
+  'country_lead_runs',
+  {
+    country: text('country').notNull(), // ISO alpha-3, the scope country:XXX of the country's subreddits
+    day: date('day', { mode: 'string' }).notNull(), // the UTC day of the comments
+    prompt: text('prompt').notNull(),
+    model: text('model').notNull(), // '' when the window had too few comments to look at
+    comments: integer('comments').notNull(), // the comments of the window that were long enough to count
+    shown: integer('shown').notNull(), // how many of them the model saw
+    leads: integer('leads').notNull(),
+    costUsd: numeric('cost_usd', { precision: 10, scale: 6 }).notNull().default('0'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.country, t.day, t.prompt] })],
+);
+
+export const countryLeads = pgTable(
+  'country_leads',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    country: text('country').notNull(),
+    day: date('day', { mode: 'string' }).notNull(),
+    prompt: text('prompt').notNull(),
+    position: smallint('position').notNull(), // the order the model wrote them in
+    headline: text('headline').notNull(),
+    summary: text('summary').notNull(),
+    whyItMatters: text('why_it_matters').notNull(),
+    importance: smallint('importance').notNull(), // 1-10
+    confidence: text('confidence').notNull(), // low | medium | high
+    coverage: text('coverage').notNull(), // related | new (a lead the report covers is not written)
+    relatedItemIds: bigint('related_item_ids', { mode: 'number' })
+      .array()
+      .notNull()
+      .default(sql`'{}'`), // analyzable_items.id of the kept items it adds to
+    commentIds: bigint('comment_ids', { mode: 'number' })
+      .array()
+      .notNull()
+      .default(sql`'{}'`), // reddit_comments.id of the comments behind it
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check('country_leads_importance_range', sql`${t.importance} BETWEEN 1 AND 10`),
+    check('country_leads_confidence', sql`${t.confidence} IN ('low','medium','high')`),
+    check('country_leads_coverage', sql`${t.coverage} IN ('related','new')`),
+    index('country_leads_day_idx').on(t.day, t.country),
   ],
 );

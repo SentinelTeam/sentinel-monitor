@@ -41,6 +41,7 @@
     "analyze:novelty": "tsx analyze/novelty-run.ts",
     "analyze:filter-shadow": "tsx analyze/filter-shadow-run.ts",
     "analyze:filter-report": "tsx analyze/filter-report-cli.ts",
+    "analyze:signals": "tsx analyze/early-signals-run.ts",
     "analyze:report": "tsx analyze/report-cli.ts",
     "analyze:weekly": "tsx analyze/weekly-cli.ts",
     "analyze:cite": "tsx analyze/weekly-cite-cli.ts",
