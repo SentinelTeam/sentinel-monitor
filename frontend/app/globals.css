@@ -635,3 +635,12 @@ a:hover .map-land { stroke: var(--ink); stroke-width: 1.4px; }
   .map-zoom { bottom: auto; top: 58px; }
   .map-key { left: auto; right: 14px; bottom: auto; top: 14px; }
 }
+.cl-days { flex-wrap: wrap; max-width: 100%; }
+.cl-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 28px; align-items: start; margin-top: 14px; }
+@media (max-width: 1000px) { .cl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .cl-grid { grid-template-columns: minmax(0, 1fr); } }
+.cl-count { font: 12px var(--mono); margin-left: 10px; font-weight: 400; }
+.cl-lead { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--rule2); }
+.cl-lead .story-title { font-size: 15px; margin: 0; }
+.cl-lead .story-summary { font-size: 14px; line-height: 1.5; }
+.cl-why { margin: 6px 0 0; font-size: 12.5px; line-height: 1.45; }

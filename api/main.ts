@@ -13,6 +13,7 @@ import { createApp } from './app';
 import { dbSpend } from './analysis-settings';
 import { dbUsage } from './analysis-usage';
 import { dbSettings } from './model-settings';
+import { dbCountryLeads, fileCountryLeads } from './country-leads';
 import { dbDigests } from './digests';
 import { dbItems } from './items';
 import { dbMap } from './map';
@@ -44,6 +45,8 @@ createApp(mockSource, {
   items: dbItems,
   map: dbMap,
   novelty: dbNovelty,
+  // The Countries page: the leads the daily job stored; COUNTRY_LEADS_FILE (made by analyze/experiments/early-signals-export.ts) shows a file instead.
+  countryLeads: process.env.COUNTRY_LEADS_FILE ? fileCountryLeads(process.env.COUNTRY_LEADS_FILE) : dbCountryLeads,
   spend: dbSpend,
   usage: dbUsage,
   settings: dbSettings,

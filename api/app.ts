@@ -16,6 +16,7 @@
 //   GET /map?days=7               the countries the analysis found items about, with how severe each is (api/map-level.ts)
 //   GET /map/IRN?days=7&place=    the top items about one country, and the places they name; place=<kind>:<name> keeps the items of that place
 //   GET /possibly-new-chan?days=7&board=&limit=   the first posts of 4chan threads that nothing earlier resembles, unrated; analysts and above
+//   GET /country-leads?date=2026-10-24   what people in a country talk about that the daily report does not have yet, grouped by country (api/country-leads.ts); analysts and above
 //   GET /possibly-new?days=7&kind=&source=&limit=   the kept items that nothing earlier resembles, each with its closest earlier item (api/possibly-new.ts); open to anyone
 //   /twitter/...                  the accounts and lists we follow, and the asks (see api/twitter.ts); the changes are for administrators
 // Every response is checked against api/contract.ts before it's sent.
@@ -37,6 +38,7 @@ import {
   ModelList,
   Period,
   ChanNewResponse,
+  CountryLeadsResponse,
   PossiblyNewResponse,
   Report,
   StoryDetail,
@@ -55,6 +57,7 @@ import { noItems, type ItemStore } from './items';
 import { noMap, type MapStore } from './map';
 import { CRITICAL_SOURCES, recentDays } from './map-level';
 import { PLACE_KEY } from './map-place';
+import { noCountryLeads, type CountryLeadsStore } from './country-leads';
 import { CHAN_NEW, noNovelty, POSSIBLY_NEW, type NoveltyStore } from './possibly-new';
 import { tagLabel } from './tags';
 import { twitterRouter } from './twitter';
@@ -113,6 +116,7 @@ export interface AppOptions {
   items?: ItemStore;
   map?: MapStore; // the map: countries over the last days
   novelty?: NoveltyStore; // possibly new: the kept items that nothing earlier resembles
+  countryLeads?: CountryLeadsStore; // countries: what people in a country talk about that the report does not have yet
   usage?: UsageStore; // what each kind of item costs and yields, on Settings → Analysis
   settings?: SettingsStore; // the models chosen on Settings → Analysis
   hosts?: HostStore; // the hosts of a model, for its pin
@@ -310,6 +314,12 @@ export function createApp(source: Source, options: AppOptions) {
         return badRequest(res, 'that search takes too long: shorten the period, or name a source or a kind');
       throw err;
     }
+  });
+
+  app.get('/country-leads', async (req, res) => {
+    const date = typeof req.query.date === 'string' ? req.query.date : undefined;
+    if (date !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return badRequest(res, 'date must be YYYY-MM-DD');
+    res.json(CountryLeadsResponse.parse(await (options.countryLeads ?? noCountryLeads).day(date)));
   });
 
   app.get('/possibly-new', async (req, res) => {

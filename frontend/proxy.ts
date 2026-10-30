@@ -6,7 +6,7 @@ import { getSessionCookie } from 'better-auth/cookies';
 import { NextResponse, type NextRequest } from 'next/server';
 import { authDisabled } from './lib/authMode';
 
-const MEMBERS_ONLY = ['/browse', '/ask', '/settings', '/possibly-new/chan', '/no-access', '/api'];
+const MEMBERS_ONLY = ['/browse', '/ask', '/countries', '/settings', '/possibly-new/chan', '/no-access', '/api'];
 
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;

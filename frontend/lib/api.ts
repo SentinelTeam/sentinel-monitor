@@ -4,6 +4,7 @@ import type {
   AnalysisSettings,
   AnalysisUsage,
   ApiUser,
+  CountryLeadsResponse,
   Digest,
   DigestSummary,
   MapCountryResponse,
@@ -133,6 +134,14 @@ export async function getPossiblyNew(q: {
   if (q.kind) params.set('kind', q.kind);
   if (q.source) params.set('source', q.source);
   const res = await call(`/possibly-new?${params}`);
+  if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
+  return res.json();
+}
+
+// What people in each country talk about that the daily report does not have yet, for one UTC day (the latest with any, when none is given).
+// Analysts and above (the API refuses anyone else).
+export async function getCountryLeads(date?: string): Promise<CountryLeadsResponse> {
+  const res = await call(`/country-leads${date ? `?date=${date}` : ''}`);
   if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
   return res.json();
 }
