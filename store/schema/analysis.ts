@@ -3,10 +3,12 @@ import {
   bigint,
   boolean,
   check,
+  doublePrecision,
   index,
   integer,
   numeric,
   pgTable,
+  primaryKey,
   smallint,
   text,
   timestamp,
@@ -196,3 +198,23 @@ export const analysisSettings = pgTable('analysis_settings', {
   changedBy: text('changed_by').notNull(),
   changedAt: timestamp('changed_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+// Shadow mode of the filter in front of stage 1 (docs/designs/comment-prefilter.md): the score a model gave an item, kept next to what stage 1 decided,
+// to measure how many items it would drop and how many passes it would lose BEFORE it drops anything. Nothing in the pipeline reads it. One row per
+// item and model, so a new model scores the same items again without losing the old scores. score is P(stage 1 passes it), already divided by the
+// model's temperature; the cut-off is not stored (it is chosen when the report is made).
+export const filterScores = pgTable(
+  'filter_scores',
+  {
+    itemId: bigint('item_id', { mode: 'number' })
+      .notNull()
+      .references(() => analyzableItems.id, { onDelete: 'cascade' }),
+    model: text('model').notNull(), // e.g. sentinel_v2
+    score: doublePrecision('score').notNull(),
+    scoredAt: timestamp('scored_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.itemId, t.model] }),
+    index('filter_scores_model_scored_at_idx').on(t.model, t.scoredAt),
+  ],
+);

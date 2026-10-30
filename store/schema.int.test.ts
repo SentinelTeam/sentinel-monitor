@@ -137,3 +137,30 @@ describe('migration 0008 (chan_post in analyzable_items)', () => {
     await sql`ALTER TABLE analyzable_items VALIDATE CONSTRAINT analyzable_items_chan_post_id_chan_posts_id_fk`;
   });
 });
+
+describe('migration 0018 (filter_scores)', () => {
+  beforeEach(resetData);
+
+  it('one score per item and model, a new model keeps the old one, and the scores go with the item', async () => {
+    const [sub] =
+      await sql`INSERT INTO reddit_subreddits (name, discovered_via) VALUES ('worldnews', 'test') RETURNING id`;
+    const [post] =
+      await sql`INSERT INTO reddit_posts (external_id, subreddit_id, title, permalink, content_hash, published_at)
+                VALUES ('p1', ${sub!.id}, 'Post', 'https://reddit.com/x', 'h', now()) RETURNING id`;
+    const [comment] =
+      await sql`INSERT INTO reddit_comments (external_id, post_id, parent_external_id, body, content_hash, published_at) VALUES ('c1', ${post!.id}, 'p1', 'text', 'h', now()) RETURNING id`;
+    const [item] =
+      await sql`INSERT INTO analyzable_items (kind, reddit_comment_id) VALUES ('reddit_comment', ${comment!.id}) RETURNING id`;
+    await sql`INSERT INTO filter_scores (item_id, model, score) VALUES (${item!.id}, 'sentinel_v2', 0.012)`;
+    await sql`INSERT INTO filter_scores (item_id, model, score) VALUES (${item!.id}, 'sentinel_v3', 0.4)`;
+    await expect(
+      sql`INSERT INTO filter_scores (item_id, model, score) VALUES (${item!.id}, 'sentinel_v2', 0.5)`,
+    ).rejects.toThrow(/filter_scores_item_id_model_pk/);
+    await expect(
+      sql`INSERT INTO filter_scores (item_id, model, score) VALUES (999999, 'sentinel_v2', 0.5)`,
+    ).rejects.toThrow(/filter_scores_item_id_analyzable_items_id_fk/);
+    await sql`DELETE FROM analyzable_items WHERE id = ${item!.id}`;
+    const [{ n }] = (await sql`SELECT count(*)::int AS n FROM filter_scores`) as unknown as [{ n: number }];
+    expect(n).toBe(0);
+  });
+});
