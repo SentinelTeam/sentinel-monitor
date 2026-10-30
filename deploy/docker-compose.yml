@@ -143,6 +143,15 @@ services:
     command: ['pnpm', '-s', 'analyze:novelty']
     stop_grace_period: 5m
 
+  # Shadow mode of the filter in front of stage 1 (docs/designs/comment-prefilter.md): scores the Reddit comments that stage 1 judged with sentinel_v2
+  # (custos repo, serve/sentinel_modal.py, on Modal) and keeps the score in filter_scores. Nothing is dropped or changed. Needs migration 0018 (db:migrate).
+  # Off unless FILTER_SHADOW=on in .env, which also needs FILTER_URL and FILTER_KEY: it starts and waits. One instance only. Costs GPU time on
+  # Modal (not OpenRouter credit): at most FILTER_SHADOW_PER_DAY scores in 24 hours (default 100000).
+  filter-shadow:
+    <<: *app
+    command: ['pnpm', '-s', 'analyze:filter-shadow']
+    stop_grace_period: 2m
+
   # The watcher: every 5 minutes checks the OpenRouter credit and that the analysis still pays for calls, and says in Slack when not
   # (analyze/lib/watch.ts). Needs SLACK_WEBHOOK_URL in .env, else it only logs. Reads only. One instance only.
   watch:

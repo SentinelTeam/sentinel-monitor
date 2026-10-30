@@ -257,3 +257,17 @@ export const ORIGINALS = {
   snippetChars: 200, // what the model sees of a result's description
   kinds: ['tweet', 'reddit_comment', 'reddit_post'] as string[], // 4chan posts almost never cite an article
 };
+
+// Shadow mode of the filter in front of stage 1 (docs/designs/comment-prefilter.md, analyze/steps/filter-shadow.ts): scores the Reddit comments that
+// stage 1 has already judged, with sentinel_v2 on Modal, and saves the score next to the verdict. Nothing drops or changes. OFF unless FILTER_SHADOW=on.
+export const FILTER_SHADOW = {
+  enabled: process.env.FILTER_SHADOW === 'on',
+  url: process.env.FILTER_URL ?? '', // the Modal endpoint (https://...modal.run), without /score
+  key: process.env.FILTER_KEY ?? '', // the Modal secret sentinel-filter-key
+  model: 'sentinel_v2', // stored with every score (filter_scores.model): the endpoint answers with the same name, and a mismatch is refused
+  batch: 500, // comments per request (the endpoint takes up to 2000)
+  perDay: Number(process.env.FILTER_SHADOW_PER_DAY ?? 100_000), // scored in the last 24 hours, at most: a bug cannot run up the GPU bill
+  windowHours: 24, // only comments enqueued this recently, as the 24-hour rule for comments
+  clipChars: 2000, // a comment is cut here, as in the training export
+  timeoutMs: 120_000, // one request, including a cold start of the GPU
+};
