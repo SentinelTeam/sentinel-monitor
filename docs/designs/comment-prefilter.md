@@ -106,11 +106,46 @@ Custos alone ranks comments with an AUC of about 0.81: real signal, but it was t
 
 ## Keeping it honest
 
-- **A random 1 to 2% pass-through** of what the filter would drop, sent to stage 1 anyway: the only live measure of what we lose, and the way to see drift.
-- **Retrain on a schedule** and compare with the old model on recent pass-through items before swapping. Stage 1's labels change when its model or prompt does (`model_1` and `prompt_1` are stored): train on consistent labels.
+- **A random 1 to 2% pass-through** of what the filter would drop, sent to stage 1 anyway: the only live measure of what we lose, and the way to see drift. (The rules already built use 1 in 50.)
 - **Pass anything unfamiliar**: only drop what the filter is confident about.
 - **Count severity**: set the threshold also from recall on high-importance items, not one number.
 - **The label is stage 1's verdict**: what is measured is fidelity to stage 1, not correctness. Threats stage 1 missed leave no trace.
+
+## Keeping the model up to date (planned 2026-10-29; nothing of this is built)
+
+**Why a model goes stale: three different reasons, three different responses.**
+
+| What changes | Evidence | Response |
+| --- | --- | --- |
+| **The labeller** (stage 1's model or prompt) | Over the same 14 days `gpt-5.6-luna` passed 0.33% of the comments that reach stage 1 and `deepseek-v4-flash` (since 2026-10-27) 0.054%, about six times fewer (whole stream: 0.228% against 0.037%). Part may be the mix of the recent days, so it is to be verified | `model_1` and `prompt_1` are stored on every row: **retrain when either changes**. Until then keep the old filter at a more cautious cut-off |
+| **The content** (new events, new subreddits) | Part 3 of the Sentinel series: F1 fell from 0.83 to 0.55 on communities the model had not seen | scheduled retraining; a **new source starts unfiltered** until it has labels and an audit |
+| **Our own rules** (the 100-character and 24-hour rules) | they decide which comments reach a filter at all | train and evaluate on the stream that is left after them (`custos-export-training.ts` does) |
+
+**The trap: the filter hides its own mistakes.** A comment the filter drops never gets a stage 1 label, so retraining on "what went to stage 1" teaches it only about what it let through, and its idea of the whole stream drifts. Three guards: (1) **freeze a base set**: the export of 2026-10-29 (`training-comments-30d.jsonl`, with its train / val / test / test_new_subreddit split, made before any filter is on) is the unfiltered snapshot every retrain starts from; (2) keep the **random pass-through** and weight those rows by how rarely they were sampled: it is the one unbiased window on the dropped tail; (3) set the threshold on **recent** data, labelled by the labeller we have now.
+
+**What to record.** A table with each comment's score, the model version, the decision and whether it was an audit pass-through. Without it nothing above can be measured later.
+
+**What to watch** (weekly, on Settings → Analysis → Usage): the drop rate, overall and per subreddit; the miss rate on the audit sample; the score distribution against last week's.
+
+**A caution on the audit's size.** About 2% of roughly 150,000 comments dropped a day is 3,000 comments, and about 0.05 to 0.1% of the dropped tail passes stage 1: 1 to 3 positives a day, too few for a tight miss rate (an estimate). So **the first month should audit more, about 5% (proposed, not decided)**, then fewer.
+
+**When to retrain.** Monthly by default (a run is a few dollars on Modal), and also: after any change of stage 1's model or prompt; when the audit miss rate is over a limit; when the drop rate drifts by several points; when a source is added.
+
+**How a version goes live.** Export, train, evaluate against the current model on the latest audit sample and the frozen test set, **promote only if recall at the target is as good and the drop rate no worse**, shadow it for a day or two, then switch. The previous version stays on the Modal volume, so a rollback is changing one pointer. If Modal or the model fails, comments go on to stage 1 (fail open).
+
+**A gold set.** 500 to 1,000 comments labelled by a person or a strong model, to measure whether stage 1 itself is right. It is the only way to notice that a labeller has become too strict (as DeepSeek may have). It is also the set planned for release with the model.
+
+**Online learning of the model was considered and is not planned for now.** The labels are biased (a dropped comment gets none, only the audit sample does: a bandit problem), there are few positives to learn from (about 150 a day with DeepSeek, 1 to 3 a day in the dropped tail), the labeller changes in steps and not gradually (luna to DeepSeek was overnight), there is no gate before an update goes live, and it needs an always-on stateful service. The real need, reacting in days to new vocabulary, has cheaper answers: only drop what the filter is confident about, a **small fast layer** (a word-based model retrained daily or weekly on the last 7 to 14 days, on the CPU) combined with the big model's score, and a watchlist of terms from recent high-importance items. **To decide the cadence, measure the decay:** train on days 1 to 10 of the export and test on days 11 to 14, 15 to 18 and so on; if recall at a fixed threshold barely drops, monthly is plenty.
+
+## The training data (2026-10-29)
+
+`analyze/experiments/custos-export-training.ts` writes `training-comments-30d.jsonl` (237 MB, in `analyze/experiments/data/`, git-ignored): 196,556 comments standing for 6.57 million that reached stage 1 in 30 days. Every comment that passed stage 1 (44,416) is in; the rejected ones are a 1-in-43 sample, so each row carries a `weight` (1 or about 43) and **figures must be weighted** (the file is 23% passes, the real stream under 1%). It leaves out what the short-comment rule would skip, and carries a ready split (train, val, test, and `test_new_subreddit`: 79 subreddits the model never sees), with no text shared between train and the rest.
+
+**What was found in it**
+- **The labels are not one regime.** On 8 and 9 October a comment needed a lower score to pass: pass rates of 4.0% and 3.1%, against a steady 0.2 to 0.4% a day from 10 October. Those two days hold 27,451 of the 44,416 passes, so training leaves out everything collected before 10 October. Recomputing a verdict from today's post state was tried and is wrong (a post's state when its comment was judged is not what it is now; it invented 3,313 passes): the stored verdict is used as it was made.
+- **The labeller changed.** `gpt-5.6-luna` judged comments until 25 October and `deepseek-v4-flash` since 28 October at 02:20 UTC (nothing was judged on 26 and 27 October: the outage). Over the same weeks luna passed about 0.3% and DeepSeek 0.065%, with a similar "relevant" rate (6.7% against 5.2%): DeepSeek scores relevant comments lower, so fewer reach 8. DeepSeek has only about 386,000 comments judged and about 180 passes in the test split. Train and val are luna's labels; the test is DeepSeek's. **Relabelling the export with DeepSeek (about $7) was offered and declined**: the filter is trained on luna's verdicts.
+- **76% of the passes are borderline** (score 5 or 6), passing only because their post passed stage 1, and 62% of the rejected sit under rejected posts: the post's verdict is the strongest input, so the training text carries it ("[POST rejected] ...", `custos/data/prep_sentinel.py`).
+- **DeepSeek is slower**: it judged about 190,000 comments a day (28 and 29 October) against 430,000 to 530,000 on luna, while about 600,000 arrive a day; the queue is back to about 530,000 and only about a third of eligible comments are judged before they age out. Not investigated (more `ANALYSIS_STAGE1_WORKERS` is a cheap lever, at a higher daily cost).
 
 ## Plan
 
