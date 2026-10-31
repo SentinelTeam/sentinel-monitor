@@ -14,6 +14,7 @@ export const CURRENT = 'nav-current';
 
 export interface Page {
   items(): HTMLElement[]; // the items that can be moved to and are shown, in page order
+  sections(): HTMLElement[]; // the sections that can be jumped to and are shown, in page order (they hold items)
   tops(items: HTMLElement[]): number[]; // the distance of each one from the top edge of the screen
   scrollTo(item: HTMLElement): void;
   openTab(url: string): void;
@@ -34,12 +35,12 @@ export class Navigator {
     private toggleHelp: (show?: boolean) => void,
   ) {}
 
-  private select(el: HTMLElement | null) {
+  // `scrollTo` is where the screen goes when it is not the item itself (a jump to a section shows the section's heading).
+  private select(el: HTMLElement | null, scrollTo: HTMLElement | null = el) {
     this.current?.classList.remove(CURRENT);
     this.current = el;
-    if (!el) return;
-    el.classList.add(CURRENT);
-    this.page.scrollTo(el);
+    el?.classList.add(CURRENT);
+    if (scrollTo) this.page.scrollTo(scrollTo);
   }
 
   // The first source of an item, in a new tab. The sources of a weekly storyline are not in the page until its fold is open, so it opens
@@ -94,6 +95,18 @@ export class Navigator {
       const at = cur ? list.indexOf(cur) : -1;
       const i = at >= 0 ? stepIndex(at, list.length, dir) : startIndex(this.page.tops(list), dir);
       this.select(list[i] ?? null);
+      return;
+    }
+
+    if (action === 'nextSection' || action === 'prevSection') {
+      e.preventDefault();
+      const sections = this.page.sections();
+      if (sections.length === 0) return;
+      const dir = action === 'nextSection' ? 1 : -1;
+      // The section the current item is in; with none, the one at the top of the screen, as j and k start.
+      const at = cur ? sections.findIndex((s) => s.contains(cur)) : -1;
+      const target = sections[at >= 0 ? stepIndex(at, sections.length, dir) : startIndex(this.page.tops(sections), dir)]!;
+      this.select(list.find((el) => target.contains(el)) ?? null, target);
       return;
     }
 

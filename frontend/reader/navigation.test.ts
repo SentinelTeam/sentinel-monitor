@@ -33,6 +33,10 @@ function setup(
   const page: Page = {
     items: () =>
       Array.from(document.querySelectorAll<HTMLElement>('[data-nav]')).filter((el) => !opts.hidden?.includes(el.id)),
+    sections: () =>
+      Array.from(document.querySelectorAll<HTMLElement>('[data-nav-section]')).filter(
+        (el) => !opts.hidden?.includes(el.id),
+      ),
     tops: (list) => list.map((el) => opts.tops?.[el.id] ?? 100),
     scrollTo: (el) => void log.scrolled.push(el.id),
     openTab: (url) => void log.tabs.push(url),
@@ -277,5 +281,52 @@ describe('clear', () => {
     await t.press('j');
     t.nav.clear();
     expect(t.currentId()).toBeNull();
+  });
+});
+
+// A weekly page: a top block and two desks, the second one long.
+const sections = `
+  <section id="top" data-nav-section><div class="wk-card" data-nav id="c1"></div><div class="wk-card" data-nav id="c2"></div></section>
+  <section id="d1" data-nav-section>${[1, 2, 3].map(row).join('')}</section>
+  <section id="d2" data-nav-section>${[4, 5].map(row).join('')}</section>`;
+
+describe('jumping between sections with ] and [', () => {
+  it('] goes to the first item of the next section and scrolls to the section, [ goes back; neither goes past the ends', async () => {
+    const t = setup(sections);
+    const seen: (string | null)[] = [];
+    for (const key of [']', ']', ']', ']', '[', '[', '[', '[']) {
+      await t.press(key);
+      seen.push(t.currentId());
+    }
+    expect(seen).toEqual(['c1', 'r1', 'r4', 'r4', 'r1', 'c1', 'c1', 'c1']);
+    expect(t.log.scrolled.slice(0, 3)).toEqual(['top', 'd1', 'd2']);
+  });
+
+  it('leaves a section from deep inside it, and j goes on from where the jump landed', async () => {
+    const t = setup(sections);
+    for (const key of ['j', 'j', 'j', 'j']) await t.press(key); // c1 c2 r1 r2
+    await t.press(']');
+    expect(t.currentId()).toBe('r4');
+    await t.press('j');
+    expect(t.currentId()).toBe('r5');
+  });
+
+  it('starts from the top of the screen when nothing is current', async () => {
+    const t = setup(sections, { tops: { top: -2000, d1: -600, d2: 400 } });
+    await t.press(']');
+    expect(t.currentId()).toBe('r4');
+    const up = setup(sections, { tops: { top: -2000, d1: -600, d2: 400 } });
+    await up.press('[');
+    expect(up.currentId()).toBe('r1');
+  });
+
+  it('skips a section that is not shown, and does nothing on a page without sections', async () => {
+    const t = setup(sections, { hidden: ['d1'] });
+    await t.press(']');
+    await t.press(']');
+    expect(t.currentId()).toBe('r4');
+    const plain = setup([1, 2].map(point).join(''));
+    await plain.press(']');
+    expect(plain.currentId()).toBeNull();
   });
 });

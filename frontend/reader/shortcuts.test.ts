@@ -13,6 +13,10 @@ import {
 } from './shortcuts';
 
 describe('actionFor', () => {
+  it('maps ] and [ to the jump between sections', () => {
+    expect([']', '['].map((key) => actionFor({ key }))).toEqual(['nextSection', 'prevSection']);
+  });
+
   it('maps each key to its action', () => {
     expect(['j', 'k', 'o', 'm', 'c', 'd', 'e', '?', 'Escape'].map((key) => actionFor({ key }))).toEqual([
       'next',

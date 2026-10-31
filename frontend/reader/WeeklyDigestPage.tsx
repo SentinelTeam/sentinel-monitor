@@ -165,7 +165,7 @@ function Body({ weekly, list, kind }: { weekly: WeeklyDigest; list: WeeklyDigest
           )}
 
           {r.top.length > 0 && (
-            <section className="dg-top">
+            <section className="dg-top" data-nav-section>
               <div className="block-head summary-head">
                 <h2>{kind.top}</h2>
               </div>
@@ -227,7 +227,7 @@ function Body({ weekly, list, kind }: { weekly: WeeklyDigest; list: WeeklyDigest
                 </div>
                 <div className="wk-grid">
                   {list.map((s) => (
-                    <section key={s.desk} id={deskId(s.desk)} className="section wk-desk">
+                    <section key={s.desk} id={deskId(s.desk)} className="section wk-desk" data-nav-section>
                       <div className="section-head dg-section-head">
                         <h2 className="section-title label-caps">{s.label}</h2>
                         <span className="section-count">{f.plural(s.storylines.length, 'storyline')}</span>

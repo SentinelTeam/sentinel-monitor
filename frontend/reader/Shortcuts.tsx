@@ -1,5 +1,5 @@
 'use client';
-// Keyboard shortcuts of the digest pages: j and k move between the points (or storylines), o opens the first source, m marks, c copies
+// Keyboard shortcuts of the digest pages: j and k move between the points (or storylines), ] and [ between the sections, o opens the first source, m marks, c copies
 // as markdown, d downloads, e opens or closes, ? lists the keys. The page marks what can be moved to with `data-nav`; navigation.ts
 // keeps one of them as the current one and presses the buttons that are already there. This renders nothing but the help panel.
 import { useEffect, useState } from 'react';
@@ -10,6 +10,10 @@ import { HELP } from './shortcuts';
 const browser: Page = {
   items: () =>
     Array.from(document.querySelectorAll<HTMLElement>('[data-nav]')).filter((el) => el.getClientRects().length > 0),
+  sections: () =>
+    Array.from(document.querySelectorAll<HTMLElement>('[data-nav-section]')).filter(
+      (el) => el.getClientRects().length > 0,
+    ),
   tops: (list) => list.map((el) => el.getBoundingClientRect().top),
   scrollTo: (el) => el.scrollIntoView({ block: 'start' }), // each item has a scroll-margin-top, so its title is not under the edge
   openTab: (url) => void window.open(url, '_blank', 'noopener,noreferrer'),

@@ -1,13 +1,16 @@
 // Keyboard shortcuts of the digest pages: the part that does not touch the page (which key means what, where to start, how to
 // step, what to find inside an item). Shortcuts.tsx does the rest. An "item" is whatever a page marks with `data-nav`: a point
-// on the daily digest, a storyline on the weekly one.
+// on the daily digest, a storyline on the weekly one. A "section" is whatever a page marks with `data-nav-section`: the top block
+// and each desk; `]` and `[` jump between them, so nobody scrolls through a long desk to leave it.
 
 export type Action =
-  'next' | 'prev' | 'open' | 'mark' | 'copy' | 'download' | 'downloadMarked' | 'expand' | 'help' | 'escape';
+  'next' | 'prev' | 'nextSection' | 'prevSection' | 'open' | 'mark' | 'copy' | 'download' | 'downloadMarked' | 'expand' | 'help' | 'escape';
 
 const BY_KEY: Record<string, Action> = {
   j: 'next',
   k: 'prev',
+  ']': 'nextSection',
+  '[': 'prevSection',
   o: 'open',
   m: 'mark',
   c: 'copy',
@@ -20,6 +23,7 @@ const BY_KEY: Record<string, Action> = {
 // What the help panel lists, and the ⓘ of the pages says.
 export const HELP: { keys: string[]; what: string }[] = [
   { keys: ['j', 'k'], what: 'next / previous one' },
+  { keys: [']', '['], what: 'next / previous section' },
   { keys: ['o'], what: 'open its first source' },
   { keys: ['m'], what: 'mark it' },
   { keys: ['c'], what: 'copy it as markdown' },
