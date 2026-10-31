@@ -4,6 +4,7 @@ import {
   cleanClaims,
   cleanGroups,
   cleanStorylines,
+  datesAfterSources,
   factsOf,
   offerSources,
   weekEndingOn,
@@ -188,6 +189,80 @@ describe('citations', () => {
       { text: 'A.', sources: ['1/1', '1/2', '1/3'] },
       { text: 'B.', sources: [] },
     ]);
+  });
+});
+
+describe('the days in the weekly', () => {
+  const dated = (key: string, published: string) => ({
+    key,
+    kind: 'news_article',
+    source: 'rss:a',
+    importance: 7,
+    scopes: [],
+    title: `Title ${key}`,
+    summary: `About ${key}`,
+    published,
+  });
+  const point = (items: ReturnType<typeof dated>[]) => ({
+    ref: 'w1',
+    digestId: 1,
+    date: '2026-10-30',
+    desk: 'ai',
+    label: 'AI',
+    pointId: 'ai.1',
+    headline: 'H',
+    text: 'T',
+    items,
+  });
+
+  it('a point is shown as reported on its report day, and each source with the day it was published', () => {
+    const { user } = offerSources([point([dated('1/1', '2026-10-29')])], 2);
+    expect(user).toContain('reported 10-30 · H');
+    expect(user).toContain('s1 · news · rss:a · importance 7 · published 10-29 · Title 1/1 — About 1/1');
+  });
+
+  it('a source without a known day is shown as before', () => {
+    const { published: _day, ...undated } = dated('1/1', '');
+    const { user } = offerSources([point([undated as never])], 2);
+    expect(user).toContain('s1 · news · rss:a · importance 7 · Title 1/1');
+  });
+
+  describe('datesAfterSources', () => {
+    it('finds the day the 2026-10-30 weekly gave a post published on the 29th, and the Bangladesh one', () => {
+      expect(
+        datesAfterSources('On October 30, OpenAI said it had expanded misalignment monitoring.', ['2026-10-29']),
+      ).toEqual(['2026-10-30']);
+      expect(datesAfterSources('On October 29, the directorate reported two more deaths.', ['2026-10-28'])).toEqual([
+        '2026-10-29',
+      ]);
+    });
+    it('is quiet when the day is not after the sources, or an earlier one', () => {
+      expect(datesAfterSources('On October 29, OpenAI said it.', ['2026-10-29'])).toEqual([]);
+      expect(
+        datesAfterSources('The outbreak began on 15 May and passed 10,000 by October 20.', ['2026-10-29']),
+      ).toEqual([]);
+    });
+    it('reads the day after or before the month, with abbreviations and ordinals, and uses the latest source', () => {
+      expect(datesAfterSources('By 30 Oct. the toll rose; on Oct 31st it fell.', ['2026-10-27', '2026-10-28'])).toEqual(
+        ['2026-10-30', '2026-10-31'],
+      );
+      expect(datesAfterSources('On October 28 it rose.', ['2026-10-27', '2026-10-28'])).toEqual([]);
+    });
+    it('leaves a sentence about the future alone: a start date, a deadline', () => {
+      expect(
+        datesAfterSources('The White House initially gave October 29 as the start date of the ceasefire.', [
+          '2026-10-24',
+        ]),
+      ).toEqual([]);
+      expect(datesAfterSources('Agencies must patch by the October 29 deadline.', ['2026-10-27'])).toEqual([]);
+    });
+    it('does not take other words for months, and leaves a sentence with no source day alone', () => {
+      expect(
+        datesAfterSources('Officials declared 12 provinces and the council may 5 times meet in March.', ['2026-10-01']),
+      ).toEqual([]);
+      expect(datesAfterSources('On October 30, it happened.', [''])).toEqual([]);
+      expect(datesAfterSources('On October 30, it happened.', [])).toEqual([]);
+    });
   });
 });
 

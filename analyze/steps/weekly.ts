@@ -62,6 +62,7 @@ export interface DailyItem {
   importance: number;
   scopes: string[];
   title?: string; // the item's title, or the start of its summary (what a citation shows)
+  published?: string; // the UTC day the item was published, YYYY-MM-DD: the real day of what it says, unlike a point's day
   summary?: string; // a short summary of what the item says
 }
 
@@ -107,6 +108,7 @@ function pointsOf(rows: { id: number; date: string; content: unknown }[], log: (
                   importance: it.importance,
                   scopes: it.scopes,
                   title: it.title || clip(it.summary, 120),
+                  published: it.publishedAt.slice(0, 10),
                   summary: clip(it.summary, 220),
                 },
               ]
@@ -221,12 +223,16 @@ interface Storyline {
 
 const short = (date: string) => date.slice(5); // 10-07
 
+// What the model is told a point's day is. A daily report is named by the day its window ENDS (at the report hour, 06:00 UTC), so what it says happened on that
+// day or the day before: the label says "reported", and the prompts say the same. The real day of an item is its `published` day, shown with each source.
+const reportedOn = (date: string) => `reported ${short(date)}`;
+
 function renderPoints(points: DailyPoint[]): string {
-  return points.map((p) => `[${p.ref}] ${short(p.date)} · ${p.headline}\n${clip(p.text, 400)}`).join('\n\n');
+  return points.map((p) => `[${p.ref}] ${reportedOn(p.date)} · ${p.headline}\n${clip(p.text, 400)}`).join('\n\n');
 }
 
 const renderHeadlines = (points: DailyPoint[]) =>
-  points.map((p) => `[${p.ref}] ${short(p.date)} · ${p.headline}`).join('\n');
+  points.map((p) => `[${p.ref}] ${reportedOn(p.date)} · ${p.headline}`).join('\n');
 
 // A point the model left out, or a whole chunk it could not answer: one storyline per point, with the point's own text.
 const mechanical = (p: DailyPoint): Storyline => ({ headline: p.headline, text: p.text, points: [p] });
@@ -294,9 +300,9 @@ const KIND_NAME: Record<string, string> = {
   chan_post: '4chan post',
 };
 
-// One source as the model reads it: "s3 · news · bbc · importance 8 · Title — what it says".
+// One source as the model reads it: "s3 · news · bbc · importance 8 · published 10-29 · Title — what it says" (the day only when it is known).
 const sourceLine = (id: string, it: DailyItem) =>
-  `${id} · ${KIND_NAME[it.kind] ?? it.kind} · ${it.source} · importance ${it.importance} · ${it.title ?? ''}${it.summary ? ` — ${it.summary}` : ''}`;
+  `${id} · ${KIND_NAME[it.kind] ?? it.kind} · ${it.source} · importance ${it.importance} · ${it.published ? `published ${short(it.published)} · ` : ''}${it.title ?? ''}${it.summary ? ` — ${it.summary}` : ''}`;
 
 // The points of a storyline, each followed by its `perPoint` most important sources (an item behind several points is shown once).
 // `byId` says which item each id (s1, s2…) is: the only ids a citation may use.
@@ -314,9 +320,54 @@ export function offerSources(points: DailyPoint[], perPoint: number): { user: st
       byId.set(id, it);
       return sourceLine(id, it);
     });
-    return [`${short(p.date)} · ${p.headline}`, clip(p.text, 400), ...lines].join('\n');
+    return [`${reportedOn(p.date)} · ${p.headline}`, clip(p.text, 400), ...lines].join('\n');
   });
   return { user: blocks.join('\n\n'), byId };
+}
+
+const FUTURE =
+  /\b(will|would|expected|scheduled|deadline|due|plans?|planned|until|start date|set for|set to|before)\b/i;
+const MONTHS = [
+  'january',
+  'february',
+  'march',
+  'april',
+  'may',
+  'june',
+  'july',
+  'august',
+  'september',
+  'october',
+  'november',
+  'december',
+];
+
+// The days a sentence names ("October 29", "29 October", "Oct. 29") that come AFTER every source that backs it was published. A sentence cannot say that something
+// happened after all of its evidence existed: it is the label of a daily report taken for the day of the event (the 2026-10-30 weekly said "On October 30" of a
+// post published on the 29th). Days are read in the year of the latest source. Warn-only: the text is kept. A sentence about the future (a start date, a deadline,
+// "will", "expected") is left alone, which still lets some future days through as warnings ("to remediate by October 29").
+export function datesAfterSources(text: string, published: string[]): string[] {
+  const days = published.filter(Boolean).sort();
+  const latest = days.at(-1);
+  if (!latest) return [];
+  const year = Number(latest.slice(0, 4));
+  // Whole month names, or the usual abbreviations with an optional dot: "declared 12" is not "Dec 12".
+  const names = [...MONTHS, ...MONTHS.map((m) => m.slice(0, 3)), 'sept'].sort((a, b) => b.length - a.length).join('|');
+  const rx = new RegExp(
+    `\\b(?:(\\d{1,2})(?:st|nd|rd|th)?\\s+(${names})\\b\\.?|(${names})\\b\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b)`,
+    'gi',
+  );
+  if (FUTURE.test(text)) return [];
+  const late = new Set<string>();
+  for (const m of text.matchAll(rx)) {
+    const name = (m[2] ?? m[3])!;
+    if (name.toLowerCase() === 'may' && name !== 'May') continue; // the verb: "may 5 people"
+    const day = Number(m[1] ?? m[4]);
+    const month = MONTHS.findIndex((x) => x.startsWith(name.toLowerCase().slice(0, 3))) + 1;
+    const iso = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    if (day >= 1 && day <= 31 && iso > latest) late.add(iso);
+  }
+  return [...late].sort();
 }
 
 // What the model returned, kept to sentences with text and to sources it was offered (each once, at most 3), as item keys.
@@ -380,6 +431,17 @@ export async function citeTop(
     try {
       const a = await ask(loadPrompt(PROMPTS.weeklyCited), offered.user, ClaimsAnswer, 'weekly_cited_storyline');
       const claims = cleanClaims(a.claims, offered.byId);
+      const published = new Map([...offered.byId.values()].map((it) => [it.key, it.published ?? '']));
+      for (const c of claims) {
+        const late = datesAfterSources(
+          c.text,
+          c.sources.map((k) => published.get(k) ?? ''),
+        );
+        if (late.length)
+          log(
+            `weekly ${x.id}: a sentence names ${late.join(', ')}, after every source it cites was published: "${c.text.slice(0, 90)}"`,
+          );
+      }
       if (claims.length) claimsOf.set(x.id, claims);
     } catch (e) {
       if (!isAnswerError(e)) throw e;
