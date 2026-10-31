@@ -396,7 +396,7 @@ a.wk-cite:hover { background: var(--kind, var(--rule)); color: var(--bg); }
 /* Keyboard shortcuts (reader/Shortcuts.tsx): the current item has a bar on its left edge, which takes no room, and the help panel. */
 .wk-row, .wk-card { scroll-margin-top: 16px; }
 [data-nav-section] { scroll-margin-top: 16px; }
-.nav-current { box-shadow: -4px 0 0 var(--accent); }
+.nav-current { box-shadow: -4px 0 0 var(--accent); background: var(--panel); }
 .kb-help { position: fixed; right: 16px; bottom: 72px; z-index: 30; width: 270px; padding: 12px 14px; background: var(--ink); color: var(--bg);
   border-radius: 4px; box-shadow: 0 4px 18px oklch(0 0 0 / 0.25); font-size: 13px; cursor: pointer; }
 .kb-help-title { display: flex; justify-content: space-between; margin-bottom: 8px; font-weight: 600; }
