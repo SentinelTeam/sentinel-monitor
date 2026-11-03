@@ -2,8 +2,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { client as sql } from '../../store/db';
 import { resetData } from '../../test/db';
-import { seedChanThread } from '../../test/analysis';
-import { extraProblems, lastBySource, lastReports } from '../lib/watch-extra';
+import { seedChanThread, seedQueue, seedRedditThread } from '../../test/analysis';
+import { FILTER_SHADOW, NOVELTY } from '../config';
+import { extraProblems, lastBySource, lastReports, workerFacts } from '../lib/watch-extra';
 
 const news = (origin: string, externalId: string, collectedAgo: string, publishedAgo = '1 hour') =>
   sql`INSERT INTO news_articles (external_id, origin, title, body, published_at, collected_at, text_status)
@@ -74,5 +75,64 @@ describe('watch-extra queries', () => {
     } finally {
       await sql`ALTER TABLE chan_posts_gone RENAME TO chan_posts`;
     }
+  });
+  describe('workerFacts', () => {
+    const off = { shadow: false, novelty: false, signals: false };
+
+    it('reads nothing for a worker that is off', async () => {
+      expect(await workerFacts(off)).toEqual({ shadow: null, novelty: null, signals: null });
+    });
+
+    it('shadow: counts the judged comments of the last day that waited over an hour without a score, and the newest score', async () => {
+      const t = await seedRedditThread({
+        postState: 'rejected_1',
+        comments: [
+          { text: 'old unscored', state: 'rejected_1' },
+          { text: 'old scored', state: 'ready' },
+          { text: 'just judged', state: 'rejected_1' }, // waited under an hour: not waiting yet
+          { text: 'not judged', state: 'pending_1' },
+          { text: 'too old for the worker', state: 'rejected_1' },
+        ],
+      });
+      const [a, b, c, d, e] = t.commentQueueIds as [number, number, number, number, number];
+      await sql`UPDATE analyzable_items SET updated_at = now() - interval '3 hours' WHERE id IN (${a}, ${b}, ${d}, ${e})`;
+      await sql`UPDATE analyzable_items SET enqueued_at = now() - interval '30 hours' WHERE id = ${e}`;
+      await sql`INSERT INTO filter_scores (item_id, model, score, scored_at) VALUES (${b}, ${FILTER_SHADOW.model}, 0.1, now() - interval '20 minutes')`;
+      await sql`INSERT INTO filter_scores (item_id, model, score, scored_at) VALUES (${c}, 'another_model', 0.1, now())`;
+
+      const f = (await workerFacts({ ...off, shadow: true })).shadow!;
+      expect(f.waiting).toBe(1); // only "old unscored"
+      expect(f.scoredLastDay).toBe(1); // the other model's score is not this worker's
+      expect(Math.round((Date.now() - f.newestScore!.getTime()) / 60_000)).toBe(20);
+    });
+
+    it('novelty: counts kept items that waited over 6 h for a vector, and the newest vector', async () => {
+      const ids = await seedQueue(3, 'ready');
+      await sql`UPDATE analyzable_items SET summary = 'A summary.', updated_at = now() - interval '7 hours' WHERE id IN (${ids[0]!}, ${ids[1]!})`;
+      await sql`UPDATE analyzable_items SET summary = 'A summary.' WHERE id = ${ids[2]!}`; // kept a moment ago
+      await sql`INSERT INTO item_embeddings (item_id, model, embedding, english, published_at, created_at)
+                VALUES (${ids[1]!}, ${NOVELTY.model}, ${`[${new Array(512).fill(0.1).join(',')}]`}::vector, true, now(), now() - interval '45 minutes')`;
+      const f = (await workerFacts({ ...off, novelty: true })).novelty!;
+      expect(f.waiting).toBe(1); // ids[0]: old and without a vector
+      expect(Math.round((Date.now() - f.newestVector!.getTime()) / 60_000)).toBe(45);
+    });
+
+    it('signals: the newest run, or none', async () => {
+      expect((await workerFacts({ ...off, signals: true })).signals).toEqual({ lastRun: null });
+      await sql`INSERT INTO country_lead_runs (country, day, prompt, model, comments, shown, leads, created_at)
+                VALUES ('SRB', current_date, 'early-signals.v1', 'm', 900, 300, 2, now() - interval '2 hours')`;
+      const last = (await workerFacts({ ...off, signals: true })).signals!.lastRun!;
+      expect(Math.round((Date.now() - last.getTime()) / 3_600_000)).toBe(2);
+    });
+
+    it('a query that runs too long is an error, not a hang', async () => {
+      // the same statement_timeout the facts run under, here on a statement that cannot finish
+      await expect(
+        sql.begin(async (tx) => {
+          await tx.unsafe('SET LOCAL statement_timeout = 50');
+          await tx`SELECT pg_sleep(2)`;
+        }),
+      ).rejects.toThrow(/statement timeout/);
+    });
   });
 });

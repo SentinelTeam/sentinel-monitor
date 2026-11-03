@@ -1,12 +1,16 @@
 // More for the watcher (analyze/lib/watch.ts), OFF unless WATCH_EXTRA=on in .env:
 //   1. each source on its own, so that `rss` storing does not hide a dead `gdelt` or `chan` (the old check lumps all news in one);
-//   2. the reports: the daily one, the weekly one and the weekly topics exist when they should.
+//   2. the reports: the daily one, the weekly one and the weekly topics exist when they should;
+//   3. the optional workers, each only when its own switch is on in the watcher's environment (it shares .env with them): the filter in
+//      shadow mode (FILTER_SHADOW), the novelty worker (NOVELTY) and the countries job (EARLY_SIGNALS).
 // Why: the digest of 2026-10-28 came 2 hours late and the 4chan collector has no check at all; nothing said so.
 // The limits below are FIRST GUESSES from each collector's rhythm, not measured on the real database. Look at the first
-// day of messages and move them. WATCH_EXTRA_SKIP=chan,hn leaves out the checks named (sources: see SOURCES; reports: daily, weekly).
+// day of messages and move them. WATCH_EXTRA_SKIP=chan,hn leaves out the checks named (sources: see SOURCES; reports: daily, weekly;
+// workers: shadow, novelty, signals).
 import { client as sql } from '../../store/db';
-import { PIPELINE } from '../config';
+import { FILTER_SHADOW, NOVELTY, PIPELINE, SIGNALS } from '../config';
 import { ageText } from './collect-health';
+import { overBudget } from './spend';
 import type { Problem } from './watch';
 
 export const extraOn = (env: NodeJS.ProcessEnv = process.env) => env.WATCH_EXTRA === 'on';
@@ -137,11 +141,142 @@ export function reportProblems(last: ReportTimes, now: Date, skip: ReadonlySet<s
   return out;
 }
 
+// ── the optional workers ────────────────────────────────────────────────
+
+export const WORKER_LIMITS = {
+  shadowWaitingMin: 60, // a judged comment that has waited this long for a score is "waiting"
+  shadowWaitingCount: 50, // this many waiting, and no score lately: the worker looks stopped
+  shadowSilenceMin: 90, // ... where "lately" is this many minutes
+  noveltyWaitingHours: 6, // a kept item without a vector for this long is "waiting"
+  noveltyWaitingCount: 20,
+  noveltySilenceMin: 360,
+  signalsGraceMinutes: 150, // the countries job may finish this long after its hour (about 14 model calls)
+  queryTimeoutMs: 20_000, // the queries below run under this, so a slow one is a problem of the watcher's and not a load on the database
+};
+
+export type WorkersOn = { shadow: boolean; novelty: boolean; signals: boolean };
+export type WorkerFacts = {
+  shadow: { waiting: number; newestScore: Date | null; scoredLastDay: number } | null; // null: the check is off
+  novelty: { waiting: number; newestVector: Date | null } | null;
+  signals: { lastRun: Date | null } | null;
+};
+
+// The switches as the workers read them: each worker is on in its own config (shadow also needs the endpoint and its key).
+export const workersOn = (): WorkersOn => ({
+  shadow: FILTER_SHADOW.enabled && !!FILTER_SHADOW.url && !!FILTER_SHADOW.key,
+  novelty: NOVELTY.enabled,
+  signals: SIGNALS.enabled,
+});
+
+const asDate = (x: string | null | undefined) => (x ? new Date(x) : null);
+
+// The same selections the workers make (analyze/steps/filter-shadow.ts, novelty.ts), as counts that stop early.
+export async function workerFacts(on: WorkersOn): Promise<WorkerFacts> {
+  const out: WorkerFacts = { shadow: null, novelty: null, signals: null };
+  await sql.begin(async (tx) => {
+    await tx.unsafe(`SET LOCAL statement_timeout = ${WORKER_LIMITS.queryTimeoutMs}`);
+    if (on.shadow) {
+      const judged = ['rejected_1', 'pending_2', 'rejected_2', 'ready', 'reported'];
+      const [w] = await tx<{ n: number }[]>`
+        SELECT count(*)::int AS n FROM (
+          SELECT 1 FROM analyzable_items a
+          WHERE a.kind = 'reddit_comment' AND a.state = ANY(${judged}::text[])
+            AND a.enqueued_at > now() - make_interval(hours => ${FILTER_SHADOW.windowHours})
+            AND a.updated_at < now() - make_interval(mins => ${WORKER_LIMITS.shadowWaitingMin})
+            AND NOT EXISTS (SELECT 1 FROM filter_scores f WHERE f.item_id = a.id AND f.model = ${FILTER_SHADOW.model})
+          LIMIT ${WORKER_LIMITS.shadowWaitingCount}) x`;
+      const [s] = await tx<{ last: string | null; day: number }[]>`
+        SELECT max(scored_at)::text AS last, (count(*) FILTER (WHERE scored_at > now() - interval '24 hours'))::int AS day
+        FROM filter_scores WHERE model = ${FILTER_SHADOW.model} AND scored_at > now() - interval '24 hours'`;
+      out.shadow = { waiting: w?.n ?? 0, newestScore: asDate(s?.last), scoredLastDay: s?.day ?? 0 };
+    }
+    if (on.novelty) {
+      const [w] = await tx<{ n: number }[]>`
+        SELECT count(*)::int AS n FROM (
+          SELECT 1 FROM analyzable_items q
+          WHERE q.state IN ('ready', 'reported') AND q.summary IS NOT NULL
+            AND q.updated_at < now() - make_interval(hours => ${WORKER_LIMITS.noveltyWaitingHours})
+            AND NOT EXISTS (SELECT 1 FROM item_embeddings e WHERE e.item_id = q.id AND e.model = ${NOVELTY.model})
+          LIMIT ${WORKER_LIMITS.noveltyWaitingCount}) x`;
+      const [v] = await tx<{ last: string | null }[]>`
+        SELECT max(created_at)::text AS last FROM item_embeddings
+        WHERE model = ${NOVELTY.model} AND created_at > now() - interval '3 days'`;
+      out.novelty = { waiting: w?.n ?? 0, newestVector: asDate(v?.last) };
+    }
+    if (on.signals) {
+      const [r] = await tx<{ last: string | null }[]>`SELECT max(created_at)::text AS last FROM country_lead_runs`;
+      out.signals = { lastRun: asDate(r?.last) };
+    }
+  });
+  return out;
+}
+
+const minutesSince = (d: Date | null, now: Date) => (d ? (now.getTime() - d.getTime()) / 60_000 : null);
+
+// `overCap`: today's spend has reached the daily cap, which stops the workers that pay for model calls (not the shadow one, whose own limit is
+// `shadowPerDay`): that is the reason, not a fault.
+export function workerProblems(
+  f: WorkerFacts,
+  now: Date,
+  opts: { overCap: boolean; shadowPerDay: number; skip?: ReadonlySet<string> },
+): Problem[] {
+  const out: Problem[] = [];
+  const skip = opts.skip ?? new Set<string>();
+  const L = WORKER_LIMITS;
+  const hhmm = (d: Date) => d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+
+  if (f.shadow && !skip.has('shadow') && f.shadow.scoredLastDay < opts.shadowPerDay) {
+    const age = minutesSince(f.shadow.newestScore, now);
+    if (f.shadow.waiting >= L.shadowWaitingCount && (age === null || age > L.shadowSilenceMin))
+      out.push({
+        key: 'worker:shadow',
+        fixed: 'The filter shadow worker is scoring again',
+        text: `The filter shadow worker looks stopped: ${f.shadow.waiting}+ judged comments have waited over ${L.shadowWaitingMin} min for a score and ${age === null ? 'none was scored in the last day' : `the last one was scored ${ageText(age)} ago`} (Modal down, or FILTER_URL / FILTER_KEY wrong?)`,
+      });
+  }
+
+  if (f.novelty && !skip.has('novelty') && !opts.overCap) {
+    const age = minutesSince(f.novelty.newestVector, now);
+    if (f.novelty.waiting >= L.noveltyWaitingCount && (age === null || age > L.noveltySilenceMin))
+      out.push({
+        key: 'worker:novelty',
+        fixed: 'The novelty worker is embedding again',
+        text: `The novelty worker looks stopped: ${f.novelty.waiting}+ kept items have waited over ${L.noveltyWaitingHours} h for a vector and ${age === null ? 'none was embedded in 3 days' : `the last one was embedded ${ageText(age)} ago`}`,
+      });
+  }
+
+  if (f.signals && !skip.has('signals') && !opts.overCap) {
+    const slot = lastDueSlot(now, SIGNALS.hourUtc, L.signalsGraceMinutes);
+    if (!f.signals.lastRun || f.signals.lastRun < slot)
+      out.push({
+        key: 'worker:signals',
+        fixed: 'The countries job (early signals) has run',
+        text: `The countries job (early signals) has not run: it runs after ${String(SIGNALS.hourUtc).padStart(2, '0')}:00 UTC and was due by ${hhmm(new Date(slot.getTime() + L.signalsGraceMinutes * 60_000))}; the last run was ${f.signals.lastRun ? hhmm(f.signals.lastRun) : 'never'}`,
+      });
+  }
+  return out;
+}
+
+const dailyCap = () => {
+  const cap = process.env.ANALYSIS_DAILY_CAP_USD;
+  return cap === 'none' ? undefined : Number(cap ?? 20);
+};
+
 // One look at all of it. Throws when the database does; the caller turns that into a problem of its own (never silence).
 export async function extraProblems(now = new Date(), env: NodeJS.ProcessEnv = process.env): Promise<Problem[]> {
   const skip = skipped(env);
-  return [
+  const on = workersOn();
+  const problems = [
     ...sourceProblems(await lastBySource(), now, skip),
     ...reportProblems(await lastReports(PIPELINE.weeklyTopics), now, skip),
   ];
+  if (on.shadow || on.novelty || on.signals)
+    problems.push(
+      ...workerProblems(await workerFacts(on), now, {
+        overCap: await overBudget(dailyCap()),
+        shadowPerDay: FILTER_SHADOW.perDay,
+        skip,
+      }),
+    );
+  return problems;
 }

@@ -5,9 +5,11 @@ import {
   reportProblems,
   skipped,
   sourceProblems,
+  workerProblems,
   SOURCES,
   type LastBySource,
   type ReportTimes,
+  type WorkerFacts,
 } from '../lib/watch-extra';
 
 const at = (s: string) => new Date(`${s}Z`);
@@ -123,5 +125,72 @@ describe('reportProblems', () => {
     const now = at('2026-11-12T12:00:00');
     expect(reportProblems(noReports, now, new Set(['daily', 'weekly']))).toEqual([]);
     expect(reportProblems(noReports, now, new Set(['weekly'])).map((p) => p.key)).toEqual(['report:daily']);
+  });
+});
+
+describe('workerProblems', () => {
+  const now = at('2026-11-02T12:00:00');
+  const none: WorkerFacts = { shadow: null, novelty: null, signals: null };
+  const opts = { overCap: false, shadowPerDay: 100_000 };
+
+  it('says nothing about a worker that is off (its facts are null)', () => {
+    expect(workerProblems(none, now, opts)).toEqual([]);
+  });
+
+  it('shadow: stopped when 50 comments have waited and no score came in 90 minutes, not before, not with fewer', () => {
+    const f = (waiting: number, minutes: number | null, day = 5000): WorkerFacts => ({
+      ...none,
+      shadow: { waiting, newestScore: minutes === null ? null : ago(now, minutes), scoredLastDay: day },
+    });
+    expect(workerProblems(f(50, 120), now, opts).map((p) => p.key)).toEqual(['worker:shadow']);
+    expect(workerProblems(f(50, 120), now, opts)[0]!.text).toMatch(/50\+ judged comments .* 2\.0 h ago .*Modal/);
+    expect(workerProblems(f(50, 30), now, opts)).toEqual([]); // scoring lately: it is only behind
+    expect(workerProblems(f(49, 600), now, opts)).toEqual([]); // little waiting
+    expect(workerProblems(f(80, null), now, opts)[0]!.text).toMatch(/none was scored in the last day/);
+  });
+
+  it('shadow: its own daily limit is the reason, not a fault, and the daily cap of money does not matter to it', () => {
+    const f: WorkerFacts = { ...none, shadow: { waiting: 500, newestScore: ago(now, 600), scoredLastDay: 100_000 } };
+    expect(workerProblems(f, now, opts)).toEqual([]);
+    const g: WorkerFacts = { ...none, shadow: { waiting: 500, newestScore: ago(now, 600), scoredLastDay: 10 } };
+    expect(workerProblems(g, now, { ...opts, overCap: true }).map((p) => p.key)).toEqual(['worker:shadow']);
+  });
+
+  it('novelty: stopped when 20 kept items have waited over 6 h and no vector came in 6 h; quiet when the daily cap is the reason', () => {
+    const f = (waiting: number, minutes: number | null): WorkerFacts => ({
+      ...none,
+      novelty: { waiting, newestVector: minutes === null ? null : ago(now, minutes) },
+    });
+    expect(workerProblems(f(20, 400), now, opts).map((p) => p.key)).toEqual(['worker:novelty']);
+    expect(workerProblems(f(20, 400), now, { ...opts, overCap: true })).toEqual([]);
+    expect(workerProblems(f(20, 100), now, opts)).toEqual([]);
+    expect(workerProblems(f(19, 4000), now, opts)).toEqual([]);
+    expect(workerProblems(f(30, null), now, opts)[0]!.text).toMatch(/none was embedded in 3 days/);
+  });
+
+  it('signals: the countries job is missing once its hour plus 150 minutes has passed with no run since', () => {
+    const f = (lastRun: Date | null): WorkerFacts => ({ ...none, signals: { lastRun } });
+    // due at 06:00 UTC, grace until 08:30
+    expect(workerProblems(f(at('2026-11-01T06:40:00')), at('2026-11-02T08:29:00'), opts)).toEqual([]);
+    const missing = workerProblems(f(at('2026-11-01T06:40:00')), at('2026-11-02T08:30:00'), opts);
+    expect(missing.map((p) => p.key)).toEqual(['worker:signals']);
+    expect(missing[0]!.text).toBe(
+      'The countries job (early signals) has not run: it runs after 06:00 UTC and was due by 2026-11-02 08:30 UTC; the last run was 2026-11-01 06:40 UTC',
+    );
+    expect(workerProblems(f(at('2026-11-02T06:35:00')), at('2026-11-02T09:00:00'), opts)).toEqual([]);
+    expect(workerProblems(f(null), at('2026-11-02T09:00:00'), opts)[0]!.text).toMatch(/the last run was never$/);
+    expect(workerProblems(f(null), at('2026-11-02T09:00:00'), { ...opts, overCap: true })).toEqual([]);
+  });
+
+  it('leaves out the workers named to skip', () => {
+    const f: WorkerFacts = {
+      shadow: { waiting: 500, newestScore: null, scoredLastDay: 0 },
+      novelty: { waiting: 500, newestVector: null },
+      signals: { lastRun: null },
+    };
+    expect(workerProblems(f, now, opts)).toHaveLength(3);
+    expect(workerProblems(f, now, { ...opts, skip: new Set(['shadow', 'signals']) }).map((p) => p.key)).toEqual([
+      'worker:novelty',
+    ]);
   });
 });
