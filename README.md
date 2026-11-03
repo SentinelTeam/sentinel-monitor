@@ -1,139 +1,70 @@
 # sentinel-monitor
 
-A single repo for Sentinel's data collection and analysis tools. It is also where the **unified cross-source digest** lives: a daily report for internal analysts that looks at Reddit, Twitter, news, and (later) 4chan *together*, instead of one source at a time.
+Sentinel's data collection and analysis in one repo. It collects what is said on Reddit, Twitter, 4chan and in the news, and turns it into a **daily and a weekly report for analysts**, read across all sources together instead of one source at a time.
 
-sentinel-monitor replaces [usul](https://github.com/jcl80/usul). It keeps usul's core idea: **collection and analysis are separate layers that only talk to each other through the database**. It changes the parts of usul that didn't work:
+It replaces [usul](https://github.com/jcl80/usul) and keeps its core idea: **collection and analysis are separate layers that only talk to each other through the database.** What it changes:
 
 | usul | sentinel-monitor |
 |---|---|
-| One generic table (`sources0x002`) with comma-separated topics, JSONB blobs, and no per-item labels | **A typed table per source**, each indexed for its own shape and volume. A view lets queries read across all of them |
-| Pipelines are one-off scripts with prompts written inline, run by hand or cron | Shared pipeline stages, prompts kept as versioned files, and scheduled runs recorded in `runs` |
-| Each pipeline writes an opaque JSON report | Labels, clusters, and digests are stored as rows you can query and re-run |
+| One generic table with comma-separated topics, JSONB blobs and no per-item labels | A typed table per source, each indexed for its own shape and volume; one view reads across all of them |
+| Pipelines are one-off scripts with prompts written inline, run by hand or cron | One pipeline that works item by item, prompts kept as versioned files, every LLM call and its cost recorded |
+| Each pipeline writes an opaque JSON report | Labels, scores, places and reports are stored as rows you can query and re-run |
 
-> **Status:** planning. Nothing below is built yet unless it says otherwise.
+**Where things stand:** it is built and live. [docs/status.md](docs/status.md) says what runs where, what is waiting, and the open items by priority. Read it first.
 
----
-
-## Architecture
+## How it fits together
 
 ```
-  collect/                  store/                         analyze/                    report/
- ┌──────────────────┐   ┌──────────────────────────┐   ┌───────────────────┐       ┌──────────────┐
- │ reddit           │──▶│ reddit_posts             │   │ filter (relevance)│       │ digest web   │
- │                  │──▶│ reddit_comments          │   │ embed             │──────▶│ app (Next.js)│
- │ twitter          │──▶│ tweets                   ├──▶│ cluster (x-source)│       │              │
- │ news             │──▶│ news_articles            │   │ summarize         │       └──────────────┘
- │ 4chan*           │   │   └─ analyzable_items    │◀──│ digest            │
- └──────────────────┘   │      (view, UNION ALL)   │   └───────────────────┘
-                        │ runs, item_labels,       │
-                        │ clusters, digests        │
-                        └──────────────────────────┘
+ collect/                  store/                    analyze/                api/  →  frontend/
+┌─────────────┐        ┌────────────────┐       ┌────────────────────┐     ┌───────────────┐
+│ reddit      │───────▶│ one table per  │       │ enqueue            │     │ Express API   │
+│ twitter     │───────▶│ source, plus   │◀─────▶│ stage 1  (cheap)   │────▶│ and the Next  │
+│ chan (4chan)│───────▶│ analyzable_    │       │ stage 2  (full text│     │ reading pages │
+│ news (8)    │───────▶│ items: the     │       │ daily report 06:00 │     │ (login, daily,│
+│ article text│        │ state of every │       │ weekly report      │     │ weekly, map…) │
+└─────────────┘        │ item           │       └────────────────────┘     └───────────────┘
+                       └────────────────┘
 ```
 
 **Rules:**
-1. **Collectors only collect.** They save everything they fetch ("gather everything, filter later"). They make no LLM calls and drop nothing for being irrelevant, so a better prompt can be re-run over old data later. See the [collector guide](collect/README.md#adding-a-collector).
-2. **The store is the contract.** Layers never call each other directly; they read from and write to Postgres.
-3. **Analysis is cross-source by default.** Pipelines read `analyzable_items`, so a story that shows up on Reddit, Twitter, and in the news becomes *one* cluster with evidence from all three.
-4. **Every analysis output is a typed row tied to a run.** A run records the pipeline, prompt versions, model, time window, and cost.
-5. **Each layer keeps its language.** Collectors stay in Go or TS. New analysis and report code is TypeScript.
+1. **Collectors only collect.** They save everything they fetch, make no LLM calls and drop nothing for being irrelevant, so a better prompt can be re-run over old data. See the [collector guide](collect/README.md#adding-a-collector).
+2. **The database is the contract.** Layers never call each other; they read from and write to Postgres.
+3. **The item is the unit of analysis.** Each item has one row in `analyzable_items` with its state, the output of each stage and the lease of the worker that holds it. A stage writes a state and the next stage's workers look for it, so a crash loses nothing. See [analysis-pipeline.md](docs/designs/analysis-pipeline.md).
+4. **Every LLM call is recorded** with its stage and cost, and the daily cap (`ANALYSIS_DAILY_CAP_USD`) is the sum of those rows.
+5. **New code is TypeScript.** There is no Go left in the repo.
 
-## Store
-
-**One typed table per source.** Each source has its own volume and shape. Reddit comments run to millions of rows; news to a few thousand a day. So each table gets its own indexes, its own HNSW index on `embedding`, and, when needed, its own partitioning.
-
-Every source table has these core columns, with the same names and types:
-
-| column | notes |
-|---|---|
-| `id` | |
-| `external_id` | Unique within the table. Used for dedup and idempotent upserts |
-| `url`, `author`, `body` | |
-| `published_at`, `collected_at` | `timestamptz`, UTC |
-| `embedding` | pgvector. Written by `analyze/` |
-
-Each table adds its own typed columns on top:
-
-| table | extra columns (examples) |
-|---|---|
-| `reddit_posts` | subreddit, title, score, num_comments, permalink |
-| `reddit_comments` | post_id (FK), parent_id, score, depth |
-| `tweets` | username, list, engagement |
-| `news_articles` | origin (`gdelt`, `galerts`, `hn`, `rss:<feed>`, …), title, lang |
-
-**Reading across sources:** `analyzable_items` is a view that combines the core columns of every source table with `UNION ALL` and adds a `source` column. It stores nothing extra, and each source table keeps its own indexes.
-
-**Analysis outputs** are shared tables, so analysis is never split by source:
-
-| table | contents |
-|---|---|
-| `runs` | pipeline, prompt versions, model, window, status, cost |
-| `item_labels` | run, relevant, score, categories, reasoning |
-| `clusters` | run, title, summary, importance |
-| `cluster_items` | which items belong to which cluster |
-| `digests` | date, run, content validated against a schema |
-
-`item_labels` and `cluster_items` point at items through an **exclusive arc**. Each has one nullable foreign key per source table (`reddit_post_id`, `reddit_comment_id`, `tweet_id`, `news_article_id`) and a `CHECK` constraint that exactly one of them is set. That keeps real foreign keys and integrity without a generic table.
-
-**Adding a source:**
-1. Create its table with the core columns.
-2. Add a branch to `analyzable_items`.
-3. Add one FK column to `item_labels` and `cluster_items`.
-4. Widen the `CHECK`.
-
-**Types:** the SQL migrations in `store/migrations/` are the source of truth. TypeScript types and zod schemas in `store/types/` mirror them.
-
-## Repo layout (planned)
+## Repo layout
 
 ```
-collect/
-  reddit/            # Go: collection parts of ../reddit (clients, collectors, discovery)
-  twitter/           # Go: worker from twitter-tools-public
-  news/              # TS (Bun): usul fetchers, plus CNN and xAI from eye-of-sauron
-  4chan/             # later (dredge4us)
-store/
-  migrations/        # source tables, analyzable_items view, analysis tables
-  types/             # TS types and zod schemas that mirror the migrations
-analyze/
-  lib/               # LLM client and stages (filter, embed, cluster, summarize)
-  prompts/           # versioned prompt files
-  pipelines/         # cross-source digest, country, AI, …
-  legacy/reddit/     # Go two-stage analyzer and report daemons, until they are ported
-api/                 # reading API (Express): reports and story pages as JSON; settings routes for Twitter accounts and lists
-frontend/            # Next.js reading pages (own package in the pnpm workspace)
-deploy/              # docker compose, Dockerfile, deploy guide
-docs/                # source map, ADRs, runbook
+collect/       one folder per family of tables: reddit/, twitter/, chan/, news/ (rss, gdelt, hackernews,
+               arxiv, wikinews, gmw, anthropic, swpc), news_text/ (fetches the page of news rows that have a snippet)
+store/         the database: schema/ (TypeScript, the definition of now), migrations/ (generated SQL)
+analyze/       the pipeline (steps/, lib/), versioned prompts/, and the commands for reports by hand
+api/           reading API (Express): reports, stories, map, countries, Twitter settings and asks, login
+frontend/      Next.js reading pages (its own package in the pnpm workspace)
+deploy/        docker compose, Dockerfile, the server guide
+docs/          status, designs, runbook, postmortems
+test/          the fake LLM and helpers shared by the tests
 ```
 
-## Where the code comes from
+## Running it
 
-| Repo | What moves in | Goes to |
-|---|---|---|
-| `usul` | `fetch/` news collectors; `filter/lib` as the starting point for pipeline stages; `psql/` as reference | `collect/news`, `analyze/lib` |
-| `reddit` | Collection packages and daemons; analyzer, pipeline, and report daemons | `collect/reddit`, `analyze/legacy/reddit` |
-| `twitter-tools-public` | The worker | `collect/twitter` |
-| `eye-of-sauron` | CNN and xAI collectors (ported to TS); importance prompts; analyst review TUI (if still used) | `collect/news`, `analyze/prompts`, `frontend/` or `tools/` |
-| `dredge4us` (4chan) | Later, after the migration | `collect/4chan` |
+```bash
+pnpm install
+pnpm test:db            # a throwaway Postgres for the integration tests
+pnpm test               # unit tests (pnpm test:integration, pnpm test:all)
+pnpm typecheck && pnpm lint
+```
 
-Old repos are frozen (read-only) once their code has moved. Each moved folder gets an `ORIGIN.md` that records the source repo and commit.
+Collectors, the pipeline and the API are `pnpm collect:*`, `pnpm analyze` and `pnpm api:dev`; the reading pages are `pnpm frontend:dev`. They need a `.env` (see `.env.example`). **Never run them against `defaultdb`**, the old cluster's live database that other tools still use. On the server everything runs from `deploy/docker-compose.yml`; see [deploy/README.md](deploy/README.md).
 
-## First 5 days
+## Where to read next
 
-Goal: **a live digest on real data, led by clusters that span sources.**
-
-Build order: source map → store schema and types → analysis pipeline → digest app. Moving code into `collect/` happens alongside this, since it doesn't touch the new tables.
-
-**Out of scope for the first 5 days:**
-- Porting reddit's Go analysis
-- Shutting down eye-of-sauron's collectors
-- 4chan
-- CLIs
-- Consolidating databases
-
-## Open questions
-
-- What the DB layout is today: which clusters, databases, and real columns each tool has. To be answered by the day-1 source map.
-- Whether reddit's existing `post_snapshots` / `comment_snapshots` tables can serve as `reddit_posts` / `reddit_comments`.
-- Where the digest is hosted, and how analysts sign in.
-- Which topics the first digest covers: everything, or a first focus area such as AI or one country.
-- Git history: keep it, or start from a fresh copy? Reddit's history contains a committed credential and binaries.
-- Whether forecasters still use eye-of-sauron's review TUI every week for the Global Risks Weekly Roundup.
+| To… | Read |
+|---|---|
+| Know what is live and what is open | [docs/status.md](docs/status.md) |
+| Find a design or a diagram | [docs/README.md](docs/README.md) |
+| Add a source | [collect/README.md](collect/README.md) and [collect/new-collector-checklist.md](collect/new-collector-checklist.md) |
+| Change the database | [store/README.md](store/README.md) |
+| Run or tune the analysis, make a report by hand | [analyze/README.md](analyze/README.md) |
+| Set up or deploy the server | [deploy/README.md](deploy/README.md) and [docs/deploy-runbook.md](docs/deploy-runbook.md) |
