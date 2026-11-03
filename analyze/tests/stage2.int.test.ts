@@ -35,6 +35,13 @@ describe('stage 2', () => {
     expect(row!.text_chars).toBe('Details of the report.'.length);
   });
 
+  it('asks the model once per attempt: the queue counts the bad answers, so the call does not retry them too', async () => {
+    await seedQueue(1, 'pending_2');
+    await stage2Once('w1');
+    expect(last.answerTries).toBe(PIPELINE.answerTries);
+    expect(PIPELINE.answerTries).toBe(1);
+  });
+
   it('rejects items below the importance threshold, keeping the summary and the reason', async () => {
     await seedQueue(1, 'pending_2');
     fake.importance = PIPELINE.stage2Pass - 1;

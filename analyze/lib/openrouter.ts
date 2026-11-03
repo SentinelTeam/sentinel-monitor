@@ -2,7 +2,7 @@
 // Every answer is validated with zod before the caller sees it; the real cost of each call is tracked.
 import 'dotenv/config';
 import { z } from 'zod';
-import { LlmError } from './llm-error';
+import { isAnswerError, LlmError } from './llm-error';
 import { routeFor } from './routing';
 
 const ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
@@ -18,6 +18,10 @@ export interface CallOptions<T extends z.ZodType> {
   schemaName: string;
   effort?: Effort;
   maxTokens?: number;
+  // How many answers that are not usable (not JSON, wrong shape, empty) this call may get before it gives up; default 3. The
+  // provider failing (429, 5xx, a timeout) is retried up to 3 times whatever this says. A caller whose items count bad answers
+  // itself (the queue: three and the item is `failed`) sets 1, so one bad item is paid for 3 times, not 9.
+  answerTries?: number;
   // Called with what each answered call cost, so the caller can record it (analyze/lib/spend.ts).
   onUsage?: (usage: { costUsd: number; inputTokens: number; outputTokens: number }) => void | Promise<void>;
 }
@@ -53,6 +57,7 @@ export async function callJson<T extends z.ZodType>(opts: CallOptions<T>): Promi
   };
 
   let lastError: unknown;
+  let badAnswers = 0;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     try {
       const res = await fetch(ENDPOINT, {
@@ -106,7 +111,13 @@ export async function callJson<T extends z.ZodType>(opts: CallOptions<T>): Promi
     } catch (e) {
       // fetch() itself failing (no network, timeout) is the provider's, not the item's.
       lastError = e instanceof LlmError ? e : new LlmError((e as Error).message, 'provider');
-      if ((e as { fatal?: boolean }).fatal || attempt === MAX_ATTEMPTS) break;
+      if (isAnswerError(lastError)) badAnswers++;
+      if (
+        (e as { fatal?: boolean }).fatal ||
+        attempt === MAX_ATTEMPTS ||
+        badAnswers >= (opts.answerTries ?? MAX_ATTEMPTS)
+      )
+        break;
       await sleep(2_000 * attempt);
     }
   }

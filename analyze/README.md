@@ -23,6 +23,7 @@ It starts the loops and runs until stopped (`Ctrl-C` or `docker stop`): each loo
 | `ANALYSIS_CHAN` | `on` queues 4chan posts for analysis (the posts the `chan` collector stores). Off by default, and off again is safe: what is queued is still worked through. Read [designs/analysis-chan.md](../docs/designs/analysis-chan.md) before turning it on | off |
 | `ANALYSIS_STAGE1_WORKERS`, `ANALYSIS_STAGE2_WORKERS` | parallel workers per stage; more drain the queue faster and spend faster | 2 and 2 |
 | `MODEL_TRIAGE`, `MODEL_REVIEW`, `MODEL_REPORT` | models for stage 1, stage 2 and the report | see [config.ts](config.ts) |
+| `ANALYSIS_ANSWER_TRIES` | how many times a stage 1 or stage 2 call asks for an answer that is not usable before giving up (the queue then counts an attempt); 3 brings back the old behaviour | 1 |
 | `COMMENT_MAX_AGE_HOURS` | a Reddit comment older than this is skipped (`stale`); 0: no limit. `pnpm analyze:expire-comments` clears the backlog already waiting | 24 |
 | `PREFILTER_COMMENTS`, `PREFILTER_COMMENT_MAX_CHARS`, `PREFILTER_AUDIT_EVERY` | the rule that skips short comments under a rejected post: `off` to turn it off; the length limit; ask every n-th anyway (0: none) | on, 100, 50 |
 | `OPENROUTER_API_KEY` | the key | none: required |
@@ -47,7 +48,7 @@ Prompts: [prompts/](prompts/). Queue and failure rules: [lib/queue.ts](lib/queue
 - **Claim:** a worker takes a batch with `FOR UPDATE SKIP LOCKED` and a lease (5 minutes), newest first, one kind of item at a time, by value: news, then tweets, then Reddit posts, then 4chan posts, then comments (`PIPELINE.kindPriority`). No session locks: the server's connection pooler does not support them.
 - **Write:** only if the worker still owns the item, so a worker that was too slow cannot overwrite.
 - **A crash** costs nothing: the lease expires and another worker takes the item.
-- **The provider failing** (429, 5xx, timeout, no credit): the items are given back and wait 30 s; nothing is counted. **A bad answer** (not JSON, wrong shape, an item skipped) counts an attempt; the third marks the item `failed` with `last_error`. A `failed` item stays failed until someone resets it:
+- **The provider failing** (429, 5xx, timeout, no credit): the items are given back and wait 30 s; nothing is counted. **A bad answer** (not JSON, wrong shape, an item skipped) counts an attempt; the third marks the item `failed` with `last_error`. Stage 1 and stage 2 ask the model once per attempt (`ANALYSIS_ANSWER_TRIES`, default 1), so a bad item is paid for 3 times; before 2026-11-02 the call itself also retried a bad answer 3 times, up to 9 paid calls per item. The reports and the other jobs still retry a bad answer 3 times inside the call. A `failed` item stays failed until someone resets it:
 
 ```sql
 UPDATE analyzable_items SET state = 'pending_1', attempts = 0, last_error = NULL, lease_expires_at = NULL

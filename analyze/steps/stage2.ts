@@ -88,6 +88,7 @@ export async function stage2Once(owner: string, dailyCapUsd?: number): Promise<n
       user: render(items),
       schema: Answer,
       schemaName: 'item_review',
+      answerTries: PIPELINE.answerTries,
       onUsage: recordSpend('stage2', MODELS.review),
     });
   } catch (e) {

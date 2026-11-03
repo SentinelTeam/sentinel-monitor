@@ -162,6 +162,10 @@ export const PIPELINE = {
   maxItemAgeDays: 7, // an item published longer ago than this is skipped by the rules ('stale'): the reports are about recent days
   enqueueLookbackDays: 3, // items collected longer ago than this are never enqueued
   enqueueBatch: 2000, // items enqueued per kind per pass
+  // Stage 1 and stage 2 count a bad answer against each item (QUEUE.maxAttempts, then `failed`), so the call itself asks the model
+  // once: before this, one bad item cost up to 9 paid calls (3 in the call, 3 attempts). The reports and the rest keep their 3.
+  // ANALYSIS_ANSWER_TRIES=3 brings back the old behaviour.
+  answerTries: Number(process.env.ANALYSIS_ANSWER_TRIES ?? 1),
 
   // Which kind of item a worker takes next: the first kind in this list that has something waiting. By value, not by size:
   // on 2026-10-09 workers took "the kind with the biggest backlog", which was always Reddit comments (93% of the volume,

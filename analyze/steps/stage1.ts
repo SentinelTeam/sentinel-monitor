@@ -117,6 +117,7 @@ export async function stage1Once(owner: string, dailyCapUsd?: number): Promise<n
         user: render(batch),
         schema: Answer,
         schemaName: 'triage_labels',
+        answerTries: PIPELINE.answerTries,
         onUsage: recordSpend('stage1', MODELS.triage),
       });
     } catch (e) {

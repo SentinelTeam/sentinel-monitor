@@ -26,13 +26,14 @@ function stubFetch(...replies: Reply[]) {
 }
 
 const usages: { costUsd: number }[] = [];
-const run = () =>
+const run = (answerTries?: number) =>
   callJson({
     model: 'm',
     system: 's',
     user: 'u',
     schema: z.object({ ok: z.boolean() }),
     schemaName: 'test',
+    answerTries,
     onUsage: (u) => void usages.push(u),
   });
 
@@ -109,6 +110,42 @@ describe('callJson: what a failed call is blamed on', () => {
       expect(r.error.kind).toBe('answer');
       expect(f).toHaveBeenCalledTimes(3);
     }
+  });
+
+  it('answerTries: 1 asks once for an answer that is not usable, and the error is still an answer error', async () => {
+    for (const bad of ['not json at all', '', '{"ok":"yes"}']) {
+      const f = stubFetch(ok(bad), good());
+      const r = (await settle(run(1))) as { error: LlmError };
+      expect(r.error).toBeInstanceOf(LlmError);
+      expect(r.error.kind).toBe('answer');
+      expect(f).toHaveBeenCalledTimes(1); // the good answer scripted after it is never asked for
+      expect(usages).toHaveLength(1); // and the bad one is charged
+      usages.length = 0;
+    }
+  });
+
+  it('answerTries: 2 allows one more try, then gives up', async () => {
+    const f = stubFetch(ok('nope'), ok('nope'), good());
+    const r = (await settle(run(2))) as { error: LlmError };
+    expect(r.error.kind).toBe('answer');
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it('answerTries does not touch the provider failing: a 503 is still retried, and then a bad answer stops it', async () => {
+    const f = stubFetch(status(503), status(429), good());
+    expect(await settle(run(1))).toEqual({ value: { ok: true } });
+    expect(f).toHaveBeenCalledTimes(3);
+
+    const g = stubFetch(status(503), ok('nope'), good());
+    const r = (await settle(run(1))) as { error: LlmError };
+    expect(r.error.kind).toBe('answer');
+    expect(g).toHaveBeenCalledTimes(2); // the provider failure and one bad answer; the good one is not reached
+  });
+
+  it('without answerTries a bad answer is asked for three times, as before', async () => {
+    const f = stubFetch(ok('nope'), ok('nope'), ok('nope'));
+    await settle(run());
+    expect(f).toHaveBeenCalledTimes(3);
   });
 
   it('a bad answer followed by a good one succeeds, and both calls are charged', async () => {

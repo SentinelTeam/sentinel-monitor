@@ -5,7 +5,7 @@ import type { LlmError } from '../analyze/lib/llm-error';
 
 export const spend = { usd: 0, calls: 0, inputTokens: 0, outputTokens: 0 };
 export const calls: Record<string, number> = {};
-export const last = { user: '', system: '' }; // the prompt of the most recent call
+export const last = { user: '', system: '', answerTries: undefined as number | undefined }; // the prompt and options of the most recent call
 
 // Behaviour tests can change: how the fake assigns items to stories.
 export const fake = {
@@ -62,6 +62,7 @@ export async function callJson(opts: CallOptions<never>): Promise<unknown> {
   spend.calls++;
   last.user = opts.user;
   last.system = opts.system;
+  last.answerTries = opts.answerTries;
   const failure = fake.failures.shift();
   if (failure) throw failure;
   await opts.onUsage?.({ costUsd: fake.cost, inputTokens: 100, outputTokens: 20 });

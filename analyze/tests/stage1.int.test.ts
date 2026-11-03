@@ -41,6 +41,13 @@ describe('stage 1', () => {
     expect((await sql`SELECT reason_1 FROM analyzable_items LIMIT 1`)[0]!.reason_1).toBe('test');
   });
 
+  it('asks the model once per attempt: the queue counts the bad answers, so the call does not retry them too', async () => {
+    await seedQueue(1);
+    await stage1Once('w1');
+    expect(last.answerTries).toBe(PIPELINE.answerTries);
+    expect(PIPELINE.answerTries).toBe(1);
+  });
+
   it('does nothing when the queue is empty', async () => {
     expect(await stage1Once('w1')).toBe(0);
     expect(calls.triage_labels ?? 0).toBe(0);
