@@ -18,7 +18,8 @@ Hand-drawn diagrams of the design, each as an **image** (shows on GitHub and in 
 | Document | What it is |
 |---|---|
 | [status.md](status.md) | **Start here:** what runs where, the state of each part, open items by priority |
-| [next-work.md](next-work.md) | **What is asked next** (the manager's notes of 2026-10-12): reading shortcuts, markdown export, a CLI, source and date checks, Chinese sources and 4chan, the subdomain and the shutdown of the old infrastructure |
+| [next-work.md](next-work.md) | The manager's asks of 2026-10-12 (reading shortcuts, markdown export, a CLI, source and date checks, Chinese sources and 4chan, the subdomain and the shutdown of the old infrastructure), with what exists and what is open for each; most of the reading asks are marked done |
+| [manager-notes-2026-10-19.md](manager-notes-2026-10-19.md) | The manager's asks of the week of 2026-10-19, as pasted and then one by one |
 | [deploy/README.md](../deploy/README.md) | How to set up and run the server |
 | [analysis-pipeline.md](designs/analysis-pipeline.md) | Item-by-item analysis (built, live): stage 1, stage 2, the daily report, and the weekly report made from the daily ones |
 | [../analyze/README.md](../analyze/README.md) | Analysis: how to run it, the settings, the commands for reports by hand (`analyze:report`, `analyze:weekly`, `analyze:cite`, `analyze:status`) |
@@ -31,6 +32,17 @@ Hand-drawn diagrams of the design, each as an **image** (shows on GitHub and in 
 | [sources.md](designs/sources.md) | Every source usul and eye-of-sauron pull or planned to pull, and whether we have it (update the Status column as sources are added) |
 | [comment-prefilter.md](designs/comment-prefilter.md) | A filter in front of stage 1, for Reddit comments (2026-10-29): the post's verdict says most of it (74% of comments sit under rejected posts), the length baseline, the Custos model, what was decided and the plan |
 | [news-parity.md](designs/news-parity.md) | News collection compared with usul and eye-of-sauron, source by source (as of 2026-10-06) |
+| [analysis-chan.md](designs/analysis-chan.md) | Analysis of 4chan posts (built 2026-10-16, off by default: `ANALYSIS_CHAN=on`; the prompts were never run against the real model) |
+| [chan-new.md](designs/chan-new.md) | "Possibly new" on 4chan with no model judging (built 2026-10-27, off) |
+| [new-kind.md](designs/new-kind.md) | "Possibly new": flagging kept items that nothing earlier resembles, by embeddings (built, with the decisions D1 to D10) |
+| [unwatched-subreddits.md](designs/unwatched-subreddits.md) | Feeding the posts of subreddits nobody polls into "Possibly new" (built 2026-10-27, off, threshold not chosen) |
+| [map-places.md](designs/map-places.md) | Places on the map: how places are extracted from items, and the decisions D1 to D7 |
+| [early-signals.md](designs/early-signals.md) | What people in a country talk about that the report does not have yet: the first test run, the Countries page and the daily job (2026-10-30) |
+| [event-groups.md](designs/event-groups.md) | Attaching items to stories by embeddings: design only, on hold |
+| [self-hosted-models.md](designs/self-hosted-models.md) | Self-hosted or lean models for the analysis: what is open (2026-10-26, nothing decided) |
+| [open-source-sol-replacement.md](designs/open-source-sol-replacement.md) | An open-weight model in place of sol: the research, and the routing built to try it (2026-10-27) |
+| [deploy-runbook.md](deploy-runbook.md) | What is waiting to be deployed, in order, each step with its check and its undo (written 2026-10-27) |
+| [postmortem-2026-10-openrouter-credit.md](postmortem-2026-10-openrouter-credit.md) | Postmortem: the analysis stopped when the OpenRouter credit ran out |
 
 To regenerate the images after changing a diagram (needs Google Chrome and ImageMagick):
 

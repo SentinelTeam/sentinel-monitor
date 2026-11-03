@@ -37,9 +37,9 @@ news/
 | `gmw` | Guangming Daily military news (front page + article text service) | usul (eye-of-sauron duplicate dropped). **Built** |
 | `dsca`, `whitehouse`, `globalbiodefense` | Government and biodefense feeds | usul (eye-of-sauron Go and Python duplicates dropped) |
 | `arxiv` | cs.AI, cs.LG, cs.CL, cs.CV, stat.ML | usul only. **Built** |
-| `rss` | 26 enabled feeds: labs, government, tech/AI, India, Russia | usul only. **Built** |
-| `cnn` | CNN RSS | **port from** eye-of-sauron `server/sources/potpourri/cnn` |
-| `xai` | xAI announcements | **port from** eye-of-sauron `server/sources/labs/xai` |
+| `rss` | 35 feeds besides the Google Alerts (53 in all): labs, government, tech/AI, India, Russia, China | usul only. **Built** |
+| `cnn` | CNN RSS | **dropped** 2026-10-03: all six feeds were dead (the newest item more than 2 years old) |
+| `xai` | xAI announcements | **not here**: the `@xAI` and `@elonmusk` accounts are in the Twitter collector ([sources.md](../../docs/designs/sources.md)) |
 
 ## Changes from the originals
 
@@ -55,7 +55,7 @@ news/
 
 ## Retiring eye-of-sauron's collectors
 
-1. Port `cnn` and `xai` to TS.
+1. ~~Port `cnn` and `xai` to TS.~~ Not needed: CNN's feeds are dead and xAI is covered by the Twitter collector (see the table above).
 2. Run both systems side by side for a week and compare output by URL.
 3. Stop eye-of-sauron's systemd units.
 4. Archive the repo.
