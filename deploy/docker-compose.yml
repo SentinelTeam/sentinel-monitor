@@ -163,6 +163,8 @@ services:
 
   # The watcher: every 5 minutes checks the OpenRouter credit and that the analysis still pays for calls, and says in Slack when not
   # (analyze/lib/watch.ts). Needs SLACK_WEBHOOK_URL in .env, else it only logs. Reads only. One instance only.
+  # WATCH_EXTRA=on in .env adds a check of each source on its own and that the daily and weekly reports are made
+  # (analyze/lib/watch-extra.ts); off unless set. Recreate the service after changing .env.
   watch:
     <<: *app
     command: ['pnpm', '-s', 'analyze:watch']

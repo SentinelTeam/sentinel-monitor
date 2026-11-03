@@ -3,9 +3,11 @@
 // SLACK_WEBHOOK_URL in .env is where it speaks (an incoming webhook); without it the messages only go to the log.
 // WATCH_MIN_RUNWAY_DAYS (2), WATCH_LOW_CREDIT_USD (25, the floor when little was spent lately), WATCH_SILENCE_MINUTES (60) and
 // WATCH_REMIND_HOURS (6) change the limits. It only reads, and has no other effect.
+// WATCH_EXTRA=on adds a check of each source on its own and that the daily and weekly reports are made (analyze/lib/watch-extra.ts); off by default.
 import { errorText } from '../collect/_shared/util';
 import { client as sql } from '../store/db';
 import { lookOnce, messagesFor, say, WATCH } from './lib/watch';
+import { extraOn } from './lib/watch-extra';
 
 let stopping = false;
 let wake: () => void = () => {};
@@ -19,7 +21,7 @@ const sleep = (ms: number) =>
   });
 
 console.log(
-  `Watcher started · credit warning under ${WATCH.minRunwayDays} days of runway · silence after ${WATCH.silenceMinutes} min · ${process.env.SLACK_WEBHOOK_URL ? 'Slack on' : 'no SLACK_WEBHOOK_URL: log only'}`,
+  `Watcher started · credit warning under ${WATCH.minRunwayDays} days of runway · silence after ${WATCH.silenceMinutes} min · ${process.env.SLACK_WEBHOOK_URL ? 'Slack on' : 'no SLACK_WEBHOOK_URL: log only'} · source and report checks ${extraOn() ? 'ON' : 'off'}`,
 );
 const loop = (async () => {
   let told: Parameters<typeof messagesFor>[1] = new Map();

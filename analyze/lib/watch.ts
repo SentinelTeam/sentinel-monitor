@@ -4,6 +4,7 @@
 // the spend of the last 24 hours), the time since a call was paid for, and each collector storing something.
 import { client as sql } from '../../store/db';
 import { COLLECTORS, describe, lastCollected } from './collect-health';
+import { extraOn, extraProblems } from './watch-extra';
 import { overBudget } from './spend';
 
 // `fixed` is what is said when the problem goes away. A key is one thing that can be wrong: credit, silence, watcher, or collector:<name>.
@@ -123,6 +124,18 @@ export async function lookOnce(): Promise<Problem[]> {
       fixed: 'The collector check works again',
       text: `The collector check failed: ${(e as Error).message}`,
     });
+  }
+  // The checks of watch-extra.ts, off unless WATCH_EXTRA=on.
+  if (extraOn()) {
+    try {
+      problems.push(...(await extraProblems()));
+    } catch (e) {
+      problems.push({
+        key: 'watcher:extra',
+        fixed: 'The source and report checks work again',
+        text: `The source and report checks failed: ${(e as Error).message}`,
+      });
+    }
   }
   return problems;
 }
