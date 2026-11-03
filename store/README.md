@@ -4,39 +4,41 @@
 
 ## Design
 
-- [Store sketch](../docs/img/store-sketch.png): 
+- [Store sketch](../docs/img/store-sketch.png) (drawn early on):
     - One typed table per source.
     - Cross-source view.
-    - Story layer 
-- [Store example](../docs/img/store-example.png): two stories followed through every table
+    - Story layer (built, no longer run; see below).
+- [Store example](../docs/img/store-example.png): two stories followed through every table.
+- The live pipeline works item by item, on `analyzable_items`: [analysis-pipeline.md](../docs/designs/analysis-pipeline.md).
 
 ## Content
 
 ```
 store/
-  README.md            -
+  README.md            this file
   db.ts                database client
   schema/              the tables and views as TypeScript
-  migrations/          the history of ...
+  migrations/          the history: one numbered SQL file per schema change, generated from schema/
   schema.int.test.ts   tests of the database rules. Uses a throwaway Postgres
 ```
 
 `schema/` is the definition of what the database looks like **now**.
 
-`migrations/` is generated from ... better explanation here please
+`migrations/` is the history of how the database got that shape. You never write it by hand: `pnpm db:generate` compares `schema/` with the last snapshot kept in `migrations/meta/` and writes the next numbered SQL file. `pnpm db:migrate` applies the files a database has not seen yet and records each in `drizzle.__drizzle_migrations`. So `schema/` says what the database is, and `migrations/` says how to get there from any earlier state.
 
 ## What's in the database
 
-28 tables on a fresh database after migration `0005` (counted with the query at the end of this file). The list below is older than that: it misses the tables the analysis and the digests added in migrations `0002`–`0004` (`analysis_leases`, `llm_spend`, `weekly_digests`, and `analyzable_items`, which is a table now).
+The list is by area. The definitions are in `schema/`; the count of tables on a fresh database is the query at the end of this file.
 
 | Area | Tables |
 |---|---|
 | Sources (one typed table each, same core columns) | `reddit_posts`, `reddit_comments`, `reddit_post_snapshots`, `reddit_comment_snapshots`, `reddit_subreddits` (the poll queue), `tweets`, `twitter_accounts` (the poll queue), `news_articles`, `chan_posts` (with `post_no`, the post's number on its board, and an index on `(board, thread_no, post_no)`), `chan_threads` (a ledger of the 4chan threads the collector has handled: `fetched`, `gone` or `baseline`; see `collect/chan`) |
-| Analysis runs and labels | `runs`, `item_labels` |
-| Stories | `stories`, `story_items`, `story_scopes` |
-| Entities, events, claims | `entities`, `entity_mentions`, `events`, `event_entities`, `event_evidence`, `claims`, `claim_entities`, `claim_evidence` |
-| Output | `digests` |
-| Views  | `analyzable_items` (every source in one shape), `desk_stories` (what each desk sees now) |
+| The pipeline's state | `analyzable_items` (one row per item: its state, the output of each stage, the lease of the worker holding it; a table, not a view), `analysis_leases` (named locks for the single-instance jobs), `llm_spend` (one row per LLM call, the source of the daily cap), `analysis_settings`, `filter_scores` |
+| What the pipeline adds to an item | `item_places`, `item_originals` and `resolved_links` (the original source of an item), `item_embeddings`, `item_novelty` and `item_novelty_feedback` (possibly new) |
+| Reports | `digests` (daily), `weekly_digests`, `country_lead_runs` and `country_leads` (the Countries page) |
+| Asks | `ask_jobs`, `ask_items` |
+| Login | `auth_user`, `auth_session`, `auth_account`, `auth_verification` (Better Auth) |
+| Stories layer (built, no longer run; only `analyze/stories/` uses it) | `runs`, `item_labels`, `stories`, `story_items`, `story_scopes`, `entities`, `entity_mentions`, `events`, `event_entities`, `event_evidence`, `claims`, `claim_entities`, `claim_evidence`, and the view `desk_stories` |
 
 Every source table has the same core columns (`id`, `external_id`, `url`, `author`, `body`, `published_at`, `collected_at`, `embedding`), defined once in `schema/_shared.ts`. `analyzable_items` reads exactly those, so every collector must fill them ([collector guide](../collect/README.md#adding-a-collector)).
 
@@ -55,7 +57,7 @@ Rules:
 - **Never edit a migration after it has been applied anywhere.** Fix it with a new one.
 - **Never run `pnpm db:push` on a database that holds data.** It compares and rewrites, and can offer to drop tables. It's for a throwaway local database only.
 - **Hand-edit generated SQL only for what Drizzle can't express** (today: `CREATE EXTENSION IF NOT EXISTS vector`), and say so in a comment in the file.
-- Adding a source touches four things: its table with the core columns, a branch in the `analyzable_items` view, one foreign key in `item_labels` and in `story_items`, and the `CHECK` that says each row points at exactly one item.
+- Adding a source touches: its table with the core columns in `schema/sources.ts`; in `schema/analysis.ts`, a nullable foreign key column on `analyzable_items`, a unique index on it, and the `exactly_one_item` CHECK widened to count it (each row points at exactly one item); the same arc in `item_labels` and `story_items` if the old stories layer should know it (4chan was added there too); and the code that handles each kind of item (no list is kept: `grep -rl chan_post analyze api frontend` finds the places the last source added, about twenty files, in the queue, the stages, the reports and the API). `analyzable_items` is the hot table, with millions of rows and workers writing to it every few seconds, so hand-edit the generated SQL to add the foreign key and the CHECK as `NOT VALID`; migration `0008_analysis_chan_posts.sql` explains how and why.
 - Run migrations against the cluster's **direct** connection string, not the connection pool. (Recommended practice for schema changes)
 
 ## Setting up a new database
@@ -69,7 +71,7 @@ The server side of this (cluster, pool, trusted sources, `.env`) is in [deploy/R
 To check that it worked:
 
 ```sql
-SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE';  -- 28
+SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE';  -- the number of tables in schema/
 SELECT extversion FROM pg_extension WHERE extname = 'vector';                                               -- a version
 SELECT * FROM drizzle.__drizzle_migrations;                                                                  -- one row per applied migration
 ```
@@ -84,13 +86,8 @@ SELECT * FROM drizzle.__drizzle_migrations;                                     
 
 ## Status
 
-`migrations/` has the first migration, `0000_init.sql`, generated from `schema/` for the new production cluster, which starts empty. The older database was built with `db:push` and hand-picked SQL, so nothing records how it got its shape (see "Migration baseline" in [status.md](../docs/status.md)); the new one has a real history from the first day.
+Migrations `0000`–`0019` exist. `0000_init.sql` was generated from `schema/` for the production cluster, with `CREATE EXTENSION IF NOT EXISTS vector` added at the top by hand; the older database (`defaultdb`) was built with `db:push` and hand-picked SQL, so nothing records how it got its shape (see "Migration baseline" in [status.md](../docs/status.md)). The production cluster has a real history from the first day. Which migrations are applied on the real database, and which are waiting, is in [status.md](../docs/status.md) and [deploy-runbook.md](../docs/deploy-runbook.md), not here: it changes with every deploy.
 
-Done:
-- `0000_init.sql` is generated, and `CREATE EXTENSION IF NOT EXISTS vector` is added at the top by hand.
-- It was applied to a throwaway Postgres 18 and gives the same schema as `drizzle-kit export`.
-- The integration tests build their database from `migrations/`, so tests run the same SQL as production.
+The integration tests build their database from `migrations/`, so tests run the same SQL as production.
 
-Not done:
-- Applying it to the new cluster. Can its admin user run `CREATE EXTENSION`?
-- Running `db:migrate` through the connection pool. Nobody has tried it, which is why the rule above says to use the direct connection.
+Not tried: running `db:migrate` through the connection pool, which is why the rule above says to use the direct connection.

@@ -6,7 +6,7 @@ A working checklist for adding a source. Go through it in order. It is meant to 
 
 - [ ] **Does this source need different code, or only a different URL?** A different URL only (another RSS feed) is a line in a config list. Different code (a new API, a zip file, scraping) is a new folder.
 - [ ] **A folder is not automatically a service.** Today each collector is its own compose service, with its own database pool of up to 5 connections. Many folders as many containers adds up, so decide separately whether the collector runs as its own service or inside another one.
-- [ ] **Which table?** `news_articles` for anything article-like. A new table means a schema change, a migration, a branch in `analyzable_items`, and the foreign keys in `item_labels` and `story_items` (see "Changing the schema" in [../store/README.md](../store/README.md)).
+- [ ] **Which table?** `news_articles` for anything article-like. A new table means a schema change, a migration, a new foreign key column and CHECK on `analyzable_items`, and the code in `analyze/` and `api/` that handles each kind of item (see "Changing the schema" in [../store/README.md](../store/README.md)).
 - [ ] **What identifies an item?** The source's own stable id if it has one, or a hash of the clean URL. Choose the `origin` name for `news_articles`.
 - [ ] **Which field is `published_at`?** In UTC. What happens when it is missing or in the future?
 - [ ] **How much text do we get:** a snippet, the full article, or nothing? Where does it go in `body`?
