@@ -280,6 +280,17 @@ export const FILTER_SHADOW = {
   timeoutMs: 120_000, // one request, including a cold start of the GPU
 };
 
+// The filter in front of stage 1, LIVE (analyze/lib/comment-filter.ts, docs/designs/comment-prefilter.md): a Reddit comment whose post has a verdict is scored
+// with sentinel_v2 when stage 1 claims it, and one scoring below `cut` is skipped (reason 'filter-low') instead of asked. OFF unless COMMENT_FILTER=on, and it needs
+// FILTER_URL and FILTER_KEY. Fail open: if the endpoint does not answer, every comment is asked as before. Every `auditEvery`-th comment (by queue id) that would be
+// skipped is asked anyway, so the filter's losses can be measured (same rule afterwards: score < cut and id % auditEvery = 0). Cut 0.01 kept 99.7% of the
+// comments that pass stage 1 and lost none of the 1,604 comments stage 2 approved between 2026-10-09 and 2026-11-06.
+export const COMMENT_FILTER = {
+  enabled: process.env.COMMENT_FILTER === 'on' && !!FILTER_SHADOW.url && !!FILTER_SHADOW.key,
+  cut: Number(process.env.COMMENT_FILTER_CUT ?? 0.01), // a comment scoring below this is skipped
+  auditEvery: Number(process.env.COMMENT_FILTER_AUDIT_EVERY ?? 20), // 1 in n of the would-be skipped is asked anyway; 0: none (not advised)
+};
+
 // Early signals, daily (analyze/steps/early-signals.ts, docs/designs/early-signals.md): once a day, after the report's hour, for each country with a tagged community that had
 // enough comments the day before, a model reads a sample of them and writes leads. OFF unless EARLY_SIGNALS=on. Costs OpenRouter credit (about $0.075 a country and day
 // at the test run's prices), counted toward ANALYSIS_DAILY_CAP_USD.
