@@ -6,6 +6,7 @@
 // No session-level locks: the server connects through PgBouncer in transaction mode, where they do not work.
 import { client as sql } from '../../store/db';
 import { PIPELINE } from '../config';
+import { claimGate } from './comment-filter';
 import type { ItemKind } from '../items';
 
 export type WorkState = 'pending_1' | 'pending_2' | 'ready';
@@ -38,9 +39,12 @@ export const workerName = (loop: string) => `${loop}:${process.pid}:${Math.rando
 // whose lease has not expired is not waiting). One cheap index lookup per kind, in order of value.
 export async function nextKind(state: WorkState): Promise<ItemKind | null> {
   for (const kind of PIPELINE.kindPriority) {
+    const g = claimGate(state, kind);
     const [row] = await sql`
-      SELECT 1 FROM analyzable_items
-      WHERE state = ${state} AND kind = ${kind} AND (lease_expires_at IS NULL OR lease_expires_at < now()) LIMIT 1`;
+      SELECT 1 FROM analyzable_items q
+      WHERE state = ${state} AND kind = ${kind} AND (lease_expires_at IS NULL OR lease_expires_at < now())
+        AND (${!g.gate}::boolean OR enqueued_at < now() - make_interval(mins => ${g.holdMinutes})
+             OR EXISTS (SELECT 1 FROM filter_scores f WHERE f.item_id = q.id AND f.model = ${g.model})) LIMIT 1`;
     if (row) return kind;
   }
   return null;
@@ -48,12 +52,15 @@ export async function nextKind(state: WorkState): Promise<ItemKind | null> {
 
 // Take up to `limit` waiting items of one kind, newest first (a backlog should not delay what just happened).
 export async function claim(state: WorkState, kind: ItemKind, limit: number, owner: string): Promise<Claimed[]> {
+  const g = claimGate(state, kind);
   const rows = await sql<ClaimRow[]>`
     UPDATE analyzable_items a
     SET lease_owner = ${owner}, lease_expires_at = now() + make_interval(secs => ${QUEUE.leaseSeconds}), updated_at = now()
     WHERE a.id IN (
-      SELECT id FROM analyzable_items
+      SELECT id FROM analyzable_items q
       WHERE state = ${state} AND kind = ${kind} AND (lease_expires_at IS NULL OR lease_expires_at < now())
+        AND (${!g.gate}::boolean OR enqueued_at < now() - make_interval(mins => ${g.holdMinutes})
+             OR EXISTS (SELECT 1 FROM filter_scores f WHERE f.item_id = q.id AND f.model = ${g.model}))
       ORDER BY enqueued_at DESC, id DESC
       LIMIT ${limit}
       FOR UPDATE SKIP LOCKED)

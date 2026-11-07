@@ -1,11 +1,10 @@
 // Stage 1: the cheap model reads the title and the start of each item and says relevant or not, with a score and the desks.
 // One pass = one batch: claim items of the most valuable kind that has something waiting, ask, write each item's result.
-import { PIPELINE, EFFORT, isValidScope, LIMITS, MODELS, COMMENT_FILTER } from '../config';
+import { PIPELINE, EFFORT, isValidScope, LIMITS, MODELS } from '../config';
 import { KEY_PREFIX, loadItems } from '../items';
 import { client as sql } from '../../store/db';
 import { callJson } from '../lib/openrouter';
 import { isStaleComment, STALE_REASON } from '../lib/age';
-import { filterComments, FILTER_REASON } from '../lib/comment-filter';
 import { rejectedPosts, skipsComment, SKIP_REASON } from '../lib/prefilter';
 import { nextKind, claim, finishStage1, badAnswer, skipClaimed } from '../lib/queue';
 import { overBudget, recordSpend } from '../lib/spend';
@@ -102,24 +101,6 @@ export async function stage1Once(owner: string, dailyCapUsd?: number): Promise<n
     } catch (e) {
       console.error(
         `${new Date().toISOString()} [stage1] the comment rules failed, asking the model for every comment: ${e}`,
-      );
-    }
-  }
-
-  // The model in front of stage 1 (analyze/lib/comment-filter.ts): a comment it scores below the cut is not asked. Fails open: any error asks them all.
-  if (kind === 'reddit_comment' && COMMENT_FILTER.enabled && toAsk.length) {
-    try {
-      const { skip } = await filterComments(toAsk, queueIdOf);
-      await skipClaimed(
-        skip.map((i) => queueIdOf.get(i.id)!),
-        owner,
-        FILTER_REASON,
-      );
-      const skipKeys = new Set(skip.map((i) => i.key));
-      toAsk = toAsk.filter((i) => !skipKeys.has(i.key));
-    } catch (e) {
-      console.error(
-        `${new Date().toISOString()} [stage1] the comment filter failed, asking the model for every comment: ${e}`,
       );
     }
   }

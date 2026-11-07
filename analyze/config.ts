@@ -280,15 +280,19 @@ export const FILTER_SHADOW = {
   timeoutMs: 120_000, // one request, including a cold start of the GPU
 };
 
-// The filter in front of stage 1, LIVE (analyze/lib/comment-filter.ts, docs/designs/comment-prefilter.md): a Reddit comment whose post has a verdict is scored
-// with sentinel_v2 when stage 1 claims it, and one scoring below `cut` is skipped (reason 'filter-low') instead of asked. OFF unless COMMENT_FILTER=on, and it needs
-// FILTER_URL and FILTER_KEY. Fail open: if the endpoint does not answer, every comment is asked as before. Every `auditEvery`-th comment (by queue id) that would be
-// skipped is asked anyway, so the filter's losses can be measured (same rule afterwards: score < cut and id % auditEvery = 0). Cut 0.01 kept 99.7% of the
-// comments that pass stage 1 and lost none of the 1,604 comments stage 2 approved between 2026-10-09 and 2026-11-06.
+// The filter in front of stage 1, LIVE (analyze/steps/filter-live.ts, analyze/lib/comment-filter.ts, docs/designs/comment-prefilter.md). The filter-shadow worker
+// scores the Reddit comments that wait for stage 1 (whose post has a verdict) in big batches, every few minutes (so the GPU on Modal is on for minutes, not all day),
+// and skips the ones below `cut` (reason 'filter-low'). Stage 1 does not take a comment of a Reddit post until it has a score, or has waited `holdMinutes` (then it is
+// asked as before: a dead worker or Modal never stops the pipeline). OFF unless COMMENT_FILTER=on, in the .env of BOTH the analyze service and the filter-shadow worker;
+// needs FILTER_URL and FILTER_KEY. Every `auditEvery`-th comment (by queue id) that would be skipped is kept for stage 1, to measure the loss (afterwards: score < cut and
+// id % auditEvery = 0). Cut 0.01 kept 99.7% of the comments that pass stage 1 and lost none of the 1,604 comments stage 2 approved between 2026-10-09 and 2026-11-06.
 export const COMMENT_FILTER = {
   enabled: process.env.COMMENT_FILTER === 'on' && !!FILTER_SHADOW.url && !!FILTER_SHADOW.key,
   cut: Number(process.env.COMMENT_FILTER_CUT ?? 0.01), // a comment scoring below this is skipped
   auditEvery: Number(process.env.COMMENT_FILTER_AUDIT_EVERY ?? 20), // 1 in n of the would-be skipped is asked anyway; 0: none (not advised)
+  holdMinutes: Number(process.env.COMMENT_FILTER_HOLD_MINUTES ?? 120), // stage 1 waits this long for a score before asking the comment unfiltered
+  everyMinutes: Number(process.env.COMMENT_FILTER_EVERY_MINUTES ?? 15), // the worker wakes this often when nothing is left to score (each wake starts the GPU)
+  perDay: Number(process.env.COMMENT_FILTER_PER_DAY ?? 800_000), // scored in 24 hours, at most: a bug cannot run up the GPU bill
 };
 
 // Early signals, daily (analyze/steps/early-signals.ts, docs/designs/early-signals.md): once a day, after the report's hour, for each country with a tagged community that had
