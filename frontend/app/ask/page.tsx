@@ -3,6 +3,7 @@ import { AskPage } from '../../ask/AskPage';
 
 export const metadata: Metadata = { title: 'Ask' };
 
-export default function Ask() {
-  return <AskPage />;
+export default async function Ask({ searchParams }: { searchParams: Promise<{ mode?: string }> }) {
+  const { mode } = await searchParams;
+  return <AskPage mode={mode} />;
 }

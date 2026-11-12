@@ -15,6 +15,8 @@ import type {
   Report,
   StoryDetail,
   TwitterAccount,
+  Lookup,
+  LookupSummary,
   TwitterAsk,
   TwitterAskSummary,
   TwitterList,
@@ -103,6 +105,20 @@ export async function getTwitterAsks(): Promise<TwitterAskSummary[]> {
 
 export async function getTwitterAsk(id: number): Promise<TwitterAsk | null> {
   const res = await call(`/twitter/asks/${id}`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
+  return res.json();
+}
+
+// The event lookups (Ask's first tab), newest first; and one of them, or null when there is none with that id.
+export async function getLookups(): Promise<LookupSummary[]> {
+  const res = await call('/lookups');
+  if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
+  return (await res.json()).lookups;
+}
+
+export async function getLookup(id: number): Promise<Lookup | null> {
+  const res = await call(`/lookups/${id}`);
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
   return res.json();

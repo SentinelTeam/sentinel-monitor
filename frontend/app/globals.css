@@ -520,7 +520,18 @@ a.as-tab:hover { color: var(--ink); }
 .st-answer p, .st-answer li { text-wrap: pretty; }
 .st-cite { font: 11px var(--mono); color: var(--accent); vertical-align: super; margin: 0 1px; }
 a.st-cite:hover { text-decoration: underline; }
-@media (max-width: 760px) { .st-ask-row { grid-template-columns: 1fr auto; } .st-ask-row > :nth-child(3), .st-ask-row > :nth-child(5) { display: none; } }
+.st-tabs { display: flex; gap: 18px; margin: 0 0 18px; border-bottom: 1px solid var(--rule); }
+.st-tabs a { padding: 6px 0; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--ink2); }
+.st-tabs a.on { color: var(--ink); border-bottom-color: var(--accent); }
+.st-answer h4 { margin: 16px 0 4px; font: 600 13px var(--sans); letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink2); }
+.st-found { padding: 10px 0; border-bottom: 1px solid var(--rule2); max-width: 80ch; }
+.st-found.cited { border-left: 2px solid var(--accent); padding-left: 10px; }
+.st-found-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-size: 13px; }
+.st-found-title { margin: 4px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.st-found-body { margin: 2px 0 0; overflow-wrap: anywhere; text-wrap: pretty; }
+.st-lookup-row { grid-template-columns: 48px minmax(0, 3fr) 120px 110px; }
+.st-lookup-form textarea { max-width: 720px; }
+@media (max-width: 760px) { .st-ask-row, .st-lookup-row { grid-template-columns: 1fr auto; } .st-ask-row > :nth-child(3), .st-ask-row > :nth-child(5), .st-lookup-row > :nth-child(3) { display: none; } }
 
 /* ── browse ─────────────────────────────────────────────────────────────── */
 .br-source { min-width: 240px; }

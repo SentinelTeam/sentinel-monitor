@@ -6,6 +6,7 @@ import type {
   ModelOption,
   BrowseItem,
   TwitterAddResult,
+  Lookup,
   TwitterAsk,
   TwitterAskSummary,
   TwitterReplaceResult,
@@ -55,6 +56,12 @@ export interface NewAsk {
   usernames?: string;
   days: number;
 }
+
+export const lookupApi = {
+  lookup: (id: number) => call<Lookup>('GET', `lookups/${id}`),
+  start: (description: string, days: number) => call<{ id: number }>('POST', 'lookups', { description, days }),
+  cancel: (id: number) => call<unknown>('DELETE', `lookups/${id}`),
+};
 
 export const twitterApi = {
   asks: () => call<{ asks: TwitterAskSummary[] }>('GET', 'twitter/asks').then((r) => r.asks),
