@@ -54,6 +54,16 @@ export function citeNumbers(summary: string): Map<string, number> {
   return numbers;
 }
 
+// The items the answer cites, in the order it numbers them, and all the others, in the order given (newest first). What the answer rests on is
+// read first; the rest stays available to see what the search found and the model left out.
+export function splitItems<T extends { key: string; cited: boolean }>(
+  items: T[],
+  numbers: Map<string, number>,
+): { used: T[]; others: T[] } {
+  const used = items.filter((i) => i.cited).sort((a, b) => (numbers.get(a.key) ?? 0) - (numbers.get(b.key) ?? 0));
+  return { used, others: items.filter((i) => !i.cited) };
+}
+
 export const isLookupLive = (status: string) => status === 'queued' || status === 'working';
 
 export const LOOKUP_STATUS_TEXT: Record<string, string> = {

@@ -529,6 +529,7 @@ a.st-cite:hover { text-decoration: underline; }
 .st-found-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-size: 13px; }
 .st-found-title { margin: 4px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 .st-found-body { margin: 2px 0 0; overflow-wrap: anywhere; text-wrap: pretty; }
+.st-more > summary { cursor: pointer; }
 .st-lookup-row { grid-template-columns: 48px minmax(0, 3fr) 120px 110px; }
 .st-lookup-form textarea { max-width: 720px; }
 @media (max-width: 760px) { .st-ask-row, .st-lookup-row { grid-template-columns: 1fr auto; } .st-ask-row > :nth-child(3), .st-ask-row > :nth-child(5), .st-lookup-row > :nth-child(3) { display: none; } }

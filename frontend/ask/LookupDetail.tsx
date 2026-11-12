@@ -6,7 +6,15 @@ import type { Lookup, LookupItem } from '../../api/contract';
 import { lookupApi } from '../lib/browserApi';
 import * as f from '../lib/format';
 import { ChangeNotice, useChanges } from '../lib/changes';
-import { citeNumbers, citeParts, isLookupLive, KIND_LABEL, LOOKUP_STATUS_TEXT, lookupBlocks } from './lookup';
+import {
+  citeNumbers,
+  citeParts,
+  isLookupLive,
+  KIND_LABEL,
+  LOOKUP_STATUS_TEXT,
+  lookupBlocks,
+  splitItems,
+} from './lookup';
 
 export function LookupDetail({ initial }: { initial: Lookup }) {
   const [lookup, setLookup] = useState(initial);
@@ -51,6 +59,7 @@ export function LookupDetail({ initial }: { initial: Lookup }) {
 
   const items = lookup.result?.items ?? [];
   const numbers = lookup.result ? citeNumbers(lookup.result.summary) : new Map<string, number>();
+  const { used, others } = splitItems(items, numbers);
   return (
     <section className="st-ask-detail" aria-label={`Lookup ${lookup.id}`}>
       <ChangeNotice changes={changes} />
@@ -75,16 +84,31 @@ export function LookupDetail({ initial }: { initial: Lookup }) {
 
       {items.length > 0 && (
         <>
-          <h3 className="st-sub">
-            What was found ({f.num(items.length)} {items.length === 1 ? 'item' : 'items'}, newest first)
-          </h3>
-          <p className="muted st-hint">
-            The model read all of these and cites the marked ones. Open one to read the original; the text here is the
-            summary a model wrote earlier.
-          </p>
-          {items.map((i) => (
-            <Found key={i.key} item={i} number={numbers.get(i.key)} />
-          ))}
+          {used.length > 0 && (
+            <>
+              <h3 className="st-sub">Used in the answer ({f.num(used.length)})</h3>
+              <p className="muted st-hint">
+                Open one to read the original. The text here is the summary a model wrote earlier, not the source.
+              </p>
+              {used.map((i) => (
+                <Found key={i.key} item={i} number={numbers.get(i.key)} />
+              ))}
+            </>
+          )}
+          {others.length > 0 && (
+            <details className="st-more" open={used.length === 0}>
+              <summary className="st-sub">
+                {used.length > 0 ? 'Also found' : 'Found'} ({f.num(others.length)}, newest first)
+              </summary>
+              <p className="muted st-hint">
+                The model read these too and did not cite them: close to your description, but not what the answer rests
+                on. Look here if you think something is missing.
+              </p>
+              {others.map((i) => (
+                <Found key={i.key} item={i} number={undefined} />
+              ))}
+            </details>
+          )}
         </>
       )}
     </section>
