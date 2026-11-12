@@ -12,6 +12,8 @@ describe('upstream', () => {
     expect(upstream(API, ['twitter', 'accounts', 'Al ice'], '')).toBe('http://api:3006/twitter/accounts/Al%20ice');
     expect(upstream(API, ['items'], '?kind=tweet&limit=2')).toBe('http://api:3006/items?kind=tweet&limit=2');
     expect(upstream(API, ['users', 'u1', 'ban'], '')).toBe('http://api:3006/users/u1/ban');
+    expect(upstream(API, ['lookups'], '')).toBe('http://api:3006/lookups');
+    expect(upstream(API, ['lookups', '4'], '')).toBe('http://api:3006/lookups/4');
     expect(upstream(API, ['models'], '')).toBe('http://api:3006/models');
     expect(upstream(API, ['analysis-settings', 'models', 'triage'], '')).toBe(
       'http://api:3006/analysis-settings/models/triage',
