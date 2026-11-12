@@ -22,6 +22,8 @@ export const fake = {
   askPass: (_text: string): boolean => true,
   // ask_summary: the answer, given the keys of the tweets it was shown (default: cites the first one and one it was not shown).
   askSummary: (keys: string[]): string => `The tweets say something [${keys[0] ?? 't0'}][t999999]. A second sentence.`,
+  // lookup: the answer of an event lookup, given the keys of the items it was shown (default: cites the first one and one it was not shown).
+  lookupSummary: (keys: string[]): string => `## What we have\nThe items say something [${keys[0] ?? 'n0'}][n999999].`,
   // item_places: the places the fake names for an item, given its text (default: none), and the item ids it leaves out of its answer.
   places: ((_text: string) => []) as (text: string) => { name: string; kind: string; country: string; role: string }[],
   skipPlaces: [] as number[],
@@ -53,6 +55,7 @@ export function resetFake() {
   fake.places = () => [];
   fake.skipPlaces = [];
   fake.signals = () => [];
+  fake.lookupSummary = (keys) => `## What we have\nThe items say something [${keys[0] ?? 'n0'}][n999999].`;
   fake.askSummary = (keys) => `The tweets say something [${keys[0] ?? 't0'}][t999999]. A second sentence.`;
   fake.assign = () => 'NEW-1';
 }
@@ -100,6 +103,9 @@ export async function callJson(opts: CallOptions<never>): Promise<unknown> {
   }
   if (opts.schemaName === 'ask_summary') {
     return { summary: fake.askSummary([...opts.user.matchAll(/^\[(t\d+)\] /gm)].map((m) => m[1]!)) };
+  }
+  if (opts.schemaName === 'lookup') {
+    return { summary: fake.lookupSummary([...opts.user.matchAll(/^\[([ncptx]\d+)\] /gm)].map((m) => m[1]!)) };
   }
   if (opts.schemaName === 'report_section') {
     // one point per desk chunk, holding every item, unless a test says otherwise

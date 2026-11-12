@@ -79,3 +79,35 @@ export const askItems = pgTable(
       .where(sql`pass IS NULL`),
   ],
 );
+
+// ── lookups: "this happened, what do we have about it?" (docs/designs/event-lookup.md) ──────────────────
+
+export const LOOKUP_STATES = ['queued', 'working', 'done', 'failed', 'cancelled'] as const;
+export type LookupState = (typeof LOOKUP_STATES)[number];
+
+// One lookup: a description of an event, the items of the last `days` days that are closest to it (found by meaning and by words, from the
+// kept items' vectors) and one answer written from them. All of it is short work, so there are no per-item rows: what was found and the
+// answer are kept together in `result`.
+export const lookups = pgTable(
+  'lookups',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    description: text('description').notNull(), // what the analyst typed about the event
+    days: smallint('days').notNull(), // how far back the items may be
+    status: text('status').notNull().default('queued'),
+    found: integer('found').notNull().default(0), // items the search handed to the model
+    costUsd: numeric('cost_usd', { precision: 10, scale: 6 }).notNull().default('0'),
+    result: jsonb('result'), // { summary, items: [...] } when done
+    error: text('error'),
+    attempts: smallint('attempts').notNull().default(0), // bad answers in a row; the provider failing does not count
+    leaseOwner: text('lease_owner'),
+    leaseExpiresAt: timestamp('lease_expires_at', { withTimezone: true }),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [
+    check('lookups_state', sql`${t.status} IN ('queued','working','done','failed','cancelled')`),
+    index('lookups_status_idx').on(t.status, t.id),
+    index('lookups_created_idx').on(t.createdAt),
+  ],
+);

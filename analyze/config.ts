@@ -53,6 +53,7 @@ export const PROMPTS = {
   weeklyTopicBrief: 'weekly-topic-brief.v1',
   askFilter: 'ask-filter.v1',
   askSummary: 'ask-summary.v1',
+  lookup: 'lookup.v1',
   places: 'places.v1',
   original: 'original.v1',
   earlySignals: 'early-signals.v1',
@@ -244,6 +245,28 @@ export const ASK = {
   // The estimate shown when an ask is made: measured over 89,046 stage 1 calls (2026-10-13 to 16) and the cost of the report's calls.
   filterCallUsd: 0.00155,
   summaryUsd: 0.12,
+};
+
+// Event lookup (docs/designs/event-lookup.md): "this happened, what do we have about it?". The description is embedded and the kept items of the
+// last days are searched by meaning (their vectors) and by words; one model call (MODELS.askSummary) writes the answer from what was found.
+export const LOOKUP = {
+  defaultDays: 3,
+  maxDays: 30,
+  minChars: 10, // a description shorter than this says too little to search for
+  maxChars: 1_000,
+  vectorTake: 60, // nearest items by meaning
+  keywordTake: 40, // best items by words (names and places, which a vector can miss)
+  // How close (cosine) an item must be. Measured 2026-11-12 on the real vectors: an unrelated description scores 0.27 to 0.31 against the
+  // newest items, real matches 0.45 to 0.8. So an item needs at least minSimilarity, and to be within relativeBand of the best one found
+  // (a precise description keeps only the close ones; a vague one, whose best is lower, keeps more). An item found by words may be wordSlack lower.
+  minSimilarity: 0.35,
+  relativeBand: 0.3,
+  wordSlack: 0.1,
+  maxItems: 50, // items the model reads, after the two searches are merged
+  itemChars: 700, // title and summary of one item sent to the model
+  maxTerms: 12, // words of the description used for the word search
+  leaseSeconds: 5 * 60,
+  maxAttempts: 3, // bad answers in a row before the lookup fails
 };
 
 // Links in tweets (analyze/lib/links.ts): the report follows the short links of the tweets it publishes, to link to the article.
