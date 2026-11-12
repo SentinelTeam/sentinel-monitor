@@ -21,6 +21,7 @@ import { dbNovelty } from './possibly-new';
 import { mockSource } from './mock/source';
 import { dbTwitter } from './twitter-accounts';
 import { dbAsks } from './twitter-asks';
+import { dbLookups } from './lookups';
 import { dbUsers } from './users';
 import { dbWeeklyDigests } from './weekly-digests';
 
@@ -42,6 +43,7 @@ createApp(mockSource, {
   weekly: dbWeeklyDigests,
   twitter: dbTwitter,
   asks: dbAsks,
+  lookups: dbLookups,
   items: dbItems,
   map: dbMap,
   novelty: dbNovelty,
