@@ -53,7 +53,7 @@ export const PROMPTS = {
   weeklyTopicBrief: 'weekly-topic-brief.v1',
   askFilter: 'ask-filter.v1',
   askSummary: 'ask-summary.v1',
-  lookup: 'lookup.v1',
+  lookup: 'lookup.v2', // v1 is kept: it said "place", drew gaps from summaries, and did not say whether the original source was among the items
   places: 'places.v1',
   original: 'original.v1',
   earlySignals: 'early-signals.v1',
