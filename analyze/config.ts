@@ -334,3 +334,12 @@ export const SIGNALS = {
   keptDaysBefore: 2, // ... enqueued from this many days before the day
   maxLeads: 5, // the prompt's own limit; more than this in an answer are cut
 };
+
+// Deep research (docs/designs/deep-research.md): a question answered by several searches of the kept items and the web.
+export const RESEARCH = {
+  itemsPerSearch: 10, // kept items one search_items call returns to the model (best matches first, shown newest first)
+  itemChars: 500, // what the model reads of each item's summary in a search result (the lookup reads LOOKUP.itemChars)
+  webResults: 6, // web results one web_search call returns
+  snippetChars: 300, // what the model reads of a web result's description
+  queryMaxChars: 300, // the longest search query a tool accepts
+};

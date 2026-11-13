@@ -44,3 +44,12 @@ Checked on the throwaway Postgres: defaults, the status check, appended steps ke
 ### 6. Finding items moved out of the lookup (refactor)
 
 The search that finds the kept items about a description (the vectors, the words, merging, collapsing copies of one headline) lived inside the lookup step. Research needs the same search as a tool, so it moved to `analyze/lib/find-items.ts` (`findItems`) and the lookup calls it. Not a copy: if the retrieval is improved, both features gain from it. No change in what a lookup does; its 5 integration tests and 23 unit tests pass unchanged.
+
+### 7. The tools: search_items and web_search
+
+Two tools, not the three of the design: `get_item` is dropped, because a search result already carries the stage 2 summary, the source and the date, so a second tool would return the same text. `fetch_page` stays out of v1 (the article text service is not deployed), so the web side is titles, addresses and snippets.
+Decisions worth saying in the post:
+- **Every tool returns text and never throws at the model.** A call with bad JSON or a wrong argument is answered with what was wrong ("Error: bad arguments for search_items: ...") so the model corrects itself in the next turn. A failure that is *not* the model's (the database, the embedding provider) is thrown, so the run stops and is retried instead of the model reasoning around an outage. Web search is the exception on purpose: no key or a quota is told to the model, which goes on with our own items.
+- **Everything the model sees is kept as evidence**, under the key it must cite it by: `[n12]` for an item of ours, `[w3]` for a web page (the same page found twice keeps its key). The report's citations are later checked against this, in code.
+- Search is the lookup's search (`findItems`), 10 items a call, summaries cut at 500 characters.
+8 unit tests with the search and Brave replaced. Not run against the real database or Brave yet (commit 8).
