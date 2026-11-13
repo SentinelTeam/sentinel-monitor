@@ -1,6 +1,6 @@
 # Deep research (Ask → Research)
 
-Written 2026-11-13. Status: **design only, nothing built.** The decisions listed below were made with the user on 2026-11-13; the section "Proposed design" is still a proposal.
+Written 2026-11-13. Status: **built 2026-11-13, local commits, not pushed or deployed, not reviewed** (see docs/status.md). The decisions listed below were made with the user on 2026-11-13; the section "Proposed design" is still a proposal.
 
 ## Goal
 
@@ -96,8 +96,7 @@ By what: the main model $0.019, the searchers $0.004, **Brave $0.045 (66%)**, th
 - A gold set of questions to compare loop designs (shares the eval set planned for stage 1 and retrieval).
 - Contributors: a short README section, "add a tool" and "add a step", pointing at the registry.
 
-## Not built
+## Built, and not
 
-Everything. Build order (12 commits, each reviewed before the next): this design; one request path in `openrouter.ts`; `callTools`; `research_runs`; shared `find-items`; the tools; the loop;
-the worker and prompts (first real run, $0.10 cap); gold questions and trial runner; `/research` API; the Ask → Research tab; status and contributor notes.
-Not in v1: `fetch_page`, follow-up questions on a run, plan approval. A running log for the blog post is in `deep-research-log.md`.
+Built in 12 commits (the log has one entry each): this design; one request path in `openrouter.ts`; `callTools`; `research_runs`; the item search shared with lookup; the tools; the loop and the citation check; the worker, the prompts and the first real run; scoring and the gold runner; `/research`; the Ask → Research page.
+Not built: `fetch_page` (web claims rest on a result's short description), follow-up questions on a run, plan approval, a limit per person, more than one gold question (an analyst has to write them). Not done: a deploy, a review, a real run of the worker, a look at the page with a real run.
