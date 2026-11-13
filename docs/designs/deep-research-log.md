@@ -40,3 +40,7 @@ One row per run: the question, how far back the items may be, the dollar cap, th
 - `partial` marks a report written after the cap was reached (or with a gap the model named), so the page can say so instead of presenting it as complete.
 Status, lease and attempts are the same as `lookups`, on purpose: the worker will claim, lease and fail runs the way it does lookups, and the same cancel rule applies (the API sets `cancelled`; the worker stops at the next step). Cost goes to the ledger under a new stage `research`.
 Checked on the throwaway Postgres: defaults, the status check, appended steps keep their order.
+
+### 6. Finding items moved out of the lookup (refactor)
+
+The search that finds the kept items about a description (the vectors, the words, merging, collapsing copies of one headline) lived inside the lookup step. Research needs the same search as a tool, so it moved to `analyze/lib/find-items.ts` (`findItems`) and the lookup calls it. Not a copy: if the retrieval is improved, both features gain from it. No change in what a lookup does; its 5 integration tests and 23 unit tests pass unchanged.
