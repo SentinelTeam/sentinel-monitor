@@ -1,0 +1,171 @@
+// The research routes over HTTP, with a store that only records what it was asked. Who is asking is a header (x-test-user), as in lookups.test.ts.
+import type { AddressInfo } from 'node:net';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from './app';
+import type { Authenticate } from './auth/access';
+import { Research, ResearchCreated, ResearchList } from './contract';
+import { mockSource } from './mock/source';
+import { noResearch, type ResearchStore } from './research';
+
+const authenticate: Authenticate = async (h) => {
+  const who = h.get('x-test-user');
+  if (who === 'admin' || who === 'analyst' || who === 'reader')
+    return { email: `${who}@example.org`, name: who, role: who };
+  return null;
+};
+
+let calls: [string, ...unknown[]][] = [];
+let cancelled: Awaited<ReturnType<ResearchStore['cancel']>> = 'cancelled';
+let full = false;
+const summary = {
+  id: 4,
+  createdAt: '2026-11-13T08:00:00.000Z',
+  question: 'What is known about the METR report?',
+  days: 7,
+  capUsd: 0.25,
+  status: 'done' as const,
+  partial: false,
+  costUsd: 0.068,
+  error: null,
+};
+const item = {
+  key: 'n1',
+  kind: 'news_article' as const,
+  source: 'rss:theverge-ai',
+  title: 'A report',
+  summary: 'It says something.',
+  url: 'https://example.org/a',
+  discussionUrl: null,
+  publishedAt: '2026-11-07T08:00:00.000Z',
+  lang: 'en',
+  similarity: 0.7,
+  copies: 1,
+  cited: true,
+};
+const store: ResearchStore = {
+  ...noResearch,
+  create: async (q, days, cap) => (calls.push(['create', q, days, cap]), full ? null : { id: 4 }),
+  list: async () => [summary],
+  get: async (id) =>
+    id === 4
+      ? {
+          ...summary,
+          steps: [
+            {
+              at: '2026-11-13T08:00:00.000Z',
+              spent: 0,
+              kind: 'start',
+              question: summary.question,
+              days: 7,
+              capUsd: 0.25,
+            },
+            { at: '2026-11-13T08:00:04.000Z', spent: 0.004, kind: 'plan', text: 'Find the report.' },
+            { at: '2026-11-13T08:00:05.000Z', spent: 0.004, kind: 'delegate', id: 1, question: 'Who reported it?' },
+            {
+              at: '2026-11-13T08:00:09.000Z',
+              spent: 0.01,
+              kind: 'tool',
+              delegate: 1,
+              name: 'web_search',
+              query: 'metr',
+              found: ['w1'],
+            },
+            {
+              at: '2026-11-13T08:00:30.000Z',
+              spent: 0.02,
+              kind: 'findings',
+              delegate: 1,
+              text: 'It was reported [n1].',
+            },
+            { at: '2026-11-13T08:00:40.000Z', spent: 0.068, kind: 'report', partial: false, removedCitations: 0 },
+          ],
+          report: {
+            text: '## Answer\nIt was reported [n1][w1].',
+            items: [item],
+            web: [{ key: 'w1', title: 'METR', url: 'https://metr.org', description: 'The report.', cited: true }],
+            removed: 0,
+          },
+        }
+      : null,
+  cancel: async (id) => (calls.push(['cancel', id]), cancelled),
+};
+
+let server: ReturnType<ReturnType<typeof createApp>['listen']>;
+let base = '';
+beforeAll(async () => {
+  server = createApp(mockSource, { authenticate, research: store }).listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+afterAll(() => new Promise((resolve) => server.close(resolve)));
+beforeEach(() => {
+  calls = [];
+  cancelled = 'cancelled';
+  full = false;
+});
+
+async function send(method: string, path: string, body?: unknown, who: string | null = 'analyst') {
+  const res = await fetch(base + path, {
+    method,
+    headers: { ...(body !== undefined && { 'content-type': 'application/json' }), ...(who && { 'x-test-user': who }) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: res.status, body: await res.json() };
+}
+
+describe('research', () => {
+  it('lists the runs and reads one with its trace and its report, for an analyst', async () => {
+    expect(ResearchList.parse((await send('GET', '/research')).body).runs).toHaveLength(1);
+    const one = await send('GET', '/research/4');
+    expect(one.status).toBe(200);
+    const run = Research.parse(one.body);
+    expect(run.steps.map((s) => s.kind)).toEqual(['start', 'plan', 'delegate', 'tool', 'findings', 'report']);
+    expect(run.report!.web[0]!.cited).toBe(true);
+    expect((await send('GET', '/research/99')).status).toBe(404);
+    expect((await send('GET', '/research/abc')).status).toBe(400);
+  });
+
+  it('is closed to a reader and to a stranger', async () => {
+    expect((await send('GET', '/research', undefined, 'reader')).status).toBe(403);
+    expect((await send('POST', '/research', { question: 'What is known about METR?' }, 'reader')).status).toBe(403);
+    expect((await send('GET', '/research', undefined, null)).status).toBe(401);
+  });
+
+  it('starts one, with 7 days and a cap of 0.25 when none is given', async () => {
+    const r = await send('POST', '/research', { question: '  What is known about the METR report?  ' });
+    expect(r.status).toBe(201);
+    expect(ResearchCreated.parse(r.body).id).toBe(4);
+    expect(calls).toEqual([['create', 'What is known about the METR report?', 7, 0.25]]);
+  });
+
+  it('takes a cap from the list only, and a window from 1 to 30 days', async () => {
+    expect(
+      (await send('POST', '/research', { question: 'What is known about METR?', capUsd: 0.5, days: 30 })).status,
+    ).toBe(201);
+    expect((await send('POST', '/research', { question: 'What is known about METR?', capUsd: 5 })).status).toBe(400);
+    expect((await send('POST', '/research', { question: 'What is known about METR?', capUsd: 0.3 })).status).toBe(400);
+    expect((await send('POST', '/research', { question: 'What is known about METR?', days: 31 })).status).toBe(400);
+  });
+
+  it('refuses a question that is too short or too long, and fields it does not know', async () => {
+    expect((await send('POST', '/research', { question: 'METR' })).status).toBe(400);
+    expect((await send('POST', '/research', { question: 'x'.repeat(1001) })).status).toBe(400);
+    expect((await send('POST', '/research', { question: 'What is known about METR?', model: 'x' })).status).toBe(400);
+    expect(calls).toEqual([]);
+  });
+
+  it('says 429 when too many runs are already waiting or working', async () => {
+    full = true;
+    const r = await send('POST', '/research', { question: 'What is known about METR?' });
+    expect(r.status).toBe(429);
+    expect(r.body.error).toMatch(/already waiting or working/);
+  });
+
+  it('cancels one, and says when it is already finished or unknown', async () => {
+    expect((await send('DELETE', '/research/4')).body).toEqual({ id: 4, status: 'cancelled' });
+    cancelled = 'finished';
+    expect((await send('DELETE', '/research/4')).status).toBe(409);
+    cancelled = 'unknown';
+    expect((await send('DELETE', '/research/4')).status).toBe(404);
+  });
+});

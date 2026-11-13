@@ -54,6 +54,7 @@ import type { Source } from './source';
 import { noTwitter, type TwitterStore } from './twitter-accounts';
 import { noAsks, type AskStore } from './twitter-asks';
 import { lookupsRouter, noLookups, type LookupStore } from './lookups';
+import { noResearch, researchRouter, type ResearchStore } from './research';
 import { noItems, type ItemStore } from './items';
 import { noMap, type MapStore } from './map';
 import { CRITICAL_SOURCES, recentDays } from './map-level';
@@ -115,6 +116,7 @@ export interface AppOptions {
   twitter?: TwitterStore;
   asks?: AskStore;
   lookups?: LookupStore; // Ask's event lookups (api/lookups.ts)
+  research?: ResearchStore; // Ask's research runs (api/research.ts)
   items?: ItemStore;
   map?: MapStore; // the map: countries over the last days
   novelty?: NoveltyStore; // possibly new: the kept items that nothing earlier resembles
@@ -134,6 +136,7 @@ export function createApp(source: Source, options: AppOptions) {
   const twitter = options.twitter ?? noTwitter;
   const asks = options.asks ?? noAsks;
   const lookups = options.lookups ?? noLookups;
+  const research = options.research ?? noResearch;
   const items = options.items ?? noItems;
   const map = options.map ?? noMap;
   const novelty = options.novelty ?? noNovelty;
@@ -351,6 +354,7 @@ export function createApp(source: Source, options: AppOptions) {
 
   app.use('/twitter', twitterRouter(twitter, asks));
   app.use('/lookups', lookupsRouter(lookups));
+  app.use('/research', researchRouter(research));
   app.use('/users', usersRouter(users));
   app.get('/models/hosts', async (req, res) => {
     const model = typeof req.query.model === 'string' ? req.query.model : '';

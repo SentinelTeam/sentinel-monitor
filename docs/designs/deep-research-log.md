@@ -84,3 +84,12 @@ One question, one run: it shows the design works, not how well. The quality numb
 
 What can be said about a report without a model or a person, in `analyze/research/score.ts`: the share of its sentences that carry a citation, the citations the model invented (the loop already took them out and counts them), items and pages shown and cited, and, when an analyst gives the ids an answer must find, how many of those the run found and cited. This is what "accurate" can mean mechanically: *sourced* and *found what it should*. Whether it is *right* still needs a person to read it; the runner writes the reports to a file for that.
 `analyze/experiments/research-gold.ts` runs a file of questions one after another with the real models and prints a table. It **refuses to run without `--budget`** and refuses if the caps add up to more; `--dry` lists what would run. One question is in the file so far, the METR one; the rest need an analyst, because a gold set made up by the model that is being tested proves nothing. Nothing was run for real in this commit (a batch of 8 would be about $0.55).
+
+### 11. The API: /research
+
+Four routes like the lookups' (start, list, read, cancel), for analysts and above. What is different, and why:
+- **The trace is part of the answer.** `GET /research/:id` returns `steps` while the run is still working, so the page that polls it every 2 seconds can draw the plan, the searches and the money as they happen. The trace has a typed shape in `api/contract.ts` (a discriminated union, one kind per event of the loop), so a change to the loop that the page does not know about fails loudly instead of drawing nonsense.
+- **The cap is chosen from a list** (0.10, 0.25, 0.50), not typed: nobody can ask for a $50 run by a slip or on purpose.
+- **At most 3 runs queued or working at once**; a fourth request gets a 429. One run costs cents, so this is not about the bill (the daily cap handles that) but about one person queueing twenty. The check and the insert are one SQL statement, so two requests at the same moment cannot both pass it.
+- Cancelling sets the status; the worker stops at its next step (it checks before every model turn and tool call), so what was already spent stays spent.
+Checked: 7 route tests over HTTP with a fake store (roles, defaults, the cap list, bad input, 429, cancel), the access table, and 3 tests of the real store on the throwaway Postgres.

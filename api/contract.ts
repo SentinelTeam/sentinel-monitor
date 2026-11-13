@@ -366,6 +366,72 @@ export type LookupSummary = z.infer<typeof LookupSummary>;
 export type LookupItem = z.infer<typeof LookupItem>;
 export type Lookup = z.infer<typeof Lookup>;
 
+// ── research: a question answered by several searches of our items and the web (analyze/research/, docs/designs/deep-research.md) ──
+
+export const ResearchSummary = z.strictObject({
+  id: z.number().int(),
+  createdAt: Time,
+  question: z.string(),
+  days: z.number().int(),
+  capUsd: z.number(), // the most the run may spend
+  status: LookupStatus,
+  partial: z.boolean(), // the report was written after the cap was reached (or without searching)
+  costUsd: z.number(),
+  error: z.string().nullable(),
+});
+
+// The trace: what happened, in order, each with the money spent so far. The same events analyze/research/loop.ts emits.
+const Step = { at: Time, spent: z.number() };
+export const ResearchStep = z.discriminatedUnion('kind', [
+  z.strictObject({
+    ...Step,
+    kind: z.literal('start'),
+    question: z.string(),
+    days: z.number().int(),
+    capUsd: z.number(),
+  }),
+  z.strictObject({ ...Step, kind: z.literal('plan'), text: z.string() }), // what the main model says it will find out
+  z.strictObject({ ...Step, kind: z.literal('delegate'), id: z.number().int(), question: z.string() }), // a search is handed out
+  z.strictObject({
+    ...Step,
+    kind: z.literal('tool'), // a search called a tool: search_items or web_search
+    delegate: z.number().int(),
+    name: z.string(),
+    query: z.string(),
+    found: z.array(z.string()), // the keys it got back
+  }),
+  z.strictObject({ ...Step, kind: z.literal('findings'), delegate: z.number().int(), text: z.string() }),
+  z.strictObject({ ...Step, kind: z.literal('budget'), message: z.string() }),
+  z.strictObject({ ...Step, kind: z.literal('report'), partial: z.boolean(), removedCitations: z.number().int() }),
+]);
+
+export const ResearchWeb = z.strictObject({
+  key: z.string(), // w1, w2: what the report cites
+  title: z.string(),
+  url: z.string(),
+  description: z.string(), // all the model saw of the page: a search result's description, not the page
+  cited: z.boolean(),
+});
+
+export const ResearchReport = z.strictObject({
+  text: z.string(), // "## " headings, paragraphs and "- " lines; "[n12]" marks one of our items, "[w3]" a web page
+  items: z.array(LookupItem), // every item the model was shown, the cited ones marked
+  web: z.array(ResearchWeb),
+  removed: z.number().int(), // citations of things the run never retrieved, taken out
+});
+
+export const Research = z.strictObject({
+  ...ResearchSummary.shape,
+  steps: z.array(ResearchStep),
+  report: ResearchReport.nullable(),
+});
+export const ResearchList = z.strictObject({ runs: z.array(ResearchSummary) });
+export const ResearchCreated = z.strictObject({ id: z.number().int() });
+
+export type ResearchSummary = z.infer<typeof ResearchSummary>;
+export type ResearchStep = z.infer<typeof ResearchStep>;
+export type Research = z.infer<typeof Research>;
+
 // ── browsing: GET /items, the stored items of every source, newest first ─────────────────────────────
 
 export const BrowseItem = z.strictObject({

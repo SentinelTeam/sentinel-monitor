@@ -354,6 +354,7 @@ export const RESEARCH = {
   minCapUsd: 0.03, // a run (or what is left of its cap after a failed attempt) below this cannot search and write
   leaseSeconds: 10 * 60, // a worker owns a run this long after its last step; a dead worker's run is taken over after it
   maxAttempts: 3, // bad answers in a row before the run fails
+  maxActive: 3, // runs queued or working at once; a request for one more is refused (each costs money)
   itemsPerSearch: 10, // kept items one search_items call returns to the model (best matches first, shown newest first)
   itemChars: 500, // what the model reads of each item's summary in a search result (the lookup reads LOOKUP.itemChars)
   webResults: 6, // web results one web_search call returns
