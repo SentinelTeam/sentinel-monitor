@@ -111,3 +111,39 @@ export const lookups = pgTable(
     index('lookups_created_idx').on(t.createdAt),
   ],
 );
+
+// ── research_runs: a question answered by several searches of our items and the web (docs/designs/deep-research.md) ──────────────
+
+export const RESEARCH_STATES = ['queued', 'working', 'done', 'failed', 'cancelled'] as const;
+export type ResearchState = (typeof RESEARCH_STATES)[number];
+
+// One research run: the question, the most it may spend, and what came of it. A run takes minutes, so unlike a lookup it shows its
+// progress: `steps` is the trace (what the model planned, each search and what it found, what each step cost), appended to as the
+// run goes, and the page draws it as it is read back. The report is kept with the items and web pages it cites.
+export const researchRuns = pgTable(
+  'research_runs',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    question: text('question').notNull(),
+    days: smallint('days').notNull(), // how far back the items may be
+    capUsd: numeric('cap_usd', { precision: 6, scale: 2 }).notNull(), // the most this run may spend; at it the run stops and reports what it has
+    status: text('status').notNull().default('queued'),
+    partial: boolean('partial').notNull().default(false), // the report was written after the cap was reached, or with a gap the model named
+    steps: jsonb('steps')
+      .notNull()
+      .default(sql`'[]'::jsonb`), // the trace: one entry per event, in order
+    costUsd: numeric('cost_usd', { precision: 10, scale: 6 }).notNull().default('0'),
+    report: jsonb('report'), // { text, items: [...], web: [...] } when done
+    error: text('error'),
+    attempts: smallint('attempts').notNull().default(0), // bad answers in a row; the provider failing does not count
+    leaseOwner: text('lease_owner'),
+    leaseExpiresAt: timestamp('lease_expires_at', { withTimezone: true }),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [
+    check('research_runs_state', sql`${t.status} IN ('queued','working','done','failed','cancelled')`),
+    index('research_runs_status_idx').on(t.status, t.id),
+    index('research_runs_created_idx').on(t.createdAt),
+  ],
+);

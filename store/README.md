@@ -36,7 +36,7 @@ The list is by area. The definitions are in `schema/`; the count of tables on a 
 | The pipeline's state | `analyzable_items` (one row per item: its state, the output of each stage, the lease of the worker holding it; a table, not a view), `analysis_leases` (named locks for the single-instance jobs), `llm_spend` (one row per LLM call, the source of the daily cap), `analysis_settings`, `filter_scores` |
 | What the pipeline adds to an item | `item_places`, `item_originals` and `resolved_links` (the original source of an item), `item_embeddings`, `item_novelty` and `item_novelty_feedback` (possibly new) |
 | Reports | `digests` (daily), `weekly_digests`, `country_lead_runs` and `country_leads` (the Countries page) |
-| Asks | `ask_jobs`, `ask_items` |
+| Asks | `ask_jobs`, `ask_items`, `lookups` (event lookups), `research_runs` (deep research) |
 | Login | `auth_user`, `auth_session`, `auth_account`, `auth_verification` (Better Auth) |
 | Stories layer (built, no longer run; only `analyze/stories/` uses it) | `runs`, `item_labels`, `stories`, `story_items`, `story_scopes`, `entities`, `entity_mentions`, `events`, `event_entities`, `event_evidence`, `claims`, `claim_entities`, `claim_evidence`, and the view `desk_stories` |
 

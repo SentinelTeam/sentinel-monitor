@@ -164,3 +164,24 @@ describe('migration 0018 (filter_scores)', () => {
     expect(n).toBe(0);
   });
 });
+
+describe('migration 0021 (research_runs)', () => {
+  beforeEach(resetData);
+
+  it('a new run is queued, empty and unspent; the state is checked; steps are appended in order', async () => {
+    const [run] = await sql<{ id: number; status: string; steps: unknown[]; cost: string; partial: boolean }[]>`
+      INSERT INTO research_runs (question, days, cap_usd) VALUES ('what happened?', 7, 0.25)
+      RETURNING id::int, status, steps, cost_usd::text AS cost, partial`;
+    expect(run).toMatchObject({ status: 'queued', steps: [], cost: '0.000000', partial: false });
+
+    await expect(sql`UPDATE research_runs SET status = 'paused' WHERE id = ${run!.id}`).rejects.toThrow(
+      /research_runs_state/,
+    );
+
+    // the worker appends one event at a time; the trace keeps their order
+    for (const step of [{ kind: 'plan' }, { kind: 'search' }, { kind: 'report' }])
+      await sql`UPDATE research_runs SET steps = steps || ${JSON.stringify([step])}::jsonb WHERE id = ${run!.id}`;
+    const [after] = await sql<{ steps: { kind: string }[] }[]>`SELECT steps FROM research_runs WHERE id = ${run!.id}`;
+    expect(after!.steps.map((s) => s.kind)).toEqual(['plan', 'search', 'report']);
+  });
+});

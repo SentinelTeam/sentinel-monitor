@@ -32,3 +32,11 @@ A research run is a conversation where the model may call tools. `callTools()` d
 - An answer with neither words nor tool calls counts as a bad answer, like an empty JSON answer: asked again, and still charged (OpenRouter charges for it).
 `tool_choice: 'none'` makes the model answer in words; the loop uses it for the last turn, when the budget is used up, so a run at its cap still ends with a report.
 Checked with 7 new tests (fetch stubbed): the request body, the cost, unparsed arguments, empty arguments, old tool calls sent back in the wire format, empty and malformed answers, a provider failure. Not checked against the real OpenRouter yet (commit 8).
+
+### 5. The table: research_runs (migration 0021)
+
+One row per run: the question, how far back the items may be, the dollar cap, the status, and what came of it. Two columns carry the idea of the feature:
+- `steps` (jsonb, appended to as the run goes) is the **trace**. The page draws it; the saved run, the logs for evals and the live view are the same data, so there is no second format to keep in step.
+- `partial` marks a report written after the cap was reached (or with a gap the model named), so the page can say so instead of presenting it as complete.
+Status, lease and attempts are the same as `lookups`, on purpose: the worker will claim, lease and fail runs the way it does lookups, and the same cancel rule applies (the API sets `cancelled`; the worker stops at the next step). Cost goes to the ledger under a new stage `research`.
+Checked on the throwaway Postgres: defaults, the status check, appended steps keep their order.
