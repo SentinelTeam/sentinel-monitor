@@ -56,7 +56,9 @@ The loop in `analyze/research/loop.ts` knows nothing about the network: the mode
 One folder for the feature, inside `analyze/` where the shared pieces (ledger, daily cap, model routing, embeddings) already are:
 
 ```
-analyze/research/   tools.ts, loop.ts, cite.ts, prompts/, the worker step and its entry point, the trial scripts and gold questions
+analyze/research/   tools.ts, loop.ts, cite.ts, worker.ts (claim, lease, run); the entry point is analyze/research-run.ts, as the other workers'
+analyze/prompts/    research-orchestrator.v1.md, research-searcher.v1.md (loadPrompt reads only this folder, so the prompts stay with the others)
+analyze/experiments/ research-trial.ts (one real run, read only), later the gold questions
 analyze/lib/        openrouter.ts (+ callTools), find-items.ts (retrieval shared with lookup), spend.ts: shared, stay where they are
 store/schema/asks.ts   research_runs, next to lookups (migration 0021)
 api/research.ts, frontend/ask/Research*.tsx   follow the layer folders as lookups does
@@ -78,10 +80,10 @@ A separate package was considered and left for later: it would need the ledger a
 A `research_runs` table (like `lookups`): question, cap, status, plan (json), steps (json: one entry per step with tool calls, items, cost), report, spend, timestamps.
 The worker is **its own** (`pnpm analyze:research`, a compose service): the asks worker does one job at a time with a 20-minute hang watchdog, so a run of minutes would block lookups that someone is waiting for. The trace the page draws is just `steps` read back, so the same data gives the live view, the saved run, and the logs for evals.
 
-## Cost (to be measured, not known)
+## Cost (first real run, 2026-11-13)
 
-Event lookup is about $0.02 (one call, ~10k tokens in). A run is roughly a plan call, 4 to 6 searchers of 2 to 4 calls each, and a synthesis. A guess of $0.10 to $0.50 depends on
-how much text the web tools return; **the first thing to build is the cost log, and the cap values should come from real runs.**
+Event lookup is about $0.02 (one call, ~10k tokens in). One research run on the METR question, cap $0.10, `openai/gpt-6-sol` for the main model and `deepseek/deepseek-v4-flash` for the searchers: **$0.068 and 78 seconds**, 4 searches, 30 items and 22 web pages shown to the model, 5 and 7 of them cited, no citation invented.
+By what: the main model $0.019, the searchers $0.004, **Brave $0.045 (66%)**, the query embeddings under $0.001. The models are cheap; the web search is the cost. So the loop limits tool calls per searcher (4), not only dollars: the first attempt let one searcher make 8 searches, and the cap would have been eaten by Brave alone. One run is not a measurement of the spread; the gold questions (commit 10) give more.
 
 ## Not decided yet
 

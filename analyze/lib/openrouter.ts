@@ -180,7 +180,8 @@ export interface ToolTurnOptions {
   model: string;
   messages: ChatMessage[];
   tools: ToolSpec[];
-  // 'auto' lets the model answer in words or call tools; 'none' makes it answer in words (the last turn, when the budget is used up).
+  // 'auto' lets the model answer in words or call tools; 'none' makes it answer in words (the last turn, when the budget is used up): the
+  // request then carries no tools.
   toolChoice?: 'auto' | 'none';
   effort?: Effort;
   maxTokens?: number;
@@ -203,15 +204,20 @@ const wireMessage = (m: ChatMessage) =>
   m.role === 'assistant' && m.tool_calls?.length ? { ...m, tool_calls: wireCalls(m.tool_calls) } : m;
 
 export async function callTools(opts: ToolTurnOptions): Promise<ToolTurn> {
+  const withTools = opts.toolChoice !== 'none';
   return chat({
     body: {
       model: opts.model,
       messages: opts.messages.map(wireMessage),
-      tools: opts.tools.map((t) => ({
-        type: 'function',
-        function: { name: t.name, description: t.description, parameters: jsonSchemaOf(t.parameters) },
-      })),
-      tool_choice: opts.toolChoice ?? 'auto',
+      // 'none' sends no tools at all, not `tool_choice: "none"`: the first real run (2026-11-13) found that the hosts pinned for DeepSeek answer
+      // 404 "No endpoints found that support the provided 'tool_choice' value". Without tools the model can only answer in words.
+      tools: withTools
+        ? opts.tools.map((t) => ({
+            type: 'function',
+            function: { name: t.name, description: t.description, parameters: jsonSchemaOf(t.parameters) },
+          }))
+        : undefined,
+      tool_choice: withTools ? 'auto' : undefined,
       reasoning: opts.effort ? { effort: opts.effort } : undefined,
       provider: routeFor(opts.model),
       max_tokens: opts.maxTokens,

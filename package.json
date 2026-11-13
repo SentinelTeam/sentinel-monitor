@@ -37,6 +37,7 @@
     "collect:twitter:backfill": "tsx collect/twitter/legacy-main.ts",
     "analyze": "tsx analyze/run.ts",
     "analyze:asks": "tsx analyze/asks-run.ts",
+    "analyze:research": "tsx analyze/research-run.ts",
     "analyze:places": "tsx analyze/places-run.ts",
     "analyze:novelty": "tsx analyze/novelty-run.ts",
     "analyze:filter-shadow": "tsx analyze/filter-shadow-run.ts",

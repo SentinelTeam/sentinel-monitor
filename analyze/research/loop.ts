@@ -123,9 +123,10 @@ export async function runResearch(input: RunInput, deps: LoopDeps): Promise<Outc
         content: `Today is ${today}. Our items cover the last ${input.days} days.\n\nSUB-QUESTION: ${question}`,
       },
     ];
+    let toolCalls = 0;
     for (let turn = 1; ; turn++) {
       await stopIfCancelled();
-      const last = turn > RESEARCH.searcherTurns || !canSearch();
+      const last = turn > RESEARCH.searcherTurns || toolCalls >= RESEARCH.searcherToolCalls || !canSearch();
       if (last && turn > 1)
         messages.push({
           role: 'user',
@@ -139,7 +140,17 @@ export async function runResearch(input: RunInput, deps: LoopDeps): Promise<Outc
       });
       messages.push(t.message);
       if (!t.toolCalls.length || last) return t.content ?? '(this search found nothing to report)';
-      const outputs = await Promise.all(t.toolCalls.map((c) => runToolCall(id, c)));
+      // A searcher has a number of tool calls in all, not only of turns: the first real run saw one make 8 searches in 4 turns, and a web
+      // search costs money. The calls over the limit are answered with an error, so the model knows and writes its findings.
+      const outputs = await Promise.all(
+        t.toolCalls.map((c) =>
+          ++toolCalls > RESEARCH.searcherToolCalls
+            ? Promise.resolve(
+                `Error: no more tool calls are allowed for this search (${RESEARCH.searcherToolCalls} at most). Write your findings now.`,
+              )
+            : runToolCall(id, c),
+        ),
+      );
       t.toolCalls.forEach((c, i) => messages.push({ role: 'tool', tool_call_id: c.id, content: outputs[i]! }));
     }
   }

@@ -251,6 +251,23 @@ describe('runResearch', () => {
     expect(turns[4]!.toolChoice).toBe('none');
   });
 
+  it('a searcher has a limit of tool calls in all, not only of turns: the calls over it are answered with an error, then it must write', async () => {
+    const three = [searchCall('one thing'), searchCall('two thing'), searchCall('three thing')];
+    const s = setup({
+      orchestrator: [{ calls: [delegate('Something to look up')] }, { content: 'Report.' }],
+      searcher: [{ calls: three }, { calls: three }, { content: 'What I found.' }],
+    });
+    await runResearch(input, s.deps);
+    expect(s.events.filter((e) => e.kind === 'tool')).toHaveLength(4); // 4 ran; 2 of the 6 asked for were refused
+    const turns = s.seen.filter((x) => x.role === 'searcher');
+    expect(turns).toHaveLength(3);
+    expect(turns[2]!.toolChoice).toBe('none'); // at the limit the next turn is the findings
+    const refused = turns[2]!.messages.filter(
+      (m) => m.role === 'tool' && (m as { content: string }).content.startsWith('Error: no more tool calls'),
+    );
+    expect(refused).toHaveLength(2);
+  });
+
   it('the main model is given the round limit: the last turn cannot ask for tools', async () => {
     const loop = Array.from({ length: 3 }, () => ({ calls: [delegate('Another thing to look into')] }));
     const s = setup({

@@ -127,6 +127,15 @@ services:
     command: ['pnpm', '-s', 'analyze:asks']
     stop_grace_period: 5m
 
+  # Deep research (docs/designs/deep-research.md): works on the research runs made through the API. Separate from `asks` because a run lasts
+  # minutes and a lookup that someone is waiting for must not wait behind it. It calls the LLM and Brave, so it costs money, counted toward the
+  # same daily cap as `analyze` (ANALYSIS_DAILY_CAP_USD); each run also has its own cap, chosen by whoever starts it. Needs migration 0021
+  # (db:migrate) and BRAVE_KEY for the web search. Built without review: see docs/status.md.
+  research:
+    <<: *app
+    command: ['pnpm', '-s', 'analyze:research']
+    stop_grace_period: 10m
+
   # The places the kept items name below country level (docs/designs/map-places.md), for the map: reads each item's title and summary, one
   # call of the cheap model per 10 items (about $0.0001 an item). Needs migration 0011 (db:migrate). Off unless PLACES=on in .env: it starts
   # and waits. One instance only. Its cost counts toward ANALYSIS_DAILY_CAP_USD.

@@ -249,7 +249,9 @@ describe('callTools: one turn of a conversation with tools', () => {
     ];
     await settle(turn({ messages: history, toolChoice: 'none' }));
     const body = JSON.parse((f.mock.calls[0] as unknown as [string, { body: string }])[1].body);
-    expect(body.tool_choice).toBe('none');
+    // 'none' sends no tools at all (the DeepSeek hosts refuse tool_choice "none"); the history with its tool calls still goes
+    expect(body.tools).toBeUndefined();
+    expect(body.tool_choice).toBeUndefined();
     expect(body.messages[1].tool_calls).toEqual([
       { id: 'a', type: 'function', function: { name: 'search', arguments: '{"query":"x"}' } },
     ]);

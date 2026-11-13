@@ -18,6 +18,10 @@ export const MODELS = {
   original: process.env.MODEL_ORIGINAL ?? 'deepseek/deepseek-v4-flash',
   // Early signals (docs/designs/early-signals.md): reads a day's sample of a country's comments and writes leads, so judgement: the stage 2 model.
   signals: process.env.MODEL_SIGNALS ?? 'openai/gpt-6-sol',
+  // Deep research (docs/designs/deep-research.md): the main model plans and writes the report (judgement); a searcher calls the tools and
+  // writes short findings, so the cheap model. The cheap one must support tool calls on the hosts pinned in analyze/lib/routing.ts.
+  research: process.env.MODEL_RESEARCH ?? 'openai/gpt-6-sol',
+  researchSearch: process.env.MODEL_RESEARCH_SEARCH ?? 'deepseek/deepseek-v4-flash',
 };
 
 export const EFFORT: Record<keyof typeof MODELS, Effort> = {
@@ -31,6 +35,8 @@ export const EFFORT: Record<keyof typeof MODELS, Effort> = {
   places: 'low',
   original: 'low',
   signals: 'medium',
+  research: 'low',
+  researchSearch: 'low',
 };
 
 export const PROMPTS = {
@@ -57,6 +63,8 @@ export const PROMPTS = {
   places: 'places.v1',
   original: 'original.v1',
   earlySignals: 'early-signals.v1',
+  researchOrchestrator: 'research-orchestrator.v1',
+  researchSearcher: 'research-searcher.v1',
 };
 
 // Desks. Every relevant item is tagged with one or more of these; each desk groups its own stories.
@@ -337,6 +345,15 @@ export const SIGNALS = {
 
 // Deep research (docs/designs/deep-research.md): a question answered by several searches of the kept items and the web.
 export const RESEARCH = {
+  defaultDays: 7,
+  maxDays: 30,
+  minChars: 10, // a question shorter than this says too little
+  maxChars: 1_000,
+  caps: [0.1, 0.25, 0.5], // the dollar limits a run may be given (the page offers these)
+  defaultCap: 0.25,
+  minCapUsd: 0.03, // a run (or what is left of its cap after a failed attempt) below this cannot search and write
+  leaseSeconds: 10 * 60, // a worker owns a run this long after its last step; a dead worker's run is taken over after it
+  maxAttempts: 3, // bad answers in a row before the run fails
   itemsPerSearch: 10, // kept items one search_items call returns to the model (best matches first, shown newest first)
   itemChars: 500, // what the model reads of each item's summary in a search result (the lookup reads LOOKUP.itemChars)
   webResults: 6, // web results one web_search call returns
@@ -348,6 +365,7 @@ export const RESEARCH = {
   maxDelegates: 5, // searches the main model may start in one turn
   parallel: 3, // searches that run at the same time
   searcherTurns: 4, // times a searcher may ask for tools before it must write its findings
+  searcherToolCalls: 4, // tool calls a searcher may make in all: a web search costs $0.005, and the first real run saw one searcher make 8
   reserveShare: 0.25, // the share of the cap kept for the report
   minReserveUsd: 0.02,
 };
