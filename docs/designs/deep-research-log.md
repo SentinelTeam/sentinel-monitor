@@ -4,6 +4,7 @@ A running notebook, not a design. One entry per commit: what was decided, what w
 
 ## Why build it, honestly
 
+- The goal (set by the user, 2026-11-13): accurate data and reports on fresh events, from our collected data plus web search. The daily and weekly reports use fixed categories, so what does not fit them is represented badly or not at all; this starts from a question instead.
 - Event lookup (one retrieval, one model call, about $0.02) answers "what do we have about this?". Nobody has yet asked for more; the need for a multi-step tool is **not validated**. Recorded 2026-11-13.
 - The reasons that do hold: the hosted deep-research products search the open web and cannot see our store (collected posts, vectors, scores, places); a hard dollar cap per run; every claim cites an item id or a URL.
 - Also true: it is interesting to build, and it is material for a post. Say so in the post.

@@ -1,32 +1,42 @@
 # Deep research (Ask → Research)
 
-Written 2026-11-13. Status: **design only, nothing built.** Decisions 1 to 3 below were made by the user on 2026-11-13; the rest is a proposal.
+Written 2026-11-13. Status: **design only, nothing built.** The decisions listed below were made with the user on 2026-11-13; the section "Proposed design" is still a proposal.
 
 ## Goal
 
-An analyst asks a question that one retrieval cannot answer ("how did the METR story evolve, who pushed it, and what is public that we do not have?"). The tool plans
-sub-questions, searches **our store and the live web** several times, and writes a longer report where every claim cites an item id or a URL. It is the multi-step
-version of Event lookup (`event-lookup.md`): that one retrieves once and calls the model once.
+**To get accurate data and reports on fresh events.** We use what we collected (the kept items, their summaries, scores and places) together with what web search has for
+us, so that a report on a recent event is accurate and says where each claim comes from.
 
-## Decisions made
+Why it is needed: our main reports, the daily and the weekly, are built on **fixed categories**. Whatever falls outside them, or falls between them, is not represented
+accurately, or not at all. This tool starts from a question instead of a category, so we can explore subjects the fixed reports do not cover well, as they happen.
 
-1. **Scope: store plus live web.** Brave web search is a tool from the first version, next to the store tools. The report separates "what we have" from "what is public and
-   we do not have" (the second is the part Event lookup cannot do).
-2. **Run style: live trace, plan visible.** The page shows the plan first, then each sub-question filling in as it runs (queries, items found, sources), a spend meter, and a
-   cancel button. Same transport as lookups: a row in a table, a worker, the page polls every 2 seconds. No streaming server.
-3. **Budget: a hard dollar cap per run, chosen by the user** (proposed choices 0.10 / 0.25 / 0.50, default 0.25). The loop checks spend before every step; when the cap is hit
-   it stops and writes the report from what it has, marked "partial". Spend goes to the ledger (a new stage, `research`) and counts toward `ANALYSIS_DAILY_CAP_USD`.
+Example: "how did the METR story evolve, who pushed it, and what is public that we do not have?". The tool plans sub-questions, searches **our store and the live web**
+several times, and writes a report where every claim cites an item id or a URL. It is the multi-step version of Event lookup (`event-lookup.md`): that one retrieves
+once and calls the model once.
 
-4. **Framework: none. A hand-written loop on `analyze/lib/openrouter.ts`** (decided 2026-11-13). See "Why no framework" below.
+What "accurate" means here (checked, not assumed): a claim cites something that was really retrieved (citations are checked in code); what comes from our collected data
+is told apart from what comes from the web; and what is missing or disputed is said, not smoothed over. Measured on a set of gold questions (commit 9), not by feel.
 
-## Why no framework (decided)
+## Decisions
 
-- The code already calls models through one choke point, `openrouter.ts` (`callJson`, the spend counter, `llm-error.ts` rules, the ledger). Every framework looked at would route around it, and the dollar cap is exactly where they are weakest (the Vercel AI SDK's `usage` is the last step only; cost sits in `providerMetadata` per step).
-- Checked 2026-11-13 (GitHub API, docs, search): smolagents is Python and its releases stopped in May (0 of 30 recent PRs merged); Pydantic AI is well kept but Python (second runtime, tools are in TypeScript); LangGraph.js is healthy but brings state channels and checkpointers we do not need; the Vercel AI SDK renamed its agent API between v5 and v6 and has no v7 migration notes; LlamaIndexTS and workflows-ts are archived.
-- The builder write-ups (Anthropic, LangChain, Tavily, TinyFish, Onyx, mcp-agent, Burleigh, dzhng) mostly do not say which they used, and their lessons are about architecture: keep it shallow, no planner as a separate call, no sub-agent per query, one-shot report writing.
-- The three reasons a framework pays for itself (state across sessions, human in the loop, real multi-agent coordination) score about 0.5 to 1 of 3 here: the searchers are independent fan-out (`Promise.all`), a run is minutes with a hard cap, and plan approval was not chosen.
-- **Revisit if:** plan approval or any wait-for-a-person step is added; runs need resume after a crash or follow-up questions that continue a run; the lead spawns sub-agents that share state; or the loop passes about five step types. LangGraph.js is the first thing to look at then, with the tools and trace schema unchanged.
-- Keep the loop behind one small interface and the tools as zod-defined functions so a later swap touches one file. First build: tool calling in `openrouter.ts` plus the cost log.
+1. **Sources:** our collected items and web search (Brave).
+2. **The page:** shows the plan, then each step as it runs, with the money spent so far and a cancel button. It checks for news every 2 seconds, like lookups.
+3. **Cost:** every run has a dollar limit the user picks (0.10, 0.25 or 0.50). At the limit it stops and writes a report marked "partial".
+4. **No framework:** we write the loop ourselves, on `analyze/lib/openrouter.ts`. Why, below.
+5. **Two levels:** one main model plans and writes the report; it hands each sub-question to a searcher, and several run at once.
+6. **Its own worker:** so a long run does not hold up lookups.
+
+## Why we roll our own loop
+
+We decided to roll our own instead of using a framework because:
+
+- **All our model calls already go through one file**, `analyze/lib/openrouter.ts`, which counts the cost, keeps the spend ledger and applies the error rules. A framework would call the models its own way, and we would have to rebuild all of that around it. The dollar limit per run, which we need, is the part frameworks do worst.
+- **The loop is small.** One main model, a few searchers, three tools. Frameworks pay for themselves when there is state kept across sessions, a person approving steps, or agents that hand work to each other. We have none of these (about 0.5 of 3).
+- **The options were not a good fit.** Python ones (smolagents, Pydantic AI) mean a second runtime next to our TypeScript, and smolagents has had no release since May. LangGraph.js is healthy but brings more than we need. The Vercel AI SDK changed its agent API between versions 5 and 6 and reports cost per step in a way we would have to add up ourselves. The LlamaIndex TypeScript packages are archived. (Checked 2026-11-13.)
+- **The teams that built these tools mostly do not say which framework they used.** Their lessons are about design: keep it shallow, no separate planner, no searcher per query, write the report in one go. That is design we can do ourselves.
+
+**We would look again if:** a step waits for a person (plan approval), a run has to resume after a crash or take follow-up questions, or the searchers start sharing state. LangGraph.js would be the first one to look at. To keep that easy, the tools are plain functions with zod schemas and the loop sits behind one small interface.
+
 
 ## Proposed design (not decided)
 
