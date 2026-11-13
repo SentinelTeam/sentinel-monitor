@@ -17,6 +17,8 @@ import type {
   TwitterAccount,
   Lookup,
   LookupSummary,
+  Research,
+  ResearchSummary,
   TwitterAsk,
   TwitterAskSummary,
   TwitterList,
@@ -117,6 +119,18 @@ export async function getLookups(): Promise<LookupSummary[]> {
   return (await res.json()).lookups;
 }
 
+// The research runs (Ask's second tab), newest first; and one of them with its trace and report, or null when there is none with that id.
+export async function getResearchRuns(): Promise<ResearchSummary[]> {
+  const res = await call('/research');
+  if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
+  return (await res.json()).runs;
+}
+export async function getResearch(id: number): Promise<Research | null> {
+  const res = await call(`/research/${id}`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
+  return res.json();
+}
 export async function getLookup(id: number): Promise<Lookup | null> {
   const res = await call(`/lookups/${id}`);
   if (res.status === 404) return null;

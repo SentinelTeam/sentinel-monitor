@@ -7,6 +7,7 @@ import type {
   BrowseItem,
   TwitterAddResult,
   Lookup,
+  Research,
   TwitterAsk,
   TwitterAskSummary,
   TwitterReplaceResult,
@@ -57,6 +58,12 @@ export interface NewAsk {
   days: number;
 }
 
+export const researchApi = {
+  run: (id: number) => call<Research>('GET', `research/${id}`),
+  start: (question: string, days: number, capUsd: number) =>
+    call<{ id: number }>('POST', 'research', { question, days, capUsd }),
+  cancel: (id: number) => call<unknown>('DELETE', `research/${id}`),
+};
 export const lookupApi = {
   lookup: (id: number) => call<Lookup>('GET', `lookups/${id}`),
   start: (description: string, days: number) => call<{ id: number }>('POST', 'lookups', { description, days }),

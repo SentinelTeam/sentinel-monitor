@@ -531,6 +531,16 @@ a.st-cite:hover { text-decoration: underline; }
 .st-found-body { margin: 2px 0 0; overflow-wrap: anywhere; text-wrap: pretty; }
 .st-more > summary { cursor: pointer; }
 .st-lookup-row { grid-template-columns: 48px minmax(0, 3fr) 120px 110px; }
+.st-meter-row { display: flex; align-items: center; gap: 12px; margin: 10px 0; font-size: 12px; }
+.st-meter { flex: 0 1 240px; height: 6px; background: var(--rule2); border-radius: 3px; overflow: hidden; }
+.st-meter > span { display: block; height: 100%; background: var(--accent); transition: width 0.4s; }
+.st-trace { margin: 12px 0; }
+.st-trace-plan { margin: 8px 0; max-width: 80ch; text-wrap: pretty; }
+.st-trace-search { margin: 10px 0; padding-left: 10px; border-left: 2px solid var(--rule2); max-width: 80ch; }
+.st-trace-search p { margin: 2px 0; overflow-wrap: anywhere; }
+.st-trace-tool { font-size: 12px; }
+.st-trace-findings { margin: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; text-wrap: pretty; }
+.st-found-url { font-size: 11px; overflow-wrap: anywhere; }
 .st-lookup-form textarea { max-width: 720px; }
 @media (max-width: 760px) { .st-ask-row, .st-lookup-row { grid-template-columns: 1fr auto; } .st-ask-row > :nth-child(3), .st-ask-row > :nth-child(5), .st-lookup-row > :nth-child(3) { display: none; } }
 

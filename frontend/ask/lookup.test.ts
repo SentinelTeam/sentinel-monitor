@@ -32,6 +32,10 @@ describe('citations', () => {
     ]);
   });
 
+  it('a research report also cites web pages', () => {
+    expect(citeParts('A [n1][w3].')).toEqual([{ text: 'A ' }, { cite: 'n1' }, { cite: 'w3' }, { text: '.' }]);
+  });
+
   it('numbers the items in the order the answer first cites them', () => {
     expect([...citeNumbers('A [t5] B [n1] C [t5]')]).toEqual([
       ['t5', 1],

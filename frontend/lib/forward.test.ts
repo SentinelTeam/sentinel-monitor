@@ -14,6 +14,8 @@ describe('upstream', () => {
     expect(upstream(API, ['users', 'u1', 'ban'], '')).toBe('http://api:3006/users/u1/ban');
     expect(upstream(API, ['lookups'], '')).toBe('http://api:3006/lookups');
     expect(upstream(API, ['lookups', '4'], '')).toBe('http://api:3006/lookups/4');
+    expect(upstream(API, ['research'], '')).toBe('http://api:3006/research');
+    expect(upstream(API, ['research', '4'], '')).toBe('http://api:3006/research/4');
     expect(upstream(API, ['models'], '')).toBe('http://api:3006/models');
     expect(upstream(API, ['analysis-settings', 'models', 'triage'], '')).toBe(
       'http://api:3006/analysis-settings/models/triage',

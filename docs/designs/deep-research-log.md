@@ -93,3 +93,13 @@ Four routes like the lookups' (start, list, read, cancel), for analysts and abov
 - **At most 3 runs queued or working at once**; a fourth request gets a 429. One run costs cents, so this is not about the bill (the daily cap handles that) but about one person queueing twenty. The check and the insert are one SQL statement, so two requests at the same moment cannot both pass it.
 - Cancelling sets the status; the worker stops at its next step (it checks before every model turn and tool call), so what was already spent stays spent.
 Checked: 7 route tests over HTTP with a fake store (roles, defaults, the cap list, bad input, 429, cancel), the access table, and 3 tests of the real store on the throwaway Postgres.
+
+### 12. The page: Ask → Research
+
+A third tab on Ask (`/ask?mode=research`) and a page per run (`/ask/research/14`, an address that can be sent). The form has a question, a period and the most the run may spend (0.10, 0.25 or 0.50). The run page is the part to screenshot:
+- **A spend meter** (`$0.068 of $0.25`) that fills as the run goes, and a cancel button while it runs.
+- **How it searched**, open while the run is live and folded when done: the plan the main model wrote, then one block per search with the question it was given, each tool it called (our items or the web, the query, how many it found), and what it found, folded. The searches run at the same time, so their events arrive mixed; the page gathers each under the search it belongs to.
+- **The report**, with numbered links to the sources: `[1]` jumps to the web page or the item it names, and "Used in the report" lists them in the order the report numbers them, our items and web pages together. Everything else the model was shown is folded under "Also shown to the model", so a miss can be looked for. A report that was cut short says it is partial; citations the model made up and the loop took out are counted ("1 citation ... was taken out").
+Reuse: the report is read with the lookup's helpers (headings, lists, citation marks; `w` added for web pages), and the item cards are the lookup's. The page polls every 2 seconds as the lookup page does.
+**Seen in a browser, with a fake API** (the mock source plus a fake research store, not a real worker): a finished run, a partial one and a run that advances over time; the list on the tab; the trace folded and open. The live view was looked at once, at its first state (queued, the plan, the meter at $0.004); the later states of the poll were not watched. Not seen: a phone-width screen, dark mode, a failed run.
+The proxy (`frontend/lib/forward.ts`) lists the paths it passes on; `/research` is added, with its test: the lookup page once got a 404 because this was forgotten.

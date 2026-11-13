@@ -155,7 +155,7 @@ function Answer({ summary, items }: { summary: string; items: LookupItem[] }) {
   );
 }
 
-function Found({ item, number }: { item: LookupItem; number: number | undefined }) {
+export function Found({ item, number }: { item: LookupItem; number: number | undefined }) {
   return (
     <article id={`m-${item.key}`} className={`st-found${item.cited ? ' cited' : ''}`}>
       <div className="st-found-head">
