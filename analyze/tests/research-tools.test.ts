@@ -28,9 +28,16 @@ function setup(over: { find?: ReturnType<typeof vi.fn>; web?: ReturnType<typeof 
   const evidence = newEvidence();
   const find = over.find ?? vi.fn(async () => [found(1), found(2, { lang: 'ru', copies: 3 })]);
   const web = over.web ?? vi.fn(async () => [page(1), page(2)]);
-  const tools = researchTools({ evidence, days: 7, onUsage: () => {}, find: find as never, webSearch: web as never });
+  const spent: [number, string][] = [];
+  const tools = researchTools({
+    evidence,
+    days: 7,
+    onUsage: (u, what) => void spent.push([u.costUsd, what]),
+    find: find as never,
+    webSearch: web as never,
+  });
   const tool = (name: string): Tool => tools.find((t) => t.name === name)!;
-  return { evidence, find, web, tool };
+  return { evidence, find, web, tool, spent };
 }
 
 describe('search_items', () => {
@@ -80,6 +87,18 @@ describe('web_search', () => {
     expect(first).toContain('[w1] Page 1\nADDRESS: https://web.example/1\nDESCRIPTION: About 1');
     await tool('web_search').execute('{"query":"metr again"}'); // returns the same two pages
     expect([...evidence.web.keys()]).toEqual(['w1', 'w2']);
+  });
+
+  it('a web search is charged to the run, also when it finds nothing; one that fails is not', async () => {
+    const a = setup();
+    await a.tool('web_search').execute('{"query":"metr"}');
+    expect(a.spent).toEqual([[0.005, 'web']]);
+    const b = setup({ web: vi.fn(async () => []) });
+    await b.tool('web_search').execute('{"query":"metr"}');
+    expect(b.spent).toEqual([[0.005, 'web']]);
+    const c = setup({ web: vi.fn(async () => Promise.reject(new Error('down'))) });
+    await c.tool('web_search').execute('{"query":"metr"}');
+    expect(c.spent).toEqual([]);
   });
 
   it('a web search that fails is told to the model, which goes on without it', async () => {

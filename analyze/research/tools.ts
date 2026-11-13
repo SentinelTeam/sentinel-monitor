@@ -28,7 +28,7 @@ export interface Tool extends ToolSpec {
 // A tool that could not do its job for a reason the model can work around ("web search is down"): shown to the model, not thrown on.
 export class ToolFailed extends Error {}
 
-function defineTool<A>(def: {
+export function defineTool<A>(def: {
   name: string;
   description: string;
   parameters: z.ZodType<A>;
@@ -61,7 +61,8 @@ function defineTool<A>(def: {
 export interface ToolDeps {
   evidence: Evidence;
   days: number; // how far back the run's items may be
-  onUsage: (u: Usage) => void | Promise<void>; // what a search costs (the embedding of the query)
+  // What a tool spent: the embedding of a query, a web search. `what` says which ('embedding' or 'web').
+  onUsage: (u: Usage, what: 'embedding' | 'web') => void | Promise<void>;
   find?: typeof findItems; // replaceable, so tests need no database
   webSearch?: Search; // replaceable, so tests need no network
 }
@@ -103,7 +104,7 @@ export function researchTools(deps: ToolDeps): Tool[] {
     example: '{"query":"METR report on AI task length"}',
     async run({ query, days }) {
       const window = days ?? deps.days;
-      const found = await find(query, window, RESEARCH.itemsPerSearch, deps.onUsage);
+      const found = await find(query, window, RESEARCH.itemsPerSearch, (u) => deps.onUsage(u, 'embedding'));
       for (const f of found) evidence.items.set(f.key, f);
       if (!found.length)
         return `No collected item matches "${query}" in the last ${window} days. Try other words, or a wider window.`;
@@ -130,6 +131,7 @@ export function researchTools(deps: ToolDeps): Tool[] {
           `web search is not available (${(e as Error).message}). Continue with what our own items say.`,
         );
       }
+      await deps.onUsage({ costUsd: RESEARCH.webSearchUsd, inputTokens: 0, outputTokens: 0 }, 'web');
       if (!results.length) return `No web results for "${query}". Try other words.`;
       const lines = results.map((r) => {
         // the same page found twice keeps its key

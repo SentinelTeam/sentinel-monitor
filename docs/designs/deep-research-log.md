@@ -53,3 +53,17 @@ Decisions worth saying in the post:
 - **Everything the model sees is kept as evidence**, under the key it must cite it by: `[n12]` for an item of ours, `[w3]` for a web page (the same page found twice keeps its key). The report's citations are later checked against this, in code.
 - Search is the lookup's search (`findItems`), 10 items a call, summaries cut at 500 characters.
 8 unit tests with the search and Brave replaced. Not run against the real database or Brave yet (commit 8).
+
+### 8. The loop (analyze/research/loop.ts) and the citation check
+
+The heart of it, written so that it knows nothing of the network or the database: the model turn, the tools, the cancel check and the ledger are passed in. That is what lets 12 tests run it with a scripted model in milliseconds, and it is the answer to "how do you test an agent without paying for it".
+How it works: the main model gets the question and writes a plan as its first words, then calls `delegate(sub_question)`, several times in one turn if it likes; those run at the same time (3 at once). A searcher is a short loop of its own (search_items, web_search, at most 4 turns) that ends by writing findings with the keys to cite. The main model reads the findings and either delegates again or answers in words, and that answer is the report.
+The rules, each with a test:
+- **Money.** Searching stops when the spend reaches the cap *minus a reserve for the report* (25%, at least $0.02). So a run normally ends under its cap, and a run that runs out of budget still writes a report (the last turn is sent with `tool_choice: none`) and marks it **partial**. The overshoot that remains is calls already in flight when the line is crossed; I have not measured it.
+- **Limits.** 4 rounds of the main model, 5 delegations a turn, 3 searches at once, 4 turns per searcher. Extra delegations are answered with an error, not silently dropped.
+- **Bad tool calls are answered, not thrown** (bad JSON, bad arguments, a tool that does not exist).
+- **A searcher whose model gives unusable answers fails that one search**, and the main model is told; the run goes on. A provider failure, a cancel or a database error stops the run, and the other searches stop at their next step instead of spending on.
+- **A model that answers without searching** is asked once to search; if it still does not, the report is marked partial.
+- **Citations are checked in code** (cite.ts): a `[n12]` or `[w3]` the run never retrieved is taken out and counted. The report keeps every retrieved item and page, with the cited ones marked.
+Every step emits a trace event (start, plan, delegate, tool, findings, budget, report) with the running spend; the page will draw those.
+Not checked: any real model. The scripted model gives what the test says, so the tests prove the rules, not that a real model follows the prompts (commit 9).

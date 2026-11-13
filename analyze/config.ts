@@ -342,4 +342,12 @@ export const RESEARCH = {
   webResults: 6, // web results one web_search call returns
   snippetChars: 300, // what the model reads of a web result's description
   queryMaxChars: 300, // the longest search query a tool accepts
+  webSearchUsd: 0.005, // what one Brave search costs (about $5 per 1,000, 2026-10); counted against the run's cap
+  // The loop's limits. A run stops searching when its spend reaches cap minus a reserve for writing the report, so a run normally ends under its cap.
+  maxRounds: 4, // times the main model is asked (the last one writes the report)
+  maxDelegates: 5, // searches the main model may start in one turn
+  parallel: 3, // searches that run at the same time
+  searcherTurns: 4, // times a searcher may ask for tools before it must write its findings
+  reserveShare: 0.25, // the share of the cap kept for the report
+  minReserveUsd: 0.02,
 };
