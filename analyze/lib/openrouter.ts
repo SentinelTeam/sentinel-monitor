@@ -1,5 +1,8 @@
 // OpenRouter chat calls that must return JSON matching a schema.
 // Every answer is validated with zod before the caller sees it; the real cost of each call is tracked.
+// `chat` below is the one place that talks to OpenRouter: the key, the retries, what a failure is blamed on, and the cost of each answered call.
+// `callJson` is a call that must answer with JSON of a given shape; other kinds of call (a turn with tools) use `chat` with their own way
+// of reading the answer.
 import 'dotenv/config';
 import { z } from 'zod';
 import { isAnswerError, LlmError } from './llm-error';
@@ -36,25 +39,30 @@ function jsonSchemaOf(schema: z.ZodType): Record<string, unknown> {
   return z.toJSONSchema(schema, { target: 'draft-7', io: 'output' }) as Record<string, unknown>;
 }
 
-export async function callJson<T extends z.ZodType>(opts: CallOptions<T>): Promise<z.infer<T>> {
+// What OpenRouter answers with (the parts we read).
+export interface ChatReply {
+  choices?: { message?: { content?: string | null; tool_calls?: unknown } }[];
+  usage?: { cost?: number; prompt_tokens?: number; completion_tokens?: number };
+  error?: { message?: string };
+}
+
+export interface ChatRequest<R> {
+  // The request body. `usage: { include: true }` is added here, so every call reports its cost.
+  body: Record<string, unknown>;
+  answerTries?: number;
+  onUsage?: CallOptions<z.ZodType>['onUsage'];
+  // Reads the answer. Throws an LlmError of kind 'answer' when it is not usable (the call is then asked again, up to answerTries).
+  read: (reply: ChatReply) => R;
+}
+
+// One call to OpenRouter, with the retries: a provider failure (429, 5xx, no network, a timeout) is tried again up to 3 times and never
+// blamed on the caller's item; an answer that cannot be read counts toward answerTries. Every answered call is charged (the `spend`
+// total and onUsage), also when its answer turns out unusable.
+export async function chat<R>(opts: ChatRequest<R>): Promise<R> {
   const key = process.env.OPENROUTER_API_KEY;
   if (!key) throw new Error('OPENROUTER_API_KEY is not set (see .env.example)');
 
-  const body = {
-    model: opts.model,
-    messages: [
-      { role: 'system', content: opts.system },
-      { role: 'user', content: opts.user },
-    ],
-    response_format: {
-      type: 'json_schema',
-      json_schema: { name: opts.schemaName, strict: true, schema: jsonSchemaOf(opts.schema) },
-    },
-    reasoning: opts.effort ? { effort: opts.effort } : undefined,
-    provider: routeFor(opts.model), // which hosts may answer: analyze/lib/routing.ts
-    max_tokens: opts.maxTokens,
-    usage: { include: true }, // OpenRouter returns the call's cost in usage.cost
-  };
+  const body = { ...opts.body, usage: { include: true } }; // OpenRouter returns the call's cost in usage.cost
 
   let lastError: unknown;
   let badAnswers = 0;
@@ -80,11 +88,7 @@ export async function callJson<T extends z.ZodType>(opts: CallOptions<T>): Promi
         });
       }
 
-      const data = (await res.json()) as {
-        choices?: { message?: { content?: string } }[];
-        usage?: { cost?: number; prompt_tokens?: number; completion_tokens?: number };
-        error?: { message?: string };
-      };
+      const data = (await res.json()) as ChatReply;
       spend.calls++;
       spend.usd += data.usage?.cost ?? 0;
       spend.inputTokens += data.usage?.prompt_tokens ?? 0;
@@ -96,18 +100,7 @@ export async function callJson<T extends z.ZodType>(opts: CallOptions<T>): Promi
       });
       if (data.error) throw new LlmError(`OpenRouter error: ${data.error.message}`, 'provider');
 
-      const content = data.choices?.[0]?.message?.content;
-      if (!content) throw new LlmError('OpenRouter returned no content', 'answer');
-      let json: unknown;
-      try {
-        json = JSON.parse(content);
-      } catch {
-        throw new LlmError(`Answer for ${opts.schemaName} is not JSON`, 'answer');
-      }
-      const parsed = opts.schema.safeParse(json);
-      if (!parsed.success)
-        throw new LlmError(`Answer did not match ${opts.schemaName}: ${parsed.error.message.slice(0, 300)}`, 'answer');
-      return parsed.data;
+      return opts.read(data);
     } catch (e) {
       // fetch() itself failing (no network, timeout) is the provider's, not the item's.
       lastError = e instanceof LlmError ? e : new LlmError((e as Error).message, 'provider');
@@ -122,4 +115,39 @@ export async function callJson<T extends z.ZodType>(opts: CallOptions<T>): Promi
     }
   }
   throw lastError;
+}
+
+export async function callJson<T extends z.ZodType>(opts: CallOptions<T>): Promise<z.infer<T>> {
+  return chat({
+    body: {
+      model: opts.model,
+      messages: [
+        { role: 'system', content: opts.system },
+        { role: 'user', content: opts.user },
+      ],
+      response_format: {
+        type: 'json_schema',
+        json_schema: { name: opts.schemaName, strict: true, schema: jsonSchemaOf(opts.schema) },
+      },
+      reasoning: opts.effort ? { effort: opts.effort } : undefined,
+      provider: routeFor(opts.model), // which hosts may answer: analyze/lib/routing.ts
+      max_tokens: opts.maxTokens,
+    },
+    answerTries: opts.answerTries,
+    onUsage: opts.onUsage,
+    read: (data) => {
+      const content = data.choices?.[0]?.message?.content;
+      if (!content) throw new LlmError('OpenRouter returned no content', 'answer');
+      let json: unknown;
+      try {
+        json = JSON.parse(content);
+      } catch {
+        throw new LlmError(`Answer for ${opts.schemaName} is not JSON`, 'answer');
+      }
+      const parsed = opts.schema.safeParse(json);
+      if (!parsed.success)
+        throw new LlmError(`Answer did not match ${opts.schemaName}: ${parsed.error.message.slice(0, 300)}`, 'answer');
+      return parsed.data;
+    },
+  });
 }
