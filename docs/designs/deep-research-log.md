@@ -1,0 +1,20 @@
+# Deep research: build log (material for the blog post)
+
+A running notebook, not a design. One entry per commit: what was decided, what was measured, what went wrong. Numbers only when measured; "not measured" otherwise.
+
+## Why build it, honestly
+
+- Event lookup (one retrieval, one model call, about $0.02) answers "what do we have about this?". Nobody has yet asked for more; the need for a multi-step tool is **not validated**. Recorded 2026-11-13.
+- The reasons that do hold: the hosted deep-research products search the open web and cannot see our store (collected posts, vectors, scores, places); a hard dollar cap per run; every claim cites an item id or a URL.
+- Also true: it is interesting to build, and it is material for a post. Say so in the post.
+
+## Decisions (2026-11-13), with how they were reached
+
+- **No framework.** Looked at smolagents (releases stopped May 2026, 0 of 30 recent PRs merged), Pydantic AI (good, but Python), LangGraph.js (healthy, more than needed), the Vercel AI SDK (agent API renamed between v5 and v6; `usage` of a multi-step run is the last step only), LlamaIndexTS (archived). Method: GitHub API for stars, release dates and the share of recent PRs merged; the docs; search. The builder write-ups mostly do not say which they used.
+- **The test for "does a framework pay for itself":** state across sessions, human in the loop, real multi-agent coordination. Here about 0.5 to 1 of 3.
+- **Two levels, the orchestrator plans in its own context** (from TinyFish, Onyx, LangChain: separate planner lost context; parallel report writing gave disjoint reports).
+- **Its own worker**, not the asks worker, so a run of minutes does not block lookups.
+
+## Commits
+
+(each entry added with its commit)
