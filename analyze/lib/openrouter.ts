@@ -151,3 +151,93 @@ export async function callJson<T extends z.ZodType>(opts: CallOptions<T>): Promi
     },
   });
 }
+
+// ── A turn with tools ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// One model turn in a conversation where the model may call tools (docs/designs/deep-research.md). The caller runs the tools it asks for,
+// appends the results as 'tool' messages, and calls again until the model answers in words. This function does one turn and nothing else:
+// the loop, the limits and the money are the caller's.
+
+export interface ToolSpec {
+  name: string;
+  description: string;
+  parameters: z.ZodType; // the arguments the model must give; sent as JSON schema
+}
+
+// What the model asked for. `arguments` is the text the model wrote, not parsed: it may not be valid JSON, and what to do then (tell the
+// model, so it tries again) is the caller's decision.
+export interface ToolCall {
+  id: string;
+  name: string;
+  arguments: string;
+}
+
+export type ChatMessage =
+  | { role: 'system' | 'user'; content: string }
+  | { role: 'assistant'; content: string | null; tool_calls?: ToolCall[] }
+  | { role: 'tool'; tool_call_id: string; content: string };
+
+export interface ToolTurnOptions {
+  model: string;
+  messages: ChatMessage[];
+  tools: ToolSpec[];
+  // 'auto' lets the model answer in words or call tools; 'none' makes it answer in words (the last turn, when the budget is used up).
+  toolChoice?: 'auto' | 'none';
+  effort?: Effort;
+  maxTokens?: number;
+  answerTries?: number;
+  onUsage?: CallOptions<z.ZodType>['onUsage'];
+}
+
+export interface ToolTurn {
+  content: string | null;
+  toolCalls: ToolCall[];
+  // The turn as a message, ready to append to the conversation before the tool results.
+  message: Extract<ChatMessage, { role: 'assistant' }>;
+}
+
+// OpenRouter's (OpenAI's) wire format for the calls the model made.
+const wireCalls = (calls: ToolCall[]) =>
+  calls.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: c.arguments } }));
+
+const wireMessage = (m: ChatMessage) =>
+  m.role === 'assistant' && m.tool_calls?.length ? { ...m, tool_calls: wireCalls(m.tool_calls) } : m;
+
+export async function callTools(opts: ToolTurnOptions): Promise<ToolTurn> {
+  return chat({
+    body: {
+      model: opts.model,
+      messages: opts.messages.map(wireMessage),
+      tools: opts.tools.map((t) => ({
+        type: 'function',
+        function: { name: t.name, description: t.description, parameters: jsonSchemaOf(t.parameters) },
+      })),
+      tool_choice: opts.toolChoice ?? 'auto',
+      reasoning: opts.effort ? { effort: opts.effort } : undefined,
+      provider: routeFor(opts.model),
+      max_tokens: opts.maxTokens,
+    },
+    answerTries: opts.answerTries,
+    onUsage: opts.onUsage,
+    read: (data) => {
+      const message = data.choices?.[0]?.message;
+      const raw = Array.isArray(message?.tool_calls) ? (message.tool_calls as unknown[]) : [];
+      const toolCalls: ToolCall[] = [];
+      for (const c of raw) {
+        const call = c as { id?: unknown; function?: { name?: unknown; arguments?: unknown } };
+        if (typeof call.id !== 'string' || typeof call.function?.name !== 'string')
+          throw new LlmError('OpenRouter returned a tool call without an id or a name', 'answer');
+        // A model that calls a tool with no arguments may send an empty string or leave it out.
+        const args = typeof call.function.arguments === 'string' ? call.function.arguments : '';
+        toolCalls.push({ id: call.id, name: call.function.name, arguments: args || '{}' });
+      }
+      const content = message?.content?.trim() ? message.content : null;
+      if (!content && !toolCalls.length)
+        throw new LlmError('OpenRouter returned no content and no tool calls', 'answer');
+      return {
+        content,
+        toolCalls,
+        message: { role: 'assistant', content, ...(toolCalls.length ? { tool_calls: toolCalls } : {}) },
+      };
+    },
+  });
+}

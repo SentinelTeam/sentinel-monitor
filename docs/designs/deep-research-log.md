@@ -24,3 +24,11 @@ A running notebook, not a design. One entry per commit: what was decided, what w
 
 `callJson` did two jobs: talk to OpenRouter (key, retries, what a failure is blamed on, the cost of each answered call) and read a JSON answer. A turn with tools needs the first job and a different second one, so the first is now `chat()` and `callJson` is a thin caller of it. Why not copy the retry code: it is the part with the rules the queue depends on (a provider failure costs the item nothing, a bad answer counts), and two copies would drift.
 Checked by the 25 existing tests of `openrouter.ts` and `routing.ts`, which stub fetch and cover each way a call can fail; they passed unchanged. The full unit suite has one failure, `api/items.test.ts`, which fails the same way without this change (a hardcoded date now over 30 days back).
+
+### 4. callTools: one turn with tools
+
+A research run is a conversation where the model may call tools. `callTools()` does exactly one turn of it: sends the messages and the tools (as JSON schema made from zod), and returns the words and/or the tool calls the model asked for. The loop, the limits and the money stay with the caller. Two decisions worth saying in the post:
+- The arguments of a tool call come back **as text, not parsed**. Models send malformed JSON now and then; what to do then (tell the model what was wrong so it tries again) belongs in the loop, not here.
+- An answer with neither words nor tool calls counts as a bad answer, like an empty JSON answer: asked again, and still charged (OpenRouter charges for it).
+`tool_choice: 'none'` makes the model answer in words; the loop uses it for the last turn, when the budget is used up, so a run at its cap still ends with a report.
+Checked with 7 new tests (fetch stubbed): the request body, the cost, unparsed arguments, empty arguments, old tool calls sent back in the wire format, empty and malformed answers, a provider failure. Not checked against the real OpenRouter yet (commit 8).

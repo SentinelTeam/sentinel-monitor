@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { LlmError } from '../lib/llm-error';
-import { callJson } from '../lib/openrouter';
+import { callJson, callTools, type ChatMessage } from '../lib/openrouter';
 
 type Reply = Response | Error;
 const ok = (content: string, cost = 0.001) =>
@@ -173,5 +173,107 @@ describe('callJson: what a failed call is blamed on', () => {
     expect(r.error).toBeInstanceOf(Error);
     expect(r.error).not.toBeInstanceOf(LlmError);
     expect(f).not.toHaveBeenCalled();
+  });
+});
+
+describe('callTools: one turn of a conversation with tools', () => {
+  const tools = [
+    { name: 'search', description: 'search', parameters: z.object({ query: z.string() }) },
+    { name: 'done', description: 'done', parameters: z.object({}) },
+  ];
+  const messages: ChatMessage[] = [{ role: 'user', content: 'hi' }];
+  const turn = (extra: Partial<Parameters<typeof callTools>[0]> = {}) =>
+    callTools({ model: 'm', messages, tools, ...extra });
+  const reply = (message: object, cost = 0.002) =>
+    Response.json({ choices: [{ message }], usage: { cost, prompt_tokens: 20, completion_tokens: 8 } });
+  const call = (id: string, name: string, args?: unknown) => ({
+    id,
+    type: 'function',
+    function: { name, arguments: args },
+  });
+
+  beforeEach(() => {
+    process.env.OPENROUTER_API_KEY = 'k';
+    usages.length = 0;
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    delete process.env.OPENROUTER_API_KEY;
+  });
+
+  it('sends the tools as JSON schema, with the choice, and charges the call', async () => {
+    const f = stubFetch(reply({ content: 'words' }));
+    const r = await settle(turn({ onUsage: (u) => void usages.push(u) }));
+    expect(r).toEqual({ value: expect.objectContaining({ content: 'words', toolCalls: [] }) });
+    const body = JSON.parse((f.mock.calls[0] as unknown as [string, { body: string }])[1].body);
+    expect(body.tool_choice).toBe('auto');
+    expect(body.usage).toEqual({ include: true });
+    expect(body.tools[0]).toEqual({
+      type: 'function',
+      function: expect.objectContaining({
+        name: 'search',
+        parameters: expect.objectContaining({ required: ['query'] }),
+      }),
+    });
+    expect(usages).toEqual([{ costUsd: 0.002, inputTokens: 20, outputTokens: 8 }]);
+  });
+
+  it('returns the tool calls with their arguments as the model wrote them (not parsed)', async () => {
+    stubFetch(
+      reply({ content: null, tool_calls: [call('a', 'search', '{"query":"x"}'), call('b', 'search', 'not json')] }),
+    );
+    const r = (await settle(turn())) as { value: Awaited<ReturnType<typeof callTools>> };
+    expect(r.value.content).toBeNull();
+    expect(r.value.toolCalls).toEqual([
+      { id: 'a', name: 'search', arguments: '{"query":"x"}' },
+      { id: 'b', name: 'search', arguments: 'not json' },
+    ]);
+    // ready to append to the conversation
+    expect(r.value.message).toEqual({ role: 'assistant', content: null, tool_calls: r.value.toolCalls });
+  });
+
+  it('a call with no arguments gets {} (some models send an empty string or nothing)', async () => {
+    stubFetch(reply({ tool_calls: [call('a', 'done', ''), call('b', 'done')] }));
+    const r = (await settle(turn())) as { value: Awaited<ReturnType<typeof callTools>> };
+    expect(r.value.toolCalls.map((c) => c.arguments)).toEqual(['{}', '{}']);
+  });
+
+  it('puts earlier tool calls and results back in the wire format', async () => {
+    const f = stubFetch(reply({ content: 'ok' }));
+    const history: ChatMessage[] = [
+      ...messages,
+      { role: 'assistant', content: null, tool_calls: [{ id: 'a', name: 'search', arguments: '{"query":"x"}' }] },
+      { role: 'tool', tool_call_id: 'a', content: 'found 3' },
+    ];
+    await settle(turn({ messages: history, toolChoice: 'none' }));
+    const body = JSON.parse((f.mock.calls[0] as unknown as [string, { body: string }])[1].body);
+    expect(body.tool_choice).toBe('none');
+    expect(body.messages[1].tool_calls).toEqual([
+      { id: 'a', type: 'function', function: { name: 'search', arguments: '{"query":"x"}' } },
+    ]);
+    expect(body.messages[2]).toEqual({ role: 'tool', tool_call_id: 'a', content: 'found 3' });
+  });
+
+  it('an answer with no words and no tool calls is a bad answer, asked again, and still charged', async () => {
+    const f = stubFetch(reply({ content: '  ' }), reply({ content: 'now words' }));
+    const r = await settle(turn({ onUsage: (u) => void usages.push(u) }));
+    expect(r).toEqual({ value: expect.objectContaining({ content: 'now words' }) });
+    expect(f).toHaveBeenCalledTimes(2);
+    expect(usages).toHaveLength(2);
+  });
+
+  it('a tool call with no name is a bad answer; after answerTries it is an answer error', async () => {
+    stubFetch(reply({ tool_calls: [{ id: 'a', function: {} }] }));
+    const r = (await settle(turn({ answerTries: 1 }))) as { error: LlmError };
+    expect(r.error).toBeInstanceOf(LlmError);
+    expect(r.error.kind).toBe('answer');
+  });
+
+  it('a provider failure is still the provider’s (same rules as callJson)', async () => {
+    stubFetch(status(503), status(503), status(503));
+    const r = (await settle(turn())) as { error: LlmError };
+    expect(r.error.kind).toBe('provider');
   });
 });
