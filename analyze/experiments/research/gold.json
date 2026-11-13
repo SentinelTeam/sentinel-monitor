@@ -1,0 +1,9 @@
+[
+  {
+    "id": "metr-report",
+    "question": "What is known about the METR report on how long AI agents can work on tasks, who reported it, and what does the original source say?",
+    "days": 7,
+    "capUsd": 0.1,
+    "notes": "The first real run (2026-11-13). Our items of 6-13 Nov are about a different METR report (the Anthropic R&D investigation, 5 Nov); a good answer says so. No expectIds yet: an analyst should add the item ids of that report from the store."
+  }
+]
