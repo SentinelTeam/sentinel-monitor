@@ -531,6 +531,9 @@ a.st-cite:hover { text-decoration: underline; }
 .st-found-body { margin: 2px 0 0; overflow-wrap: anywhere; text-wrap: pretty; }
 .st-more > summary { cursor: pointer; }
 .st-lookup-row { grid-template-columns: 48px minmax(0, 3fr) 120px 110px; }
+/* The research pages use the whole width: the report, the trace, the sources and the form (the other Ask pages keep a reading width). */
+.st-wide { max-width: none; }
+.st-ask-form.st-wide textarea, .st-wide .st-found, .st-wide .st-trace-plan, .st-wide .st-trace-search { max-width: none; }
 .st-meter-row { display: flex; align-items: center; gap: 12px; margin: 10px 0; font-size: 12px; }
 .st-meter { flex: 0 1 240px; height: 6px; background: var(--rule2); border-radius: 3px; overflow: hidden; }
 .st-meter > span { display: block; height: 100%; background: var(--accent); transition: width 0.4s; }

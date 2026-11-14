@@ -66,7 +66,7 @@ export function ResearchDetail({ initial }: { initial: Research }) {
   const otherWeb = report ? report.web.filter((w) => !w.cited) : [];
 
   return (
-    <section className="st-ask-detail" aria-label={`Research ${run.id}`}>
+    <section className="st-ask-detail st-wide" aria-label={`Research ${run.id}`}>
       <ChangeNotice changes={changes} />
       <p className="st-ask-meta muted">
         Last {f.plural(run.days, 'day')} · {f.dayMonthTime(run.createdAt)} UTC

@@ -21,7 +21,7 @@ export function ResearchForm({ changes }: { changes: Changes }) {
   }
 
   return (
-    <div className="st-ask-form st-lookup-form">
+    <div className="st-ask-form st-lookup-form st-wide">
       <label className="st-label" htmlFor="research-question">
         What do you want to find out?
       </label>
