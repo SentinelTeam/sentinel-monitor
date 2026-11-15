@@ -6,6 +6,7 @@ Hand-drawn diagrams of the design, each as an **image** (shows on GitHub and in 
 
 | Diagram | What it shows |
 |---|---|
+| [image](img/pipeline-overview.png) · [pipeline-overview.html](designs/pipeline-overview.html) | The overview (drawn 2026-11-15): collectors write to the database, the analysis reads items from it and writes each item's state back. Shows the collectors, the database, enqueue, the Custos comment classifier, stage 1, stage 2, the daily and weekly reports. Start here before the detailed diagrams below |
 | [image](img/analysis-pipeline.png) · [analysis-pipeline.html](designs/analysis-pipeline.html) | The item-by-item pipeline (built, live): one state table, stage 1, stage 2, a daily report; the states of an item; two workers and a crash; the report. Drawn on 2026-10-08, so it does not show the weekly report: the [.md](designs/analysis-pipeline.md) is the current version |
 | [image](img/analysis-stories.png) · [analysis-stories.html](designs/analysis-stories.html) | The stories design (built): how collected items become stories: rules, LLM triage on every item, LLM grouping into stories per desk, summaries; estimated daily volumes |
 | [image](img/store-sketch.png) · [store-sketch.html](designs/store-sketch.html) | How the data is organized: one table per source, the cross-source view, the story layer (stories, scopes, entities, events, claims); an example of one story on two desks |
