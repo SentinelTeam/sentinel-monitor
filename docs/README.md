@@ -23,6 +23,7 @@ Hand-drawn diagrams of the design, each as an **image** (shows on GitHub and in 
 | [manager-notes-2026-10-19.md](manager-notes-2026-10-19.md) | The manager's asks of the week of 2026-10-19, as pasted and then one by one |
 | [deploy/README.md](../deploy/README.md) | How to set up and run the server |
 | [deep-research.md](designs/deep-research.md) · [log](designs/deep-research-log.md) · [reading guide](designs/deep-research-reading-guide.md) | Deep research (Ask → Research), built, not deployed: the goal, the decisions (store plus web, a live trace, a dollar cap per run, no agent framework), the loop, the tools, the first real run's cost; the log is a running notebook of what was decided, measured and got wrong |
+| [research-session.md](designs/research-session.md) | Research session (proposal, nothing built): a person steering a run, following or dropping leads, running a search, pinning results; why a session on shared state and no framework |
 | [analysis-pipeline.md](designs/analysis-pipeline.md) | Item-by-item analysis (built, live): stage 1, stage 2, the daily report, and the weekly report made from the daily ones |
 | [../analyze/README.md](../analyze/README.md) | Analysis: how to run it, the settings, the commands for reports by hand (`analyze:report`, `analyze:weekly`, `analyze:cite`, `analyze:status`) |
 | [analysis-stories.md](designs/analysis-stories.md) | Analysis with stories (built, no longer run; expected end state): decisions, stages, cost estimates |
