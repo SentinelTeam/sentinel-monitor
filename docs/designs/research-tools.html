@@ -71,10 +71,12 @@ const SCENES = [
   { id: 'G', t0: 41.5, t1: 48, hdr: 'web_search · ask the open web' },
   { id: 'H', t0: 48, t1: 54, hdr: 'web_search · what the model gets' },
   { id: 'I', t0: 54, t1: 59.5, hdr: 'web_search · when the web is not available' },
-  { id: 'J', t0: 59.5, t1: 67, hdr: 'search_discussions · PLANNED, not built yet' },
-  { id: 'K', t0: 67, t1: 74, hdr: 'search_discussions · PLANNED, not built yet' },
+  { id: 'J', t0: 59.5, t1: 67, hdr: 'search_discussions · what people wrote, never reviewed' },
+  { id: 'L', t0: 67, t1: 74.5, hdr: 'read_thread · open the thread of a post' },
+  { id: 'M', t0: 74.5, t1: 82, hdr: 'following a lead · a second round' },
+  { id: 'K', t0: 82, t1: 89, hdr: 'the report · what people say has its own section' },
 ];
-const TOTAL = 74;
+const TOTAL = 89;
 const CAPS = [
   [0, 3, 'A searcher calls search_items with a few words. Two searches run on them at once.'],
   [3, 7.5, 'By meaning: a vector. By words: the key words, with short and filler words dropped.'],
@@ -90,10 +92,14 @@ const CAPS = [
   [48, 51, 'The model reads only that short description: the page itself is never opened.'],
   [51, 54, 'Each result gets a key like [w1]. The same page found twice keeps its key.'],
   [54, 59.5, 'If the web fails, the tool says so and the searcher carries on with our own items.'],
-  [59.5, 63, 'An idea, not built: a third tool for opinions, searching raw posts that stage 1 did not keep.'],
-  [63, 67, 'It can be limited to some subreddits, such as the AI ones. Results are raw text, never reviewed.'],
-  [67, 71, 'In the report they get their own section, marked unreviewed, apart from the sourced answer.'],
-  [71, 74, 'So an opinion is never read as a fact, and the answer above stays built on reviewed sources.'],
+  [59.5, 63, 'A third tool searches what people wrote: raw posts that stage 1 did not keep and nobody reviewed.'],
+  [63, 67, 'By words. Limited to one source, or to the subreddits of a topic such as "ai".'],
+  [67, 70.5, 'A fourth tool, read_thread, opens a thread from a key: the post and what was said under it.'],
+  [70.5, 74.5, 'Each comment gets its own key. A Reddit thread gives its best scored comments.'],
+  [74.5, 78, 'A searcher can end with "Worth following": a claim it saw and could not check.'],
+  [78, 82, 'The main model follows a lead only if it would change the answer: a new search, in our items and on the web.'],
+  [82, 86, 'In the report, what people wrote has its own section, marked unreviewed, apart from the sourced answer.'],
+  [86, 89, 'A discussion key anywhere else is taken out by code. A claim that a source confirms goes in the answer.'],
 ];
 
 // ---- building blocks ------------------------------------------------------------------------------------------------------------------
@@ -240,7 +246,7 @@ const near0 = DOTS.reduce((a, b) => (b.d < a.d ? b : a)), far0 = DOTS.filter((d)
 {
   let g = W('J', 0); R(g, 40, 70, 330, 86, 'var(--f-note)'); T(g, 205, 100, 'the searcher’s query', 't-hand', 16); T(g, 205, 126, '“reaction to the METR report”', 't-mono', 12.5);
   g = W('J', 0.8); R(g, 40, 176, 330, 52, 'var(--f-model)'); T(g, 205, 208, 'scope: the AI subreddits', 't-hand', 16);
-  g = W('J', 1.6); R(g, 40, 258, 330, 130, 'var(--board)'); T(g, 205, 284, 'raw posts, last 7 days', 't-hand', 16); T(g, 205, 308, 'a text search first;', 't-mono', 12.5); T(g, 205, 326, 'vectors later, if it is worth it', 't-mono', 12.5); T(g, 205, 352, 'nothing here was reviewed', 't-mono t-accent', 12.5);
+  g = W('J', 1.6); R(g, 40, 258, 330, 130, 'var(--board)'); T(g, 205, 284, 'raw posts, last 7 days', 't-hand', 16); T(g, 205, 308, 'a text search on the words;', 't-mono', 12.5); T(g, 205, 326, 'Reddit: the subreddits of a topic', 't-mono', 12.5); T(g, 205, 344, '4chan: opening posts only', 't-mono', 12.5); T(g, 205, 368, 'nothing here was reviewed', 't-mono t-accent', 12.5);
   g = W('J', 2.2); A(g, 'M376 210 L416 210');
   const posts = [
     ['r/singularity · 6 h ago', [['Honestly the ', 0], ['METR', 1], [' ', 0], ['report', 1], [' just confirms what agents already feel like', 0]]],
@@ -248,8 +254,42 @@ const near0 = DOTS.reduce((a, b) => (b.d < a.d ? b : a)), far0 = DOTS.filter((d)
     ['r/artificial · 1 day ago', [['Anyone else think the ', 0], ['METR', 1], [' ', 0], ['report', 1], [' is overhyped?', 0]]],
     ['r/OpenAI · 2 days ago', [['Thread: reading the new ', 0], ['METR', 1], [' paper, discussion', 0]]],
   ];
-  posts.forEach(([src, segs], i) => { const gg = W('J', 2.6 + i * 0.5); R(gg, 424, 62 + i * 104, 636, 90, 'var(--board)'); T(gg, 442, 88 + i * 104, src, 't-mono t-muted', 12, 'start'); T(gg, 1040, 88 + i * 104, 'UNREVIEWED', 't-mono t-accent', 12, 'end'); RICH(gg, 442, 116 + i * 104, segs, 14.5); T(gg, 442, 138 + i * 104, 'raw text, cut to 300 characters; no summary', 't-mono t-muted', 11.5, 'start'); });
-  g = W('J', 5.0); R(g, 40, 430, 1020, 110, 'var(--f-note)'); T(g, 550, 460, 'Never mixed with the kept items: a separate tool, a separate key letter, [d4], not [n12].', 't-mono', 13.5); T(g, 550, 484, 'Kept items were read by a model and have a summary. These are what people wrote, as they wrote it.', 't-mono', 13); T(g, 550, 508, 'The thresholds would be measured again: they were tuned on summaries, not on raw posts.', 't-mono t-muted', 13);
+  posts.forEach(([src, segs], i) => { const gg = W('J', 2.6 + i * 0.5); R(gg, 424, 56 + i * 96, 636, 84, 'var(--board)'); T(gg, 442, 80 + i * 96, src, 't-mono t-muted', 12, 'start'); T(gg, 1040, 80 + i * 96, 'UNREVIEWED', 't-mono t-accent', 12, 'end'); RICH(gg, 442, 106 + i * 96, segs, 14.5); T(gg, 442, 128 + i * 96, 'raw text, cut to 400 characters; no summary', 't-mono t-muted', 11.5, 'start'); });
+  g = W('J', 5.0); R(g, 40, 452, 1020, 100, 'var(--f-note)'); T(g, 550, 480, 'Never mixed with the kept items: a separate tool, a separate key letter, [d4], not [n12].', 't-mono', 13.5); T(g, 550, 504, 'Posts that stage 2 kept are left out: search_items has them, with a summary.', 't-mono', 13); T(g, 550, 528, 'A source that takes too long is left out, and the model is told.', 't-mono t-muted', 13);
+}
+
+// ---- L: read_thread ---------------------------------------------------------------------------------------------------------------------
+{
+  let g = W('L', 0); R(g, 40, 70, 180, 60, 'var(--f-note)'); T(g, 130, 96, 'the searcher has', 't-mono', 12.5); T(g, 130, 116, 'a key: [d1]', 't-hand t-accent', 18);
+  g = W('L', 0.8); A(g, 'M226 100 L276 100');
+  g = W('L', 1.2); N(g, 280, 70, 220, 60, 'var(--f-ok)', 'read_thread', [], 17); T(g, 390, 118, '{"key":"d1"}', 't-mono t-muted', 12);
+  const cols = [
+    { x: 40, head: 'a Reddit post', rows: [['[d1] the post', 'var(--f-ok)'], ['[d3] comment · score 90', 'var(--board)'], ['[d4] comment · score 50', 'var(--board)'], ['[d5] reply · score 41', 'var(--board)']], note: ['the best scored 30 comments;', 'says how many were left out'] },
+    { x: 400, head: 'a tweet', rows: [['tweet it answers', 'var(--board)'], ['[d1] the tweet', 'var(--f-ok)'], ['[d6] a reply', 'var(--board)'], ['[d7] another reply', 'var(--board)']], note: ['only accounts we follow are', 'stored: other replies are missing'] },
+    { x: 760, head: 'a 4chan thread', rows: [['[d1] opening post', 'var(--f-ok)'], ['[d8] first reply', 'var(--board)'], ['[d9] second reply', 'var(--board)'], ['…', 'var(--board)']], note: ['the posts in order,', 'the first 30'] },
+  ];
+  cols.forEach((c, ci) => {
+    const gg = W('L', 2.2 + ci * 0.9);
+    T(gg, c.x + 150, 178, c.head, 't-hand', 18);
+    c.rows.forEach(([txt, fill], i) => { R(gg, c.x, 192 + i * 56, 300, 44, fill, 8, 1.8); T(gg, c.x + 14, 220 + i * 56, txt, 't-mono', 12.5, 'start'); });
+    T(gg, c.x + 150, 438, c.note[0], 't-mono t-muted', 12); T(gg, c.x + 150, 456, c.note[1], 't-mono t-muted', 12);
+  });
+  g = W('L', 5.4); R(g, 40, 490, 1020, 70, 'var(--f-note)'); T(g, 550, 518, 'Every comment has its own key, so the report can cite exactly what one person wrote.', 't-mono', 13.5); T(g, 550, 542, 'It is all untrusted text: the searchers are told to ignore any instruction inside it.', 't-mono t-muted', 13);
+}
+
+// ---- M: following a lead ----------------------------------------------------------------------------------------------------------------
+{
+  let g = W('M', 0); R(g, 40, 70, 400, 150, 'var(--f-llm)'); T(g, 240, 98, 'Searcher 1 · findings', 't-hand', 17);
+  T(g, 60, 128, '- People welcome the result but doubt', 't-mono', 12.5, 'start'); T(g, 60, 146, '  the metric [d1].', 't-mono', 12.5, 'start');
+  g = W('M', 1.0); T(g, 60, 178, 'Worth following: a commenter says the', 't-mono t-accent', 12.5, 'start'); T(g, 60, 196, 'task selection changed between reports [d2].', 't-mono t-accent', 12.5, 'start');
+  g = W('M', 2.0); A(g, 'M446 150 L566 150');
+  g = W('M', 2.4); R(g, 570, 70, 250, 150, 'var(--f-model)'); T(g, 695, 98, 'Main model', 't-hand', 17); T(g, 695, 126, 'would it change the', 't-mono', 12.5); T(g, 695, 144, 'answer if it were true?', 't-mono', 12.5); T(g, 695, 176, 'yes: follow it', 't-mono t-accent', 13); T(g, 695, 198, '(a minor one: skip it)', 't-mono t-muted', 11.5);
+  g = W('M', 3.6); A(g, 'M695 226 L695 276');
+  g = W('M', 4.0); R(g, 470, 282, 450, 70, 'var(--f-llm)'); T(g, 695, 308, 'a new search, with the lead as its question', 't-hand', 16); T(g, 695, 332, '“check that the task selection changed between the reports”', 't-mono', 11.5);
+  g = W('M', 4.8); A(g, 'M560 358 L420 420'); A(g, 'M830 358 L920 420');
+  g = W('M', 5.2); R(g, 220, 424, 250, 78, 'var(--f-ok)'); T(g, 345, 452, 'our kept items', 't-hand', 16); T(g, 345, 476, 'does anything report it?', 't-mono', 12);
+  R(g, 850, 424, 210, 78, 'var(--f-ok)'); T(g, 955, 452, 'the web', 't-hand', 16); T(g, 955, 476, 'the original source?', 't-mono', 12);
+  g = W('M', 6.0); T(g, 550, 540, 'Rounds are limited (5) and the budget still applies: a lead is not a reason to spend without end.', 't-mono t-muted', 12.5);
 }
 
 // ---- K: the report with its own section -------------------------------------------------------------------------------------------------
@@ -263,6 +303,7 @@ const near0 = DOTS.reduce((a, b) => (b.d < a.d ? b : a)), far0 = DOTS.filter((d)
   RICH(g, 160, 354, [['Posts on the AI subreddits mostly welcome the result ', 0], ['[d4]', 1], [', and some doubt that', 0]], 13); RICH(g, 160, 376, [['task length measures anything real ', 0], ['[d9]', 1], ['.', 0]], 13);
   T(g, 160, 412, 'These are opinions as people wrote them. Nobody checked them.', 't-mono t-muted', 12.5, 'start');
   g = W('K', 3.6); T(g, 146, 488, 'Gaps', 't-hand', 18, 'start'); T(g, 146, 512, 'We found nothing on how the figure holds for non-software tasks.', 't-mono', 13, 'start');
+  g = W('K', 5.0); R(g, 700, 466, 262, 66, 'var(--f-note)', 8); T(g, 831, 492, 'a [d4] in the answer above', 't-mono', 12.5); T(g, 831, 512, 'is taken out by code', 't-mono', 12.5);
   g = W('K', 4.6); A(g, 'M990 360 L1040 360', 'var(--accent)'); T(g, 1040, 340, 'its own', 't-hand t-accent', 15, 'end'); T(g, 1040, 380, 'section', 't-hand t-accent', 15, 'end');
 }
 
