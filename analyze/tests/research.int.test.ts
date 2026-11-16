@@ -5,6 +5,8 @@ import { z } from 'zod';
 import { client as sql } from '../../store/db';
 import { resetData } from '../../test/db';
 import { LlmError } from '../lib/llm-error';
+import { dbResearch } from '../../api/research';
+import { RESEARCH } from '../config';
 import type { ToolCall, ToolTurn } from '../lib/openrouter';
 import type { LoopDeps } from '../research/loop';
 import { type Overrides, researchOnce } from '../research/worker';
@@ -104,6 +106,7 @@ describe('researchOnce', () => {
     expect(r).toMatchObject({ status: 'done', partial: false, attempts: 0, error: null, lease_owner: null });
     expect(r.steps.map((s) => s.kind)).toEqual([
       'start',
+      'round', // round 1 starts
       'model', // the main model's turn: the plan and one delegation
       'plan',
       'delegate',
@@ -111,6 +114,7 @@ describe('researchOnce', () => {
       'tool',
       'model', // the searcher's findings
       'findings',
+      'round', // round 2 starts: the main model writes the report
       'model', // the main model's report
       'report',
     ]);
@@ -134,8 +138,8 @@ describe('researchOnce', () => {
       return inner(role, o);
     };
     await researchOnce('w1', undefined, m);
-    // before the first turn: 'start' is written first? no: the first turn is asked after start is emitted
-    expect(seen[0]).toBe(1);
+    // before the first turn the trace already has 'start' and 'round'
+    expect(seen[0]).toBe(2);
     expect(seen.at(-1)!).toBeGreaterThan(seen[0]!);
   });
 
@@ -201,5 +205,183 @@ describe('researchOnce', () => {
     await makeRun();
     await sql`INSERT INTO llm_spend (stage, model, cost_usd, input_tokens, output_tokens) VALUES ('stage1', 'm', 5, 1, 1)`;
     expect(await researchOnce('w1', 5, scripted([]))).toBe(0);
+  });
+});
+
+// ── sessions: a supervised run waits after every round and carries on when a person says so ──────────────────────────────────────────
+const makeSession = async () => {
+  const [r] = await sql<{ id: number }[]>`
+    INSERT INTO research_runs (question, days, cap_usd, mode, created_by, created_by_name)
+    VALUES ('What happened with the METR report?', 7, 0.25, 'supervised', 'ana@example.org', 'Ana Ruiz') RETURNING id::int`;
+  return r!.id;
+};
+const ana = { email: 'ana@example.org', name: 'Ana Ruiz', admin: false };
+const sessionRow = async (id: number) =>
+  (
+    await sql<
+      {
+        status: string;
+        round: number;
+        state: { leads: { id: string; suggestion: string }[]; round: number } | null;
+        error: string | null;
+        waiting_since: string | null;
+        lease_owner: string | null;
+      }[]
+    >`SELECT status, round::int, state, error, waiting_since::text, lease_owner FROM research_runs WHERE id = ${id}`
+  )[0]!;
+const commandRows = async (id: number) =>
+  sql<{ kind: string; actor: string; applied: boolean; error: string | null }[]>`
+    SELECT kind, actor, applied_at IS NOT NULL AS applied, error FROM research_commands WHERE run_id = ${id} ORDER BY id`;
+const withLeads =
+  '- People discuss it [n1].\nWorth following: a commenter says the eval changed quietly [n1].\nWorth following: METR funders and their ties to labs.';
+const judged = JSON.stringify([
+  { id: 'L1', do: 'follow', why: 'it matters' },
+  { id: 'L2', do: 'skip', why: 'side issue' },
+]);
+
+describe('a supervised session in the worker', () => {
+  beforeEach(resetData);
+
+  it('does a round, waits (saving its state and the leads), and is not claimed again until a person asks it to go on', async () => {
+    const id = await makeSession();
+    const m = scripted([{ content: 'Plan.', calls: [delegate] }, { content: judged }], [{ content: withLeads }]);
+    expect(await researchOnce('w1', undefined, m)).toBe(1);
+    const r = await sessionRow(id);
+    expect(r).toMatchObject({ status: 'waiting', round: 1, error: null, lease_owner: null });
+    expect(r.waiting_since).not.toBeNull();
+    expect(r.state!.leads.map((l) => [l.id, l.suggestion])).toEqual([
+      ['L1', 'follow'],
+      ['L2', 'skip'],
+    ]);
+    // waiting costs nothing and holds nothing: a worker looking for work finds none
+    expect(await researchOnce('w1', undefined, scripted([]))).toBe(0);
+    // choices alone do not wake it
+    await dbResearch.command(id, ana, { kind: 'lead_choice', lead: 'L1', choice: 'follow' });
+    expect(await researchOnce('w1', undefined, scripted([]))).toBe(0);
+    expect((await row(id)).steps.map((s) => s.kind)).toContain('leads');
+  });
+
+  it('goes on when told: the choices reach the main model, the commands are applied only once the round is saved, and it waits again', async () => {
+    const id = await makeSession();
+    await researchOnce(
+      'w1',
+      undefined,
+      scripted([{ calls: [delegate] }, { content: judged }], [{ content: withLeads }]),
+    );
+    await dbResearch.command(id, ana, { kind: 'lead_choice', lead: 'L1', choice: 'drop' });
+    await dbResearch.command(id, ana, { kind: 'lead_choice', lead: 'L2', choice: 'follow' });
+    await dbResearch.command(id, ana, { kind: 'continue' });
+    expect((await commandRows(id)).every((c) => !c.applied)).toBe(true);
+
+    const m = scripted([{ content: 'Checking.', calls: [delegate] }], [{ content: 'Nothing found about it.' }]);
+    const seenByMain: string[] = [];
+    const inner = m.turn!;
+    m.turn = async (role, o) => {
+      if (role === 'orchestrator') seenByMain.push(JSON.stringify(o.messages.at(-1)));
+      // while the second round runs, the commands are still waiting: a worker that died now would find them again
+      if (role === 'searcher') expect((await commandRows(id)).every((c) => !c.applied)).toBe(true);
+      return inner(role, o);
+    };
+    expect(await researchOnce('w2', undefined, m)).toBe(1);
+    expect(seenByMain[0]).toContain('DROPPED these');
+    expect(seenByMain[0]).toContain('L1: a commenter says the eval changed quietly');
+    expect(seenByMain[0]).toContain('FOLLOW these');
+    expect(await sessionRow(id)).toMatchObject({ status: 'waiting', round: 2 });
+    expect((await commandRows(id)).map((c) => [c.kind, c.actor, c.applied])).toEqual([
+      ['lead_choice', 'ana@example.org', true],
+      ['lead_choice', 'ana@example.org', true],
+      ['continue', 'ana@example.org', true],
+    ]);
+    // the trace goes on from round 1: one start, two rounds
+    const kinds = (await row(id)).steps.map((s) => s.kind);
+    expect(kinds.filter((k) => k === 'start')).toHaveLength(1);
+    expect(kinds.filter((k) => k === 'round')).toHaveLength(2);
+  });
+
+  it('writes the report when asked, from the saved state, and the session is done', async () => {
+    const id = await makeSession();
+    await researchOnce(
+      'w1',
+      undefined,
+      scripted([{ calls: [delegate] }, { content: judged }], [{ content: withLeads }]),
+    );
+    await dbResearch.command(id, ana, { kind: 'write_report' });
+    const m = scripted([
+      { content: '## Answer\nIt was discussed [n1].\n\n## What people are saying (unreviewed)\nA commenter [d1].' },
+    ]);
+    expect(await researchOnce('w2', undefined, m)).toBe(1);
+    const r = await row(id);
+    expect(r).toMatchObject({ status: 'done', partial: false });
+    expect(r.report!.text).toContain('It was discussed'); // [n1] was never retrieved in this test: taken out
+    expect((await commandRows(id)).every((c) => c.applied)).toBe(true);
+  });
+
+  it('a round that cannot be answered sends the session back to waiting with the reason, keeps its choices, and does not start again by itself', async () => {
+    const id = await makeSession();
+    await researchOnce(
+      'w1',
+      undefined,
+      scripted([{ calls: [delegate] }, { content: judged }], [{ content: withLeads }]),
+    );
+    await dbResearch.command(id, ana, { kind: 'lead_choice', lead: 'L1', choice: 'follow' });
+    await dbResearch.command(id, ana, { kind: 'continue' });
+    const bad = () => new LlmError('the model gave nothing usable', 'answer');
+    // three bad answers in a row, one for each time a worker takes it
+    for (let i = 0; i < RESEARCH.maxAttempts; i++) await researchOnce(`w${i + 2}`, undefined, scripted([bad()]));
+    const r = await sessionRow(id);
+    expect(r).toMatchObject({ status: 'waiting', round: 1, error: expect.stringContaining('nothing usable') });
+    const commands = await commandRows(id);
+    expect(commands.find((c) => c.kind === 'continue')).toMatchObject({
+      applied: true,
+      error: expect.stringContaining('nothing usable'),
+    });
+    expect(commands.find((c) => c.kind === 'lead_choice')!.applied).toBe(false); // the choice is still there for the next try
+    expect(await researchOnce('w9', undefined, scripted([]))).toBe(0);
+    // the person starts the round again, and this time it works
+    await dbResearch.command(id, ana, { kind: 'continue' });
+    expect(
+      await researchOnce('w9', undefined, scripted([{ calls: [delegate] }], [{ content: 'Found nothing.' }])),
+    ).toBe(1);
+    expect(await sessionRow(id)).toMatchObject({ status: 'waiting', round: 2, error: null });
+  });
+
+  it('a session nobody touches for a week is closed: the report is written from what it has', async () => {
+    const id = await makeSession();
+    await researchOnce(
+      'w1',
+      undefined,
+      scripted([{ calls: [delegate] }, { content: judged }], [{ content: withLeads }]),
+    );
+    await sql`UPDATE research_runs SET waiting_since = now() - make_interval(days => ${RESEARCH.sessionIdleDays + 1}) WHERE id = ${id}`;
+    const m = scripted([{ content: '## Answer\nWhat we have [n1].' }]);
+    expect(await researchOnce('w2', undefined, m)).toBe(1);
+    expect(await row(id)).toMatchObject({ status: 'done' });
+    expect((await commandRows(id)).map((c) => [c.kind, c.actor])).toEqual([['write_report', 'system']]);
+    // a session waiting for less than that is left alone
+    const other = await makeSession();
+    await researchOnce(
+      'w1',
+      undefined,
+      scripted([{ calls: [delegate] }, { content: judged }], [{ content: withLeads }]),
+    );
+    expect(await researchOnce('w3', undefined, scripted([]))).toBe(0);
+    expect((await sessionRow(other)).status).toBe('waiting');
+  });
+
+  it('a run whose worker died after a round carries on from the saved state, with its trace, and does not start again', async () => {
+    const id = await makeRun(0.25);
+    // a first worker does round 1 of an automatic run, then dies: we play that by running a loop that stops after one round
+    const m1 = scripted([{ calls: [delegate] }, new LlmError('provider down', 'provider')], [{ content: 'Found.' }]);
+    await expect(researchOnce('w1', undefined, m1)).rejects.toThrow('provider down');
+    const afterCrash = await sessionRow(id);
+    expect(afterCrash.round).toBe(1); // the round was saved
+    expect(afterCrash.state).not.toBeNull();
+    await sql`UPDATE research_runs SET lease_expires_at = now() - interval '1 minute' WHERE id = ${id}`;
+    const m2 = scripted([{ content: '## Answer\nIt was found [n1].' }]);
+    expect(await researchOnce('w2', undefined, m2)).toBe(1);
+    const r = await row(id);
+    expect(r.status).toBe('done');
+    expect(r.steps.filter((s) => s.kind === 'start')).toHaveLength(1); // the trace of the first worker was kept
+    expect(r.steps.filter((s) => s.kind === 'delegate')).toHaveLength(1); // and the search was not done again
   });
 });

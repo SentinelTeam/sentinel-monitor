@@ -368,13 +368,20 @@ export type Lookup = z.infer<typeof Lookup>;
 
 // ── research: a question answered by several searches of our items and the web (analyze/research/, docs/designs/deep-research.md) ──
 
+// 'waiting': a supervised session that has finished a round and waits for the person who asked (docs/designs/research-session.md).
+export const ResearchStatus = z.enum(['queued', 'working', 'waiting', 'done', 'failed', 'cancelled']);
+export const ResearchMode = z.enum(['auto', 'supervised']);
+
 export const ResearchSummary = z.strictObject({
   id: z.number().int(),
   createdAt: Time,
   question: z.string(),
   days: z.number().int(),
   capUsd: z.number(), // the most the run may spend
-  status: LookupStatus,
+  mode: ResearchMode, // auto goes from round to round to the report; supervised waits after every round
+  round: z.number().int(), // rounds done
+  createdByName: z.string().nullable(), // who asked (null for runs made before this was kept)
+  status: ResearchStatus,
   partial: z.boolean(), // the report was written after the cap was reached (or without searching)
   costUsd: z.number(),
   error: z.string().nullable(),
@@ -467,6 +474,13 @@ export const ResearchStep = z.discriminatedUnion('kind', [
     toolCalls: z.number().int(), // how many tools it asked for
   }),
   z.strictObject({ ...Step, kind: z.literal('findings'), delegate: z.number().int(), text: z.string() }),
+  z.strictObject({ ...Step, kind: z.literal('round'), round: z.number().int() }), // a round starts
+  z.strictObject({
+    ...Step,
+    kind: z.literal('leads'),
+    round: z.number().int(),
+    leads: z.array(z.lazy(() => ResearchLead)),
+  }), // what a round could not check
   z.strictObject({ ...Step, kind: z.literal('budget'), message: z.string() }),
   z.strictObject({ ...Step, kind: z.literal('report'), partial: z.boolean(), removedCitations: z.number().int() }),
 ]);
@@ -501,15 +515,62 @@ export const ResearchReport = z.strictObject({
   misplaced: z.number().int().optional(), // (absent in older runs) [d..] marks taken out because they stood outside the section for what people say
 });
 
+// Something a searcher saw and could not check, and what the main model would do about it if the person leaves it to it.
+export const ResearchLead = z.strictObject({
+  id: z.string(), // L1, L2, ...
+  round: z.number().int(), // the round that raised it
+  delegate: z.number().int(),
+  text: z.string(),
+  keys: z.array(z.string()), // the sources it came from: d2, n31
+  suggestion: z.enum(['follow', 'skip']),
+  why: z.string(),
+});
+export const LeadChoice = z.enum(['follow', 'agent', 'drop']);
+
+// What a person did to a session, kept in order (research_commands).
+export const ResearchCommand = z.strictObject({
+  id: z.number().int(),
+  kind: z.string(), // lead_choice | continue | write_report
+  args: z.record(z.string(), z.unknown()),
+  actor: z.string(), // the person's email, or 'system'
+  createdAt: Time,
+  appliedAt: Time.nullable(), // null until the round that used it has been saved
+  error: z.string().nullable(),
+});
+
+// A supervised session as the page needs it while it waits.
+export const ResearchSession = z.strictObject({
+  maxRounds: z.number().int(),
+  leads: z.array(ResearchLead), // every lead of every round
+  choices: z.record(z.string(), LeadChoice), // the person's current choice for each lead of the last round (absent: left to the agent)
+  commands: z.array(ResearchCommand),
+  evidence: z.strictObject({ items: z.array(LookupItem), web: z.array(ResearchWeb), talk: z.array(ResearchTalk) }), // everything the model was shown, none cited yet
+  canContinue: z.boolean(), // another round is possible: rounds and money are left
+  waitingSince: Time.nullable(),
+  closesAt: Time.nullable(), // when a session nobody touches is closed and its report written
+  mayAct: z.boolean(), // the person reading may steer it: who asked, or an administrator
+});
+
 export const Research = z.strictObject({
   ...ResearchSummary.shape,
   steps: z.array(ResearchStep),
   report: ResearchReport.nullable(),
+  session: ResearchSession.nullable(), // null for an automatic run
 });
+
+// A command from the page: change the choice for a lead, start the next round, or write the report now.
+export const ResearchCommandBody = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('lead_choice'), lead: z.string().min(1).max(20), choice: LeadChoice }),
+  z.strictObject({ kind: z.literal('continue') }),
+  z.strictObject({ kind: z.literal('write_report') }),
+]);
 export const ResearchList = z.strictObject({ runs: z.array(ResearchSummary) });
 export const ResearchCreated = z.strictObject({ id: z.number().int() });
 
 export type ResearchSummary = z.infer<typeof ResearchSummary>;
+export type ResearchLead = z.infer<typeof ResearchLead>;
+export type ResearchSession = z.infer<typeof ResearchSession>;
+export type ResearchCommandBody = z.infer<typeof ResearchCommandBody>;
 export type ResearchStep = z.infer<typeof ResearchStep>;
 export type ResearchToolDetail = z.infer<typeof ResearchToolDetail>;
 export type Research = z.infer<typeof Research>;

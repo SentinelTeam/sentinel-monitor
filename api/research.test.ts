@@ -17,12 +17,16 @@ const authenticate: Authenticate = async (h) => {
 let calls: [string, ...unknown[]][] = [];
 let cancelled: Awaited<ReturnType<ResearchStore['cancel']>> = 'cancelled';
 let full = false;
+let commandResult: Awaited<ReturnType<ResearchStore['command']>> = 'ok';
 const summary = {
   id: 4,
   createdAt: '2026-11-13T08:00:00.000Z',
   question: 'What is known about the METR report?',
   days: 7,
   capUsd: 0.25,
+  mode: 'auto' as const,
+  round: 0,
+  createdByName: 'analyst',
   status: 'done' as const,
   partial: false,
   costUsd: 0.068,
@@ -44,7 +48,11 @@ const item = {
 };
 const store: ResearchStore = {
   ...noResearch,
-  create: async (q, days, cap) => (calls.push(['create', q, days, cap]), full ? null : { id: 4 }),
+  create: async (q, days, cap, mode, by) => (
+    calls.push(['create', q, days, cap, mode, by.email]),
+    full ? null : { id: 4 }
+  ),
+  command: async (id, by, body) => (calls.push(['command', id, by.email, by.admin, body]), commandResult),
   list: async () => [summary],
   get: async (id) =>
     id === 4
@@ -120,6 +128,7 @@ const store: ResearchStore = {
             web: [{ key: 'w1', title: 'METR', url: 'https://metr.org', description: 'The report.', cited: true }],
             removed: 0,
           },
+          session: null,
         }
       : null,
   cancel: async (id) => (calls.push(['cancel', id]), cancelled),
@@ -137,6 +146,7 @@ beforeEach(() => {
   calls = [];
   cancelled = 'cancelled';
   full = false;
+  commandResult = 'ok';
 });
 
 async function send(method: string, path: string, body?: unknown, who: string | null = 'analyst') {
@@ -179,7 +189,7 @@ describe('research', () => {
     const r = await send('POST', '/research', { question: '  What is known about the METR report?  ' });
     expect(r.status).toBe(201);
     expect(ResearchCreated.parse(r.body).id).toBe(4);
-    expect(calls).toEqual([['create', 'What is known about the METR report?', 7, 0.25]]);
+    expect(calls).toEqual([['create', 'What is known about the METR report?', 7, 0.25, 'auto', 'analyst@example.org']]);
   });
 
   it('takes a cap from the list only, and a window from 1 to 30 days', async () => {
@@ -211,5 +221,57 @@ describe('research', () => {
     expect((await send('DELETE', '/research/4')).status).toBe(409);
     cancelled = 'unknown';
     expect((await send('DELETE', '/research/4')).status).toBe(404);
+  });
+
+  it('starts a supervised one when asked, and takes only the two modes', async () => {
+    expect(
+      (await send('POST', '/research', { question: 'What is known about METR?', mode: 'supervised' })).status,
+    ).toBe(201);
+    expect(calls).toEqual([['create', 'What is known about METR?', 7, 0.25, 'supervised', 'analyst@example.org']]);
+    expect((await send('POST', '/research', { question: 'What is known about METR?', mode: 'robot' })).status).toBe(
+      400,
+    );
+  });
+});
+
+describe('research commands', () => {
+  it('passes a command on with who sent it, and says it is accepted', async () => {
+    const r = await send('POST', '/research/4/commands', { kind: 'lead_choice', lead: 'L1', choice: 'follow' });
+    expect(r.status).toBe(201);
+    expect(r.body).toEqual({ id: 4, accepted: 'lead_choice' });
+    expect((await send('POST', '/research/4/commands', { kind: 'continue' })).status).toBe(201);
+    expect((await send('POST', '/research/4/commands', { kind: 'write_report' }, 'admin')).status).toBe(201);
+    expect(calls).toEqual([
+      ['command', 4, 'analyst@example.org', false, { kind: 'lead_choice', lead: 'L1', choice: 'follow' }],
+      ['command', 4, 'analyst@example.org', false, { kind: 'continue' }],
+      ['command', 4, 'admin@example.org', true, { kind: 'write_report' }],
+    ]);
+  });
+
+  it('refuses what is not a command, a choice that is not one of three, and a reader', async () => {
+    expect((await send('POST', '/research/4/commands', { kind: 'delete_everything' })).status).toBe(400);
+    expect(
+      (await send('POST', '/research/4/commands', { kind: 'lead_choice', lead: 'L1', choice: 'maybe' })).status,
+    ).toBe(400);
+    expect((await send('POST', '/research/4/commands', { kind: 'continue', extra: 1 })).status).toBe(400);
+    expect((await send('POST', '/research/abc/commands', { kind: 'continue' })).status).toBe(400);
+    expect((await send('POST', '/research/4/commands', { kind: 'continue' }, 'reader')).status).toBe(403);
+    expect(calls).toEqual([]);
+  });
+
+  it('turns what the store says into a status: unknown 404, someone else’s 403, not waiting or a lead already decided 409', async () => {
+    const body = { kind: 'continue' };
+    commandResult = 'unknown';
+    expect((await send('POST', '/research/4/commands', body)).status).toBe(404);
+    commandResult = 'forbidden';
+    expect((await send('POST', '/research/4/commands', body)).status).toBe(403);
+    commandResult = 'not_waiting';
+    expect((await send('POST', '/research/4/commands', body)).status).toBe(409);
+    commandResult = 'bad_lead';
+    expect((await send('POST', '/research/4/commands', body)).status).toBe(409);
+    commandResult = 'cannot_continue';
+    const r = await send('POST', '/research/4/commands', body);
+    expect(r.status).toBe(409);
+    expect(r.body.error).toMatch(/write the report/);
   });
 });
