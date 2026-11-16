@@ -102,7 +102,18 @@ describe('researchOnce', () => {
     expect(await researchOnce('w1', undefined, m)).toBe(1);
     const r = await row(id);
     expect(r).toMatchObject({ status: 'done', partial: false, attempts: 0, error: null, lease_owner: null });
-    expect(r.steps.map((s) => s.kind)).toEqual(['start', 'plan', 'delegate', 'tool', 'findings', 'report']);
+    expect(r.steps.map((s) => s.kind)).toEqual([
+      'start',
+      'model', // the main model's turn: the plan and one delegation
+      'plan',
+      'delegate',
+      'model', // the searcher's turn: one tool call
+      'tool',
+      'model', // the searcher's findings
+      'findings',
+      'model', // the main model's report
+      'report',
+    ]);
     expect(r.report!.text).toBe('Report [n1].'); // [n77] was never retrieved: taken out
     expect(r.report!.items.map((i) => i.cited)).toEqual([true]);
     expect(Number(r.cost)).toBeCloseTo(0.04, 6); // 4 model turns at 0.01: main, searcher twice, main

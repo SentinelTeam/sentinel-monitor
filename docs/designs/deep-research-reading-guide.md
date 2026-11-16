@@ -22,9 +22,9 @@ The whole thing in one paragraph (to say out loud): an analyst asks a question; 
 
 | ☐ | File | Look at | You can answer |
 |---|---|---|---|
-| ☐ | [analyze/research/loop.ts](../../analyze/research/loop.ts) (256) | `runResearch` (line 74); `reserve` and `canSearch` (93); `search` (118); `delegateTool` (158); the `for (let round…)` loop (200) | How is the dollar cap enforced, and why is a reserve kept? What stops a run: the cap, the round limit, a cancel? What happens when one searcher's model gives bad answers? Why do searches run at the same time, and what stops them when the run ends? |
-| ☐ | [analyze/research/tools.ts](../../analyze/research/tools.ts) (150) | `defineTool` (31); `Evidence` (top); `researchTools` (82) | What is a tool here? What does the model see when it sends bad arguments? What is `Evidence` for? Why is a web search failure told to the model but a database error thrown? |
-| ☐ | [analyze/research/cite.ts](../../analyze/research/cite.ts) (46) | `cleanReport` (18) | What exactly is checked, and what is not (it checks that a key was retrieved, not that the source says what the sentence says)? |
+| ☐ | [analyze/research/loop.ts](../../analyze/research/loop.ts) (308) | `runResearch` (line 87); `reserve` and `canSearch` (106); `modelTurn` (113, the trace entry of every model turn); `runToolCall` (146); `search` (176); `delegateTool` (211); the `for (let round…)` loop (253) | How is the dollar cap enforced, and why is a reserve kept? What stops a run: the cap, the round limit, a cancel? What happens when one searcher's model gives bad answers? Why do searches run at the same time, and what stops them when the run ends? |
+| ☐ | [analyze/research/tools.ts](../../analyze/research/tools.ts) (306) | `defineTool` (43); `Evidence` (19); `ToolDetail` (27, what a tool tells the trace); `researchTools` (122), with its four tools: `search_items` (127), `web_search` (161), `search_discussions` (212), `read_thread` (269) | What is a tool here? What does the model see when it sends bad arguments? What is `Evidence` for? Why is a web search failure told to the model but a database error thrown? |
+| ☐ | [analyze/research/cite.ts](../../analyze/research/cite.ts) (92) | `cleanReport` (35) | What exactly is checked, and what is not (it checks that a key was retrieved, not that the source says what the sentence says)? Why may a `[d4]` stand only in the section for what people say? |
 | ☐ | [analyze/research/score.ts](../../analyze/research/score.ts) (59) | `scoreRun` (37) | What can be measured without a person, and what cannot? |
 
 ## 4. Talking to the model (20 min)
@@ -37,10 +37,11 @@ The whole thing in one paragraph (to say out loud): an analyst asks a question; 
 
 | ☐ | File | Look at | You can answer |
 |---|---|---|---|
-| ☐ | [analyze/research/worker.ts](../../analyze/research/worker.ts) (138) | `claim` (23); `researchOnce` (66); `work` (78) | How does a run get claimed, and what if the worker dies? How does the trace reach the page? What counts as a bad answer, and what does not? |
+| ☐ | [analyze/research/worker.ts](../../analyze/research/worker.ts) (143) | `claim` (23); `researchOnce` (70); `work` (82) | How does a run get claimed, and what if the worker dies? How does the trace reach the page? What counts as a bad answer, and what does not? |
 | ☐ | [analyze/research-run.ts](../../analyze/research-run.ts) (58) | The loop and `stop` | Why is this a separate process from the asks worker? |
 | ☐ | [store/schema/asks.ts](../../store/schema/asks.ts) | The `research_runs` table, from line 115 | Which column holds the trace, and which says the report was cut short? |
-| ☐ | [analyze/lib/find-items.ts](../../analyze/lib/find-items.ts) (135) | `findItems` | How are our items found (vectors and words, merged)? Why is it shared with Event lookup? |
+| ☐ | [analyze/lib/find-items.ts](../../analyze/lib/find-items.ts) (193) | `SearchDetail` (88); `findItems` (104) | How are our items found (vectors and words, merged)? What does each stage report for the trace (the bar, the copies collapsed, how each item was found)? Why is it shared with Event lookup? |
+| ☐ | [analyze/lib/find-talk.ts](../../analyze/lib/find-talk.ts) (435) | `searchTalk` (214); `bounded` (78, the time limit); `readThread` (262) and its three cases: `redditThread` (268), `tweetThread` (369), `chanThread` (395) | How are posts nobody reviewed found (words only, no vectors), and why is Reddit searched by subreddit ids and 4chan only in opening posts? What does a thread give for each source, and what is missing for tweets? Why does a slow source not fail the search? |
 
 ## 6. The API and the page (30 min)
 
@@ -48,8 +49,8 @@ The whole thing in one paragraph (to say out loud): an analyst asks a question; 
 |---|---|---|---|
 | ☐ | [api/research.ts](../../api/research.ts) (142) | `dbResearch.create`; the router | Why is the cap chosen from a list? Why a limit of three runs at once, in one SQL statement? How does cancelling work? |
 | ☐ | [api/contract.ts](../../api/contract.ts) | The "research" section from line 369 | Why is the trace a typed union? |
-| ☐ | [frontend/ask/research.ts](../../frontend/ask/research.ts) (58) | `traceBlocks` | How are events from searches that run at the same time put back under their search? |
-| ☐ | [frontend/ask/ResearchDetail.tsx](../../frontend/ask/ResearchDetail.tsx) (273) | The polling `useEffect`; `Trace`; `Answer`; the `used` list | How does the page stay live? How are sources numbered, and why are items and web pages one list? |
+| ☐ | [frontend/ask/research.ts](../../frontend/ask/research.ts) (145) | `traceBlocks` (49); `modelLine` (106); `detailLines` (119) | How are events from searches that run at the same time put back under their search? How does the page tell the vector search from the word search? |
+| ☐ | [frontend/ask/ResearchDetail.tsx](../../frontend/ask/ResearchDetail.tsx) (332) | The polling `useEffect`; `Trace` (178) and its "Show internals" switch; `ToolInternals` (237); `Answer`; the `used` list | How does the page stay live? How are sources numbered, and why are items and web pages one list? |
 | ☐ | [frontend/ask/ResearchForm.tsx](../../frontend/ask/ResearchForm.tsx), [ResearchHome.tsx](../../frontend/ask/ResearchHome.tsx), [ResearchOnePage.tsx](../../frontend/ask/ResearchOnePage.tsx) | | How does a run go from the form to its own page? |
 
 ## 7. Tests are the specification (30 min)

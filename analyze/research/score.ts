@@ -21,8 +21,8 @@ export interface Score {
   expectedTotal?: number;
 }
 
-const CITE = /\[[ncptxw]\d+\]/g; // for taking keys out of a sentence
-const HAS_CITE = /\[[ncptxw]\d+\]/; // for asking whether a sentence has one
+const CITE = /\[[ncptxwd]\d+\]/g; // for taking keys out of a sentence
+const HAS_CITE = /\[[ncptxwd]\d+\]/; // for asking whether a sentence has one
 
 // The statements of a report: lines that are not headings, split into sentences, ignoring fragments of fewer than 5 words.
 export function sentencesOf(text: string): string[] {

@@ -518,6 +518,10 @@ a.as-tab:hover { color: var(--ink); }
 .st-bar span { display: block; height: 100%; background: var(--accent); }
 .st-answer { margin-top: 4px; }
 .st-answer p, .st-answer li { text-wrap: pretty; }
+.st-report { margin-top: 28px; padding: 4px 22px 14px; max-width: 86ch; background: #fff; border: 1px solid var(--rule); border-top: 3px solid var(--ink); border-radius: 0 0 4px 4px; box-shadow: 0 1px 3px oklch(0.22 0.01 260 / 0.07); }
+.st-report > .st-sub { margin-top: 16px; color: var(--ink); }
+.st-report p, .st-report li { font-size: 16px; line-height: 1.6; }
+.st-wide .st-report { max-width: none; }
 .st-cite { font: 11px var(--mono); color: var(--accent); vertical-align: super; margin: 0 1px; }
 a.st-cite:hover { text-decoration: underline; }
 .st-tabs { display: flex; gap: 18px; margin: 0 0 18px; border-bottom: 1px solid var(--rule); }
@@ -526,6 +530,11 @@ a.st-cite:hover { text-decoration: underline; }
 .st-answer h4 { margin: 16px 0 4px; font: 600 13px var(--sans); letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink2); }
 .st-found { padding: 10px 0; border-bottom: 1px solid var(--rule2); max-width: 80ch; }
 .st-found.cited { border-left: 2px solid var(--accent); padding-left: 10px; }
+.st-found.unreviewed { border-left: 2px dashed var(--warn); padding-left: 10px; }
+.st-unreviewed-tag { font: 600 10.5px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--warn); }
+.st-people { margin: 18px 0 8px; padding: 2px 14px 6px; max-width: 86ch; border: 1px dashed var(--warn); border-radius: 4px; background: color-mix(in oklch, var(--warn) 6%, var(--bg)); }
+.st-people h4 { margin-top: 10px; }
+.st-wide .st-people { max-width: none; }
 .st-found-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-size: 13px; }
 .st-found-title { margin: 4px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 .st-found-body { margin: 2px 0 0; overflow-wrap: anywhere; text-wrap: pretty; }
@@ -538,10 +547,19 @@ a.st-cite:hover { text-decoration: underline; }
 .st-meter { flex: 0 1 240px; height: 6px; background: var(--rule2); border-radius: 3px; overflow: hidden; }
 .st-meter > span { display: block; height: 100%; background: var(--accent); transition: width 0.4s; }
 .st-trace { margin: 12px 0; }
-.st-trace-plan { margin: 8px 0; max-width: 80ch; text-wrap: pretty; }
+/* The main model's plan: a light tint and a thin bar of the accent colour, so it is easy to tell from the searches under it. */
+.st-trace-plan { margin: 10px 0; padding: 7px 12px 8px; max-width: 80ch; border-left: 3px solid var(--accent); border-radius: 0 3px 3px 0; background: color-mix(in oklch, var(--accent) 7%, var(--bg)); }
+.st-trace-plan p { margin: 2px 0 0; text-wrap: pretty; }
+.st-plan-label { font: 600 10.5px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
 .st-trace-search { margin: 10px 0; padding-left: 10px; border-left: 2px solid var(--rule2); max-width: 80ch; }
 .st-trace-search p { margin: 2px 0; overflow-wrap: anywhere; }
 .st-trace-tool { font-size: 12px; }
+.st-internals-switch { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 8px; font-size: 12px; color: var(--ink2); cursor: pointer; }
+.st-internals { margin: 2px 0 6px 12px; padding-left: 10px; border-left: 2px dotted var(--rule); font-size: 11.5px; color: var(--ink2); }
+.st-internals p { margin: 1px 0; overflow-wrap: anywhere; }
+.st-model-line { margin-left: 0; }
+.st-internals-items { border-collapse: collapse; margin: 3px 0; }
+.st-internals-items td { padding: 0 12px 0 0; white-space: nowrap; }
 .st-trace-findings { margin: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; text-wrap: pretty; }
 .st-found-url { font-size: 11px; overflow-wrap: anywhere; }
 .st-lookup-form textarea { max-width: 720px; }

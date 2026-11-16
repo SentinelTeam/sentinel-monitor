@@ -6,6 +6,7 @@ import { client as sql } from '../../store/db';
 import { resetData } from '../../test/db';
 import { calls, fake, last, resetFake } from '../../test/fake-llm';
 import { NOVELTY } from '../config';
+import { findItems, type SearchDetail } from '../lib/find-items';
 import { LlmError } from '../lib/llm-error';
 import { lookupsOnce } from '../steps/lookup';
 
@@ -132,5 +133,51 @@ describe('a lookup', () => {
     const got = await dbLookups.get(b.id);
     expect(got?.result?.items).toHaveLength(1);
     expect((await dbLookups.list(10)).map((l) => l.id)).toEqual([b.id, a.id]);
+  });
+});
+
+describe('findItems, told what each stage did', () => {
+  it('reports the words, the candidates of each search, the bar, the collapsed copies, and how each returned item was found', async () => {
+    await kept('Ebola outbreak passes 11000 cases', 'Congo says Ebola cases passed 11000 this week', 0, 'rss:rt');
+    await kept('Ebola outbreak passes 11000 cases', 'The Ebola count in Congo reached 11000', 0, 'gdelt'); // a syndicated copy
+    await kept('Bank reports quarterly earnings', 'A large bank beat profit forecasts this quarter');
+    let detail: SearchDetail | undefined;
+    const found = await findItems(
+      'Ebola in Congo passed 11000 cases',
+      3,
+      10,
+      () => {},
+      (d) => void (detail = d),
+    );
+
+    expect(found).toHaveLength(1);
+    expect(detail).toBeDefined();
+    const d = detail!;
+    expect(d.terms).toEqual(expect.arrayContaining(['ebola', 'congo']));
+    expect(d.vector.candidates).toBe(3); // every kept item of the window is a candidate by meaning
+    expect(d.vector.best).toBeGreaterThan(d.vector.worst!); // best first
+    expect(d.words.candidates).toBe(2); // the two Ebola items share words with the description; the bank does not
+    expect(d.merge.bar).toBeGreaterThanOrEqual(0.35); // never under LOOKUP.minSimilarity
+    expect(d.merge.kept).toBe(2); // the bank item did not reach the bar
+    expect(d.collapse).toEqual({ before: 2, after: 1 }); // the syndicated copy
+    expect(d.returned).toBe(1);
+    expect(d.items[0]).toMatchObject({ via: 'both', copies: 2 }); // found by meaning and by words, with its copy counted
+    expect(d.embedMs).toBeGreaterThanOrEqual(0);
+  });
+
+  it('works the same without a listener, and says nothing was found for words that match nothing', async () => {
+    await kept('Bank reports quarterly earnings', 'A large bank beat profit forecasts this quarter');
+    expect(await findItems('Ebola in Congo', 3, 10, () => {})).toEqual([]);
+    let detail: SearchDetail | undefined;
+    await findItems(
+      'Ebola in Congo',
+      3,
+      10,
+      () => {},
+      (d) => void (detail = d),
+    );
+    expect(detail!.words.candidates).toBe(0);
+    expect(detail!.returned).toBe(0);
+    expect(detail!.items).toEqual([]);
   });
 });

@@ -360,13 +360,20 @@ export const RESEARCH = {
   webResults: 6, // web results one web_search call returns
   snippetChars: 300, // what the model reads of a web result's description
   queryMaxChars: 300, // the longest search query a tool accepts
+  // Discussions: raw posts nobody reviewed (analyze/lib/find-talk.ts), searched by words and read thread by thread.
+  talkResults: 10, // posts one search_discussions call returns
+  talkTimeoutMs: 45_000, // the time one source's search may take; after it that source is left out of the result (measured 2026-11-16: the first search after a quiet hour reads a week of posts from disk, 10 to 30 s; the next ones are warm)
+  talkTake: 40, // candidates per source, before the posts that match too few of the words are dropped
+  talkChars: 400, // what the model reads of a post's text
+  threadComments: 30, // the comments of a Reddit thread one read_thread returns (the best scored); 4chan posts and tweet replies likewise
+  threadChars: 300, // what the model reads of each comment or reply
   webSearchUsd: 0.005, // what one Brave search costs (about $5 per 1,000, 2026-10); counted against the run's cap
   // The loop's limits. A run stops searching when its spend reaches cap minus a reserve for writing the report, so a run normally ends under its cap.
-  maxRounds: 4, // times the main model is asked (the last one writes the report)
+  maxRounds: 5, // times the main model is asked (the last one writes the report); one more than before, so a lead found in a discussion can be followed
   maxDelegates: 5, // searches the main model may start in one turn
   parallel: 3, // searches that run at the same time
   searcherTurns: 4, // times a searcher may ask for tools before it must write its findings
-  searcherToolCalls: 4, // tool calls a searcher may make in all: a web search costs $0.005, and the first real run saw one searcher make 8
+  searcherToolCalls: 5, // tool calls a searcher may make in all: a web search costs $0.005, and the first real run saw one searcher make 8
   reserveShare: 0.25, // the share of the cap kept for the report
   minReserveUsd: 0.02,
 };

@@ -382,6 +382,58 @@ export const ResearchSummary = z.strictObject({
 
 // The trace: what happened, in order, each with the money spent so far. The same events analyze/research/loop.ts emits.
 const Step = { at: Time, spent: z.number() };
+// What happened inside a tool call, for "Show internals" on the research page (analyze/research/tools.ts ToolDetail).
+const ItemsDetail = z.strictObject({
+  kind: z.literal('items'), // search_items
+  window: z.number().int(), // days back
+  terms: z.array(z.string()), // the words the word search looked for
+  embedMs: z.number(),
+  vector: z.strictObject({
+    ms: z.number(),
+    candidates: z.number().int(), // the nearest by meaning
+    best: z.number().nullable(), // their similarity, closest first
+    worst: z.number().nullable(),
+  }),
+  words: z.strictObject({ ms: z.number(), candidates: z.number().int() }),
+  merge: z.strictObject({ bar: z.number(), kept: z.number().int() }), // the similarity bar, and how many items passed it
+  collapse: z.strictObject({ before: z.number().int(), after: z.number().int() }), // copies of one headline merged
+  returned: z.number().int(),
+  items: z.array(
+    z.strictObject({
+      key: z.string(),
+      similarity: z.number().nullable(),
+      via: z.enum(['meaning', 'words', 'both']),
+      copies: z.number().int(),
+    }),
+  ),
+});
+const WebDetail = z.strictObject({
+  kind: z.literal('web'), // web_search
+  ms: z.number(),
+  results: z.array(z.strictObject({ key: z.string(), host: z.string() })),
+});
+const TalkSearchDetail = z.strictObject({
+  kind: z.literal('talk'), // search_discussions
+  ms: z.number(),
+  terms: z.array(z.string()), // the words the search looked for
+  candidates: z.strictObject({ reddit: z.number().int(), twitter: z.number().int(), '4chan': z.number().int() }), // matches per source, before the posts with too few of the words were dropped
+  slow: z.array(z.string()).optional(), // sources whose search took too long and is missing (absent in runs made before this was recorded)
+  returned: z.number().int(),
+  results: z.array(z.strictObject({ key: z.string(), source: z.string() })),
+});
+const ThreadDetail = z.strictObject({
+  kind: z.literal('thread'), // read_thread
+  ms: z.number(),
+  source: z.string(), // r/singularity, @name, 4chan/pol
+  entries: z.number().int(), // comments or replies it showed
+});
+export const ResearchToolDetail = z.discriminatedUnion('kind', [
+  ItemsDetail,
+  WebDetail,
+  TalkSearchDetail,
+  ThreadDetail,
+]);
+
 export const ResearchStep = z.discriminatedUnion('kind', [
   z.strictObject({
     ...Step,
@@ -394,11 +446,25 @@ export const ResearchStep = z.discriminatedUnion('kind', [
   z.strictObject({ ...Step, kind: z.literal('delegate'), id: z.number().int(), question: z.string() }), // a search is handed out
   z.strictObject({
     ...Step,
-    kind: z.literal('tool'), // a search called a tool: search_items or web_search
+    kind: z.literal('tool'), // a search called a tool: search_items, web_search, search_discussions or read_thread
     delegate: z.number().int(),
     name: z.string(),
     query: z.string(),
     found: z.array(z.string()), // the keys it got back
+    ms: z.number().optional(), // how long the call took
+    detail: ResearchToolDetail.optional(), // what happened inside it (runs made before this was recorded have none)
+  }),
+  z.strictObject({
+    ...Step,
+    kind: z.literal('model'), // one model turn
+    role: z.enum(['orchestrator', 'searcher']), // the main model, or a searcher
+    delegate: z.number().int().optional(), // the search, for a searcher's turn
+    model: z.string().optional(),
+    ms: z.number(),
+    inputTokens: z.number().int(),
+    outputTokens: z.number().int(),
+    costUsd: z.number(),
+    toolCalls: z.number().int(), // how many tools it asked for
   }),
   z.strictObject({ ...Step, kind: z.literal('findings'), delegate: z.number().int(), text: z.string() }),
   z.strictObject({ ...Step, kind: z.literal('budget'), message: z.string() }),
@@ -413,11 +479,26 @@ export const ResearchWeb = z.strictObject({
   cited: z.boolean(),
 });
 
+// What a person wrote in a discussion, as the searchers read it. Never reviewed; the report may cite it only in its own section.
+export const ResearchTalk = z.strictObject({
+  key: z.string(), // d1, d2: what the report cites
+  kind: z.string(), // reddit_post | reddit_comment | tweet | chan_post
+  source: z.string(), // r/singularity, @name, 4chan/pol
+  author: z.string().nullable(),
+  title: z.string().nullable(),
+  text: z.string(), // as written
+  url: z.string().nullable(),
+  publishedAt: Time,
+  cited: z.boolean(),
+});
+
 export const ResearchReport = z.strictObject({
-  text: z.string(), // "## " headings, paragraphs and "- " lines; "[n12]" marks one of our items, "[w3]" a web page
+  text: z.string(), // "## " headings, paragraphs and "- " lines; "[n12]" marks one of our items, "[w3]" a web page, "[d4]" a discussion (unreviewed)
   items: z.array(LookupItem), // every item the model was shown, the cited ones marked
   web: z.array(ResearchWeb),
+  talk: z.array(ResearchTalk).optional(), // discussions the model was shown (runs made before discussions existed have none)
   removed: z.number().int(), // citations of things the run never retrieved, taken out
+  misplaced: z.number().int().optional(), // (absent in older runs) [d..] marks taken out because they stood outside the section for what people say
 });
 
 export const Research = z.strictObject({
@@ -430,6 +511,7 @@ export const ResearchCreated = z.strictObject({ id: z.number().int() });
 
 export type ResearchSummary = z.infer<typeof ResearchSummary>;
 export type ResearchStep = z.infer<typeof ResearchStep>;
+export type ResearchToolDetail = z.infer<typeof ResearchToolDetail>;
 export type Research = z.infer<typeof Research>;
 
 // ── browsing: GET /items, the stored items of every source, newest first ─────────────────────────────

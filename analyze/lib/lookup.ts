@@ -39,6 +39,13 @@ export interface Hit {
   words: number; // how many of the description's terms its title and summary contain
 }
 
+// The bar a hit must reach: at least LOOKUP.minSimilarity, and within LOOKUP.relativeBand of the best hit of the lists. Its own function so that
+// the research trace can show the bar a search used (mergeHits applies this same one).
+export function similarityBar(hits: Hit[]): number {
+  const best = Math.max(0, ...hits.map((h) => h.similarity ?? 0));
+  return Math.max(LOOKUP.minSimilarity, best - LOOKUP.relativeBand);
+}
+
 // Merges the two searches. `byMeaning` and `byWords` are each best first, and every hit has the similarity of its vector to the description.
 // The bar: at least LOOKUP.minSimilarity, and within LOOKUP.relativeBand of the best hit. An item the word search found needs two of the
 // description's terms (one when it has only one or two) and may be LOOKUP.wordSlack under the bar, since an exact name matters more than
@@ -46,8 +53,7 @@ export interface Hit {
 // compared with a score of the other kind. When nothing reaches the bar the answer is an empty list.
 export function mergeHits(byMeaning: Hit[], byWords: Hit[], termCount: number, limit = LOOKUP.maxItems): Hit[] {
   const needWords = termCount <= 2 ? 1 : 2;
-  const best = Math.max(0, ...[...byMeaning, ...byWords].map((h) => h.similarity ?? 0));
-  const bar = Math.max(LOOKUP.minSimilarity, best - LOOKUP.relativeBand);
+  const bar = similarityBar([...byMeaning, ...byWords]);
   const score = new Map<number, number>();
   const hits = new Map<number, Hit>();
   const add = (list: Hit[]) =>

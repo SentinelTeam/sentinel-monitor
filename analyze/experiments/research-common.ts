@@ -2,7 +2,7 @@
 // database and nothing written to the ledger or to research_runs. Costs real money, up to the cap given.
 import { runResearch, type Outcome, type TraceEvent } from '../research/loop';
 import { researchTools } from '../research/tools';
-import { loadResearchPrompts, realTurn } from '../research/worker';
+import { loadResearchPrompts, modelFor, realTurn } from '../research/worker';
 
 export interface Trial {
   outcome: Outcome;
@@ -26,6 +26,7 @@ export async function trial(
       turn: realTurn,
       makeTools: (evidence, onUsage) => researchTools({ evidence, days, onUsage }),
       prompts: loadResearchPrompts(),
+      modelFor,
       onUsage: (u, what) => void (costs[what] = (costs[what] ?? 0) + u.costUsd),
       emit: (e) => {
         trace.push(e);
@@ -41,7 +42,9 @@ export async function trial(
                   ? e.message
                   : e.kind === 'report'
                     ? `partial=${e.partial} removed citations=${e.removedCitations}`
-                    : e.question.slice(0, 70);
+                    : e.kind === 'model'
+                      ? `${e.role} turn, ${e.ms} ms, ${e.inputTokens} in / ${e.outputTokens} out, ${e.toolCalls} tool calls`
+                      : e.question.slice(0, 70);
         log(`${t}s $${e.spent.toFixed(4)} ${e.kind}${'delegate' in e ? ` #${e.delegate}` : ''}: ${line}`);
       },
     },

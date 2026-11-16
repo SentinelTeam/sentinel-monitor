@@ -1,6 +1,6 @@
 // Showing a research run: its trace (what the model planned, each search and what it found) and its report. The report's text is read with the
 // helpers of ask/lookup.ts (headings, lists, "[n12]" and "[w3]" marks).
-import type { ResearchStep } from '../../api/contract';
+import type { ResearchStep, ResearchToolDetail } from '../../api/contract';
 
 export const CAPS = [0.1, 0.25, 0.5]; // the same list as RESEARCH.caps (analyze/config.ts); the API refuses any other
 export const DAYS = [1, 3, 7, 14, 30];
@@ -13,14 +13,36 @@ export const RESEARCH_STATUS_TEXT: Record<string, string> = {
   cancelled: 'cancelled',
 };
 
+// One model turn, for "Show internals".
+export interface ModelCall {
+  role: 'orchestrator' | 'searcher';
+  model?: string;
+  ms: number;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number;
+  toolCalls: number;
+}
+export interface ToolCallView {
+  name: string;
+  query: string;
+  found: string[];
+  ms?: number; // runs made before the trace recorded the details have neither of these two
+  detail?: ResearchToolDetail;
+}
 export interface SearchView {
   type: 'search';
   id: number;
   question: string;
-  tools: { name: string; query: string; found: string[] }[];
+  tools: ToolCallView[];
+  models: ModelCall[]; // the turns of this searcher's model
   findings: string | null; // null while the search is still going
 }
-export type TraceBlock = { type: 'plan'; text: string } | { type: 'note'; text: string } | SearchView;
+export type TraceBlock =
+  | { type: 'plan'; text: string }
+  | { type: 'note'; text: string }
+  | { type: 'model'; call: ModelCall } // a turn of the main model
+  | SearchView;
 
 // The events in order, with each search's tool calls and findings gathered under it. The searches run at the same time, so their events are
 // mixed in the trace; a search is shown where it started.
@@ -31,11 +53,31 @@ export function traceBlocks(steps: ResearchStep[]): TraceBlock[] {
     if (s.kind === 'plan') blocks.push({ type: 'plan', text: s.text });
     else if (s.kind === 'budget') blocks.push({ type: 'note', text: s.message });
     else if (s.kind === 'delegate') {
-      const view: SearchView = { type: 'search', id: s.id, question: s.question, tools: [], findings: null };
+      const view: SearchView = {
+        type: 'search',
+        id: s.id,
+        question: s.question,
+        tools: [],
+        models: [],
+        findings: null,
+      };
       search.set(s.id, view);
       blocks.push(view);
-    } else if (s.kind === 'tool') search.get(s.delegate)?.tools.push({ name: s.name, query: s.query, found: s.found });
-    else if (s.kind === 'findings') {
+    } else if (s.kind === 'tool')
+      search.get(s.delegate)?.tools.push({ name: s.name, query: s.query, found: s.found, ms: s.ms, detail: s.detail });
+    else if (s.kind === 'model') {
+      const call: ModelCall = {
+        role: s.role,
+        model: s.model,
+        ms: s.ms,
+        inputTokens: s.inputTokens,
+        outputTokens: s.outputTokens,
+        costUsd: s.costUsd,
+        toolCalls: s.toolCalls,
+      };
+      if (s.delegate !== undefined) search.get(s.delegate)?.models.push(call);
+      else blocks.push({ type: 'model', call });
+    } else if (s.kind === 'findings') {
       const view = search.get(s.delegate);
       if (view) view.findings = s.text;
     }
@@ -47,12 +89,74 @@ export function traceBlocks(steps: ResearchStep[]): TraceBlock[] {
 export function foundText(name: string, found: string[]): string {
   const n = found.length;
   if (name === 'web_search') return `${n} web ${n === 1 ? 'result' : 'results'}`;
+  if (name === 'search_discussions') return `${n} ${n === 1 ? 'post' : 'posts'}`;
+  if (name === 'read_thread') return `${n} ${n === 1 ? 'post' : 'posts'} read`;
   return `${n} of our ${n === 1 ? 'item' : 'items'}`;
 }
 
-export const TOOL_LABEL: Record<string, string> = { search_items: 'our items', web_search: 'the web' };
+export const TOOL_LABEL: Record<string, string> = {
+  search_items: 'our items',
+  web_search: 'the web',
+  search_discussions: 'discussions',
+  read_thread: 'thread',
+};
 
 // The money spent so far: the last event says it; a run that has not started has spent nothing.
 export function spentSoFar(steps: ResearchStep[], costUsd: number): number {
   return Math.max(costUsd, steps.at(-1)?.spent ?? 0);
+}
+
+// 4200 ms is "4.2 s"; under a second it stays in milliseconds.
+export const seconds = (ms: number): string => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`);
+
+// One model turn in a line: who, which model, how long, the tokens, the cost and how many tools it asked for.
+export function modelLine(c: ModelCall): string {
+  const who = c.role === 'orchestrator' ? 'main model' : 'searcher';
+  const asked = c.toolCalls === 0 ? 'wrote words' : `asked for ${c.toolCalls} ${c.toolCalls === 1 ? 'tool' : 'tools'}`;
+  return [
+    c.model ? `${who} (${c.model})` : who,
+    seconds(c.ms),
+    `${c.inputTokens.toLocaleString('en-US')} tokens in, ${c.outputTokens.toLocaleString('en-US')} out`,
+    `$${c.costUsd.toFixed(4)}`,
+    asked,
+  ].join(' · ');
+}
+
+// What happened inside a tool call, one line per stage, in the order it happened.
+export function detailLines(d: ResearchToolDetail): string[] {
+  if (d.kind === 'web') {
+    const hosts = [...new Set(d.results.map((r) => r.host).filter(Boolean))];
+    const n = d.results.length;
+    return [
+      `Brave: ${n} ${n === 1 ? 'result' : 'results'} in ${seconds(d.ms)}${hosts.length ? `, from ${hosts.join(', ')}` : ''}`,
+    ];
+  }
+  if (d.kind === 'talk') {
+    const c = d.candidates;
+    return [
+      `by words (${d.terms.length ? d.terms.join(', ') : 'no usable word'}) in posts nobody reviewed: reddit ${c.reddit}, twitter ${c.twitter}, 4chan ${c['4chan']} matches (${seconds(d.ms)})`,
+      `kept the ones with enough of the words: ${d.returned} returned${d.slow?.length ? `; too slow, left out: ${d.slow.join(', ')}` : ''}`,
+    ];
+  }
+  if (d.kind === 'thread') {
+    return [`${d.source}: ${d.entries} ${d.entries === 1 ? 'reply' : 'replies'} read (${seconds(d.ms)})`];
+  }
+  const lines = [`the query turned into a vector: ${seconds(d.embedMs)}`];
+  lines.push(
+    d.vector.candidates === 0
+      ? `by meaning: nothing in the last ${d.window} days (${seconds(d.vector.ms)})`
+      : `by meaning: the ${d.vector.candidates} nearest, similarity ${d.vector.best?.toFixed(2)} down to ${d.vector.worst?.toFixed(2)} (${seconds(d.vector.ms)})`,
+  );
+  const m = d.words.candidates;
+  lines.push(
+    `by words (${d.terms.length ? d.terms.join(', ') : 'no usable word'}): ${m} ${m === 1 ? 'match' : 'matches'} (${seconds(d.words.ms)})`,
+  );
+  const merged =
+    d.collapse.before !== d.collapse.after
+      ? `, copies of one headline merged ${d.collapse.before} → ${d.collapse.after}`
+      : '';
+  lines.push(
+    `merged: similarity bar ${d.merge.bar.toFixed(2)}, ${d.merge.kept} passed${merged}; ${d.returned} returned`,
+  );
+  return lines;
 }

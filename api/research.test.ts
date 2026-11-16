@@ -71,6 +71,41 @@ const store: ResearchStore = {
               found: ['w1'],
             },
             {
+              at: '2026-11-13T08:00:10.000Z',
+              spent: 0.012,
+              kind: 'tool',
+              delegate: 1,
+              name: 'search_items',
+              query: 'metr',
+              found: ['n1'],
+              ms: 340,
+              detail: {
+                kind: 'items',
+                window: 7,
+                terms: ['metr'],
+                embedMs: 120,
+                vector: { ms: 90, candidates: 60, best: 0.81, worst: 0.52 },
+                words: { ms: 70, candidates: 12 },
+                merge: { bar: 0.51, kept: 14 },
+                collapse: { before: 14, after: 12 },
+                returned: 1,
+                items: [{ key: 'n1', similarity: 0.81, via: 'both', copies: 1 }],
+              },
+            },
+            {
+              at: '2026-11-13T08:00:11.000Z',
+              spent: 0.014,
+              kind: 'model',
+              role: 'searcher',
+              delegate: 1,
+              model: 'deepseek/deepseek-v4-flash',
+              ms: 2100,
+              inputTokens: 1800,
+              outputTokens: 90,
+              costUsd: 0.0004,
+              toolCalls: 1,
+            },
+            {
               at: '2026-11-13T08:00:30.000Z',
               spent: 0.02,
               kind: 'findings',
@@ -119,7 +154,16 @@ describe('research', () => {
     const one = await send('GET', '/research/4');
     expect(one.status).toBe(200);
     const run = Research.parse(one.body);
-    expect(run.steps.map((s) => s.kind)).toEqual(['start', 'plan', 'delegate', 'tool', 'findings', 'report']);
+    expect(run.steps.map((s) => s.kind)).toEqual([
+      'start',
+      'plan',
+      'delegate',
+      'tool',
+      'tool',
+      'model',
+      'findings',
+      'report',
+    ]);
     expect(run.report!.web[0]!.cited).toBe(true);
     expect((await send('GET', '/research/99')).status).toBe(404);
     expect((await send('GET', '/research/abc')).status).toBe(400);

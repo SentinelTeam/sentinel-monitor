@@ -23,7 +23,9 @@ const report = (text: string, over: Partial<Report> = {}): Report => ({
   text,
   items: [item(10, true), item(20, false), item(30, true)],
   web: [{ key: 'w1', title: 'p', url: 'https://x', description: 'd', cited: true }],
+  talk: [],
   removed: 0,
+  misplaced: 0,
   ...over,
 });
 

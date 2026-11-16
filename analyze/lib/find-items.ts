@@ -4,7 +4,7 @@ import { client as sql } from '../../store/db';
 import { LOOKUP, NOVELTY } from '../config';
 import { itemLinks } from '../steps/report';
 import { embedTexts } from './embed';
-import { type Found, type Hit, collapseCopies, mergeHits, searchTerms, termsIn } from './lookup';
+import { type Found, type Hit, collapseCopies, mergeHits, searchTerms, similarityBar, termsIn } from './lookup';
 
 // The nearest kept items by meaning, closest first.
 async function byMeaning(vector: number[], days: number): Promise<{ id: number; similarity: number }[]> {
@@ -84,21 +84,49 @@ const KEY: Record<string, string> = {
   chan_post: 'x',
 };
 
+// What happened inside one search, stage by stage, for whoever wants to show it (the research trace does). Times are in milliseconds.
+export interface SearchDetail {
+  terms: string[]; // the words the word search looked for
+  embedMs: number; // turning the description into a vector
+  vector: { ms: number; candidates: number; best: number | null; worst: number | null }; // the nearest by meaning, and how close they were
+  words: { ms: number; candidates: number }; // the matches by words (0 candidates when the description had no usable word)
+  merge: { bar: number; kept: number }; // the similarity bar used, and how many items passed it
+  collapse: { before: number; after: number }; // copies of one headline merged into one
+  returned: number;
+  items: { key: string; similarity: number | null; via: 'meaning' | 'words' | 'both'; copies: number }[]; // what was returned, newest first
+}
+
+const round3 = (n: number) => Math.round(n * 1000) / 1000;
+const ms = (since: number) => Math.round(performance.now() - since);
+
 // The kept items of the last `days` days that are about `description`, best first (at most maxItems, newest first): the two searches below,
-// merged, with copies of the same headline collapsed.
+// merged, with copies of the same headline collapsed. `onDetail`, when given, is told what each stage did.
 export async function findItems(
   description: string,
   days: number,
   maxItems: number,
   onUsage: (u: { costUsd: number; inputTokens: number; outputTokens: number }) => void | Promise<void>,
+  onDetail?: (detail: SearchDetail) => void,
 ): Promise<Found[]> {
   const terms = searchTerms(description);
+  const t = performance.now();
   const [vector] = await embedTexts([description], {
     model: NOVELTY.model,
     dimensions: NOVELTY.dimensions,
     onUsage,
   });
-  const [near, worded] = await Promise.all([byMeaning(vector!, days), byWords(terms, days)]);
+  const embedMs = ms(t);
+  // The two searches run at the same time; each is timed on its own.
+  const timed = async <T>(search: () => Promise<T>) => {
+    const start = performance.now();
+    return { found: await search(), ms: ms(start) };
+  };
+  const [meaning, wordsFound] = await Promise.all([
+    timed(() => byMeaning(vector!, days)),
+    timed(() => byWords(terms, days)),
+  ]);
+  const near = meaning.found;
+  const worded = wordsFound.found;
   const rows = new Map(
     (await details([...new Set([...near.map((n) => n.id), ...worded])], vector!)).map((r) => [r.id, r]),
   );
@@ -106,17 +134,17 @@ export async function findItems(
     const r = rows.get(id);
     return r ? { id, similarity: r.similarity, words: termsIn(terms, `${r.title ?? ''} ${r.summary}`) } : null;
   };
-  const merged = mergeHits(
-    near.map((n) => hit(n.id)).filter((h): h is Hit => !!h),
-    worded.map(hit).filter((h): h is Hit => !!h),
-    terms.length,
-    Infinity,
-  );
+  const nearHits = near.map((n) => hit(n.id)).filter((h): h is Hit => !!h);
+  const wordHits = worded.map(hit).filter((h): h is Hit => !!h);
+  const merged = mergeHits(nearHits, wordHits, terms.length, Infinity);
+  const idOfKey = new Map<string, number>();
   const found = merged.map((h): Found => {
     const r = rows.get(h.id)!;
     const links = itemLinks(r.kind, r.kind === 'reddit_comment' ? (r.url ?? r.permalink) : r.url, r.permalink);
+    const key = `${KEY[r.kind]}${r.id}`;
+    idOfKey.set(key, h.id);
     return {
-      key: `${KEY[r.kind]}${r.id}`,
+      key,
       kind: r.kind,
       source: r.source ?? '',
       title: r.title,
@@ -125,11 +153,41 @@ export async function findItems(
       discussionUrl: links.discussionUrl,
       publishedAt: new Date(r.published_at).toISOString(),
       lang: r.lang,
-      similarity: h.similarity === null ? null : Math.round(h.similarity * 1000) / 1000,
+      similarity: h.similarity === null ? null : round3(h.similarity),
       copies: 1,
     };
   });
-  return collapseCopies(found)
+  const collapsed = collapseCopies(found);
+  const result = collapsed
     .slice(0, maxItems)
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt) || a.key.localeCompare(b.key));
+
+  if (onDetail) {
+    const nearIds = new Set(near.map((n) => n.id));
+    const wordIds = new Set(worded);
+    onDetail({
+      terms,
+      embedMs,
+      vector: {
+        ms: meaning.ms,
+        candidates: near.length,
+        best: near.length ? round3(near[0]!.similarity) : null,
+        worst: near.length ? round3(near[near.length - 1]!.similarity) : null,
+      },
+      words: { ms: wordsFound.ms, candidates: worded.length },
+      merge: { bar: round3(similarityBar([...nearHits, ...wordHits])), kept: merged.length },
+      collapse: { before: found.length, after: collapsed.length },
+      returned: result.length,
+      items: result.map((i) => {
+        const id = idOfKey.get(i.key)!;
+        return {
+          key: i.key,
+          similarity: i.similarity,
+          via: nearIds.has(id) ? (wordIds.has(id) ? 'both' : 'meaning') : 'words',
+          copies: i.copies,
+        };
+      }),
+    });
+  }
+  return result;
 }

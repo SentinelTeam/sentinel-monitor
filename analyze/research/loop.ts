@@ -1,7 +1,8 @@
 // The research loop (docs/designs/deep-research.md). Two levels:
 //   the main model gets the question, writes a plan, and calls `delegate(sub_question)` for each thing to find out (several in one turn run
 //   at the same time); when it has enough it answers in words, and that answer is the report;
-//   a searcher is a short loop of its own: it calls search_items and web_search, then writes what it found, with the keys to cite.
+//   a searcher is a short loop of its own: it calls search_items, web_search, search_discussions and read_thread, then writes what it found,
+//   with the keys to cite and the leads worth following.
 // The loop knows nothing of the network or the database: the model turn, the tools, the clock and the money are all passed in, so it is tested
 // with a scripted model. Its job is the rules: the money (searching stops before the cap, with a reserve kept for the report), the limits
 // (turns, delegations, parallel searches), cancelling, what a bad tool call is told, and the trace of everything that happened.
@@ -10,7 +11,7 @@ import { RESEARCH } from '../config';
 import { LlmError, isAnswerError } from '../lib/llm-error';
 import type { ChatMessage, ToolTurn, ToolTurnOptions } from '../lib/openrouter';
 import { type Report, cleanReport } from './cite';
-import { type Evidence, type Tool, type Usage, defineTool, newEvidence } from './tools';
+import { type Evidence, type Tool, type ToolDetail, type Usage, defineTool, newEvidence } from './tools';
 
 export type Role = 'orchestrator' | 'searcher';
 
@@ -19,7 +20,18 @@ export type TraceEvent = { at: string; spent: number } & (
   | { kind: 'start'; question: string; days: number; capUsd: number }
   | { kind: 'plan'; text: string }
   | { kind: 'delegate'; id: number; question: string }
-  | { kind: 'tool'; delegate: number; name: string; query: string; found: string[] }
+  | { kind: 'tool'; delegate: number; name: string; query: string; found: string[]; ms?: number; detail?: ToolDetail }
+  | {
+      kind: 'model'; // one model turn: who, how long, how many tokens, what it cost, and how many tools it asked for
+      role: Role;
+      delegate?: number; // the search, for a searcher's turn
+      model?: string;
+      ms: number;
+      inputTokens: number;
+      outputTokens: number;
+      costUsd: number;
+      toolCalls: number;
+    }
   | { kind: 'findings'; delegate: number; text: string }
   | { kind: 'budget'; message: string }
   | { kind: 'report'; partial: boolean; removedCitations: number }
@@ -41,6 +53,7 @@ export interface LoopDeps {
   // Asked before each model turn and tool call: true means the run was cancelled.
   shouldStop?: () => Promise<boolean>;
   today?: string; // YYYY-MM-DD, told to the models
+  modelFor?: (role: Role) => string; // the model a role uses, for the trace
 }
 
 export interface RunInput {
@@ -69,7 +82,7 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T, index: nu
   return out;
 }
 
-const keysIn = (text: string) => [...text.matchAll(/^\[([ncptxw]\d+)\]/gm)].map((m) => m[1]!);
+const keysIn = (text: string) => [...text.matchAll(/^\[([ncptxwd]\d+)\]/gm)].map((m) => m[1]!);
 
 export async function runResearch(input: RunInput, deps: LoopDeps): Promise<Outcome> {
   const evidence = newEvidence();
@@ -96,21 +109,66 @@ export async function runResearch(input: RunInput, deps: LoopDeps): Promise<Outc
   const tools = deps.makeTools(evidence, (u, what) => charge(u, what));
   const toolByName = new Map(tools.map((t) => [t.name, t]));
 
+  // One model turn, with its trace entry: who asked, how long it took, the tokens and the cost, and how many tools it asked for.
+  async function modelTurn(
+    role: Role,
+    options: Pick<ToolTurnOptions, 'messages' | 'tools' | 'toolChoice'>,
+    delegate?: number,
+  ): Promise<ToolTurn> {
+    const started = Date.now();
+    let inputTokens = 0;
+    let outputTokens = 0;
+    let costUsd = 0;
+    const t = await deps.turn(role, {
+      ...options,
+      onUsage: async (u) => {
+        inputTokens += u.inputTokens;
+        outputTokens += u.outputTokens;
+        costUsd += u.costUsd;
+        await charge(u, role);
+      },
+    });
+    await emit({
+      kind: 'model',
+      role,
+      ...(delegate !== undefined ? { delegate } : {}),
+      ...(deps.modelFor ? { model: deps.modelFor(role) } : {}),
+      ms: Date.now() - started,
+      inputTokens,
+      outputTokens,
+      costUsd: round6(costUsd),
+      toolCalls: t.toolCalls.length,
+    });
+    return t;
+  }
+
   // What a tool call is told when the tool does not exist, and the trace entry for a call that ran.
   async function runToolCall(delegate: number, call: { name: string; arguments: string }): Promise<string> {
     await stopIfCancelled();
     const tool = toolByName.get(call.name);
+    let detail: ToolDetail | undefined;
+    const started = Date.now();
     const output = tool
-      ? await tool.execute(call.arguments)
+      ? await tool.execute(call.arguments, (d) => void (detail = d))
       : `Error: there is no tool called ${call.name}. The tools are: ${tools.map((t) => t.name).join(', ')}.`;
+    const took = Date.now() - started;
     let query = call.arguments.slice(0, 200);
     try {
-      const q = (JSON.parse(call.arguments) as { query?: unknown }).query;
-      if (typeof q === 'string') query = q;
+      const a = JSON.parse(call.arguments) as { query?: unknown; key?: unknown };
+      if (typeof a.query === 'string') query = a.query;
+      else if (typeof a.key === 'string') query = `[${a.key}]`; // read_thread names the discussion it opens
     } catch {
       // the arguments were not JSON; the trace shows them as written
     }
-    await emit({ kind: 'tool', delegate, name: call.name, query, found: keysIn(output) });
+    await emit({
+      kind: 'tool',
+      delegate,
+      name: call.name,
+      query,
+      found: keysIn(output),
+      ms: took,
+      ...(detail ? { detail } : {}),
+    });
     return output;
   }
 
@@ -132,12 +190,7 @@ export async function runResearch(input: RunInput, deps: LoopDeps): Promise<Outc
           role: 'user',
           content: 'No more searching. Write what you found now, from the tool results above, with the keys to cite.',
         });
-      const t = await deps.turn('searcher', {
-        messages,
-        tools,
-        toolChoice: last ? 'none' : 'auto',
-        onUsage: (u) => charge(u, 'searcher'),
-      });
+      const t = await modelTurn('searcher', { messages, tools, toolChoice: last ? 'none' : 'auto' }, id);
       messages.push(t.message);
       if (!t.toolCalls.length || last) return t.content ?? '(this search found nothing to report)';
       // A searcher has a number of tool calls in all, not only of turns: the first real run saw one make 8 searches in 4 turns, and a web
@@ -210,11 +263,10 @@ export async function runResearch(input: RunInput, deps: LoopDeps): Promise<Outc
           content: `Write the final report now from the findings you have (${why}). Say plainly what is missing.`,
         });
       }
-      const t = await deps.turn('orchestrator', {
+      const t = await modelTurn('orchestrator', {
         messages,
         tools: [delegateTool],
         toolChoice: mustReport ? 'none' : 'auto',
-        onUsage: (u) => charge(u, 'orchestrator'),
       });
       messages.push(t.message);
 

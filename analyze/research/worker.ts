@@ -46,6 +46,10 @@ export const realTurn: LoopDeps['turn'] = (role, o) =>
     answerTries: 2,
   });
 
+// The model each role uses, shown in the trace.
+export const modelFor = (role: 'orchestrator' | 'searcher') =>
+  role === 'orchestrator' ? MODELS.research : MODELS.researchSearch;
+
 export const loadResearchPrompts = () => ({
   orchestrator: loadPrompt(PROMPTS.researchOrchestrator),
   searcher: loadPrompt(PROMPTS.researchSearcher),
@@ -94,6 +98,7 @@ async function work(run: Run, owner: string, overrides: Overrides): Promise<void
     turn: overrides.turn ?? realTurn,
     makeTools: overrides.makeTools ?? ((evidence, onUsage) => researchTools({ evidence, days: run.days, onUsage })),
     prompts: overrides.prompts ?? loadResearchPrompts(),
+    modelFor,
     onUsage: async (u, what) => {
       spent += u.costUsd;
       await recordSpend('research', ledgerModel(what))(u);

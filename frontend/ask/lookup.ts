@@ -32,8 +32,8 @@ export function lookupBlocks(summary: string): LookupBlock[] {
   return blocks;
 }
 
-// n item of ours, w a web page (research reports cite both; a lookup's answer never has a w)
-const CITE = /\[([ncptxw]\d+)\]/g;
+// n item of ours, w a web page, d what a person wrote in a discussion (research reports cite all three; a lookup's answer has only items)
+const CITE = /\[([ncptxwd]\d+)\]/g;
 
 // A line cut into plain text and the items it cites.
 export function citeParts(line: string): CiteLine[] {
