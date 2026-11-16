@@ -10,7 +10,7 @@ export function ResearchForm({ changes }: { changes: Changes }) {
   const router = useRouter();
   const [question, setQuestion] = useState('');
   const [days, setDays] = useState(7);
-  const [mode, setMode] = useState<'auto' | 'supervised'>('auto');
+  const [mode, setMode] = useState<'auto' | 'supervised'>('supervised');
   const [starting, setStarting] = useState(false);
 
   async function start() {
@@ -41,8 +41,8 @@ export function ResearchForm({ changes }: { changes: Changes }) {
           ))}
         </select>
         <select value={mode} onChange={(e) => setMode(e.target.value as 'auto' | 'supervised')} aria-label="Who steers">
-          <option value="auto">The agent works alone</option>
           <option value="supervised">I steer: it waits for me after every round</option>
+          <option value="auto">The agent works alone</option>
         </select>
         <button
           type="button"

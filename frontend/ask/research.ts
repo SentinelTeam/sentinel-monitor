@@ -29,6 +29,7 @@ export interface ToolCallView {
   found: string[];
   ms?: number; // runs made before the trace recorded the details have neither of these two
   detail?: ResearchToolDetail;
+  thought?: string; // the searcher's words before this call: why it used it (runs made before this was recorded have none)
 }
 export interface SearchView {
   type: 'search';
@@ -36,6 +37,7 @@ export interface SearchView {
   question: string;
   tools: ToolCallView[];
   models: ModelCall[]; // the turns of this searcher's model
+  model?: string; // the searcher's model
   findings: string | null; // null while the search is still going
 }
 export type TraceBlock =
@@ -49,6 +51,7 @@ export type TraceBlock =
 export function traceBlocks(steps: ResearchStep[]): TraceBlock[] {
   const blocks: TraceBlock[] = [];
   const search = new Map<number, SearchView>();
+  const pending = new Map<number, { thought: string; left: number }>(); // a searcher's thought applies to the tool calls of that turn
   for (const s of steps) {
     if (s.kind === 'plan') blocks.push({ type: 'plan', text: s.text });
     else if (s.kind === 'budget') blocks.push({ type: 'note', text: s.message });
@@ -63,8 +66,14 @@ export function traceBlocks(steps: ResearchStep[]): TraceBlock[] {
       };
       search.set(s.id, view);
       blocks.push(view);
-    } else if (s.kind === 'tool')
-      search.get(s.delegate)?.tools.push({ name: s.name, query: s.query, found: s.found, ms: s.ms, detail: s.detail });
+    } else if (s.kind === 'tool') {
+      const p = pending.get(s.delegate);
+      const thought = p && p.left > 0 ? p.thought : undefined;
+      if (p && p.left > 0) p.left -= 1;
+      search
+        .get(s.delegate)
+        ?.tools.push({ name: s.name, query: s.query, found: s.found, ms: s.ms, detail: s.detail, thought });
+    }
     else if (s.kind === 'model') {
       const call: ModelCall = {
         role: s.role,
@@ -75,7 +84,14 @@ export function traceBlocks(steps: ResearchStep[]): TraceBlock[] {
         costUsd: s.costUsd,
         toolCalls: s.toolCalls,
       };
-      if (s.delegate !== undefined) search.get(s.delegate)?.models.push(call);
+      if (s.delegate !== undefined) {
+        const view = search.get(s.delegate);
+        if (view) {
+          view.models.push(call);
+          view.model ??= s.model;
+        }
+        if (s.thought) pending.set(s.delegate, { thought: s.thought, left: s.toolCalls });
+      }
       else blocks.push({ type: 'model', call });
     } else if (s.kind === 'findings') {
       const view = search.get(s.delegate);
@@ -83,6 +99,50 @@ export function traceBlocks(steps: ResearchStep[]): TraceBlock[] {
     }
   }
   return blocks;
+}
+
+// The same trace as a picture: a row per round, the main model's plan on top, the searches it started under it, and how many leads it raised.
+// A run made before the trace had round events is one round.
+export interface RoundView {
+  round: number;
+  model?: string; // the main model
+  models: ModelCall[]; // its turns, for the details
+  notes: string[]; // budget notes ("writing the report now: ...")
+  plans: string[]; // what the main model wrote before delegating, one text per turn that wrote any
+  searches: SearchView[];
+  leads: number | null; // set once a supervised round has finished
+}
+export function traceRounds(steps: ResearchStep[]): RoundView[] {
+  const searches = new Map<number, SearchView>();
+  for (const b of traceBlocks(steps)) if (b.type === 'search') searches.set(b.id, b);
+  const rounds: RoundView[] = [];
+  let current = null as RoundView | null;
+  const open = (round: number) => (current = rounds[rounds.push({ round, models: [], notes: [], plans: [], searches: [], leads: null }) - 1]!);
+  for (const s of steps) {
+    if (s.kind === 'round') open(s.round);
+    else if (s.kind === 'plan') (current ?? open(1)).plans.push(s.text);
+    else if (s.kind === 'delegate') {
+      const view = searches.get(s.id);
+      if (view) (current ?? open(1)).searches.push(view);
+    } else if (s.kind === 'budget') {
+      (current ?? open(1)).notes.push(s.message);
+    } else if (s.kind === 'model' && s.delegate === undefined && current) {
+      current.model ??= s.model;
+      current.models.push({
+        role: s.role,
+        model: s.model,
+        ms: s.ms,
+        inputTokens: s.inputTokens,
+        outputTokens: s.outputTokens,
+        costUsd: s.costUsd,
+        toolCalls: s.toolCalls,
+      });
+    } else if (s.kind === 'leads') {
+      const r = rounds.find((x) => x.round === s.round);
+      if (r) r.leads = s.leads.length;
+    }
+  }
+  return rounds;
 }
 
 // What a tool call found, in words: "6 web results" or "10 of our items".
@@ -236,6 +296,21 @@ export function roundList(run: Pick<Research, 'round'>, session: ResearchSession
     if (c === 'drop') return { lead: l.id, verb: 'Drop', text: l.text, by: 'you' };
     return { lead: l.id, verb: l.suggestion === 'follow' ? 'Follow' : 'Skip', text: l.text, by: 'agent' };
   });
+}
+
+// What the next round will do, in one sentence: "Round 2 will follow 2 leads, skip 1 and drop 1."
+export function roundSentence(round: number, lines: RoundLine[]): string {
+  const count = (verb: string) => lines.filter((l) => l.verb === verb).length;
+  const parts = [
+    ['follow', count('Follow')],
+    ['skip', count('Skip')],
+    ['drop', count('Drop')],
+  ]
+    .filter(([, n]) => (n as number) > 0)
+    .map(([v, n]) => `${v} ${n} ${n === 1 ? 'lead' : 'leads'}`);
+  if (parts.length === 0) return `Round ${round} has no lead to decide.`;
+  const last = parts.pop()!;
+  return `Round ${round} will ${parts.length ? parts.join(', ') + ' and ' + last : last}.`;
 }
 
 // "This session closes tomorrow, 17 Nov." from the sixth day of waiting; nothing before.

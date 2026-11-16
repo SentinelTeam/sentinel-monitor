@@ -1,3 +1,4 @@
+import { traceRounds } from './research';
 import { describe, expect, it } from 'vitest';
 import type { ResearchSession, ResearchStep } from '../../api/contract';
 import {
@@ -364,5 +365,28 @@ describe('a session that waits', () => {
     );
     expect(closingNotice(closes, new Date('2026-11-20T09:00:00.000Z'))).toMatch(/about to close/);
     expect(closingNotice(null, new Date())).toBeNull();
+  });
+});
+
+describe('traceRounds', () => {
+  const at = { at: '2026-11-16T10:00:00Z', spent: 0 };
+  it('puts each search under the round that started it, and counts the leads', () => {
+    const steps = [
+      { ...at, kind: 'round', round: 1 },
+      { ...at, kind: 'plan', text: 'look at both' },
+      { ...at, kind: 'delegate', id: 1, question: 'a' },
+      { ...at, kind: 'delegate', id: 2, question: 'b' },
+      { ...at, kind: 'leads', round: 1, leads: [{}, {}] },
+      { ...at, kind: 'round', round: 2 },
+      { ...at, kind: 'delegate', id: 3, question: 'c' },
+    ] as unknown as Parameters<typeof traceRounds>[0];
+    const r = traceRounds(steps);
+    expect(r.map((x) => x.searches.map((s) => s.id))).toEqual([[1, 2], [3]]);
+    expect(r.map((x) => x.leads)).toEqual([2, null]);
+    expect(r[0]!.plans).toEqual(['look at both']);
+  });
+  it('treats a trace without round events as one round', () => {
+    const steps = [{ ...at, kind: 'delegate', id: 1, question: 'a' }] as unknown as Parameters<typeof traceRounds>[0];
+    expect(traceRounds(steps)).toHaveLength(1);
   });
 });

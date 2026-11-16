@@ -17,7 +17,7 @@ import {
   RESEARCH_STATUS_TEXT,
   spentSoFar,
   TOOL_LABEL,
-  traceBlocks,
+  traceRounds,
   type ModelCall,
   type ToolCallView,
 } from './research';
@@ -109,6 +109,11 @@ export function ResearchDetail({ initial }: { initial: Research }) {
                 ? `Round ${run.round + 1} · the agent is working`
                 : RESEARCH_STATUS_TEXT[run.status]}
           </span>
+          {run.status === 'waiting' && (
+            <a href="#next-round" className="st-jump">
+              Round {run.round + 1} ↓
+            </a>
+          )}
           <span className="mono muted st-spent">${spent.toFixed(3)}</span>
         </div>
       ) : (
@@ -138,7 +143,7 @@ export function ResearchDetail({ initial }: { initial: Research }) {
       {run.status === 'failed' && <p className="warn">It failed: {run.error ?? 'no reason was kept'}.</p>}
       {run.status === 'cancelled' && <p className="muted">Cancelled. What was spent stays spent.</p>}
 
-      <Trace steps={run.steps} open={live || !report} />
+      <Trace steps={run.steps} open={live || (!report && !waiting)} />
 
       {report && (
         <>
@@ -209,58 +214,109 @@ export function ResearchDetail({ initial }: { initial: Research }) {
   );
 }
 
-// What the run did, in order: the plan, each search with the tools it called and what it found, and notes about the budget. "Show internals"
-// adds what happened inside: each model turn (time, tokens, cost) and each tool call stage by stage (the vector search, the word search, the merge).
+// What the run did, as one picture (the sketch): per round the main model (its model and what it wrote), an arrow per search labelled with what it
+// asked for, the searcher, the tools it called each with its own reason, and the way back to the main model. Each box opens for the detail that
+// does not fit: the model turns with time, tokens and cost, and each tool call stage by stage (the vector search, the word search, the merge).
+// The boxes of the discussions are amber: nobody checked those.
 function Trace({ steps, open }: { steps: ResearchStep[]; open: boolean }) {
-  const [internals, setInternals] = useState(false);
-  const blocks = traceBlocks(steps);
-  if (!blocks.length) return null;
-  const searches = blocks.filter((b) => b.type === 'search').length;
+  const rounds = traceRounds(steps);
+  if (!rounds.length) return null;
+  const searches = rounds.reduce((n, r) => n + r.searches.length, 0);
   return (
     <details className="st-more st-trace" open={open}>
       <summary className="st-sub">How it searched ({f.plural(searches, 'search', 'searches')})</summary>
-      <label className="st-internals-switch">
-        <input type="checkbox" checked={internals} onChange={(e) => setInternals(e.target.checked)} />
-        Show internals
-      </label>
-      {blocks.map((b, i) =>
-        b.type === 'plan' ? (
-          <div key={i} className="st-trace-plan">
-            <span className="st-plan-label">Main model · plan</span>
-            <p>{b.text}</p>
-          </div>
-        ) : b.type === 'note' ? (
-          <p key={i} className="muted st-hint">
-            {b.text}
-          </p>
-        ) : b.type === 'model' ? (
-          internals && <ModelLine key={i} call={b.call} />
-        ) : (
-          <div key={i} className="st-trace-search">
-            <p>
-              <b>Search {b.id}</b> · {b.question}
-            </p>
-            {internals && b.models.map((m, j) => <ModelLine key={`m${j}`} call={m} />)}
-            {b.tools.map((t, j) => (
-              <div key={j}>
-                <p className="mono muted st-trace-tool">
-                  {TOOL_LABEL[t.name] ?? t.name}: “{t.query}” → {foundText(t.name, t.found)}
-                  {internals && t.ms !== undefined && ` (${t.ms} ms)`}
+      <p className="muted st-hint">Click a box to open what is inside it.</p>
+      <div className="st-graph">
+        {rounds.map((r, ri) => (
+          <div key={r.round} className="st-g-round">
+            {ri > 0 && <p className="st-g-back muted">↑ back to the main model with what the searchers found</p>}
+            <div className="st-g-node main">
+              <p className="st-g-title">
+                <b>Main model</b>
+                {r.model && <span className="mono muted"> · {r.model}</span>}
+                <span className="muted"> · round {r.round}</span>
+              </p>
+              {r.plans.length === 0 ? (
+                <p className="muted st-hint">
+                  {ri === 0 ? 'It wrote no reasoning.' : 'It wrote no reason for this round (runs made before it was asked have none).'}
                 </p>
-                {internals && <ToolInternals tool={t} />}
-              </div>
-            ))}
-            {b.findings === null ? (
-              <p className="muted st-hint">still searching…</p>
-            ) : (
-              <details>
-                <summary className="muted">what it found</summary>
-                <p className="st-trace-findings">{b.findings}</p>
-              </details>
+              ) : (
+                r.plans.map((t, i) => (
+                  <details key={i} className="st-g-why" open={t.length < 400}>
+                    <summary>{t.length > 120 ? t.slice(0, 120) + '…' : t}</summary>
+                    <p>{t}</p>
+                  </details>
+                ))
+              )}
+              {r.notes.map((n, i) => (
+                <p key={i} className="muted st-hint">
+                  {n}
+                </p>
+              ))}
+              {r.models.length > 0 && (
+                <details className="st-g-inner">
+                  <summary className="muted">its model turns</summary>
+                  {r.models.map((m, i) => (
+                    <ModelLine key={i} call={m} />
+                  ))}
+                </details>
+              )}
+            </div>
+            <div className="st-g-branches">
+              {r.searches.map((sr) => (
+                <div key={sr.id} className="st-g-col">
+                  <p className="st-g-asks">
+                    <span className="muted">asks for</span> {sr.question}
+                  </p>
+                  <details className="st-g-node searcher">
+                    <summary>
+                      <b>Searcher {sr.id}</b>
+                      {sr.model && <span className="mono muted"> · {sr.model}</span>}
+                    </summary>
+                    {sr.models.length === 0 ? (
+                      <p className="muted st-hint">no model turns were recorded</p>
+                    ) : (
+                      sr.models.map((m, i) => <ModelLine key={i} call={m} />)
+                    )}
+                  </details>
+                  {sr.tools.map((t, j) => {
+                    const talk = t.name === 'search_discussions' || t.name === 'read_thread';
+                    return (
+                      <details key={j} className={`st-g-node tool${talk ? ' talk' : ''}`}>
+                        <summary>
+                          {t.thought ? (
+                            <span className="st-g-thought">{t.thought}</span>
+                          ) : (
+                            <span className="st-g-thought muted">no reason recorded</span>
+                          )}
+                          <span className="mono st-g-call">
+                            {TOOL_LABEL[t.name] ?? t.name}: “{t.query}”
+                          </span>
+                          <span className="muted st-hint">→ {foundText(t.name, t.found)}</span>
+                        </summary>
+                        {t.ms !== undefined && <p className="mono muted st-internals">{t.ms} ms</p>}
+                        <ToolInternals tool={t} />
+                      </details>
+                    );
+                  })}
+                  {sr.findings === null ? (
+                    <p className="st-g-live">searching…</p>
+                  ) : (
+                    <details className="st-g-found">
+                      <summary className="muted">what it brought back</summary>
+                      <p className="st-trace-findings">{sr.findings}</p>
+                    </details>
+                  )}
+                </div>
+              ))}
+              {r.searches.length === 0 && <span className="muted st-hint">no search</span>}
+            </div>
+            {r.leads !== null && r.leads > 0 && (
+              <p className="st-g-leads muted">↳ raised {f.plural(r.leads, 'lead')} it could not check</p>
             )}
           </div>
-        ),
-      )}
+        ))}
+      </div>
     </details>
   );
 }
