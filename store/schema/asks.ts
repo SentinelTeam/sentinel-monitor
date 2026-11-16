@@ -140,10 +140,43 @@ export const researchRuns = pgTable(
     leaseOwner: text('lease_owner'),
     leaseExpiresAt: timestamp('lease_expires_at', { withTimezone: true }),
     finishedAt: timestamp('finished_at', { withTimezone: true }),
+    // A session (docs/designs/research-session.md): a person steering the run between rounds.
+    mode: text('mode').notNull().default('auto'), // 'auto' goes from round to round to the report; 'supervised' waits after every round
+    round: smallint('round').notNull().default(0), // rounds done (a round is one turn of the main model and the searches it started)
+    // The checkpoint, saved after every round: the main model's conversation, the evidence shown so far, the leads. It lets a session wait, and a
+    // run whose worker died carry on from its last round instead of starting again. Null until the first round is done.
+    state: jsonb('state'),
+    waitingSince: timestamp('waiting_since', { withTimezone: true }), // set while status is 'waiting'; a session left for a week is closed
+    createdBy: text('created_by'), // the email of the person who asked (null for runs made before this existed); only they, or an administrator, steer it
+    createdByName: text('created_by_name'),
   },
   (t) => [
-    check('research_runs_state', sql`${t.status} IN ('queued','working','done','failed','cancelled')`),
+    check('research_runs_state', sql`${t.status} IN ('queued','working','waiting','done','failed','cancelled')`),
+    check('research_runs_mode', sql`${t.mode} IN ('auto','supervised')`),
     index('research_runs_status_idx').on(t.status, t.id),
     index('research_runs_created_idx').on(t.createdAt),
   ],
 );
+
+// What a person did to a session, in order: it is the queue the worker reads at the start of a round and the audit trail (who, what, when), and
+// the data for judging the leads the agent raises (which ones people follow and drop). A choice is changed by a newer command that replaces it, so
+// nothing is deleted. `appliedAt` is set when the round that used the command has been checkpointed; a command that fails keeps `error`.
+export const researchCommands = pgTable(
+  'research_commands',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    runId: bigint('run_id', { mode: 'number' })
+      .notNull()
+      .references(() => researchRuns.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(), // lead_choice | continue | write_report (more in the next slices)
+    args: jsonb('args')
+      .notNull()
+      .default(sql`'{}'::jsonb`), // lead_choice: { lead: 'L1', choice: 'follow' | 'agent' | 'drop' }
+    actor: text('actor').notNull(), // the person's email, or 'system' (a session closed after a week)
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    appliedAt: timestamp('applied_at', { withTimezone: true }),
+    error: text('error'),
+  },
+  (t) => [index('research_commands_run_idx').on(t.runId, t.id)],
+);
+
