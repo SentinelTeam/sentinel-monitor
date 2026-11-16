@@ -3,7 +3,17 @@ import { describe, expect, it } from 'vitest';
 import { RESEARCH } from '../config';
 import { LlmError } from '../lib/llm-error';
 import type { ChatMessage, ToolCall, ToolTurn } from '../lib/openrouter';
-import { type LoopDeps, type Role, type TraceEvent, runResearch } from '../research/loop';
+import {
+  type Choices,
+  type LoopDeps,
+  type Role,
+  type SessionState,
+  type TraceEvent,
+  canStartRound,
+  choicesMessage,
+  parseLeads,
+  runResearch,
+} from '../research/loop';
 import { type Tool, defineTool, researchTools } from '../research/tools';
 import { z } from 'zod';
 
@@ -123,7 +133,8 @@ describe('runResearch', () => {
     ]);
     const kinds = s.events.map((e) => e.kind).filter((k) => k !== 'model'); // the model turns have their own test
     expect(kinds[0]).toBe('start');
-    expect(kinds[1]).toBe('plan');
+    expect(kinds[1]).toBe('round');
+    expect(kinds[2]).toBe('plan');
     expect(kinds.filter((k) => k === 'delegate')).toHaveLength(2);
     expect(kinds.filter((k) => k === 'tool')).toHaveLength(2);
     expect(kinds.filter((k) => k === 'findings')).toHaveLength(2);
@@ -475,5 +486,198 @@ describe('runResearch', () => {
         .filter((x) => x.role === 'orchestrator')[1]!
         .messages.some((m) => m.role === 'tool' && /Worth following/.test((m as { content: string }).content)),
     ).toBe(true);
+  });
+});
+
+describe('leads', () => {
+  it('are read from the "Worth following:" lines of a searcher’s findings, with the keys they name', () => {
+    const found = parseLeads(
+      '- People welcome the result [d1].\nWorth following: a commenter says the task selection changed between the reports [d2].\n- Worth following: METR’s funders [n3][d4]\nNot found: the figures.',
+    );
+    expect(found).toEqual([
+      { text: 'a commenter says the task selection changed between the reports.', keys: ['d2'] },
+      { text: 'METR’s funders', keys: ['n3', 'd4'] },
+    ]);
+    expect(parseLeads('Nothing to follow here.')).toEqual([]);
+    expect(parseLeads('Worth following: x')).toEqual([]); // too short to be a lead
+  });
+
+  it('tell the main model what the person chose, and what it had suggested for the ones left to it', () => {
+    const leads = [
+      {
+        id: 'L1',
+        round: 1,
+        delegate: 1,
+        text: 'The eval changed',
+        keys: ['d2'],
+        suggestion: 'follow' as const,
+        why: '',
+      },
+      { id: 'L2', round: 1, delegate: 1, text: 'Funders', keys: [], suggestion: 'skip' as const, why: '' },
+      { id: 'L3', round: 1, delegate: 2, text: 'IPO filing', keys: ['n31'], suggestion: 'follow' as const, why: '' },
+      { id: 'L4', round: 1, delegate: 2, text: 'A rumour', keys: [], suggestion: 'follow' as const, why: '' },
+    ];
+    const text = choicesMessage(leads, { action: 'continue', follow: ['L1'], drop: ['L4'], agent: ['L2', 'L3'] });
+    expect(text).toContain('FOLLOW these');
+    expect(text).toContain('- L1: The eval changed [d2]');
+    expect(text).toContain('you had suggested following them');
+    expect(text).toContain('- L3: IPO filing [n31]');
+    expect(text).toContain('you had suggested skipping them, so skip them:\n- L2: Funders');
+    expect(text).toContain('DROPPED these');
+    expect(text).toContain('- L4: A rumour');
+    expect(text.split('\n\n')[1]).not.toContain('L2'); // L2 is not in the followed list
+  });
+
+  it('a round is possible while rounds and money are left, and not after the last one', () => {
+    expect(canStartRound(1, 0.05, 0.25)).toBe(true);
+    expect(canStartRound(RESEARCH.maxRounds - 1, 0.05, 0.25)).toBe(false); // the next one would be the report
+    expect(canStartRound(1, 0.24, 0.25)).toBe(false); // the reserve for the report is all that is left
+  });
+});
+
+describe('a supervised run', () => {
+  const findings1 =
+    '- People discuss it [d1].\nWorth following: a commenter says the eval changed quietly [d2].\nWorth following: METR funders and their ties to labs.';
+  const suggestions = JSON.stringify([
+    { id: 'L1', do: 'follow', why: 'it would change the answer' },
+    { id: 'L2', do: 'skip', why: 'a side issue' },
+  ]);
+
+  // Round 1: the main model plans and delegates one search, the searcher answers with leads, the main model suggests what to do about them.
+  async function roundOne(saved: SessionState[] = []) {
+    const s = setup({
+      orchestrator: [
+        { content: 'Plan.', calls: [delegate('What do people say about the METR result?')] },
+        { content: suggestions },
+      ],
+      searcher: [{ content: findings1 }],
+    });
+    s.deps.save = (state) => void saved.push(state);
+    const out = await runResearch({ ...input, mode: 'supervised' }, s.deps);
+    return { s, out, saved };
+  }
+
+  it('stops after the round, saves where it is, and says what it would do about each lead', async () => {
+    const { s, out, saved } = await roundOne();
+    expect(out.status).toBe('waiting');
+    if (out.status !== 'waiting') return;
+    expect(out.state).toMatchObject({ version: 1, round: 1, delegations: 1, leadSeq: 2 });
+    expect(out.state.leads).toEqual([
+      {
+        id: 'L1',
+        round: 1,
+        delegate: 1,
+        text: 'a commenter says the eval changed quietly.',
+        keys: ['d2'],
+        suggestion: 'follow',
+        why: 'it would change the answer',
+      },
+      {
+        id: 'L2',
+        round: 1,
+        delegate: 1,
+        text: 'METR funders and their ties to labs.',
+        keys: [],
+        suggestion: 'skip',
+        why: 'a side issue',
+      },
+    ]);
+    expect(saved).toHaveLength(1); // saved at the end of the round, once
+    expect(saved[0]).toEqual(out.state);
+    // the conversation was kept: the system prompt, the question, the plan, the findings
+    expect(out.state.messages.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'tool']);
+    expect(s.events.map((e) => e.kind).filter((k) => k === 'round' || k === 'leads')).toEqual(['round', 'leads']);
+    expect(s.events.some((e) => e.kind === 'report')).toBe(false);
+    expect(s.left().orchestrator).toHaveLength(0); // no turn was left over: it did not go on to a second round by itself
+  });
+
+  it('a lead that cannot be judged (the answer is not the JSON asked for) is suggested to be followed, and nothing fails', async () => {
+    const s = setup({
+      orchestrator: [
+        { calls: [delegate('What do people say about the METR result?')] },
+        { content: 'I think L1 matters.' },
+      ],
+      searcher: [{ content: findings1 }],
+    });
+    const out = await runResearch({ ...input, mode: 'supervised' }, s.deps);
+    if (out.status !== 'waiting') throw new Error('it should wait');
+    expect(out.state.leads.map((l) => l.suggestion)).toEqual(['follow', 'follow']);
+  });
+
+  it('a round that raised no lead waits without asking the main model for any suggestion', async () => {
+    const s = setup({
+      orchestrator: [{ calls: [delegate('What do people say about the METR result?')] }],
+      searcher: [{ content: '- Nothing special [n1].' }],
+    });
+    const out = await runResearch({ ...input, mode: 'supervised' }, s.deps);
+    expect(out.status).toBe('waiting');
+    if (out.status === 'waiting') expect(out.state.leads).toEqual([]);
+  });
+
+  it('carries on from the saved state with the person’s choices: the main model is told them, and the next round is round 2', async () => {
+    const { out } = await roundOne();
+    if (out.status !== 'waiting') throw new Error('it should wait');
+    const choices: Choices = { action: 'continue', follow: ['L1'], drop: ['L2'], agent: [] };
+    const s2 = setup({
+      orchestrator: [
+        {
+          content: 'Checking it.',
+          calls: [delegate('Check that the eval changed quietly, in our items and on the web')],
+        },
+      ],
+      searcher: [{ content: 'Our items say nothing about it. Not found: the claim.' }],
+    });
+    const out2 = await runResearch({ ...input, mode: 'supervised', resume: { state: out.state, choices } }, s2.deps);
+    expect(out2.status).toBe('waiting');
+    if (out2.status !== 'waiting') return;
+    expect(out2.state).toMatchObject({ round: 2, delegations: 2 });
+    // the evidence and the leads of round 1 are still there
+    expect(out2.state.leads.map((l) => l.id)).toEqual(['L1', 'L2']);
+    const told = s2.seen.find((x) => x.role === 'orchestrator')!.messages.at(-1) as { role: string; content: string };
+    expect(told.role).toBe('user');
+    expect(told.content).toContain('FOLLOW these');
+    expect(told.content).toContain('L1: a commenter says the eval changed quietly');
+    expect(told.content).toContain('DROPPED these');
+    expect(s2.events.filter((e) => e.kind === 'start')).toHaveLength(0); // it is the same run: no second start
+    expect(s2.events.find((e) => e.kind === 'round')).toMatchObject({ round: 2 });
+  });
+
+  it('writes the report when the person asks for it, from what it has: not marked partial, and the main model cannot call tools', async () => {
+    const { out } = await roundOne();
+    if (out.status !== 'waiting') throw new Error('it should wait');
+    const s2 = setup({
+      orchestrator: [
+        { content: '## Answer\nPeople discuss it [d1].\n\n## What people are saying (unreviewed)\nA commenter [d2].' },
+      ],
+    });
+    const out2 = await runResearch(
+      {
+        ...input,
+        mode: 'supervised',
+        resume: { state: out.state, choices: { action: 'report', follow: [], drop: [], agent: ['L1', 'L2'] } },
+      },
+      s2.deps,
+    );
+    expect(out2.status).toBe('done');
+    if (out2.status !== 'done') return;
+    expect(out2.partial).toBe(false);
+    const turn = s2.seen.find((x) => x.role === 'orchestrator')!;
+    expect(turn.toolChoice).toBe('none');
+    expect((turn.messages.at(-1) as { content: string }).content).toContain('The analyst asks for the report now');
+    expect(s2.events.some((e) => e.kind === 'budget' && /analyst asked/.test(e.message))).toBe(true);
+  });
+
+  it('an automatic run saves after each round but does not stop, and raises no leads', async () => {
+    const saved: SessionState[] = [];
+    const s = setup({
+      orchestrator: [{ calls: [delegate('What do people say about the METR result?')] }, { content: 'Report.' }],
+      searcher: [{ content: findings1 }],
+    });
+    s.deps.save = (state) => void saved.push(state);
+    const out = await runResearch(input, s.deps);
+    expect(out.status).toBe('done');
+    expect(saved).toHaveLength(1);
+    expect(saved[0]!.leads).toEqual([]);
+    expect(s.events.some((e) => e.kind === 'leads')).toBe(false);
   });
 });

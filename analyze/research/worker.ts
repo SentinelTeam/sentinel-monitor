@@ -8,7 +8,8 @@ import { loadPrompt } from '../items';
 import { isAnswerError } from '../lib/llm-error';
 import { callTools } from '../lib/openrouter';
 import { overBudget, recordSpend } from '../lib/spend';
-import { type LoopDeps, type TraceEvent, runResearch } from './loop';
+import { type LoopDeps, type SessionState, type TraceEvent, runResearch } from './loop';
+import { type CommandRow, toChoices } from './session';
 import { researchTools } from './tools';
 
 interface Run {
@@ -17,18 +18,34 @@ interface Run {
   days: number;
   cap_usd: string;
   cost_usd: string;
+  mode: 'auto' | 'supervised';
+  state: SessionState | null;
 }
 
-// The oldest run no worker holds: a queued one, or one whose worker's lease ran out.
+// The oldest run no worker holds: a queued one, one whose worker's lease ran out, or a session that was waiting and has been told to go on (or to
+// write the report).
 async function claim(owner: string): Promise<Run | null> {
   const [row] = await sql<Run[]>`
-    UPDATE research_runs SET status = 'working', lease_owner = ${owner}, lease_expires_at = now() + make_interval(secs => ${RESEARCH.leaseSeconds})
+    UPDATE research_runs SET status = 'working', waiting_since = NULL, lease_owner = ${owner},
+      lease_expires_at = now() + make_interval(secs => ${RESEARCH.leaseSeconds})
     WHERE id = (
-      SELECT id FROM research_runs
-      WHERE status IN ('queued', 'working') AND (lease_expires_at IS NULL OR lease_expires_at < now())
-      ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED)
-    RETURNING id::int, question, days::int, cap_usd::text, cost_usd::text`;
+      SELECT r.id FROM research_runs r
+      WHERE (r.status IN ('queued', 'working') AND (r.lease_expires_at IS NULL OR r.lease_expires_at < now()))
+         OR (r.status = 'waiting' AND EXISTS (
+              SELECT 1 FROM research_commands c
+              WHERE c.run_id = r.id AND c.applied_at IS NULL AND c.kind IN ('continue', 'write_report')))
+      ORDER BY r.id LIMIT 1 FOR UPDATE SKIP LOCKED)
+    RETURNING id::int, question, days::int, cap_usd::text, cost_usd::text, mode, state`;
   return row ?? null;
+}
+
+// A session nobody has touched for RESEARCH.sessionIdleDays is closed the ordinary way: a `write_report` from 'system', which the next claim picks up.
+async function closeIdleSessions(): Promise<void> {
+  await sql`
+    INSERT INTO research_commands (run_id, kind, args, actor)
+    SELECT r.id, 'write_report', '{"reason":"idle"}'::jsonb, 'system' FROM research_runs r
+    WHERE r.status = 'waiting' AND r.waiting_since < now() - make_interval(days => ${RESEARCH.sessionIdleDays})
+      AND NOT EXISTS (SELECT 1 FROM research_commands c WHERE c.run_id = r.id AND c.applied_at IS NULL AND c.kind IN ('continue', 'write_report'))`;
 }
 
 const release = (id: number, owner: string) =>
@@ -69,6 +86,7 @@ const ledgerModel = (what: string) =>
 // back: the loop logs it and waits, and nothing is counted against the run.
 export async function researchOnce(owner: string, dailyCapUsd?: number, overrides: Overrides = {}): Promise<number> {
   if (await overBudget(dailyCapUsd)) return 0;
+  await closeIdleSessions();
   const run = await claim(owner);
   if (!run) return 0;
   try {
@@ -88,8 +106,40 @@ async function work(run: Run, owner: string, overrides: Overrides): Promise<void
       WHERE id = ${run.id} AND status = 'working'`;
     return;
   }
-  // A run taken over starts again: its old trace belongs to an attempt that did not finish.
-  await sql`UPDATE research_runs SET steps = '[]'::jsonb WHERE id = ${run.id} AND status = 'working'`;
+  // What the person asked since the last checkpoint (a session that was waiting), and the state to carry on from. A run with no saved state starts
+  // again: its old trace belongs to an attempt that did not finish. One with a saved state (a session, or a run whose worker died after a round)
+  // carries on from it, and keeps its trace.
+  const commands = (
+    await sql<
+      {
+        id: number;
+        kind: string;
+        args: Record<string, unknown>;
+        actor: string;
+        created_at: string;
+        applied_at: string | null;
+        error: string | null;
+      }[]
+    >`
+      SELECT id::int, kind, args, actor, created_at::text, applied_at::text, error FROM research_commands WHERE run_id = ${run.id} ORDER BY id`
+  ).map((c): CommandRow => ({
+    id: c.id,
+    kind: c.kind,
+    args: c.args,
+    actor: c.actor,
+    createdAt: c.created_at,
+    appliedAt: c.applied_at,
+    error: c.error,
+  }));
+  const state = run.state;
+  const choices = state ? toChoices(commands, state.leads, state.round) : null;
+  if (state && run.mode === 'supervised' && !choices) {
+    // It was saved, but nobody has asked it to go on (the worker died between the save and the change of status): back to waiting.
+    await sql`UPDATE research_runs SET status = 'waiting', waiting_since = now() WHERE id = ${run.id} AND status = 'working'`;
+    return;
+  }
+  if (!state) await sql`UPDATE research_runs SET steps = '[]'::jsonb WHERE id = ${run.id} AND status = 'working'`;
+  const lastCommand = Math.max(0, ...commands.map((c) => c.id));
 
   let spent = 0; // this attempt's cost, exactly as the ledger has it
   const saveCost = () => sql`UPDATE research_runs SET cost_usd = ${(before + spent).toFixed(6)} WHERE id = ${run.id}`;
@@ -110,6 +160,14 @@ async function work(run: Run, owner: string, overrides: Overrides): Promise<void
           lease_expires_at = now() + make_interval(secs => ${RESEARCH.leaseSeconds})
         WHERE id = ${run.id} AND status = 'working' AND lease_owner = ${owner}`;
     },
+    // The checkpoint: the state after a round, and the commands that round used are applied (a command is applied only now, so a worker that dies
+    // in the middle of a round finds them again).
+    save: async (next) => {
+      await sql`
+        UPDATE research_runs SET state = ${JSON.stringify(next)}::jsonb, round = ${next.round}, cost_usd = ${(before + spent).toFixed(6)}
+        WHERE id = ${run.id} AND status = 'working' AND lease_owner = ${owner}`;
+      await sql`UPDATE research_commands SET applied_at = now() WHERE run_id = ${run.id} AND applied_at IS NULL AND id <= ${lastCommand}`;
+    },
     // The API cancels a run by setting its status; the loop stops at its next step.
     shouldStop: async () => {
       const [row] = await sql<{ status: string }[]>`SELECT status FROM research_runs WHERE id = ${run.id}`;
@@ -118,15 +176,31 @@ async function work(run: Run, owner: string, overrides: Overrides): Promise<void
   };
 
   try {
-    const outcome = await runResearch({ question: run.question, days: run.days, capUsd }, deps);
+    const outcome = await runResearch(
+      {
+        question: run.question,
+        days: run.days,
+        capUsd,
+        mode: run.mode,
+        ...(state ? { resume: { state, choices } } : {}),
+      },
+      deps,
+    );
     if (outcome.status === 'cancelled') {
       await saveCost();
+      return;
+    }
+    if (outcome.status === 'waiting') {
+      await sql`
+        UPDATE research_runs SET status = 'waiting', waiting_since = now(), cost_usd = ${(before + spent).toFixed(6)}, error = NULL
+        WHERE id = ${run.id} AND status = 'working'`;
       return;
     }
     await sql`
       UPDATE research_runs SET status = 'done', partial = ${outcome.partial}, report = ${JSON.stringify(outcome.report)}::jsonb,
         cost_usd = ${(before + spent).toFixed(6)}, finished_at = now(), error = NULL
       WHERE id = ${run.id} AND status = 'working'`;
+    await sql`UPDATE research_commands SET applied_at = now() WHERE run_id = ${run.id} AND applied_at IS NULL AND id <= ${lastCommand}`;
   } catch (e) {
     await saveCost();
     if (!isAnswerError(e)) throw e; // the provider, the database: nothing is counted against the run; the lease is given back
@@ -135,9 +209,20 @@ async function work(run: Run, owner: string, overrides: Overrides): Promise<void
     const [row] = await sql<{ attempts: number }[]>`
       UPDATE research_runs SET attempts = attempts + 1 WHERE id = ${run.id} AND status = 'working' RETURNING attempts::int`;
     console.error(`[research ${run.id}] bad answer ${row?.attempts ?? '?'} of ${RESEARCH.maxAttempts}: ${message}`);
-    if (row && row.attempts >= RESEARCH.maxAttempts)
-      await sql`
-        UPDATE research_runs SET status = 'failed', error = ${message.slice(0, 500)}, finished_at = now()
-        WHERE id = ${run.id} AND status = 'working'`;
+    if (row && row.attempts >= RESEARCH.maxAttempts) {
+      if (state && run.mode === 'supervised') {
+        // A session keeps what it has: back to waiting with the reason, the choices still there; the command that asked for the round is closed
+        // with the error, so the person starts it again (or writes the report).
+        await sql`
+          UPDATE research_commands SET applied_at = now(), error = ${message.slice(0, 500)}
+          WHERE run_id = ${run.id} AND applied_at IS NULL AND kind IN ('continue', 'write_report') AND id <= ${lastCommand}`;
+        await sql`
+          UPDATE research_runs SET status = 'waiting', waiting_since = now(), attempts = 0, error = ${message.slice(0, 500)}
+          WHERE id = ${run.id} AND status = 'working'`;
+      } else
+        await sql`
+          UPDATE research_runs SET status = 'failed', error = ${message.slice(0, 500)}, finished_at = now()
+          WHERE id = ${run.id} AND status = 'working'`;
+    }
   }
 }

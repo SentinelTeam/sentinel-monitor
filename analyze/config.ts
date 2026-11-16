@@ -374,6 +374,7 @@ export const RESEARCH = {
   parallel: 3, // searches that run at the same time
   searcherTurns: 4, // times a searcher may ask for tools before it must write its findings
   searcherToolCalls: 5, // tool calls a searcher may make in all: a web search costs $0.005, and the first real run saw one searcher make 8
+  sessionIdleDays: 7, // a supervised session that waits this long is closed: the report is written from what it has
   reserveShare: 0.25, // the share of the cap kept for the report
   minReserveUsd: 0.02,
 };

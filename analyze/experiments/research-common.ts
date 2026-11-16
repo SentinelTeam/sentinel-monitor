@@ -44,7 +44,11 @@ export async function trial(
                     ? `partial=${e.partial} removed citations=${e.removedCitations}`
                     : e.kind === 'model'
                       ? `${e.role} turn, ${e.ms} ms, ${e.inputTokens} in / ${e.outputTokens} out, ${e.toolCalls} tool calls`
-                      : e.question.slice(0, 70);
+                      : e.kind === 'round'
+                        ? `round ${e.round}`
+                        : e.kind === 'leads'
+                          ? `${e.leads.length} leads`
+                          : e.question.slice(0, 70);
         log(`${t}s $${e.spent.toFixed(4)} ${e.kind}${'delegate' in e ? ` #${e.delegate}` : ''}: ${line}`);
       },
     },
