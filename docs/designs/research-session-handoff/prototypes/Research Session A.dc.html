@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f8f7f3;color:#1c1d20;font-family:'IBM Plex Sans',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:#1f5ba8}a:hover{color:#163f75}
+button,input,select{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height:100vh;display:flex;flex-direction:column">
+  <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:8px 40px;background:#1c1d20;color:#a9a7a0;font-family:'IBM Plex Mono',monospace;font-size:12px">
+    <span style="color:#fff">Direction A · Desk</span>
+    <span>jump to</span>
+    <sc-for list="{{ jumps }}" as="j" hint-placeholder-count="6">
+      <button onClick="{{ j.go }}" style="background:none;border:none;padding:0;font:inherit;cursor:pointer;color:{{ j.color }};text-decoration:underline;text-underline-offset:3px">{{ j.label }}</button>
+    </sc-for>
+    <span style="flex:1"></span>
+    <sc-if value="{{ showSlices }}" hint-placeholder-val="{{ true }}"><span>S1–S3 = slice</span></sc-if>
+    <a href="Research%20Session%20B.dc.html" style="color:#d8d6cf">Direction B →</a>
+    <a href="Research%20Session%20Edge%20States.dc.html" style="color:#d8d6cf">Edge states →</a>
+  </div>
+
+  <nav style="display:flex;align-items:center;gap:28px;padding:14px 40px;border-bottom:1px solid #e2e0d9">
+    <span style="font-size:13px;font-weight:600;letter-spacing:.18em;flex:1">SENTINEL</span>
+    <span style="font-size:14px;color:#3b3d42">Digest</span>
+    <span style="font-size:14px;color:#3b3d42">Map</span>
+    <span style="font-size:14px;color:#3b3d42">Possibly new</span>
+    <span style="font-size:14px;color:#3b3d42">Countries</span>
+    <span style="font-size:14px;color:#3b3d42">Browse</span>
+    <span style="font-size:14px;color:#fff;background:#1c1d20;padding:4px 11px;border-radius:3px">Ask</span>
+    <span style="font-size:14px;color:#3b3d42">Settings</span>
+  </nav>
+
+  <main style="flex:1;width:100%;max-width:1200px;margin:0 auto;padding:28px 40px 40px;box-sizing:border-box;display:flex;flex-direction:column;gap:22px">
+    <header style="display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap">
+        <h1 style="margin:0;font-family:'IBM Plex Serif',Georgia,serif;font-weight:500;font-size:40px;letter-spacing:-.01em">Research</h1>
+        <span style="font-family:'IBM Plex Mono',monospace;font-size:14px;color:#6b6f78">#14</span>
+        <a href="#" style="font-size:14px">← all asks</a>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:4px">
+        <div style="font-size:13px;color:#6b6f78">Last 7 days · 16 Nov 08:00 UTC · asked by Ana Ruiz</div>
+        <div style="font-family:'IBM Plex Serif',Georgia,serif;font-size:22px;line-height:1.35;max-width:820px;text-wrap:pretty">What is known about the METR report on how long AI agents can work on tasks?</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:14px">
+        <span style="font-size:11px;font-weight:600;letter-spacing:.1em;padding:3px 8px;border-radius:2px;background:{{ pillBg }};color:{{ pillColor }}">{{ pillText }}</span>
+        <span>{{ statusText }}</span>
+        <span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:#8a8d94">{{ spentText }}</span>
+        <sc-if value="{{ isWaiting }}" hint-placeholder-val="{{ true }}">
+          <a href="#" style="font-size:13px">switch to automatic</a>
+        </sc-if>
+      </div>
+    </header>
+
+    <sc-if value="{{ isWaiting }}" hint-placeholder-val="{{ true }}">
+      <p style="margin:0;font-size:16px;line-height:1.5;max-width:820px;color:#2b2d31;text-wrap:pretty">{{ brief }}</p>
+
+      <div style="display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:36px;align-items:start">
+        <section style="display:flex;flex-direction:column;gap:12px">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px">
+            <span style="font-size:12px;font-weight:600;letter-spacing:.1em;color:#3b3d42">LEADS · {{ leadCount }}</span>
+            <span style="font-size:12px;color:#6b6f78">what the agent saw but could not check</span>
+          </div>
+          <sc-for list="{{ leads }}" as="l" hint-placeholder-count="4">
+            <div style="background:#fff;border:1px solid #e2e0d9;border-radius:3px;padding:16px;display:flex;flex-direction:column;gap:10px">
+              <div style="font-size:15px;line-height:1.45;text-wrap:pretty;text-decoration:{{ l.textDeco }};color:{{ l.textColor }}">{{ l.text }}</div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px;color:#5d616b">
+                <span>raised by the agent · from</span>
+                <span style="font-family:'IBM Plex Mono',monospace">[{{ l.from }}]</span>
+                <span>{{ l.fromLabel }}</span>
+                <sc-if value="{{ l.unrev }}" hint-placeholder-val="{{ false }}">
+                  <span style="font-size:10.5px;font-weight:600;letter-spacing:.08em;color:#9a4f12;border:1px dashed #b8742a;background:#f6efe2;padding:0 5px;border-radius:2px">UNREVIEWED SOURCE</span>
+                </sc-if>
+              </div>
+              <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+                <sc-if value="{{ l.showSwitch }}" hint-placeholder-val="{{ true }}">
+                <div style="display:flex;gap:1px;background:#c9c6bd;border:1px solid #c9c6bd;border-radius:3px;overflow:hidden">
+                  <sc-for list="{{ l.opts }}" as="o" hint-placeholder-count="3">
+                    <button onClick="{{ o.onClick }}" style="border:none;padding:6px 12px;font-size:13px;cursor:pointer;background:{{ o.bg }};color:{{ o.color }}">{{ o.label }}</button>
+                  </sc-for>
+                </div>
+                </sc-if>
+                <span style="font-size:13px;color:{{ l.outcomeColor }}">{{ l.outcome }}</span>
+                <span style="flex:1"></span>
+                <sc-if value="{{ l.canCheck }}" hint-placeholder-val="{{ true }}">
+                  <button onClick="{{ l.check }}" style="padding:6px 12px;font-size:13px;border:1px solid #c9c6bd;border-radius:3px;background:#fff;color:#1c1d20;cursor:pointer">Check it now</button>
+                </sc-if>
+                <sc-if value="{{ showSlices }}" hint-placeholder-val="{{ true }}"><span style="font-family:'IBM Plex Mono',monospace;font-size:10px;line-height:16px;padding:0 5px;border:1px solid #c9c6bd;border-radius:2px;color:#6b6f78;background:#fff">S1</span></sc-if>
+              </div>
+              <sc-if value="{{ l.isChecking }}" hint-placeholder-val="{{ false }}">
+                <div style="display:flex;flex-direction:column;gap:5px;padding:12px 14px;background:#f3f1ec;border-radius:3px">
+                  <span style="font-size:12px;font-weight:600;letter-spacing:.1em;color:#3b3d42">CHECKING THIS LEAD · UP TO 3 SEARCHES</span>
+                  <span style="font-size:13.5px;color:#1f4f8f">● {{ l.checkStep }}</span>
+                  <span style="font-size:12.5px;color:#5d616b">Keep working. Nothing joins the evidence until you say so.</span>
+                </div>
+              </sc-if>
+              <sc-if value="{{ l.hasFindings }}" hint-placeholder-val="{{ false }}">
+                <div style="display:flex;flex-direction:column;gap:10px;padding:14px;background:#f3f1ec;border-radius:3px">
+                  <span style="font-size:12px;font-weight:600;letter-spacing:.1em;color:#3b3d42">WHAT THE CHECK FOUND · NOT IN THE EVIDENCE YET</span>
+                  <span style="font-size:14px;line-height:1.5;text-wrap:pretty">{{ l.summary }}</span>
+                  <sc-for list="{{ l.found }}" as="f" hint-placeholder-count="2">
+                    <div style="display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:2px;background:{{ f.bg }};border:1px {{ f.borderStyle }} {{ f.borderColor }}">
+                      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px;color:#5d616b">
+                        <span style="font-family:'IBM Plex Mono',monospace">[{{ f.key }}]</span><span>{{ f.meta }}</span>
+                        <sc-if value="{{ f.unrev }}" hint-placeholder-val="{{ false }}"><span style="font-size:10px;font-weight:600;letter-spacing:.08em;color:#9a4f12">UNREVIEWED</span></sc-if>
+                      </div>
+                      <span style="font-size:13.5px;line-height:1.4">{{ f.title }}</span>
+                    </div>
+                  </sc-for>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap">
+                    <button onClick="{{ l.useFindings }}" style="padding:7px 14px;font-size:13px;font-weight:500;border:1px solid #1c1d20;border-radius:3px;background:#1c1d20;color:#fff;cursor:pointer">{{ l.useLabel }}</button>
+                    <button onClick="{{ l.discardFindings }}" style="padding:7px 14px;font-size:13px;border:1px solid #c9c6bd;border-radius:3px;background:#fff;color:#1c1d20;cursor:pointer">Discard</button>
+                  </div>
+                </div>
+              </sc-if>
+              <sc-if value="{{ l.hasDecision }}" hint-placeholder-val="{{ false }}">
+                <div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;font-size:13px;color:{{ l.decisionColor }}">
+                  <span>{{ l.decisionText }}</span>
+                  <button onClick="{{ l.undoCheck }}" style="background:none;border:none;padding:0;font-size:12.5px;color:#1f5ba8;text-decoration:underline;cursor:pointer">undo</button>
+                </div>
+              </sc-if>
+            </div>
+          </sc-for>
+
+          <sc-if value="{{ hasOldLeads }}" hint-placeholder-val="{{ false }}">
+            <div style="display:flex;flex-direction:column;gap:0;border:1px solid #e2e0d9;border-radius:3px;background:#fbfaf7">
+              <div style="padding:10px 14px;font-size:12px;font-weight:600;letter-spacing:.1em;color:#5d616b;border-bottom:1px solid #e2e0d9">FROM ROUND 1</div>
+              <sc-for list="{{ oldLeads }}" as="l" hint-placeholder-count="4">
+                <div style="padding:10px 14px;display:flex;flex-direction:column;gap:4px;border-bottom:1px solid #eeece6">
+                  <span style="font-size:14px;line-height:1.4;color:#3b3d42">{{ l.text }}</span>
+                  <span style="font-size:12.5px;line-height:1.45;color:{{ l.resultColor }}">{{ l.resultText }}</span>
+                </div>
+              </sc-for>
+            </div>
+          </sc-if>
+
+          <div style="display:flex;flex-direction:column;gap:8px;padding-top:6px">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span style="font-size:12px;font-weight:600;letter-spacing:.1em;color:#3b3d42">ASK THE AGENT TO LOOK INTO SOMETHING</span>
+              <sc-if value="{{ showSlices }}" hint-placeholder-val="{{ true }}"><span style="font-family:'IBM Plex Mono',monospace;font-size:10px;line-height:16px;padding:0 5px;border:1px solid #c9c6bd;border-radius:2px;color:#6b6f78;background:#fff">S3</span></sc-if>
+            </div>
+            <div style="display:flex;gap:8px">
+              <input value="{{ qDraft }}" onChange="{{ onQDraft }}" onKeyDown="{{ onQKey }}" placeholder="A lead or a follow-up question" style="flex:1;min-width:0;padding:10px 12px;font-size:14px;border:1px solid #c9c6bd;border-radius:3px;background:#fff;color:#1c1d20">
+              <button onClick="{{ addQuestion }}" style="padding:0 16px;font-size:14px;font-weight:500;border:1px solid #c9c6bd;border-radius:3px;background:#fff;color:#1c1d20;cursor:pointer">Add</button>
+            </div>
+            <sc-for list="{{ questions }}" as="q" hint-placeholder-count="0">
+              <div style="display:flex;gap:10px;align-items:baseline;padding:10px 12px;background:#e8eff8;border-radius:3px;font-size:14px">
+                <span style="flex:1;line-height:1.4">{{ q.text }}</span>
+                <span style="font-size:12.5px;color:#1f4f8f;white-space:nowrap">{{ q.when }}</span>
+                <button onClick="{{ q.remove }}" style="background:none;border:none;padding:0;font-size:12.5px;color:#1f5ba8;text-decoration:underline;cursor:pointer">remove</button>
+              </div>
+            </sc-for>
+          </div>
+        </section>
+
+        <section style="display:flex;flex-direction:column;gap:12px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+            <span style="font-size:12px;font-weight:600;letter-spacing:.1em;color:#3b3d42">EVIDENCE · {{ shownCount }} SHOWN TO THE MODEL</span>
+            <div style="display:flex;align-items:center;gap:8px">
+              <sc-if value="{{ showSlices }}" hint-placeholder-val="{{ true }}"><span style="font-family:'IBM Plex Mono',monospace;font-size:10px;line-height:16px;padding:0 5px;border:1px solid #c9c6bd;border-radius:2px;color:#6b6f78;background:#fff">S2</span></sc-if>
+              <button onClick="{{ toggleSearch }}" style="padding:6px 12px;font-size:13px;font-weight:500;border:1px solid #c9c6bd;border-radius:3px;background:#fff;color:#1c1d20;cursor:pointer">{{ searchBtnLabel }}</button>
+            </div>
+          </div>
+
+          <sc-if value="{{ searchOpen }}" hint-placeholder-val="{{ false }}">
+            <div style="background:#fff;border:1px solid #1c1d20;border-radius:3px;padding:16px;display:flex;flex-direction:column;gap:12px">
+              <div style="display:flex;gap:0;border-bottom:1px solid #e2e0d9">
+                <sc-for list="{{ tools }}" as="t" hint-placeholder-count="3">
+                  <button onClick="{{ t.onClick }}" style="display:flex;align-items:center;gap:6px;background:none;border:none;border-bottom:2px solid {{ t.line }};margin-bottom:-1px;padding:6px 14px 9px;font-size:14px;cursor:pointer;color:{{ t.color }};font-weight:{{ t.weight }}">
+                    <span>{{ t.label }}</span>
+                    <sc-if value="{{ t.unrev }}" hint-placeholder-val="{{ false }}"><span style="font-size:10px;font-weight:600;letter-spacing:.08em;color:#9a4f12;border:1px dashed #b8742a;background:#f6efe2;padding:0 4px;border-radius:2px">UNREVIEWED</span></sc-if>
+                  </button>
+                </sc-for>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+                <label style="flex:1;min-width:220px;display:flex;flex-direction:column;gap:4px;font-size:12px;color:#5d616b">Words to look for
+                  <input value="{{ words }}" onChange="{{ onWords }}" style="padding:9px 11px;font-size:14px;font-family:'IBM Plex Mono',monospace;border:1px solid #c9c6bd;border-radius:3px;color:#1c1d20">
+                </label>
+                <sc-if value="{{ isDiscTool }}" hint-placeholder-val="{{ true }}">
+                  <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:#5d616b">Days back
+                    <select style="padding:8px;font-size:14px;border:1px solid #c9c6bd;border-radius:3px;background:#fff"><option>7</option><option>14</option><option>30</option></select>
+                  </label>
+                  <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:#5d616b">Where
+                    <select style="padding:8px;font-size:14px;border:1px solid #c9c6bd;border-radius:3px;background:#fff"><option>Reddit, X and 4chan</option><option>Reddit</option><option>X</option></select>
+                  </label>
+                </sc-if>
+                <sc-if value="{{ matchAvail }}" hint-placeholder-val="{{ true }}">
+                  <div style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:#5d616b">
+                    <span>Match</span>
+                    <div style="display:flex;gap:1px;background:#c9c6bd;border:1px solid #c9c6bd;border-radius:3px;overflow:hidden">
+                      <sc-for list="{{ matchOpts }}" as="m" hint-placeholder-count="2">
+                        <button onClick="{{ m.onClick }}" style="border:none;padding:9px 12px;font-size:14px;cursor:pointer;background:{{ m.bg }};color:{{ m.color }}">{{ m.label }}</button>
+                      </sc-for>
+                    </div>
+                  </div>
+                </sc-if>
+                <button onClick="{{ runSearch }}" style="padding:9px 18px;font-size:14px;font-weight:500;border:1px solid #1c1d20;border-radius:3px;background:#1c1d20;color:#fff;cursor:pointer">Search</button>
+              </div>
+              <div style="font-size:12.5px;line-height:1.5;color:#6b6f78">{{ matchHint }} To read a whole thread, use <span style="text-decoration:underline">Read thread</span> on a result, or <span style="text-decoration:underline">paste a link</span>.</div>
+
+              <sc-if value="{{ showResults }}" hint-placeholder-val="{{ false }}">
+                <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding-top:4px">
+                  <span style="font-size:12px;font-weight:600;letter-spacing:.1em;color:#3b3d42">{{ resultsTitle }}</span>
+                  <button onClick="{{ addAll }}" style="background:none;border:none;padding:0;font-size:13px;color:#1f5ba8;text-decoration:underline;cursor:pointer">Add all</button>
+                </div>
+                <div style="border:1px {{ resBorderStyle }} {{ resBorder }};background:{{ resBg }};border-radius:3px">
+                  <sc-for list="{{ results }}" as="r" hint-placeholder-count="3">
+                    <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;padding:12px 14px;border-bottom:1px solid #eadfca;align-items:center">
+                      <div style="display:flex;flex-direction:column;gap:3px;min-width:0">
+                        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px;color:#5d616b">
+                          <span style="font-family:'IBM Plex Mono',monospace">[{{ r.key }}]</span><span>{{ r.meta }}</span>
+                          <sc-if value="{{ r.unrev }}" hint-placeholder-val="{{ true }}"><span style="font-size:10px;font-weight:600;letter-spacing:.08em;color:#9a4f12">UNREVIEWED</span></sc-if>
+                          <sc-if value="{{ r.hasMatch }}" hint-placeholder-val="{{ false }}"><span style="font-size:10px;font-weight:600;letter-spacing:.08em;color:#2d6a3b">{{ r.matchLabel }}</span></sc-if>
+                        </div>
+                        <span style="font-size:14px;line-height:1.4;font-weight:500">{{ r.title }}</span>
+                        <span style="font-size:13px;line-height:1.4;color:#4a4d55">{{ r.snippet }}</span>
+                      </div>
+                      <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">
+                        <sc-if value="{{ r.isAdded }}" hint-placeholder-val="{{ false }}">
+                          <span style="font-size:13px;color:#2d6a3b">{{ r.addedText }}</span>
+                          <button onClick="{{ r.undo }}" style="background:none;border:none;padding:0;font-size:12.5px;color:#1f5ba8;text-decoration:underline;cursor:pointer">undo</button>
+                        </sc-if>
+                        <sc-if value="{{ r.notAdded }}" hint-placeholder-val="{{ true }}">
+                          <button onClick="{{ r.add }}" style="padding:5px 12px;font-size:13px;font-weight:500;border:1px solid #c9c6bd;border-radius:3px;background:#fff;cursor:pointer;color:#1c1d20">Add to evidence</button>
+                          <button onClick="{{ r.read }}" style="background:none;border:none;padding:0;font-size:12.5px;color:#1f5ba8;text-decoration:underline;cursor:pointer">Read thread</button>
+                        </sc-if>
+                      </div>
+                    </div>
+                  </sc-for>
+                  <sc-if value="{{ hasMore }}" hint-placeholder-val="{{ true }}"><div style="padding:10px 14px;font-size:13px;color:#5d616b">7 more · <span style="color:#1f5ba8;text-decoration:underline">show all</span></div></sc-if>
+                </div>
+              </sc-if>
+              <sc-if value="{{ showNoResults }}" hint-placeholder-val="{{ false }}">
+                <div style="font-size:13px;color:#6b6f78">In this prototype only Our items and Discussions return results.</div>
+              </sc-if>
+            </div>
+          </sc-if>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <sc-for list="{{ filters }}" as="f" hint-placeholder-count="3">
+              <button onClick="{{ f.onClick }}" style="padding:4px 12px;font-size:13px;border-radius:14px;cursor:pointer;border:1px solid {{ f.border }};background:{{ f.bg }};color:{{ f.color }}">{{ f.label }}</button>
+            </sc-for>
+            <span style="flex:1"></span>
+            <span style="font-size:12px;color:#6b6f78">Must use: the report has to rest on it</span>
+          </div>
+
+          <sc-if value="{{ hasItems }}" hint-placeholder-val="{{ true }}">
+            <div style="background:#fff;border:1px solid #e2e0d9;border-radius:3px">
+              <div style="padding:9px 14px;font-size:12px;font-weight:600;letter-spacing:.1em;color:#5d616b">OUR ITEMS · {{ itemsCount }}</div>
+              <sc-for list="{{ itemsRows }}" as="e" hint-placeholder-count="5">
+                <div style="display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 14px;border-top:1px solid #eeece6">
+                  <span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:#5d616b">[{{ e.key }}]</span>
+                  <div style="min-width:0;display:flex;flex-direction:column;gap:2px">
+                    <span style="font-size:14px;line-height:1.35;font-weight:500;text-decoration:{{ e.deco }};color:{{ e.titleColor }}">{{ e.title }}</span>
+                    <div style="display:flex;gap:6px;align-items:center;font-size:12px;color:#6b6f78">
+                      <sc-if value="{{ e.isNew }}" hint-placeholder-val="{{ false }}"><span style="font-size:10px;font-weight:600;letter-spacing:.08em;color:#1f4f8f">{{ e.newLabel }}</span></sc-if>
+                      <span>{{ e.meta }}</span>
+                    </div>
+                  </div>
+                  <div style="display:flex;gap:14px;align-items:center">
+                    <button onClick="{{ e.toggleMust }}" style="display:flex;align-items:center;gap:6px;background:none;border:none;padding:0;cursor:pointer;font-size:13px;color:{{ e.mustColor }}">
+                      <span style="width:14px;height:14px;box-sizing:border-box;border:1.5px solid {{ e.boxBorder }};background:{{ e.boxBg }};border-radius:2px;display:grid;place-items:center;color:#fff;font-size:10px;line-height:1">{{ e.tick }}</span>
+                      <span>Must use</span>
+                    </button>
+                    <button onClick="{{ e.toggleOut }}" style="background:none;border:none;padding:0;font-size:12.5px;color:#6b6f78;text-decoration:underline;cursor:pointer;width:58px;text-align:left">{{ e.outLabel }}</button>
+                  </div>
+                </div>
+              </sc-for>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ hasWeb }}" hint-placeholder-val="{{ true }}">
+            <div style="background:#fff;border:1px solid #e2e0d9;border-radius:3px">
+              <div style="padding:9px 14px;font-size:12px;font-weight:600;letter-spacing:.1em;color:#5d616b">THE WEB · {{ webCount }}</div>
+              <sc-for list="{{ webRows }}" as="e" hint-placeholder-count="4">
+                <div style="display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 14px;border-top:1px solid #eeece6">
+                  <span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:#5d616b">[{{ e.key }}]</span>
+                  <div style="min-width:0;display:flex;flex-direction:column;gap:2px">
+                    <span style="font-size:14px;line-height:1.35;font-weight:500;text-decoration:{{ e.deco }};color:{{ e.titleColor }}">{{ e.title }}</span>
+                    <div style="display:flex;gap:6px;align-items:center;font-size:12px;color:#6b6f78">
+                      <sc-if value="{{ e.isNew }}" hint-placeholder-val="{{ false }}"><span style="font-size:10px;font-weight:600;letter-spacing:.08em;color:#1f4f8f">{{ e.newLabel }}</span></sc-if>
+                      <span>{{ e.meta }}</span>
+                    </div>
+                  </div>
+                  <div style="display:flex;gap:14px;align-items:center">
+                    <button onClick="{{ e.toggleMust }}" style="display:flex;align-items:center;gap:6px;background:none;border:none;padding:0;cursor:pointer;font-size:13px;color:{{ e.mustColor }}">
+                      <span style="width:14px;height:14px;box-sizing:border-box;border:1.5px solid {{ e.boxBorder }};background:{{ e.boxBg }};border-radius:2px;display:grid;place-items:center;color:#fff;font-size:10px;line-height:1">{{ e.tick }}</span>
+                      <span>Must use</span>
+                    </button>
+                    <button onClick="{{ e.toggleOut }}" style="background:none;border:none;padding:0;font-size:12.5px;color:#6b6f78;text-decoration:underline;cursor:pointer;width:58px;text-align:left">{{ e.outLabel }}</button>
+                  </div>
+                </div>
+              </sc-for>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{ hasDisc }}" hint-placeholder-val="{{ true }}">
+            <div style="background:#f6efe2;border:1px dashed #b8742a;border-radius:3px">
+              <div style="padding:9px 14px;display:flex;flex-direction:column;gap:2px">
+                <span style="font-size:12px;font-weight:600;letter-spacing:.1em;color:#9a4f12">DISCUSSIONS · {{ discCount }} · UNREVIEWED</span>
+                <span style="font-size:12px;color:#7a5530">Nobody checked these. The report cites them only under “What people are saying”.</span>
+              </div>
+              <sc-for list="{{ discRows }}" as="e" hint-placeholder-count="5">
+                <div style="display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 14px;border-top:1px solid #eadfca">
+                  <span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:#5d616b">[{{ e.key }}]</span>
+                  <div style="min-width:0;display:flex;flex-direction:column;gap:2px">
+                    <span style="font-size:14px;line-height:1.35;text-decoration:{{ e.deco }};color:{{ e.titleColor }}">{{ e.title }}</span>
+                    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px;color:#6b6f78">
+                      <span style="font-size:10px;font-weight:600;letter-spacing:.08em;color:#9a4f12">UNREVIEWED</span>
+                      <sc-if value="{{ e.isNew }}" hint-placeholder-val="{{ false }}"><span style="font-size:10px;font-weight:600;letter-spacing:.08em;color:#1f4f8f">{{ e.newLabel }}</span></sc-if>
+                      <span>{{ e.meta }}</span>
+                    </div>
+                    <sc-if value="{{ e.showNote }}" hint-placeholder-val="{{ false }}">
+                      <span style="font-size:12px;color:#7a5530;padding-top:2px">The report must use this, but only in “What people are saying”. It will not be stated as fact.</span>
+                    </sc-if>
+                  </div>
+                  <div style="display:flex;gap:14px;align-items:center">
+                    <button onClick="{{ e.toggleMust }}" style="display:flex;align-items:center;gap:6px;background:none;border:none;padding:0;cursor:pointer;font-size:13px;color:{{ e.mustColor }}">
+                      <span style="width:14px;height:14px;box-sizing:border-box;border:1.5px solid {{ e.boxBorder }};background:{{ e.boxBg }};border-radius:2px;display:grid;place-items:center;color:#fff;font-size:10px;line-height:1">{{ e.tick }}</span>
+                      <span>Must use</span>
+                    </button>
+                    <button onClick="{{ e.toggleOut }}" style="background:none;border:none;padding:0;font-size:12.5px;color:#6b6f78;text-decoration:underline;cursor:pointer;width:58px;text-align:left">{{ e.outLabel }}</button>
+                  </div>
+                </div>
+              </sc-for>
+            </div>
+          </sc-if>
+          <sc-if value="{{ emptyFilter }}" hint-placeholder-val="{{ false }}">
+            <div style="padding:16px;font-size:14px;color:#6b6f78;border:1px solid #e2e0d9;border-radius:3px;background:#fff">Nothing here yet.</div>
+          </sc-if>
+        </section>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ isRunning }}" hint-placeholder-val="{{ false }}">
+      <div style="display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:36px;align-items:start">
+        <section style="display:flex;flex-direction:column;gap:12px">
+          <span style="font-size:12px;font-weight:600;letter-spacing:.1em;color:#3b3d42">ROUND 2 · WHAT THE AGENT IS DOING</span>
+          <div style="background:#fff;border:1px solid #e2e0d9;border-radius:3px">
+            <sc-for list="{{ steps }}" as="st" hint-placeholder-count="6">
+              <div style="display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;padding:12px 16px;border-bottom:1px solid #eeece6">
+                <span style="font-size:13px;line-height:20px;color:{{ st.iconColor }}">{{ st.icon }}</span>
+                <div style="display:flex;flex-direction:column;gap:2px">
+                  <span style="font-size:14px;line-height:20px;font-weight:500;color:{{ st.color }}">{{ st.title }}</span>
+                  <span style="font-size:13px;line-height:1.45;color:{{ st.subColor }}">{{ st.detail }}</span>
+                </div>
+              </div>
+            </sc-for>
+          </div>
+        </section>
+        <section style="display:flex;flex-direction:column;gap:12px">
+          <span style="font-size:12px;font-weight:600;letter-spacing:.1em;color:#3b3d42">{{ sideTitle }}</span>
+          <div style="background:#fff;border:1px solid #e2e0d9;border-radius:3px;padding:16px;display:flex;flex-direction:column;gap:10px">
+            <sc-for list="{{ sideLines }}" as="sl" hint-placeholder-count="4">
+              <div style="display:flex;gap:10px;font-size:14px;line-height:1.45"><span style="color:#8a8d94">–</span><span>{{ sl.text }}</span></div>
+            </sc-for>
+          </div>
+          <span style="font-size:13px;line-height:1.5;color:#5d616b">{{ sideNote }}</span>
+        </section>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ isReport }}" hint-placeholder-val="{{ false }}">
+      <div style="display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;padding:12px 0;border-top:1px solid #e2e0d9;border-bottom:1px solid #e2e0d9;font-size:14px;line-height:1.5">
+        <span style="font-size:12px;font-weight:600;letter-spacing:.1em;color:#1f4f8f">STEERED BY ANA RUIZ</span>
+        <span style="flex:1;min-width:280px;color:#2b2d31">The report had to use 3 sources she chose. One of them is unreviewed and appears only under “What people are saying”.</span>
+        <a href="#made">See every step ↓</a>
+      </div>
+      <div style="display:grid;grid-template-columns:minmax(0,7fr) minmax(0,4fr);gap:36px;align-items:start">
+        <div style="display:flex;flex-direction:column;gap:28px">
+          <article style="background:#fff;border:1px solid #e2e0d9;border-top:3px solid #1c1d20;border-radius:2px;padding:24px 28px;display:flex;flex-direction:column;gap:18px;font-size:16px;line-height:1.6">
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <span style="font-size:12px;font-weight:600;letter-spacing:.1em;color:#5d616b">ANSWER</span>
+              <p style="margin:0;text-wrap:pretty">METR’s time-horizon measure is the length of a task, given as how long a human expert would take to do it <sup style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#1f5ba8">[1]</sup>. METR published a second report in November <sup style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#1f5ba8">[3]</sup>. No collected item has its time-horizon figures, so the two cannot be compared yet.</p>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <span style="font-size:12px;font-weight:600;letter-spacing:.1em;color:#5d616b">WHAT WE HAVE</span>
+              <p style="margin:0;text-wrap:pretty">The Verge (7 Nov) reports that METR published the report after an 11-week investigation at Anthropic, and that parts of it are redacted <sup style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#1f5ba8">[4]</sup>. Nothing we found says who the redactions were for.</p>
+            </div>
+            <div style="border:1px dashed #b8742a;background:#f6efe2;border-radius:3px;padding:14px 16px;display:flex;flex-direction:column;gap:6px">
+              <span style="font-size:12px;font-weight:600;letter-spacing:.1em;color:#9a4f12">WHAT PEOPLE ARE SAYING · UNREVIEWED</span>
+              <p style="margin:0;text-wrap:pretty">A commenter on r/singularity wrote that the task selection changed between the two reports <sup style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#1f5ba8">[2]</sup>. A poster on r/MachineLearning, comparing appendix B of both, said the first report used a fixed suite <sup style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#1f5ba8">[5]</sup>. Nothing we reviewed confirms either.</p>
+              <span style="font-size:13px;color:#7a5530">This is what people wrote. Nobody checked it.</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <span style="font-size:12px;font-weight:600;letter-spacing:.1em;color:#5d616b">GAPS AND DISAGREEMENTS</span>
+              <ul style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px">
+                <li>No collected item has the time-horizon figures of the second report.</li>
+                <li>The claim about the changed selection rests on two posts. The first report’s appendix <sup style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#1f5ba8">[6]</sup> lists its tasks; the second report’s appendix was not found.</li>
+              </ul>
+            </div>
+          </article>
+
+          <section id="made" style="display:flex;flex-direction:column;gap:10px">
+            <span style="font-size:12px;font-weight:600;letter-spacing:.1em;color:#3b3d42">HOW THIS WAS MADE</span>
+            <div style="border-left:1px solid #c9c6bd;margin-left:6px;display:flex;flex-direction:column;gap:14px;padding-left:18px">
+              <sc-for list="{{ madeSteps }}" as="m" hint-placeholder-count="6">
+                <div style="display:flex;flex-direction:column;gap:2px">
+                  <span style="font-size:12px;font-weight:600;letter-spacing:.06em;color:{{ m.whoColor }}">{{ m.who }}</span>
+                  <span style="font-size:14px;line-height:1.5;color:#2b2d31">{{ m.text }}</span>
+                </div>
+              </sc-for>
+            </div>
+          </section>
+        </div>
+
+        <aside style="display:flex;flex-direction:column;gap:10px">
+          <span style="font-size:12px;font-weight:600;letter-spacing:.1em;color:#3b3d42">SOURCES · 6</span>
+          <sc-for list="{{ reportSources }}" as="r" hint-placeholder-count="6">
+            <div style="padding:10px 12px;border-radius:2px;display:flex;flex-direction:column;gap:3px;background:{{ r.bg }};border:1px {{ r.borderStyle }} {{ r.borderColor }}">
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px;color:#5d616b">
+                <span style="font-family:'IBM Plex Mono',monospace;color:#1f5ba8">[{{ r.n }}]</span>
+                <span style="font-weight:600;color:#1c1d20">{{ r.kind }}</span>
+                <span>{{ r.meta }}</span>
+              </div>
+              <span style="font-size:14px;line-height:1.4">{{ r.title }}</span>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <sc-for list="{{ r.tags }}" as="tg" hint-placeholder-count="0">
+                  <span style="font-size:10px;font-weight:600;letter-spacing:.08em;color:{{ tg.color }}">{{ tg.text }}</span>
+                </sc-for>
+              </div>
+            </div>
+          </sc-for>
+          <span style="font-size:12.5px;line-height:1.5;color:#6b6f78">Sources marked “must use” had to be in the report. Items left out were not shown to the model that wrote it.</span>
+        </aside>
+      </div>
+    </sc-if>
+  </main>
+
+  <footer style="position:sticky;bottom:0;background:#fbfaf7;border-top:1px solid #d9d6ce">
+    <div style="max-width:1200px;margin:0 auto;padding:14px 40px;box-sizing:border-box;display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+      <sc-if value="{{ isWaiting }}" hint-placeholder-val="{{ true }}">
+        <div style="flex:1;min-width:300px;display:flex;flex-direction:column;gap:2px">
+          <span style="font-size:12px;font-weight:600;letter-spacing:.1em;color:#5d616b">{{ queueTitle }}</span>
+          <span style="font-size:14px;line-height:1.45">{{ queueText }}</span>
+        </div>
+        <sc-if value="{{ showSlices }}" hint-placeholder-val="{{ true }}"><span style="font-family:'IBM Plex Mono',monospace;font-size:10px;line-height:16px;padding:0 5px;border:1px solid #c9c6bd;border-radius:2px;color:#6b6f78;background:#fff">S1</span></sc-if>
+        <button onClick="{{ writeReport }}" style="padding:12px 18px;font-size:15px;font-weight:500;border:1px solid #1c1d20;border-radius:3px;background:#fff;color:#1c1d20;cursor:pointer">Write the report now</button>
+        <button onClick="{{ nextRound }}" style="padding:12px 20px;font-size:15px;font-weight:500;border:1px solid #1f5ba8;border-radius:3px;background:#1f5ba8;color:#fff;cursor:pointer">{{ nextLabel }}</button>
+      </sc-if>
+      <sc-if value="{{ isWorking }}" hint-placeholder-val="{{ false }}">
+        <span style="flex:1;font-size:14px;color:#3b3d42">The session stops after this round and waits for you.</span>
+        <button style="padding:12px 18px;font-size:15px;font-weight:500;border:1px solid #c9c6bd;border-radius:3px;background:#fff;color:#1c1d20;cursor:pointer">Cancel the run</button>
+      </sc-if>
+      <sc-if value="{{ isAuto }}" hint-placeholder-val="{{ false }}">
+        <span style="flex:1;min-width:300px;font-size:14px;line-height:1.45;color:#3b3d42">{{ autoText }}</span>
+        <sc-if value="{{ showSlices }}" hint-placeholder-val="{{ true }}"><span style="font-family:'IBM Plex Mono',monospace;font-size:10px;line-height:16px;padding:0 5px;border:1px solid #c9c6bd;border-radius:2px;color:#6b6f78;background:#fff">S3</span></sc-if>
+        <button style="padding:12px 18px;font-size:15px;font-weight:500;border:1px solid #c9c6bd;border-radius:3px;background:#fff;color:#1c1d20;cursor:pointer">Cancel the run</button>
+        <button onClick="{{ toggleTakeOver }}" style="padding:12px 20px;font-size:15px;font-weight:500;border-radius:3px;cursor:pointer;border:1px solid #1f5ba8;background:{{ takeBg }};color:{{ takeColor }}">{{ takeLabel }}</button>
+      </sc-if>
+      <sc-if value="{{ isReport }}" hint-placeholder-val="{{ false }}">
+        <span style="flex:1;min-width:240px;font-size:14px;color:#3b3d42">The session is closed. A follow-up question reopens it with all the evidence so far.</span>
+        <sc-if value="{{ showSlices }}" hint-placeholder-val="{{ true }}"><span style="font-family:'IBM Plex Mono',monospace;font-size:10px;line-height:16px;padding:0 5px;border:1px solid #c9c6bd;border-radius:2px;color:#6b6f78;background:#fff">S3</span></sc-if>
+        <input placeholder="Ask a follow-up question" style="width:360px;max-width:100%;padding:11px 12px;font-size:14px;border:1px solid #c9c6bd;border-radius:3px;background:#fff">
+        <button style="padding:12px 18px;font-size:15px;font-weight:500;border:1px solid #1c1d20;border-radius:3px;background:#fff;color:#1c1d20;cursor:pointer">Reopen</button>
+      </sc-if>
+    </div>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;showSlices&quot;: {&quot;editor&quot;: &quot;boolean&quot;, &quot;default&quot;: true, &quot;tsType&quot;: &quot;boolean&quot;, &quot;label&quot;: &quot;Show slice markers (S1–S3)&quot;}}">
+class Component extends DCLogic {
+  D = {
+    leads: [
+      { id: "L1", round: 1, text: "A commenter says the task selection changed between the two METR reports, so the doubling times are not comparable.", from: "d2", fromLabel: "Reddit comment, r/singularity", unrev: true, agent: "follow", result: "Round 2 found a second post saying the same [d9] and the first report’s appendix [w5]. Nothing reviewed confirms the change." },
+      { id: "L2", round: 1, text: "Anthropic’s IPO filing may cite the METR number.", from: "n31", fromLabel: "Quarterly AI roundup", agent: "skip" },
+      { id: "L3", round: 1, text: "Who the redacted parts of the report were redacted for.", from: "n12", fromLabel: "The Verge", agent: "follow", result: "Round 2 found that METR declined to say [n40]." },
+      { id: "L4", round: 1, text: "METR’s funders and their ties to labs.", from: "w3", fromLabel: "metr.org/about", agent: "skip" },
+      { id: "L5", round: 2, text: "The second report’s appendix B lists its task suite. Comparing it with the first would settle the selection question.", from: "w5", fromLabel: "metr.org, report PDF", agent: "follow" }
+    ],
+    evidence: [
+      { key: "n12", group: "items", round: 1, title: "Why a new report on Anthropic automating AI development is alarming researchers", meta: "news · theverge-ai · 7 Nov" },
+      { key: "n7", group: "items", round: 1, title: "METR releases a second report on how long AI agents can work", meta: "news · techwire · 6 Nov" },
+      { key: "n18", group: "items", round: 1, title: "What the new METR numbers mean for lab safety cases", meta: "analysis · policy-review · 9 Nov" },
+      { key: "n22", group: "items", round: 1, title: "AI safety newsletter #142: evaluations, redactions, compute", meta: "newsletter · 10 Nov" },
+      { key: "n27", group: "items", round: 1, title: "Anthropic responds to METR findings", meta: "news · reuters-tech · 8 Nov" },
+      { key: "n31", group: "items", round: 1, title: "Quarterly AI roundup", meta: "newsletter · 1 Nov" },
+      { key: "w1", group: "web", round: 1, title: "Task-Completion Time Horizons of Frontier AI Models", meta: "metr.org/time-horizons" },
+      { key: "w2", group: "web", round: 1, title: "Measuring AI Ability to Complete Long Tasks", meta: "arxiv.org" },
+      { key: "w3", group: "web", round: 1, title: "About METR", meta: "metr.org/about" },
+      { key: "w4", group: "web", round: 1, title: "Time horizons across models, a running chart", meta: "epoch.ai" },
+      { key: "d1", group: "disc", round: 1, title: "METR’s new numbers: is the task-length metric measuring anything real?", meta: "Reddit post · r/singularity · 2 d ago" },
+      { key: "d2", group: "disc", round: 1, title: "They quietly changed how they pick the tasks between the two reports, so the doubling time is not comparable. Check the appendix.", meta: "Reddit comment · r/singularity · 2 d ago" },
+      { key: "d3", group: "disc", round: 1, title: "First METR report with redactions. That alone should worry people.", meta: "post on X · @evals_watch · 3 d ago" },
+      { key: "d4", group: "disc", round: 1, title: "The 11-week figure is the interesting part, not the headline number.", meta: "Hacker News comment · 1 d ago" },
+      { key: "d5", group: "disc", round: 1, title: "metr report thread", meta: "4chan /g/ · 2 d ago" },
+      { key: "w5", group: "web", round: 2, title: "Measuring AI Ability to Complete Long Tasks, appendix B (PDF)", meta: "metr.org" },
+      { key: "n40", group: "items", round: 2, title: "METR declines to say who requested the redactions", meta: "news · techwire · 15 Nov" },
+      { key: "d9", group: "disc", round: 2, title: "Appendix B diff: the second report swaps out a large share of the tasks", meta: "Reddit comment · r/MachineLearning · 1 d ago" }
+    ],
+    results: [
+      { key: "d6", title: "The new METR report changed how tasks are chosen. Compare appendix B of both", snippet: "I went through both appendices and the selection criteria are not the same: the first used a fixed suite, the second…", meta: "Reddit post · r/MachineLearning · 11 h ago" },
+      { key: "d7", title: "People are overstating how much the redactions hurt public understanding of the report.", snippet: "", meta: "post on X · @policy_notes · 1 d ago" },
+      { key: "d8", title: "AI general: metr redaction thread", snippet: "", meta: "4chan /g/ · 2 d ago" }
+    ]
+  };
+
+  X = {
+    itemsExact: [
+      { key: "n41", group: "items", title: "Researchers question METR task selection in new appendix", snippet: "", meta: "news · 12 Nov", match: "ALL WORDS" }
+    ],
+    itemsMeaning: [
+      { key: "n41", group: "items", title: "Researchers question METR task selection in new appendix", snippet: "", meta: "news · 12 Nov", match: "ALL WORDS" },
+      { key: "n44", group: "items", title: "How third-party evaluators choose which tasks to test AI agents on", snippet: "", meta: "analysis · 4 Nov", match: "CLOSE MATCH" },
+      { key: "n46", group: "items", title: "Benchmark suites changed between model reports, analysts say", snippet: "", meta: "news · 13 Nov", match: "CLOSE MATCH" }
+    ],
+    checkSteps: ["Planning up to 3 searches", "Searching our items", "Searching the web", "Searching discussions", "Reading what it found"],
+    checks: {
+      L1: { summary: "Found a second post making the same claim, and the first report’s appendix B, which lists a fixed task suite. It could not find the second report’s appendix, so the change is still unconfirmed.", found: [
+        { key: "w5", group: "web", title: "Measuring AI Ability to Complete Long Tasks, appendix B (PDF)", meta: "web · metr.org" },
+        { key: "d9", group: "disc", title: "Appendix B diff: the second report swaps out a large share of the tasks", meta: "Reddit comment · r/MachineLearning · 1 d ago" } ] },
+      L2: { summary: "No item or web page links Anthropic’s IPO filing to METR. The filing itself is not in our items.", found: [] },
+      L3: { summary: "METR declined to say who requested the redactions.", found: [
+        { key: "n40", group: "items", title: "METR declines to say who requested the redactions", meta: "news · techwire · 15 Nov" } ] },
+      L4: { summary: "METR’s site lists its funders. None of them is an AI lab.", found: [
+        { key: "w6", group: "web", title: "METR funding and independence", meta: "web · metr.org/funding" } ] },
+      L5: { summary: "The second report’s appendix B is not on METR’s site. Only the main PDF is linked.", found: [] }
+    }
+  };
+
+  initial() {
+    return { screen: "waiting", mode: "supervised", round: 1, choice: { L4: "drop" }, must: { n12: true, w1: true }, out: { n31: true }, questions: [], qDraft: "", searchOpen: false, tool: "disc", match: "words", words: "METR task selection appendix", searched: false, added: {}, checks: {}, step: 0, takeOver: false, filter: "all" };
+  }
+  state = this.initial();
+
+  componentWillUnmount() { clearInterval(this.t); Object.values(this.ct || {}).forEach(clearInterval); }
+
+  startCheck(id) {
+    this.ct = this.ct || {};
+    clearInterval(this.ct[id]);
+    this.setState(st => ({ checks: { ...st.checks, [id]: { phase: "running", step: 0 } } }));
+    this.ct[id] = setInterval(() => {
+      const c = this.state.checks[id];
+      if (!c || c.phase !== "running") { clearInterval(this.ct[id]); return; }
+      const n = c.step + 1;
+      if (n < this.X.checkSteps.length) this.setState(st => ({ checks: { ...st.checks, [id]: { phase: "running", step: n } } }));
+      else { clearInterval(this.ct[id]); this.setState(st => ({ checks: { ...st.checks, [id]: { phase: "done" } } })); }
+    }, 750);
+  }
+
+  startRound(kind, extra) {
+    clearInterval(this.t);
+    this.setState({ ...(extra || {}), screen: kind, step: 0, searchOpen: false, takeOver: false });
+    const ms = kind === "auto" ? 1800 : 1200;
+    this.t = setInterval(() => {
+      const n = this.state.step + 1;
+      if (n < 6) { this.setState({ step: n }); return; }
+      clearInterval(this.t);
+      if (this.state.screen === "auto" && !this.state.takeOver) this.setState({ screen: "report" });
+      else this.setState({ screen: "waiting", mode: "supervised", round: 2, step: 0, filter: "all" });
+    }, ms);
+  }
+
+  renderVals() {
+    const s = this.state, D = this.D;
+    const showSlices = this.props.showSlices ?? true;
+    const phase = id => (s.checks[id] || {}).phase;
+    const eff = l => { if (phase(l.id) === "used") return "checked"; const c = s.choice[l.id] || "agent"; return c === "agent" ? l.agent : c; };
+    const setCheck = (id, p) => this.setState(st => ({ checks: { ...st.checks, [id]: { phase: p } } }));
+    const next = s.round + 1;
+
+    const curLeads = D.leads.filter(l => l.round === s.round);
+    const leads = curLeads.map(l => {
+      const c = s.choice[l.id] || "agent", e = eff(l);
+      const ph = phase(l.id), ck = this.X.checks[l.id] || { summary: "", found: [] }, nf = ck.found.length;
+      const checkVals = {
+        canCheck: !ph, check: () => this.startCheck(l.id),
+        isChecking: ph === "running", checkStep: ph === "running" ? this.X.checkSteps[s.checks[l.id].step] + "…" : "",
+        hasFindings: ph === "done", summary: ck.summary,
+        found: ck.found.map(f => ({ ...f, unrev: f.group === "disc", bg: f.group === "disc" ? "#f6efe2" : "#fff", borderStyle: f.group === "disc" ? "dashed" : "solid", borderColor: f.group === "disc" ? "#b8742a" : "#e2e0d9" })),
+        useLabel: nf ? `Use in round ${next} · ${nf} item${nf > 1 ? "s" : ""}` : `Use in round ${next}`,
+        useFindings: () => setCheck(l.id, "used"), discardFindings: () => setCheck(l.id, "discarded"),
+        hasDecision: ph === "used" || ph === "discarded",
+        decisionText: ph === "used" ? (nf ? `Checked. ${nf} item${nf > 1 ? "s" : ""} join the evidence now; round ${next} won’t look into this again.` : `Checked. Round ${next} gets the finding and won’t look into this again.`) : "You discarded what the check found.",
+        decisionColor: ph === "used" ? "#2d6a3b" : "#5d616b", undoCheck: () => setCheck(l.id, "done"),
+        showSwitch: ph !== "used"
+      };
+      const seg = (k, label) => ({ label, onClick: () => this.setState(st => ({ choice: { ...st.choice, [l.id]: k } })), bg: c === k ? "#1c1d20" : "#fff", color: c === k ? "#fff" : "#3b3d42" });
+      return { ...l, ...checkVals, unrev: !!l.unrev,
+        opts: [seg("follow", "Follow"), seg("agent", "Agent: " + l.agent), seg("drop", "Drop")],
+        outcome: e === "checked" ? "" : e === "follow" ? `Round ${next} will look into this` : e === "drop" ? "Dropped. The agent will not raise it again." : `Round ${next} will skip this`,
+        outcomeColor: e === "follow" ? "#1f4f8f" : "#5d616b",
+        textDeco: e === "drop" ? "line-through" : "none", textColor: e === "drop" ? "#8a8d94" : "#1c1d20" };
+    });
+    const r1choice = { L1: "agent", L2: "agent", L3: "agent", L4: "drop" };
+    const oldLeads = s.round === 2 ? D.leads.filter(l => l.round === 1).map(l => {
+      const c = r1choice[l.id], e = c === "agent" ? l.agent : c;
+      return { text: l.text, resultText: e === "follow" ? l.result : e === "drop" ? "You dropped this." : "Skipped, as the agent suggested.", resultColor: e === "follow" ? "#1f4f8f" : "#8a8d94" };
+    }) : [];
+
+    const questions = s.questions.map((t, i) => ({ text: t, when: `in round ${next}`, remove: () => this.setState(st => ({ questions: st.questions.filter((_, j) => j !== i) })) }));
+    const addQuestion = () => { const t = s.qDraft.trim(); if (t) this.setState(st => ({ questions: [...st.questions, t], qDraft: "" })); };
+
+    const discRes = D.results.map(r => ({ ...r, group: "disc" }));
+    const added = [...discRes, ...this.X.itemsMeaning].filter(r => s.added[r.key]).map(r => ({ ...r, yours: true, round: s.round }));
+    const checkItems = curLeads.filter(l => phase(l.id) === "used").flatMap(l => (this.X.checks[l.id] || { found: [] }).found.map(f => ({ ...f, fromCheck: true, round: s.round })));
+    const seen = {};
+    const all = [...D.evidence.filter(e => e.round <= s.round), ...added, ...checkItems].filter(e => seen[e.key] ? false : (seen[e.key] = true));
+    const isNewE = e => e.yours || e.fromCheck || (s.round > 1 && e.round === s.round);
+    const filt = e => s.filter === "must" ? !!s.must[e.key] : s.filter === "new" ? isNewE(e) : true;
+    const row = e => {
+      const out = !!s.out[e.key], must = !!s.must[e.key];
+      return { ...e, deco: out ? "line-through" : "none", titleColor: out ? "#8a8d94" : "#1c1d20",
+        boxBg: must ? "#1f5ba8" : "#fff", boxBorder: must ? "#1f5ba8" : "#9a9da4", tick: must ? "✓" : "", mustColor: must ? "#1f4f8f" : "#3b3d42",
+        toggleMust: () => this.setState(st => ({ must: { ...st.must, [e.key]: !st.must[e.key] }, out: { ...st.out, [e.key]: false } })),
+        toggleOut: () => this.setState(st => ({ out: { ...st.out, [e.key]: !st.out[e.key] }, must: { ...st.must, [e.key]: false } })),
+        outLabel: out ? "restore" : "leave out", showNote: must && e.group === "disc",
+        isNew: !!isNewE(e), newLabel: e.yours ? "NEW · YOUR SEARCH" : e.fromCheck ? "NEW · LEAD CHECK" : "NEW" };
+    };
+    const grp = g => all.filter(e => e.group === g && filt(e)).map(row);
+    const itemsRows = grp("items"), webRows = grp("web"), discRows = grp("disc");
+    const cnt = g => all.filter(e => e.group === g).length;
+    const mustCount = all.filter(e => s.must[e.key]).length;
+    const newCount = all.filter(isNewE).length;
+    const shownCount = all.filter(e => !s.out[e.key]).length;
+    const filters = [["all", `All ${all.length}`], ["must", `Must use ${mustCount}`], ["new", `New ${newCount}`]].map(([k, label]) => ({
+      label, onClick: () => this.setState({ filter: k }), bg: s.filter === k ? "#1c1d20" : "#fff", color: s.filter === k ? "#fff" : "#3b3d42", border: s.filter === k ? "#1c1d20" : "#c9c6bd" }));
+
+    const tools = [["items", "Our items"], ["web", "The web"], ["disc", "Discussions"]].map(([k, label]) => ({
+      label, unrev: k === "disc", onClick: () => this.setState({ tool: k, searched: false }),
+      line: s.tool === k ? "#1c1d20" : "transparent", color: s.tool === k ? "#1c1d20" : "#5d616b", weight: s.tool === k ? 600 : 400 }));
+    const curRes = s.tool === "disc" ? discRes : s.tool === "items" ? (s.match === "meaning" ? this.X.itemsMeaning : this.X.itemsExact) : [];
+    const results = curRes.map(r => ({ ...r, unrev: r.group === "disc", hasMatch: s.tool === "items" && s.match === "meaning", matchLabel: r.match, isAdded: !!s.added[r.key], notAdded: !s.added[r.key], addedText: `In the evidence as [${r.key}]`,
+      add: () => this.setState(st => ({ added: { ...st.added, [r.key]: true } })),
+      undo: () => this.setState(st => ({ added: { ...st.added, [r.key]: false } })), read: () => {} }));
+    const addedN = added.length;
+
+    const follow = curLeads.filter(l => eff(l) === "follow").length;
+    const drop = curLeads.filter(l => eff(l) === "drop").length;
+    const agentPicks = curLeads.filter(l => (!s.choice[l.id] || s.choice[l.id] === "agent") && eff(l) !== "checked").length;
+    const q = [];
+    if (follow) q.push(`follow ${follow} lead${follow > 1 ? "s" : ""}`);
+    if (drop) q.push(`drop ${drop}`);
+    if (s.questions.length) q.push(`look into ${s.questions.length === 1 ? "your question" : s.questions.length + " questions"}`);
+    if (mustCount) q.push(`use the ${mustCount} sources you marked`);
+    if (addedN) q.push(`read ${addedN} result${addedN > 1 ? "s" : ""} from your search`);
+    const usedN = curLeads.filter(l => phase(l.id) === "used").length;
+    if (usedN) q.push(`use what ${usedN === 1 ? "your lead check" : usedN + " lead checks"} found`);
+    let queueText = q.length ? q.join(", ") + "." : "Continue as the agent sees fit.";
+    queueText = queueText[0].toUpperCase() + queueText.slice(1);
+    if (agentPicks) queueText += ` ${agentPicks === curLeads.length ? "All" : agentPicks} lead choice${agentPicks > 1 ? "s" : ""} left to the agent.`;
+
+    const spent = s.screen === "report" ? 0.118 : s.round === 2 ? 0.094 : 0.052;
+    const pill = s.screen === "report" ? ["DONE", "#e3efe4", "#2d6a3b"] : s.screen === "auto" ? ["AUTOMATIC", "#ebe9e3", "#3b3d42"] : ["SUPERVISED", "#e6eef8", "#1f4f8f"];
+    const statusText = s.screen === "waiting" ? `Round ${s.round} done · waiting for you` : s.screen === "working" ? `Round ${next} running` : s.screen === "auto" ? (s.takeOver ? "Round 2 running · stops after it for you" : "Round 2 running") : "Report written 16 Nov 08:31";
+
+    const brief = s.round === 1
+      ? "Round 1 kept 15 items and raised 4 leads it could not check. Decide on the leads, or check one now and see what it finds. Mark what the report must use. If you start round 2 without choosing, the agent follows its own suggestions."
+      : "Round 2 looked into 2 leads and kept 3 more items. It raised 1 new lead. Start round 3, or write the report from what you have.";
+
+    const isAuto = s.screen === "auto";
+    const stepDefs = isAuto ? [
+      ["Planning round 2", "Following 2 leads it raised in round 1"],
+      ["Searching our items", "“METR report redactions” · 1 kept"],
+      ["Searching the web", "“METR appendix B task suite” · 1 kept"],
+      ["Searching discussions", "“METR task selection changed” · 1 kept, unreviewed"],
+      ["Reading what it found", "3 new items"],
+      ["Noting what it still could not check", "1 new lead"]
+    ] : [
+      ["Applying your choices", "Follow 2 leads, drop 1, use 2 sources you marked"],
+      ["Searching our items", "“METR report redactions” · 1 kept"],
+      ["Searching the web", "“METR appendix B task suite” · 1 kept"],
+      ["Searching discussions", "“METR task selection changed” · 1 kept, unreviewed"],
+      ["Reading what it found", "3 new items"],
+      ["Noting what it still could not check", "1 new lead"]
+    ];
+    const steps = stepDefs.map(([title, detail], i) => {
+      const done = i < s.step, run = i === s.step;
+      return { title, detail: done || run ? detail : "", icon: done ? "✓" : run ? "●" : "○", iconColor: done ? "#2d6a3b" : run ? "#1f5ba8" : "#b5b3ab", color: done || run ? "#1c1d20" : "#8a8d94", subColor: "#5d616b" };
+    });
+    const sideTitle = isAuto ? "AUTOMATIC MODE" : "WHAT ROUND 2 IS WORKING FROM";
+    const sideLines = (isAuto ? ["The agent decides which leads to follow.", "Nobody marked sources as must use.", "After round 2 it may start round 3 or write the report."] : ["15 items, 1 left out", "2 sources you marked must use", "2 leads to follow, 1 dropped"]).map(text => ({ text }));
+    const sideNote = isAuto ? "Take over to steer: the run stops at the end of this round and waits for you. Nothing in the current round is lost." : "Choices you make now would apply in round 3. The page updates when the round ends.";
+
+    const madeSteps = [
+      ["ROUND 1 · AGENT", "Searched our items, the web and discussions. Kept 15 items and raised 4 leads.", "#5d616b"],
+      ["ANA RUIZ", "Checked the redactions lead on the spot and used what it found.", "#1f4f8f"],
+      ["ANA RUIZ", "Let the agent follow 1 lead and dropped 1. Marked 2 sources as must use and left 1 out.", "#1f4f8f"],
+      ["ANA RUIZ", "Searched discussions for “METR task selection appendix”. Added 1 post and marked it must use.", "#1f4f8f"],
+      ["ROUND 2 · AGENT", "Looked into 2 leads. Kept 3 more items and raised 1 lead.", "#5d616b"],
+      ["ANA RUIZ", "Asked for the report.", "#1f4f8f"],
+      ["REPORT", "Written from 18 items, including the 3 marked must use.", "#5d616b"]
+    ].map(([who, text, whoColor]) => ({ who, text, whoColor }));
+    const mk = (n, kind, meta, title, unrev, tags) => ({ n, kind, meta, title, tags, bg: unrev ? "#f6efe2" : "#fff", borderStyle: unrev ? "dashed" : "solid", borderColor: unrev ? "#b8742a" : "#e2e0d9" });
+    const UN = { text: "UNREVIEWED", color: "#9a4f12" }, MU = { text: "MUST USE · ANA", color: "#1f4f8f" }, YS = { text: "FROM ANA’S SEARCH", color: "#1f4f8f" };
+    const reportSources = [
+      mk(1, "web", "metr.org", "Task-Completion Time Horizons of Frontier AI Models", false, [MU]),
+      mk(2, "Reddit comment", "r/singularity", "They quietly changed how they pick the tasks between the two reports…", true, [UN]),
+      mk(3, "news", "techwire · 6 Nov", "METR releases a second report on how long AI agents can work", false, []),
+      mk(4, "news", "theverge-ai · 7 Nov", "Why a new report on Anthropic automating AI development is alarming researchers", false, [MU]),
+      mk(5, "Reddit post", "r/MachineLearning", "The new METR report changed how tasks are chosen…", true, [UN, MU, YS]),
+      mk(6, "web", "metr.org", "Measuring AI Ability to Complete Long Tasks, appendix B", false, [])
+    ];
+
+    const go = (label, key, fn) => ({ label, go: fn, color: key === this.cur() ? "#fff" : "#a9a7a0" });
+    const jumps = [
+      go("Waiting", "w1", () => { clearInterval(this.t); this.setState(this.initial()); }),
+      go("Check a lead", "check", () => { clearInterval(this.t); this.setState({ ...this.initial(), checks: { L1: { phase: "done" } } }); }),
+      go("Search yourself", "search", () => { clearInterval(this.t); this.setState({ ...this.initial(), searchOpen: true }); }),
+      go("Search by meaning", "meaning", () => { clearInterval(this.t); this.setState({ ...this.initial(), searchOpen: true, tool: "items", match: "meaning", words: "how METR picks its tasks", searched: true }); }),
+      go("Round running", "working", () => this.startRound("working", this.initial())),
+      go("Waiting, round 2", "w2", () => { clearInterval(this.t); this.setState({ ...this.initial(), round: 2 }); }),
+      go("Report", "report", () => { clearInterval(this.t); this.setState({ screen: "report" }); }),
+      go("Automatic + take over", "auto", () => this.startRound("auto", { ...this.initial(), mode: "automatic" }))
+    ];
+
+    return {
+      showSlices, jumps,
+      pillText: pill[0], pillBg: pill[1], pillColor: pill[2], statusText,
+      spentText: `$${spent.toFixed(3)} of $0.25`,
+      isWaiting: s.screen === "waiting", isWorking: s.screen === "working", isAuto, isRunning: s.screen === "working" || isAuto, isReport: s.screen === "report",
+      brief, leads, leadCount: curLeads.length, hasOldLeads: oldLeads.length > 0, oldLeads,
+      qDraft: s.qDraft, onQDraft: e => this.setState({ qDraft: e.target.value }), onQKey: e => { if (e.key === "Enter") addQuestion(); }, addQuestion, questions,
+      shownCount, filters, itemsRows, webRows, discRows,
+      hasItems: itemsRows.length > 0, hasWeb: webRows.length > 0, hasDisc: discRows.length > 0, emptyFilter: !itemsRows.length && !webRows.length && !discRows.length,
+      itemsCount: cnt("items"), webCount: cnt("web"), discCount: cnt("disc"),
+      searchOpen: s.searchOpen, searchBtnLabel: s.searchOpen ? "Close search" : "Run a search yourself",
+      toggleSearch: () => this.setState(st => ({ searchOpen: !st.searchOpen })),
+      tools, isDiscTool: s.tool === "disc", words: s.words, onWords: e => this.setState({ words: e.target.value }),
+      runSearch: () => this.setState({ searched: true }), showResults: s.searched && s.tool !== "web", showNoResults: s.searched && s.tool === "web",
+      matchAvail: s.tool !== "web",
+      matchOpts: [["words", "Exact words"], ["meaning", "Similar meaning"]].map(([k, label]) => ({ label, onClick: () => this.setState({ match: k }), bg: s.match === k ? "#1c1d20" : "#fff", color: s.match === k ? "#fff" : "#3b3d42" })),
+      matchHint: s.tool === "web" ? "The web uses the search engine’s own matching." : s.match === "meaning" ? "Similar meaning finds items about the same thing in other words, closest first." : "Exact words finds items that contain all of these words.",
+      resultsTitle: s.tool === "disc" ? "10 POSTS · NOT IN THE EVIDENCE YET" : s.match === "meaning" ? "3 ITEMS, CLOSEST FIRST · NOT IN THE EVIDENCE YET" : "1 ITEM · NOT IN THE EVIDENCE YET",
+      hasMore: s.tool === "disc",
+      resBorderStyle: s.tool === "disc" ? "dashed" : "solid", resBorder: s.tool === "disc" ? "#b8742a" : "#e2e0d9", resBg: s.tool === "disc" ? "#f6efe2" : "#fff",
+      results, addAll: () => this.setState(st => { const a = { ...st.added }; curRes.forEach(r => { a[r.key] = true; }); return { added: a }; }),
+      queueTitle: `ROUND ${next} WILL`, queueText, nextLabel: `Start round ${next}`,
+      nextRound: () => this.startRound("working"), writeReport: () => { clearInterval(this.t); this.setState({ screen: "report" }); },
+      steps, sideTitle, sideLines, sideNote,
+      autoText: s.takeOver ? "The run stops after round 2 and waits for you." : "The agent goes from round to round and writes the report on its own.",
+      takeLabel: s.takeOver ? "Undo take over" : "Take over", takeBg: s.takeOver ? "#fff" : "#1f5ba8", takeColor: s.takeOver ? "#1f5ba8" : "#fff",
+      toggleTakeOver: () => this.setState(st => ({ takeOver: !st.takeOver })),
+      madeSteps, reportSources
+    };
+  }
+
+  cur() {
+    const s = this.state;
+    if (s.screen === "report") return "report";
+    if (s.screen === "auto") return "auto";
+    if (s.screen === "working") return "working";
+    if (s.round === 2) return "w2";
+    if (s.searchOpen) return s.tool === "items" ? "meaning" : "search";
+    return Object.keys(s.checks).length ? "check" : "w1";
+  }
+}
+</script>
+</body>
+</html>
