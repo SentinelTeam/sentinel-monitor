@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research Flow</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Assistant:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  --paper: #f7f8fa; --board: #ffffff; --ink: #1e1e1e; --muted: #646a73; --grid: #dfe3e8; --accent: #d6336c;
+  --f-client: #ffe066; --f-table: #fcc2d7; --f-llm: #74c0fc; --f-ok: #b2f2bb; --f-model: #d0bfff; --f-note: #fff3bf;
+  --hand: "Kalam", "Comic Neue", "Segoe Print", cursive;
+  --body: "Assistant", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #111316; --board: #1d2025; --ink: #e4e6ea; --muted: #9aa1ab; --grid: #2a2e35; --accent: #f06595;
+    --f-client: #a8901c; --f-table: #a63a6a; --f-llm: #2c7cb8; --f-ok: #2b6b3a; --f-model: #6e52c4; --f-note: #4a4320; color-scheme: dark;
+  }
+}
+body { background: var(--paper); color: var(--ink); font: 16px/1.55 var(--body); margin: 0; padding: 28px 16px 48px; }
+.wrap { max-width: 1160px; margin: 0 auto; display: grid; gap: 14px; }
+h1 { font: 700 2rem/1.15 var(--hand); margin: 0; }
+.sub { color: var(--muted); margin: 0; max-width: 72ch; }
+.board { overflow-x: auto; border: 1.5px solid var(--grid); border-radius: 12px; background-color: var(--board); background-image: radial-gradient(var(--grid) 1px, transparent 1.2px); background-size: 22px 22px; }
+.board svg { display: block; width: 100%; min-width: 900px; height: auto; color: var(--ink); }
+.ctl { display: flex; gap: 12px; align-items: center; color: var(--muted); font-size: 14px; }
+.ctl button { font: inherit; padding: 4px 12px; border: 1.5px solid var(--grid); border-radius: 8px; background: var(--board); color: var(--ink); cursor: pointer; }
+.ctl input { flex: 1; }
+.t-hand { font-family: var(--hand); fill: var(--ink); }
+.t-mono { font-family: var(--mono); font-size: 12.5px; fill: var(--ink); }
+.t-muted { fill: var(--muted); }
+.t-accent { fill: var(--accent); }
+.node rect.box { transition: none; }
+.capture .wrap { max-width: none; } .capture body { padding: 0; }
+.capture h1, .capture .sub, .capture .ctl { display: none; }
+.capture body, body.capture { padding: 0; }
+.capture .board { border: 0; border-radius: 0; overflow: hidden; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>One research run, start to finish</h1>
+  <p class="sub">A question goes into the database, a worker picks it up, a main model plans, searchers look in parallel, and the report is checked before you see it.</p>
+  <div class="board"><svg id="svg" viewBox="0 0 1100 660" role="img" aria-label="Animated flow of a research run: the question is saved as a row, a worker picks it up, the main model plans and hands sub-questions to three searchers, which look in our kept items and on the web; the findings return, the main model writes the report, citations are checked in code, and the page shows the report">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+    <filter id="rough" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.2"/></filter>
+  </defs>
+
+  <!-- arrows -->
+  <g id="arrows" filter="url(#rough)" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.55">
+    <path data-show="1.5" d="M135 132 L135 246" marker-end="url(#ah)"/>
+    <path data-show="3.5" d="M240 305 L346 305" marker-end="url(#ah)"/>
+    <path data-show="6" d="M574 280 L676 130" marker-end="url(#ah)"/>
+    <path data-show="6" d="M574 305 L676 305" marker-end="url(#ah)"/>
+    <path data-show="6" d="M574 330 L676 480" marker-end="url(#ah)"/>
+    <path data-show="8" d="M864 120 L926 175" marker-end="url(#ah)"/>
+    <path data-show="8" d="M864 290 L926 215" marker-end="url(#ah)"/>
+    <path data-show="13.5" d="M864 320 L926 410" marker-end="url(#ah)"/>
+    <path data-show="13.5" d="M864 490 L926 455" marker-end="url(#ah)"/>
+    <path data-show="20" d="M460 362 L460 466" marker-end="url(#ah)"/>
+    <path data-show="24.5" d="M346 515 L200 366" marker-end="url(#ah)"/>
+  </g>
+
+  <!-- boxes -->
+  <g id="boxes" filter="url(#rough)" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <rect id="b-you" data-show="0" x="30" y="40" width="210" height="92" rx="10" fill="var(--f-client)"/>
+    <rect id="b-db" data-show="1.2" x="30" y="250" width="210" height="110" rx="10" fill="var(--f-table)"/>
+    <rect id="b-main" data-show="3.8" x="350" y="250" width="220" height="110" rx="10" fill="var(--f-model)"/>
+    <rect id="b-s1" data-show="5.6" x="680" y="60" width="180" height="90" rx="10" fill="var(--f-llm)"/>
+    <rect id="b-s2" data-show="5.7" x="680" y="260" width="180" height="90" rx="10" fill="var(--f-llm)"/>
+    <rect id="b-s3" data-show="5.8" x="680" y="460" width="180" height="90" rx="10" fill="var(--f-llm)"/>
+    <rect id="b-items" data-show="7.5" x="930" y="110" width="150" height="130" rx="10" fill="var(--f-ok)"/>
+    <rect id="b-web" data-show="7.5" x="930" y="370" width="150" height="130" rx="10" fill="var(--f-ok)"/>
+    <rect id="b-rep" data-show="19.5" x="350" y="470" width="220" height="100" rx="10" fill="var(--f-note)"/>
+  </g>
+
+  <!-- labels -->
+  <g id="labels" text-anchor="middle">
+    <g data-show="0"><text x="135" y="68" class="t-hand" font-size="19" font-weight="700">You · Ask page</text><text x="135" y="90" class="t-mono">a question</text><text x="135" y="106" class="t-mono">and how many days back</text></g>
+    <g data-show="1.2"><text x="135" y="278" class="t-hand" font-size="19" font-weight="700">Database</text><text x="135" y="300" class="t-mono t-muted">table research_runs</text><text id="dbstatus" x="135" y="326" class="t-mono t-accent" font-size="14">status: queued</text><text id="dbsteps" x="135" y="344" class="t-mono t-muted"></text></g>
+    <g data-show="3.8"><text x="460" y="278" class="t-hand" font-size="19" font-weight="700">Main model</text><text x="460" y="300" class="t-mono">plans, hands out</text><text x="460" y="316" class="t-mono">sub-questions,</text><text x="460" y="332" class="t-mono">writes the report</text></g>
+    <g data-show="5.6"><text x="770" y="88" class="t-hand" font-size="18" font-weight="700">Searcher 1</text><text x="770" y="110" class="t-mono">cheap model</text><text x="770" y="126" class="t-mono">sub-question A</text></g>
+    <g data-show="5.7"><text x="770" y="288" class="t-hand" font-size="18" font-weight="700">Searcher 2</text><text x="770" y="310" class="t-mono">cheap model</text><text x="770" y="326" class="t-mono">sub-question B</text></g>
+    <g data-show="5.8"><text x="770" y="488" class="t-hand" font-size="18" font-weight="700">Searcher 3</text><text x="770" y="510" class="t-mono">cheap model</text><text x="770" y="526" class="t-mono">sub-question C</text></g>
+    <g data-show="7.5"><text x="1005" y="138" class="t-hand" font-size="17" font-weight="700">Our kept items</text><text x="1005" y="160" class="t-mono">search_items</text><text x="1005" y="182" class="t-mono t-muted">by meaning</text><text x="1005" y="198" class="t-mono t-muted">+ by words</text><text x="1005" y="214" class="t-mono t-muted">copies merged</text></g>
+    <g data-show="7.5"><text x="1005" y="398" class="t-hand" font-size="17" font-weight="700">The open web</text><text x="1005" y="420" class="t-mono">web_search</text><text x="1005" y="442" class="t-mono t-muted">Brave results:</text><text x="1005" y="458" class="t-mono t-muted">title, link,</text><text x="1005" y="474" class="t-mono t-muted">short snippet</text></g>
+    <g data-show="19.5"><text x="460" y="498" class="t-hand" font-size="19" font-weight="700">Report</text><text id="repl1" x="460" y="520" class="t-mono">written with [n12] [w3] marks</text><text id="repl2" x="460" y="540" class="t-mono t-accent"></text></g>
+    <text data-show="3.5" x="293" y="296" class="t-hand t-accent" font-size="15">worker</text>
+    <text data-show="3.5" x="293" y="328" class="t-mono t-muted" font-size="11">picks it up</text>
+    <text data-show="1.5" x="150" y="196" class="t-hand t-accent" font-size="15" text-anchor="start">saves a row</text>
+    <text data-show="24.5" x="150" y="450" class="t-hand t-accent" font-size="15" text-anchor="start">saved in the row</text>
+    <text data-show="6" x="470" y="190" class="t-hand t-accent" font-size="15" text-anchor="middle">up to 3 at once</text>
+  </g>
+
+  <!-- the page reading the row -->
+  <g id="poll" data-show="1.5" text-anchor="middle">
+    <text x="300" y="120" class="t-mono t-muted" font-size="11.5" text-anchor="start">the page asks the row</text>
+    <text x="300" y="136" class="t-mono t-muted" font-size="11.5" text-anchor="start">every 2 seconds</text>
+    <circle id="pollpulse" cx="283" cy="128" r="6" fill="var(--accent)" opacity="0"/>
+  </g>
+
+
+  <!-- what is inside the two tools -->
+  <g id="panel-items" data-show="7.8" data-hide="13.4" text-anchor="middle">
+    <text x="40" y="418" class="t-hand" font-size="17" font-weight="700" text-anchor="start">Inside search_items</text>
+    <g filter="url(#rough)" stroke="currentColor" stroke-width="2" fill="none"><rect id="ps1" x="40" y="430" width="130" height="140" rx="9" fill="var(--f-model)"/><rect id="ps2" x="182" y="430" width="130" height="140" rx="9" fill="var(--f-model)"/><rect id="ps3" x="324" y="430" width="130" height="140" rx="9" fill="var(--f-model)"/><rect id="ps4" x="466" y="430" width="130" height="140" rx="9" fill="var(--f-model)"/></g>
+    <text x="105" y="456" class="t-hand" font-size="15" font-weight="700">① the question</text><text x="105" y="484" class="t-mono" style="font-size:10.5px">becomes a vector</text><text x="105" y="500" class="t-mono" style="font-size:10.5px">(its meaning) and</text><text x="105" y="516" class="t-mono" style="font-size:10.5px">a few key words</text>
+    <text x="247" y="456" class="t-hand" font-size="15" font-weight="700">② two searches</text><text x="247" y="484" class="t-mono" style="font-size:10.5px">nearest items by</text><text x="247" y="500" class="t-mono" style="font-size:10.5px">meaning, plus text</text><text x="247" y="516" class="t-mono" style="font-size:10.5px">matches on the</text><text x="247" y="532" class="t-mono" style="font-size:10.5px">key words</text>
+    <text x="389" y="456" class="t-hand" font-size="15" font-weight="700">③ merge</text><text x="389" y="484" class="t-mono" style="font-size:10.5px">weak ones dropped</text><text x="389" y="500" class="t-mono" style="font-size:10.5px">(a similarity bar),</text><text x="389" y="516" class="t-mono" style="font-size:10.5px">both lists ranked</text><text x="389" y="532" class="t-mono" style="font-size:10.5px">together</text>
+    <text x="531" y="456" class="t-hand" font-size="15" font-weight="700">④ return</text><text x="531" y="484" class="t-mono" style="font-size:10.5px">copies of one story</text><text x="531" y="500" class="t-mono" style="font-size:10.5px">merged, the 10 best</text><text x="531" y="516" class="t-mono" style="font-size:10.5px">come back, each</text><text x="531" y="532" class="t-mono" style="font-size:10.5px">with a key [n12]</text>
+  </g>
+  <g id="panel-web" data-show="13.6" data-hide="17.9" text-anchor="middle">
+    <text x="40" y="418" class="t-hand" font-size="17" font-weight="700" text-anchor="start">Inside web_search</text>
+    <g filter="url(#rough)" stroke="currentColor" stroke-width="2" fill="none"><rect id="pw1" x="40" y="430" width="180" height="140" rx="9" fill="var(--f-ok)"/><rect id="pw2" x="235" y="430" width="180" height="140" rx="9" fill="var(--f-ok)"/><rect id="pw3" x="430" y="430" width="180" height="140" rx="9" fill="var(--f-ok)"/></g>
+    <text x="130" y="456" class="t-hand" font-size="15" font-weight="700">① one request</text><text x="130" y="484" class="t-mono" style="font-size:10.5px">the query goes to a</text><text x="130" y="500" class="t-mono" style="font-size:10.5px">web search service</text><text x="130" y="516" class="t-mono" style="font-size:10.5px">(Brave)</text>
+    <text x="325" y="456" class="t-hand" font-size="15" font-weight="700">② 6 results</text><text x="325" y="484" class="t-mono" style="font-size:10.5px">a title, a link and</text><text x="325" y="500" class="t-mono" style="font-size:10.5px">a short snippet each;</text><text x="325" y="516" class="t-mono" style="font-size:10.5px">the pages are not</text><text x="325" y="532" class="t-mono" style="font-size:10.5px">opened</text>
+    <text x="520" y="456" class="t-hand" font-size="15" font-weight="700">③ a key each</text><text x="520" y="484" class="t-mono" style="font-size:10.5px">[w1], [w2] …</text><text x="520" y="500" class="t-mono" style="font-size:10.5px">the same page twice</text><text x="520" y="516" class="t-mono" style="font-size:10.5px">keeps its key, so the</text><text x="520" y="532" class="t-mono" style="font-size:10.5px">report can cite it</text>
+  </g>
+
+  <!-- dots travel here -->
+  <g id="dots"></g>
+
+  <!-- caption bar -->
+  <rect x="0" y="600" width="1100" height="60" fill="var(--board)" opacity="0.85"/>
+  <text id="cap" x="550" y="636" class="t-hand" font-size="22" font-weight="700" text-anchor="middle"></text>
+</svg></div>
+  <div class="ctl"><button id="play" type="button">pause</button><input id="seek" type="range" min="0" max="30" step="0.05" value="0" aria-label="time"><span id="clock">0.0 s</span></div>
+</div>
+<script>
+const TOTAL = 30; window.TOTAL = TOTAL;
+const C = { you: [135, 90], db: [135, 305], main: [460, 305], s1: [770, 105], s2: [770, 305], s3: [770, 505], items: [1005, 175], web: [1005, 435], rep: [460, 520] };
+// who lights up, and when: [id, from, to]
+const GLOW = [
+  ['b-you', 0, 1.5], ['b-db', 1.2, 3.5], ['b-main', 4, 7], ['b-s1', 7.5, 18], ['b-s2', 7.5, 18], ['b-s3', 7.5, 18],
+  ['b-items', 8, 13], ['b-web', 13.5, 17.5], ['ps1', 9, 10], ['ps2', 10, 11], ['ps3', 11, 12], ['ps4', 12, 13],
+  ['pw1', 14.7, 15.5], ['pw2', 15.5, 16.5], ['pw3', 16.5, 17.5],
+  ['b-main', 18, 20], ['b-rep', 21, 24.5], ['b-db', 24.5, 27.5], ['b-you', 27.5, 30],
+];
+// moving dots: [from, to, t0, t1, colour, label]
+const DOTS = [
+  ['you', 'db', 1.5, 2.8, '#e8590c'], ['db', 'main', 3.5, 4.4, '#e8590c'],
+  ['main', 's1', 6.2, 7.4, '#7048e8'], ['main', 's2', 6.2, 7.4, '#7048e8'], ['main', 's3', 6.2, 7.4, '#7048e8'],
+  ['s1', 'items', 8, 9, '#d6336c'],
+  ['s2', 'items', 8, 9, '#d6336c'],
+  ['s3', 'items', 8, 9, '#d6336c'],
+  ['items', 's1', 12.2, 13.2, '#2f9e44'],
+  ['items', 's2', 12.2, 13.2, '#2f9e44'],
+  ['items', 's3', 12.2, 13.2, '#2f9e44'],
+  ['s1', 'web', 13.7, 14.7, '#d6336c'],
+  ['s2', 'web', 13.7, 14.7, '#d6336c'],
+  ['s3', 'web', 13.7, 14.7, '#d6336c'],
+  ['web', 's1', 16.8, 17.8, '#2f9e44'],
+  ['web', 's2', 16.8, 17.8, '#2f9e44'],
+  ['web', 's3', 16.8, 17.8, '#2f9e44'],
+  ['s1', 'main', 18, 19.2, '#1c7ed6'],
+  ['s2', 'main', 18, 19.2, '#1c7ed6'],
+  ['s3', 'main', 18, 19.2, '#1c7ed6'],
+  ['main', 'rep', 20, 21, '#7048e8'], ['rep', 'db', 24.5, 25.9, '#e8590c'], ['db', 'you', 26.1, 27.3, '#e8590c'],
+];
+const CAPS = [
+  [0, 1.5, 'You ask a question and pick how many days back to look.'],
+  [1.5, 3.5, 'The page saves it as one row, with status "queued". The page then reads that row every 2 seconds.'],
+  [3.5, 5.5, 'A separate worker picks the row up and starts the main model.'],
+  [5.5, 7.5, 'The main model plans, and hands up to 3 sub-questions to cheap searcher models at once.'],
+  [7.5, 9, 'Each searcher first looks in our kept items.'],
+  [9, 11.2, 'Inside search_items: the question becomes a vector and key words, and two searches run.'],
+  [11.2, 13.5, 'Weak matches are dropped, copies of one story merged, and the 10 best come back.'],
+  [13.5, 15.2, 'Then the open web: one request to a search service.'],
+  [15.2, 17.8, 'It returns 6 results: a title, a link and a short snippet each. The pages are not opened.'],
+  [17.8, 19.5, 'The searchers send their findings back. The main model decides if it knows enough.'],
+  [19.5, 21.5, 'If it does, or the budget says stop, it writes the report with no more tools.'],
+  [21.5, 24.5, 'Code checks every [n12] and [w3] mark against what was really retrieved. Invented ones are removed.'],
+  [24.5, 27.5, 'The checked report is saved in the row. Every step was saved there too, so the page can show the trace.'],
+  [27.5, 30, 'You read the report and follow each number to its source.'],
+];
+const svg = document.getElementById('svg');
+const NS = 'http://www.w3.org/2000/svg';
+const dotG = document.getElementById('dots');
+const ease = (x) => x * x * (3 - 2 * x);
+const clamp = (x) => Math.max(0, Math.min(1, x));
+const shows = [...svg.querySelectorAll('[data-show]')];
+const dots = DOTS.map((d) => { const c = document.createElementNS(NS, 'circle'); c.setAttribute('r', 7); c.setAttribute('fill', d[4]); c.setAttribute('stroke', '#fff'); c.setAttribute('stroke-width', 1.5); dotG.appendChild(c); return c; });
+const cap = document.getElementById('cap');
+const rects = {}; svg.querySelectorAll('rect[id]').forEach((r) => (rects[r.id] = r));
+const base = new Map(); Object.values(rects).forEach((r) => base.set(r, 2));
+const tx = (id, s) => { document.getElementById(id).textContent = s; };
+
+function render(t) {
+  for (const el of shows) { const a = clamp((t - Number(el.dataset.show)) / 0.45); el.style.opacity = el.dataset.hide ? a * (1 - clamp((t - Number(el.dataset.hide)) / 0.45)) : a; }
+  for (const r of Object.values(rects)) { r.setAttribute('stroke-width', 2); r.setAttribute('stroke', 'currentColor'); }
+  for (const [id, a, b] of GLOW) if (t >= a && t < b) { rects[id].setAttribute('stroke-width', 4.5); rects[id].setAttribute('stroke', '#d6336c'); }
+  DOTS.forEach((d, i) => {
+    const [f, to, a, b] = d; const k = (t - a) / (b - a); const c = dots[i];
+    if (k < 0 || k > 1) { c.style.opacity = 0; return; }
+    const p = ease(k); const [x1, y1] = C[f], [x2, y2] = C[to];
+    // start and stop at the edge of the box, not its centre
+    const sx = x1 + (x2 - x1) * 0.22, sy = y1 + (y2 - y1) * 0.22, ex = x1 + (x2 - x1) * 0.78, ey = y1 + (y2 - y1) * 0.78;
+    c.setAttribute('cx', sx + (ex - sx) * p); c.setAttribute('cy', sy + (ey - sy) * p);
+    c.style.opacity = Math.min(1, k * 8, (1 - k) * 8);
+  });
+  // status text in the row
+  tx('dbstatus', 'status: ' + (t < 3.5 ? 'queued' : t < 24.5 ? 'running' : 'done'));
+  const steps = t < 4.4 ? 0 : t < 7 ? 1 : t < 18 ? 2 + Math.floor((t - 7) / 3.7) : t < 20 ? 5 : t < 24.5 ? 6 : 7;
+  tx('dbsteps', t < 4.4 ? '' : steps + ' steps saved');
+  // the polling pulse: one blip every 2 s
+  const pp = document.getElementById('pollpulse');
+  const ph = (t % 2) / 2; pp.setAttribute('opacity', t >= 1.5 && ph < 0.25 ? 1 - ph * 4 : 0);
+  // the citation check
+  tx('repl1', t < 21.5 ? 'written with [n12] [w3] marks' : 'marks checked against sources');
+  tx('repl2', t < 22.5 ? '' : t < 23.5 ? 'n12 ok · w3 ok · n40 ?' : 'n40 never retrieved: removed');
+  const c = CAPS.find((x) => t >= x[0] && t < x[1]); cap.textContent = c ? c[2] : '';
+  // caption longer than the bar: shrink
+  cap.setAttribute('font-size', cap.textContent.length > 78 ? 17.5 : 22);
+}
+
+let t = 0, playing = true, last = null;
+const seek = document.getElementById('seek'), clock = document.getElementById('clock'), play = document.getElementById('play');
+window.setT = (x) => { t = x; render(x); };
+function frame(ts) {
+  if (playing) { if (last !== null) t += (ts - last) / 1000; if (t > TOTAL + 2) t = 0; }
+  last = ts; render(Math.min(t, TOTAL)); seek.value = Math.min(t, TOTAL); clock.textContent = Math.min(t, TOTAL).toFixed(1) + ' s';
+  requestAnimationFrame(frame);
+}
+seek.addEventListener('input', () => { t = Number(seek.value); });
+play.addEventListener('click', () => { playing = !playing; play.textContent = playing ? 'pause' : 'play'; });
+if (location.search.includes('capture')) { document.body.classList.add('capture'); document.documentElement.classList.add('capture'); playing = false; render(0); }
+else requestAnimationFrame(frame);
+</script>
+</body>
+</html>

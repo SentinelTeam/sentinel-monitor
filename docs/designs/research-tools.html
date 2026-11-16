@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research Tools</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Assistant:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  --paper: #f7f8fa; --board: #ffffff; --ink: #1e1e1e; --muted: #646a73; --grid: #dfe3e8; --accent: #d6336c;
+  --f-client: #ffe066; --f-table: #fcc2d7; --f-llm: #74c0fc; --f-ok: #b2f2bb; --f-model: #d0bfff; --f-note: #fff3bf;
+  --hand: "Kalam", "Comic Neue", "Segoe Print", cursive;
+  --body: "Assistant", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #111316; --board: #1d2025; --ink: #e4e6ea; --muted: #9aa1ab; --grid: #2a2e35; --accent: #f06595;
+    --f-client: #a8901c; --f-table: #a63a6a; --f-llm: #2c7cb8; --f-ok: #2b6b3a; --f-model: #6e52c4; --f-note: #4a4320; color-scheme: dark;
+  }
+}
+body { background: var(--paper); color: var(--ink); font: 16px/1.55 var(--body); margin: 0; padding: 28px 16px 48px; }
+.wrap { max-width: 1160px; margin: 0 auto; display: grid; gap: 14px; }
+h1 { font: 700 2rem/1.15 var(--hand); margin: 0; }
+.sub { color: var(--muted); margin: 0; max-width: 72ch; }
+.board { overflow-x: auto; border: 1.5px solid var(--grid); border-radius: 12px; background-color: var(--board); background-image: radial-gradient(var(--grid) 1px, transparent 1.2px); background-size: 22px 22px; }
+.board svg { display: block; width: 100%; min-width: 900px; height: auto; color: var(--ink); }
+.ctl { display: flex; gap: 12px; align-items: center; color: var(--muted); font-size: 14px; flex-wrap: wrap; }
+.ctl button { font: inherit; padding: 4px 12px; border: 1.5px solid var(--grid); border-radius: 8px; background: var(--board); color: var(--ink); cursor: pointer; }
+.ctl input { flex: 1; min-width: 160px; }
+.t-hand { font-family: var(--hand); fill: var(--ink); }
+.t-mono { font-family: var(--mono); font-size: 12.5px; fill: var(--ink); }
+.t-muted { fill: var(--muted); }
+.t-accent { fill: var(--accent); }
+.capture .wrap { max-width: none; } body.capture { padding: 0; }
+.capture h1, .capture .sub, .capture .ctl { display: none; }
+.capture .board { border: 0; border-radius: 0; overflow: hidden; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>How each research tool works</h1>
+  <p class="sub">search_items looks in what we collected, by meaning and by words. web_search asks the open web and brings back short descriptions.</p>
+  <div class="board"><svg id="svg" viewBox="0 0 1100 660" role="img" aria-label="Animated explanation of the two research tools. search_items turns the question into a vector and into key words, finds the nearest kept items by meaning and by words, merges the two lists with a similarity bar, merges copies of one headline and returns ten items. web_search sends the query to Brave, receives six results with title, address and a short description, and gives each a key to cite.">
+    <defs>
+      <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+      <filter id="rough" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.2"/></filter>
+    </defs>
+    <g id="root"></g>
+    <rect x="0" y="598" width="1100" height="62" fill="var(--board)" opacity="0.9"/>
+    <text id="hdr" x="30" y="34" class="t-hand" font-size="20" font-weight="700" fill="var(--accent)" style="fill:var(--accent)"></text>
+    <text id="cap" x="550" y="635" class="t-hand" font-size="21" font-weight="700" text-anchor="middle"></text>
+  </svg></div>
+  <div class="ctl"><button id="play" type="button">pause</button><input id="seek" type="range" min="0" max="60" step="0.05" value="0" aria-label="time"><span id="clock">0.0 s</span></div>
+</div>
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const E = (tag, a = {}, p) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
+const clamp = (x) => Math.max(0, Math.min(1, x));
+const ease = (x) => x * x * (3 - 2 * x);
+const root = document.getElementById('root');
+
+// ---- scenes ---------------------------------------------------------------------------------------------------------------------------
+const SCENES = [
+  { id: 'A', t0: 0, t1: 7.5, hdr: 'search_items · one question, two searches' },
+  { id: 'B', t0: 7.5, t1: 16, hdr: 'search_items · by meaning: the nearest items' },
+  { id: 'C', t0: 16, t1: 22.5, hdr: 'search_items · by words: names and places' },
+  { id: 'D', t0: 22.5, t1: 31, hdr: 'search_items · merging the two lists' },
+  { id: 'E', t0: 31, t1: 36, hdr: 'search_items · the same story from many outlets' },
+  { id: 'F', t0: 36, t1: 41.5, hdr: 'search_items · what comes back' },
+  { id: 'G', t0: 41.5, t1: 48, hdr: 'web_search · ask the open web' },
+  { id: 'H', t0: 48, t1: 54, hdr: 'web_search · what the model gets' },
+  { id: 'I', t0: 54, t1: 59.5, hdr: 'web_search · when the web is not available' },
+  { id: 'J', t0: 59.5, t1: 67, hdr: 'search_discussions · PLANNED, not built yet' },
+  { id: 'K', t0: 67, t1: 74, hdr: 'search_discussions · PLANNED, not built yet' },
+];
+const TOTAL = 74;
+const CAPS = [
+  [0, 3, 'A searcher calls search_items with a few words. Two searches run on them at once.'],
+  [3, 7.5, 'By meaning: a vector. By words: the key words, with short and filler words dropped.'],
+  [7.5, 11, 'By meaning: every kept item is a point. The closest points to the question are the candidates.'],
+  [11, 16, 'The 60 nearest are kept. Real matches score 0.45 to 0.8; unrelated items score about 0.3.'],
+  [16, 22.5, 'By words: a text search on title and summary. An item needs 2 of the question’s words.'],
+  [22.5, 27, 'Merging: the bar is at least 0.35 and within 0.30 of the best match. Weaker items go.'],
+  [27, 31, 'Ranking: an item both lists like comes first. A word match may sit a little under the bar.'],
+  [31, 36, 'The same headline from many outlets is one story passed around: it is kept once.'],
+  [36, 41.5, 'The 10 best are returned, newest first, each with a key like [n12] that the report can cite.'],
+  [41.5, 44.5, 'web_search sends the query to Brave, a web search service.'],
+  [44.5, 48, 'It returns 6 results: a title, an address and a short description of each.'],
+  [48, 51, 'The model reads only that short description: the page itself is never opened.'],
+  [51, 54, 'Each result gets a key like [w1]. The same page found twice keeps its key.'],
+  [54, 59.5, 'If the web fails, the tool says so and the searcher carries on with our own items.'],
+  [59.5, 63, 'An idea, not built: a third tool for opinions, searching raw posts that stage 1 did not keep.'],
+  [63, 67, 'It can be limited to some subreddits, such as the AI ones. Results are raw text, never reviewed.'],
+  [67, 71, 'In the report they get their own section, marked unreviewed, apart from the sourced answer.'],
+  [71, 74, 'So an opinion is never read as a fact, and the answer above stays built on reviewed sources.'],
+];
+
+// ---- building blocks ------------------------------------------------------------------------------------------------------------------
+const sceneG = {}; const reveal = []; const live = {};
+for (const s of SCENES) sceneG[s.id] = E('g', {}, root);
+// a wrapper that appears `at` seconds after its scene starts (and goes away at `until`, when given)
+const W = (id, at = 0, until = null) => { const g = E('g', {}, sceneG[id]); reveal.push({ g, sc: SCENES.find((s) => s.id === id), at, until }); return g; };
+const T = (p, x, y, s, cls = 't-mono', size, anchor = 'middle', extra = {}) => { const t = E('text', { x, y, class: cls, 'text-anchor': anchor, ...(size ? { 'font-size': size } : {}), ...(cls.includes('hand') && size > 15 ? { 'font-weight': 700 } : {}), ...extra }, p); t.textContent = s; return t; };
+const R = (p, x, y, w, h, fill = 'var(--board)', rx = 10, sw = 2) => E('rect', { x, y, width: w, height: h, rx, fill, stroke: 'currentColor', 'stroke-width': sw, filter: 'url(#rough)', 'stroke-linecap': 'round' }, p);
+const A = (p, d, color = 'currentColor', dash) => E('path', { d, fill: 'none', stroke: color, 'stroke-width': 2, 'stroke-linecap': 'round', 'marker-end': 'url(#ah)', filter: 'url(#rough)', ...(dash ? { 'stroke-dasharray': dash } : {}) }, p);
+// a box with a heading and lines of mono text
+const N = (g, x, y, w, h, fill, head, lines = [], hs = 18) => { R(g, x, y, w, h, fill); T(g, x + w / 2, y + 26, head, 't-hand', hs); lines.forEach((l, i) => T(g, x + w / 2, y + 50 + i * 17, l, typeof l === 'string' ? 't-mono' : l.cls || 't-mono')); };
+// text with some words highlighted: segs = [[text, highlighted?], ...]
+const RICH = (p, x, y, segs, size = 13) => { const t = E('text', { x, y, class: 't-mono', 'font-size': size }, p); for (const [s, hl] of segs) { const sp = E('tspan', hl ? { fill: 'var(--accent)', 'font-weight': 700, style: 'fill:var(--accent)' } : {}, t); sp.textContent = s; } return t; };
+
+// ---- A: one question, two searches ----------------------------------------------------------------------------------------------------
+{
+  let g = W('A', 0); R(g, 300, 52, 500, 70, 'var(--f-note)'); T(g, 550, 82, '“METR report on AI task length”', 't-hand', 20); T(g, 550, 104, 'the last 7 days', 't-mono t-muted');
+  g = W('A', 1.2); A(g, 'M500 126 L330 180'); A(g, 'M600 126 L770 180');
+  g = W('A', 1.6); N(g, 100, 185, 400, 170, 'var(--f-model)', '① by meaning', ['an embedding model turns', 'the question into a vector:']);
+  g = W('A', 2.8); T(g, 300, 276, '[ 0.12  −0.40  0.07  0.33  … ]', 't-mono t-accent', 14);
+  g = W('A', 3.4); T(g, 300, 312, 'a point in a space where', 't-mono t-muted'); T(g, 300, 329, 'similar meanings sit close', 't-mono t-muted');
+  g = W('A', 1.6); N(g, 600, 185, 400, 170, 'var(--f-ok)', '② by words', ['the key words of the question:']);
+  [['metr', 640, 2.8], ['report', 718, 3.0], ['task', 816, 3.2], ['length', 886, 3.4]].forEach(([w, x, at]) => { g = W('A', at); R(g, x - 6, 252, w.length * 9 + 22, 30, 'var(--board)', 8, 1.5); T(g, x - 6 + (w.length * 9 + 22) / 2, 272, w, 't-mono', 14); });
+  [['on', 676, 4.2], ['ai', 726, 4.2]].forEach(([w, x, at]) => { g = W('A', at); T(g, x, 318, w, 't-mono t-muted', 14); E('path', { d: `M${x - 12} 313 L${x + 12} 313`, stroke: 'var(--muted)', 'stroke-width': 1.5 }, g); });
+  g = W('A', 4.2); T(g, 880, 318, 'too short: dropped', 't-mono t-muted');
+  g = W('A', 4.6); R(g, 100, 400, 900, 66, 'var(--f-note)'); T(g, 550, 428, 'Both run at the same time, over the kept items of the last 7 days.', 't-mono', 14); T(g, 550, 449, 'Only items that passed the earlier stages (kept) are searched.', 't-mono t-muted');
+  g = W('A', 5.6); T(g, 550, 504, 'Why both? A vector finds the same idea in other words.', 't-hand', 17); T(g, 550, 530, 'The words find an exact name or place that a vector can miss.', 't-hand', 17);
+}
+
+// ---- B: by meaning (a scatter of the kept items) --------------------------------------------------------------------------------------
+const STAR = [350, 315];
+const DOTS = (() => {
+  let s = 7; const rnd = () => { s |= 0; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const out = [];
+  while (out.length < 60) { const a = rnd() * 6.283, r = 190 * Math.pow(rnd(), 0.62); out.push([STAR[0] + Math.cos(a) * r, STAR[1] + Math.sin(a) * r * 0.95]); }
+  while (out.length < 100) { const x = 60 + rnd() * 580, y = 80 + rnd() * 460; if (Math.hypot(x - STAR[0], (y - STAR[1]) / 0.95) > 215) out.push([x, y]); }
+  return out.map(([x, y]) => ({ x, y, d: Math.hypot(x - STAR[0], (y - STAR[1]) / 0.95) }));
+})();
+const near0 = DOTS.reduce((a, b) => (b.d < a.d ? b : a)), far0 = DOTS.filter((d) => d.d > 260).reduce((a, b) => (b.d > a.d ? b : a));
+{
+  let g = W('B', 0); R(g, 40, 56, 620, 500, 'var(--board)', 12); T(g, 60, 80, 'the kept items of the last 7 days, one point each', 't-mono t-muted', 12, 'start');
+  const dg = W('B', 0.3); const dotEls = DOTS.map((d) => E('circle', { cx: d.x, cy: d.y, r: 4.5, fill: 'var(--grid)', stroke: 'var(--muted)', 'stroke-width': 1 }, dg));
+  g = W('B', 0.8); E('path', { d: 'M350 301 l4 10 11 1 -8 8 3 11 -10 -6 -10 6 3 -11 -8 -8 11 -1z', fill: '#f59f00', stroke: 'currentColor', 'stroke-width': 1.5, transform: 'translate(0,-5)' }, g); T(g, 350, 357, 'the question', 't-hand', 15);
+  const ring = E('circle', { cx: STAR[0], cy: STAR[1], r: 0, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 2.5, 'stroke-dasharray': '7 6' }, sceneG.B);
+  g = W('B', 4.2); T(g, 680, 130, '60 nearest items', 't-hand', 20, 'start'); T(g, 680, 152, 'are kept as candidates', 't-mono', 13, 'start');
+  g = W('B', 1.6); T(g, 680, 220, 'Closeness is a score from 0 to 1', 't-mono', 13, 'start'); T(g, 680, 238, '(cosine similarity).', 't-mono t-muted', 13, 'start');
+  g = W('B', 5.0); R(g, 680, 270, 370, 106, 'var(--f-note)'); T(g, 865, 298, 'measured on our real data', 't-hand', 16);
+  T(g, 865, 322, 'real matches    0.45 – 0.8', 't-mono', 13); T(g, 865, 342, 'unrelated items  about 0.3', 't-mono', 13); T(g, 865, 362, 'so a bar is needed (later)', 't-mono t-muted', 12);
+  g = W('B', 3.2); T(g, near0.x + 22, near0.y - 8, '0.78', 't-mono t-accent', 12); T(g, far0.x, far0.y - 10, '0.31', 't-mono t-muted', 12);
+  live.B = (lt) => { const r = ease(clamp((lt - 1.4) / 3)) * 200; ring.setAttribute('r', r); ring.style.opacity = lt < 1.4 ? 0 : 1;
+    dotEls.forEach((c, i) => { const hit = r >= DOTS[i].d && lt > 1.4; c.setAttribute('fill', hit ? 'var(--accent)' : 'var(--grid)'); c.setAttribute('stroke', hit ? 'var(--accent)' : 'var(--muted)'); c.setAttribute('r', hit ? 5.5 : 4.5); }); };
+}
+
+// ---- C: by words -----------------------------------------------------------------------------------------------------------------------
+{
+  const cards = [
+    { y: 62, src: 'news · reuters.com', segs: [['', 0], ['METR', 1], [' ', 0], ['report', 1], [': length of ', 0], ['task', 1], ['s AI can finish doubles every 7 months', 0]], hit: '3 of 4 words', ok: true },
+    { y: 160, src: 'reddit · r/singularity', segs: [['New ', 0], ['METR', 1], [' numbers on AI agents and ', 0], ['task', 1], [' ', 0], ['length', 1]], hit: '3 of 4 words', ok: true },
+    { y: 258, src: 'news · arstechnica.com', segs: [['Quarterly AI roundup … a ', 0], ['METR', 1], [' ', 0], ['report', 1], [' on agents …', 0]], hit: '2 of 4 words', ok: true },
+    { y: 356, src: 'news · example.com', segs: [['Quarterly sales ', 0], ['report', 1], [' for a retail chain', 0]], hit: '1 of 4 words', ok: false },
+  ];
+  cards.forEach((c, i) => { const at = 0.4 + i * 0.6; const g = W('C', at); R(g, 100, c.y, 900, 78, c.ok ? 'var(--board)' : 'var(--board)');
+    T(g, 120, c.y + 24, c.src, 't-mono t-muted', 12, 'start'); RICH(g, 120, c.y + 52, c.segs, 15.5); T(g, 980, c.y + 24, c.hit, c.ok ? 't-mono' : 't-mono t-accent', 12.5, 'end');
+    if (!c.ok) { const x = W('C', 3.6); E('rect', { x: 100, y: c.y, width: 900, height: 78, rx: 10, fill: 'var(--board)', opacity: 0.7 }, x); T(x, 550, c.y + 46, 'only 1 word: dropped', 't-hand t-accent', 18); } });
+  let g = W('C', 3.0); R(g, 100, 452, 900, 100, 'var(--f-ok)'); T(g, 550, 480, 'a text search in the database, on each item’s title and summary', 't-mono', 14);
+  T(g, 550, 503, 'up to 40 matches, the best match first', 't-mono', 14); T(g, 550, 526, 'an item needs 2 of the question’s words (1 if the question has only one or two)', 't-mono t-muted', 13);
+}
+
+// ---- D: merge with the bar, rank both lists --------------------------------------------------------------------------------------------
+{
+  const row = (g, x, y, w, key, sub, fill) => { R(g, x, y, w, 44, fill, 8, 1.8); T(g, x + 14, y + 27, key, 't-hand', 17, 'start'); T(g, x + w - 12, y + 27, sub, 't-mono', 12.5, 'end'); };
+  const veil = (id, x, y, w, at, label) => { const g = W(id, at); E('rect', { x, y, width: w, height: 44, rx: 8, fill: 'var(--board)', opacity: 0.93 }, g); E('rect', { x, y, width: w, height: 44, rx: 8, fill: 'none', stroke: 'var(--muted)', 'stroke-width': 1.2, 'stroke-dasharray': '4 4' }, g); T(g, x + w / 2, y + 27, label, 't-mono t-accent', 12.5); };
+  let g = W('D', 0); T(g, 160, 74, 'by meaning', 't-hand', 19); T(g, 930, 74, 'by words', 't-hand', 19);
+  const M = [['n12', '0.78', 1], ['p7', '0.71', 1], ['n31', '0.66', 1], ['c4', '0.52', 1], ['n8', '0.44', 0], ['n55', '0.39', 0]];
+  M.forEach(([k, s, ok], i) => { const gg = W('D', 0.4 + i * 0.25); row(gg, 40, 90 + i * 54, 240, k, 'similarity ' + s, 'var(--f-model)'); });
+  const Wd = [['n12', '3 words · 0.78', 1], ['t9', '2 words · 0.50', 1], ['x3', '2 words · 0.41', 1], ['n77', '1 word · 0.62', 0]];
+  Wd.forEach(([k, s], i) => { const gg = W('D', 0.4 + i * 0.25); row(gg, 820, 90 + i * 54, 240, k, s, 'var(--f-ok)'); });
+  g = W('D', 2.2); R(g, 330, 80, 440, 112, 'var(--f-note)'); T(g, 550, 106, 'the bar', 't-hand', 18); T(g, 550, 128, 'at least 0.35, and within 0.30 of the best', 't-mono', 12.5);
+  T(g, 550, 149, 'best here 0.78  →  bar 0.48', 't-mono t-accent', 14); T(g, 550, 170, 'a word match may be 0.10 under the bar', 't-mono t-muted', 12);
+  veil('D', 40, 90 + 4 * 54, 240, 3.2, 'n8 · under the bar'); veil('D', 40, 90 + 5 * 54, 240, 3.2, 'n55 · under the bar'); veil('D', 820, 90 + 3 * 54, 240, 3.6, 'n77 · only 1 word');
+  g = W('D', 4.6); T(g, 550, 224, 'ranked together (reciprocal rank fusion)', 't-hand', 17);
+  const F = [['n12', 'in both lists: first'], ['p7', 'meaning, rank 2'], ['t9', 'words, rank 2'], ['n31', 'meaning, rank 3'], ['x3', 'words, rank 3'], ['c4', 'meaning, rank 4']];
+  F.forEach(([k, s], i) => { const gg = W('D', 5.0 + i * 0.3); row(gg, 380, 242 + i * 56, 340, k, s, i === 0 ? 'var(--f-note)' : 'var(--board)'); });
+  g = W('D', 5.0); A(g, 'M285 250 L376 270', 'var(--accent)'); A(g, 'M815 250 L724 270', 'var(--accent)');
+}
+
+// ---- E: copies of one headline ---------------------------------------------------------------------------------------------------------
+{
+  const names = ['reuters.com', 'aol.com', 'msn.com'];
+  names.forEach((n, i) => { const g = W('E', 0.3 + i * 0.4); R(g, 70, 90 + i * 88, 460, 72, 'var(--board)'); T(g, 88, 116 + i * 88, n, 't-mono t-muted', 12, 'start'); T(g, 88, 142 + i * 88, 'METR: AI task length doubling every 7 months', 't-mono', 14, 'start'); });
+  let g = W('E', 2.0); A(g, 'M540 220 L640 220', 'var(--accent)');
+  g = W('E', 2.4); R(g, 650, 170, 380, 100, 'var(--f-ok)'); T(g, 670, 202, 'METR: AI task length doubling', 't-mono', 13.5, 'start'); T(g, 670, 222, 'every 7 months', 't-mono', 13.5, 'start'); T(g, 1010, 252, '+2 copies', 't-hand t-accent', 17, 'end');
+  g = W('E', 3.0); R(g, 70, 380, 960, 110, 'var(--f-note)'); T(g, 550, 410, 'The same headline from many outlets is one story passed around, not three views.', 't-mono', 14);
+  T(g, 550, 434, 'The first one is kept, the others are only counted, so the 10 places go to different stories.', 't-mono', 13.5); T(g, 550, 458, 'Titles shorter than 15 characters are never merged.', 't-mono t-muted', 13);
+}
+
+// ---- F: what comes back ----------------------------------------------------------------------------------------------------------------
+{
+  const rows = [['n12', 'news · reuters.com', '2 h ago', 'meaning + words'], ['p7', 'reddit · r/singularity', '5 h ago', 'meaning'], ['t9', 'tweet · @metr_evals', '1 day ago', 'words'], ['n31', 'news · ft.com', '2 days ago', 'meaning'], ['…', '10 items in all', '', '']];
+  let g = W('F', 0); T(g, 70, 84, 'the 10 best, shown newest first', 't-hand', 18, 'start');
+  rows.forEach(([k, s, a, v], i) => { const gg = W('F', 0.5 + i * 0.35); R(gg, 70, 104 + i * 76, 520, 62, i === 4 ? 'var(--board)' : 'var(--f-ok)'); T(gg, 88, 142 + i * 76, k, 't-hand', 18, 'start'); T(gg, 150, 132 + i * 76, s, 't-mono', 13, 'start'); T(gg, 150, 152 + i * 76, [a, v].filter(Boolean).join(' · '), 't-mono t-muted', 12, 'start'); });
+  g = W('F', 2.2); A(g, 'M600 250 L680 250');
+  g = W('F', 2.6); R(g, 690, 96, 360, 230, 'var(--f-model)'); T(g, 870, 124, 'what the searcher reads', 't-hand', 17);
+  ['10 items for “METR report…”', '(last 7 days):', '', '[n12] reuters.com · 2 h ago', 'METR: AI task length doubling', 'every 7 months … (summary,', 'cut to 500 characters)', '', '[p7] r/singularity · 5 h ago …'].forEach((l, i) => T(g, 710, 152 + i * 18, l, 't-mono', 12, 'start'));
+  g = W('F', 3.4); R(g, 70, 490, 980, 80, 'var(--f-note)'); T(g, 560, 518, 'Each key can be cited: the final report may only cite keys the searchers were given.', 't-mono', 13.5); T(g, 560, 542, 'Nothing above the bar? It says so and suggests other words or a wider window.', 't-mono t-muted', 13);
+}
+
+// ---- G: web search ---------------------------------------------------------------------------------------------------------------------
+{
+  let g = W('G', 0); R(g, 40, 250, 250, 92, 'var(--f-note)'); T(g, 165, 282, 'the searcher’s query', 't-hand', 16); T(g, 165, 308, '“METR time horizon report”', 't-mono', 12.5);
+  g = W('G', 1.2); A(g, 'M296 296 L376 296');
+  g = W('G', 1.6); N(g, 380, 236, 210, 120, 'var(--f-llm)', 'Brave Search', ['a web search service', 'one request per search'], 18);
+  g = W('G', 3.0); A(g, 'M596 296 L676 296'); T(g, 636, 282, '6 results', 't-hand t-accent', 14);
+  const res = [['METR: Measuring AI ability to complete long tasks', 'metr.org'], ['AI task horizons double, new report says', 'reuters.com'], ['Time horizon explained', 'lesswrong.com'], ['METR evaluation of frontier models', 'arxiv.org'], ['What the METR trend means', 'substack.com'], ['METR (organization)', 'en.wikipedia.org']];
+  res.forEach(([t, h], i) => { const gg = W('G', 3.4 + i * 0.35); R(gg, 690, 60 + i * 86, 360, 72, 'var(--f-ok)'); T(gg, 706, 90 + i * 86, t.length > 40 ? t.slice(0, 39) + '…' : t, 't-mono', 12, 'start'); T(gg, 706, 112 + i * 86, h, 't-mono t-muted', 12, 'start'); T(gg, 1034, 112 + i * 86, 'description', 't-mono t-muted', 11, 'end'); });
+  g = W('G', 1.8); T(g, 165, 400, 'No collected data is used here:', 't-mono t-muted', 12.5); T(g, 165, 418, 'this is what is on the web now.', 't-mono t-muted', 12.5);
+  g = W('G', 5.4); T(g, 165, 470, 'Use it for what our items may lack:', 't-hand', 16); T(g, 165, 492, 'the original source, official', 't-mono', 12.5); T(g, 165, 509, 'statements, what others report.', 't-mono', 12.5);
+}
+
+// ---- H: what the model gets ------------------------------------------------------------------------------------------------------------
+{
+  let g = W('H', 0); R(g, 60, 90, 560, 250, 'var(--f-ok)');
+  T(g, 84, 130, '[w1]', 't-hand t-accent', 22, 'start'); T(g, 150, 130, 'METR: Measuring AI ability to complete long tasks', 't-mono', 13.5, 'start');
+  T(g, 84, 170, 'ADDRESS: https://metr.org/…', 't-mono', 13, 'start');
+  T(g, 84, 210, 'DESCRIPTION: How long a task can an AI agent', 't-mono', 13, 'start'); T(g, 84, 230, 'finish on its own? We measure the length of tasks', 't-mono', 13, 'start'); T(g, 84, 250, 'models complete with 50% reliability …', 't-mono', 13, 'start');
+  g = W('H', 1.2); A(g, 'M760 88 Q 420 30 112 108', 'var(--accent)'); R(g, 690, 90, 370, 62, 'var(--f-note)'); T(g, 875, 116, 'a key to cite', 't-hand', 17); T(g, 875, 138, 'the report can write [w1]', 't-mono t-muted', 12);
+  g = W('H', 2.4); A(g, 'M690 235 L560 238', 'var(--accent)'); R(g, 690, 190, 370, 90, 'var(--f-note)'); T(g, 875, 218, 'only a short description', 't-hand', 17); T(g, 875, 240, 'cut to 300 characters.', 't-mono', 12.5); T(g, 875, 258, 'The page itself is not opened.', 't-mono t-accent', 12.5);
+  g = W('H', 3.6); R(g, 60, 390, 450, 150, 'var(--f-model)'); T(g, 285, 418, 'the same page twice', 't-hand', 17); T(g, 285, 444, 'two searches return metr.org/…', 't-mono', 12.5); T(g, 285, 464, 'it keeps ONE key: [w1]', 't-mono', 12.5); T(g, 285, 490, '(the web results and our items', 't-mono t-muted', 12); T(g, 285, 506, 'use different key letters: w and n)', 't-mono t-muted', 12);
+  g = W('H', 4.4); R(g, 560, 390, 500, 150, 'var(--f-note)'); T(g, 810, 418, 'citations are checked in code', 't-hand', 17); T(g, 810, 444, 'a [w9] the searchers never received', 't-mono', 12.5); T(g, 810, 464, 'is removed from the report', 't-mono', 12.5); T(g, 810, 490, 'so a claim can be traced to a real', 't-mono t-muted', 12); T(g, 810, 506, 'search result, not to the model’s memory', 't-mono t-muted', 12);
+}
+
+// ---- I: when it fails --------------------------------------------------------------------------------------------------------------------
+{
+  let g = W('I', 0); N(g, 50, 210, 240, 120, 'var(--f-llm)', 'Brave Search', ['no key, a quota,', 'or a timeout'], 18);
+  g = W('I', 0.8); E('path', { d: 'M236 222 L272 258 M272 222 L236 258', stroke: 'var(--accent)', 'stroke-width': 5, 'stroke-linecap': 'round', filter: 'url(#rough)' }, g);
+  g = W('I', 1.6); A(g, 'M296 270 L396 270');
+  g = W('I', 2.0); R(g, 400, 200, 330, 140, 'var(--f-note)'); T(g, 565, 230, 'the tool answers:', 't-hand', 17); ['“web search is not available.', 'Continue with what our own', 'items say.”'].forEach((l, i) => T(g, 565, 258 + i * 20, l, 't-mono', 13));
+  g = W('I', 3.0); A(g, 'M736 270 L836 270'); R(g, 840, 215, 210, 110, 'var(--f-ok)'); T(g, 945, 245, 'the searcher', 't-hand', 17); T(g, 945, 270, 'carries on with', 't-mono', 12.5); T(g, 945, 288, 'search_items', 't-mono t-accent', 12.5); T(g, 945, 306, 'and finishes', 't-mono', 12.5);
+  g = W('I', 3.8); T(g, 550, 420, 'The run does not fail because the web is down.', 't-hand', 19); T(g, 550, 450, 'A failed tool becomes a message the model can read, and it adapts.', 't-mono t-muted', 13.5);
+}
+
+// ---- J: the planned discussions tool (NOT built yet) -----------------------------------------------------------------------------------
+{
+  let g = W('J', 0); R(g, 40, 70, 330, 86, 'var(--f-note)'); T(g, 205, 100, 'the searcher’s query', 't-hand', 16); T(g, 205, 126, '“reaction to the METR report”', 't-mono', 12.5);
+  g = W('J', 0.8); R(g, 40, 176, 330, 52, 'var(--f-model)'); T(g, 205, 208, 'scope: the AI subreddits', 't-hand', 16);
+  g = W('J', 1.6); R(g, 40, 258, 330, 130, 'var(--board)'); T(g, 205, 284, 'raw posts, last 7 days', 't-hand', 16); T(g, 205, 308, 'a text search first;', 't-mono', 12.5); T(g, 205, 326, 'vectors later, if it is worth it', 't-mono', 12.5); T(g, 205, 352, 'nothing here was reviewed', 't-mono t-accent', 12.5);
+  g = W('J', 2.2); A(g, 'M376 210 L416 210');
+  const posts = [
+    ['r/singularity · 6 h ago', [['Honestly the ', 0], ['METR', 1], [' ', 0], ['report', 1], [' just confirms what agents already feel like', 0]]],
+    ['r/MachineLearning · 11 h ago', [['Is the ', 0], ['METR', 1], [' task-length metric measuring anything real?', 0]]],
+    ['r/artificial · 1 day ago', [['Anyone else think the ', 0], ['METR', 1], [' ', 0], ['report', 1], [' is overhyped?', 0]]],
+    ['r/OpenAI · 2 days ago', [['Thread: reading the new ', 0], ['METR', 1], [' paper, discussion', 0]]],
+  ];
+  posts.forEach(([src, segs], i) => { const gg = W('J', 2.6 + i * 0.5); R(gg, 424, 62 + i * 104, 636, 90, 'var(--board)'); T(gg, 442, 88 + i * 104, src, 't-mono t-muted', 12, 'start'); T(gg, 1040, 88 + i * 104, 'UNREVIEWED', 't-mono t-accent', 12, 'end'); RICH(gg, 442, 116 + i * 104, segs, 14.5); T(gg, 442, 138 + i * 104, 'raw text, cut to 300 characters; no summary', 't-mono t-muted', 11.5, 'start'); });
+  g = W('J', 5.0); R(g, 40, 430, 1020, 110, 'var(--f-note)'); T(g, 550, 460, 'Never mixed with the kept items: a separate tool, a separate key letter, [d4], not [n12].', 't-mono', 13.5); T(g, 550, 484, 'Kept items were read by a model and have a summary. These are what people wrote, as they wrote it.', 't-mono', 13); T(g, 550, 508, 'The thresholds would be measured again: they were tuned on summaries, not on raw posts.', 't-mono t-muted', 13);
+}
+
+// ---- K: the report with its own section -------------------------------------------------------------------------------------------------
+{
+  let g = W('K', 0); R(g, 120, 66, 860, 500, 'var(--board)', 8);
+  T(g, 146, 100, 'REPORT', 't-hand', 15, 'start');
+  g = W('K', 0.6); T(g, 146, 134, 'Answer', 't-hand', 18, 'start'); T(g, 146, 160, 'METR reports that the length of tasks AI agents can finish doubles about every', 't-mono', 13, 'start'); RICH(g, 146, 180, [['seven months ', 0], ['[n12] [w1]', 1], ['. Independent coverage repeats the figure ', 0], ['[n31]', 1], ['.', 0]], 13);
+  g = W('K', 1.4); T(g, 146, 224, 'What the web adds', 't-hand', 18, 'start'); RICH(g, 146, 250, [['The original paper is on the METR site, with the method and its limits ', 0], ['[w1]', 1], ['.', 0]], 13);
+  g = W('K', 2.4); R(g, 138, 292, 824, 150, 'var(--f-note)'); E('rect', { x: 138, y: 292, width: 824, height: 150, rx: 10, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 2, 'stroke-dasharray': '7 6' }, g);
+  T(g, 160, 324, 'What people are saying', 't-hand', 18, 'start'); T(g, 944, 324, 'UNREVIEWED', 't-mono t-accent', 12.5, 'end');
+  RICH(g, 160, 354, [['Posts on the AI subreddits mostly welcome the result ', 0], ['[d4]', 1], [', and some doubt that', 0]], 13); RICH(g, 160, 376, [['task length measures anything real ', 0], ['[d9]', 1], ['.', 0]], 13);
+  T(g, 160, 412, 'These are opinions as people wrote them. Nobody checked them.', 't-mono t-muted', 12.5, 'start');
+  g = W('K', 3.6); T(g, 146, 488, 'Gaps', 't-hand', 18, 'start'); T(g, 146, 512, 'We found nothing on how the figure holds for non-software tasks.', 't-mono', 13, 'start');
+  g = W('K', 4.6); A(g, 'M990 360 L1040 360', 'var(--accent)'); T(g, 1040, 340, 'its own', 't-hand t-accent', 15, 'end'); T(g, 1040, 380, 'section', 't-hand t-accent', 15, 'end');
+}
+
+// ---- time -----------------------------------------------------------------------------------------------------------------------------
+const hdr = document.getElementById('hdr'), cap = document.getElementById('cap');
+function render(t) {
+  for (const r of reveal) {
+    const lt = t - r.sc.t0; let a = clamp((lt - r.at) / 0.4);
+    if (r.until !== null) a *= 1 - clamp((lt - r.until) / 0.4);
+    if (t < r.sc.t0 || t >= r.sc.t1) a = 0; else a *= clamp((r.sc.t1 - t) / 0.4);
+    r.g.style.opacity = a;
+  }
+  for (const s of SCENES) { const on = t >= s.t0 && t < s.t1; sceneG[s.id].style.display = on ? '' : 'none'; if (on) { hdr.textContent = s.hdr; if (live[s.id]) live[s.id](t - s.t0); sceneG[s.id].style.opacity = clamp((s.t1 - t) / 0.4); } }
+  const c = CAPS.find((x) => t >= x[0] && t < x[1]); cap.textContent = c ? c[2] : '';
+  cap.setAttribute('font-size', cap.textContent.length > 84 ? 17 : 21);
+}
+let t = 0, playing = true, last = null;
+const seek = document.getElementById('seek'), clock = document.getElementById('clock'), play = document.getElementById('play');
+seek.max = TOTAL;
+window.setT = (x) => { t = x; render(x); };
+function frame(ts) {
+  if (playing) { if (last !== null) t += (ts - last) / 1000; if (t > TOTAL + 2) t = 0; }
+  last = ts; render(Math.min(t, TOTAL - 0.001)); seek.value = Math.min(t, TOTAL); clock.textContent = Math.min(t, TOTAL).toFixed(1) + ' s';
+  requestAnimationFrame(frame);
+}
+seek.addEventListener('input', () => { t = Number(seek.value); });
+play.addEventListener('click', () => { playing = !playing; play.textContent = playing ? 'pause' : 'play'; });
+window.TOTAL = TOTAL;
+if (location.search.includes('capture')) { document.body.classList.add('capture'); document.documentElement.classList.add('capture'); playing = false; render(0); }
+else requestAnimationFrame(frame);
+</script>
+</body>
+</html>
