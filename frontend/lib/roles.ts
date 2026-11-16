@@ -6,7 +6,7 @@ export type Role = (typeof ROLES)[number];
 
 export const atLeast = (role: Role, minimum: Role): boolean => ROLES.indexOf(role) >= ROLES.indexOf(minimum);
 
-export type Section = 'digest' | 'map' | 'possibly-new' | 'countries' | 'browse' | 'ask' | 'settings';
+export type Section = 'digest' | 'map' | 'possibly-new' | 'countries' | 'browse' | 'research' | 'settings';
 
 // The least role that opens each page of the menu. Settings holds the Users screen as well.
 export const SECTION_NEEDS: Record<Section, Role> = {
@@ -15,7 +15,7 @@ export const SECTION_NEEDS: Record<Section, Role> = {
   'possibly-new': 'reader',
   countries: 'analyst', // what commenters say, not yet checked
   browse: 'analyst',
-  ask: 'analyst',
+  research: 'analyst',
   settings: 'admin',
 };
 
@@ -24,6 +24,6 @@ export const canOpen = (role: Role, section: Section): boolean => atLeast(role, 
 // What each role can do, for a person who wonders.
 export const ROLE_HELP: Record<Role, string> = {
   reader: 'the Digest, the Weekly, the Map and Possibly new',
-  analyst: 'the Digest, the Weekly, the Map and Possibly new, Countries, Browse and Ask',
+  analyst: 'the Digest, the Weekly, the Map and Possibly new, Countries, Browse and Research',
   admin: 'everything: also Settings (the Twitter accounts and lists) and Users',
 };

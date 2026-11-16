@@ -20,7 +20,7 @@ export type Place =
   | { section: 'possibly-new' }
   | { section: 'countries' }
   | { section: 'browse' }
-  | { section: 'ask' }
+  | { section: 'research' }
   | { section: 'settings' }
   | null;
 
@@ -90,13 +90,13 @@ export async function Header({
               Browse
             </Link>
           )}
-          {canOpen(role, 'ask') && (
+          {canOpen(role, 'research') && (
             <Link
-              href="/ask"
-              className={`nav-item${place?.section === 'ask' ? ' active' : ''}`}
-              aria-current={place?.section === 'ask' ? 'page' : undefined}
+              href="/research"
+              className={`nav-item${place?.section === 'research' ? ' active' : ''}`}
+              aria-current={place?.section === 'research' ? 'page' : undefined}
             >
-              Ask
+              Research
             </Link>
           )}
           {canOpen(role, 'settings') && (

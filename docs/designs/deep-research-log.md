@@ -96,7 +96,7 @@ Checked: 7 route tests over HTTP with a fake store (roles, defaults, the cap lis
 
 ### 12. The page: Ask → Research
 
-A third tab on Ask (`/ask?mode=research`) and a page per run (`/ask/research/14`, an address that can be sent). The form has a question, a period and the most the run may spend (0.10, 0.25 or 0.50). The run page is the part to screenshot:
+A third tab on Ask (`/ask?mode=research`) and a page per run (`/ask/research/14`, an address that can be sent). (Since 2026-11-16 Ask is called Research and this is its main tab, at `/research` and `/research/14`: log entry 17.) The form has a question, a period and the most the run may spend (0.10, 0.25 or 0.50). The run page is the part to screenshot:
 - **A spend meter** (`$0.068 of $0.25`) that fills as the run goes, and a cancel button while it runs.
 - **How it searched**, open while the run is live and folded when done: the plan the main model wrote, then one block per search with the question it was given, each tool it called (our items or the web, the query, how many it found), and what it found, folded. The searches run at the same time, so their events arrive mixed; the page gathers each under the search it belongs to.
 - **The report**, with numbered links to the sources: `[1]` jumps to the web page or the item it names, and "Used in the report" lists them in the order the report numbers them, our items and web pages together. Everything else the model was shown is folded under "Also shown to the model", so a miss can be looked for. A report that was cut short says it is partial; citations the model made up and the loop took out are counted ("1 citation ... was taken out").
@@ -139,4 +139,13 @@ Direction B of the Claude Design handoff, for the waiting state. See [research-s
 - **Checked:** unit tests of the loop (a supervised run waits and saves; carries on with the choices; writes the report on request; an automatic run saves and does not stop; the leads are read from the findings), of the API routes, of the page helpers; integration tests on the throwaway Postgres (a session waits and is not claimed, goes on when told with its commands applied only after the round is saved, writes the report, a failed round returns to waiting and does not start by itself, a week-old session is closed, a run whose worker died carries on from its saved state); in a browser against a fake API (the choices, the rail with "you · undo", Start round 2, the session waiting again with the earlier leads' outcomes).
 - **Not checked:** a real run with real models and a real worker; the quality of the agent's suggestions; the screen at phone width; what happens when two people open the same session.
 - **Decisions worth the post:** the person's commands are *applied* only when the round they started is saved, so a worker that dies in the middle finds them again; a session that fails a round goes back to waiting instead of failing, because the person's choices are worth more than the round; and waiting costs nothing (no lease, no worker).
+
+### 17. Ask becomes Research
+
+Research is now the main subject of the page that was called Ask. The user's idea (2026-11-16); decided with the supervised sessions in mind, since a session is something you come back to.
+- **The nav says Research** (`/research`), and its first and default tab is Research. The other two tabs are smaller tools with new names: **Quick lookup** (was Event lookup, `?mode=lookup`) and **Tweet lists** (was the Twitter list ask, `?mode=tweets`). The pages of one run are `/research/14`, `/research/lookup/14` and `/research/tweets/14`.
+- **The old addresses keep working**: `next.config.ts` sends `/ask`, `/ask?mode=research`, `/ask?mode=list`, `/ask/research/14`, `/ask/lookup/14` and `/ask/14` to the new ones (a temporary redirect). One is not tidy: `/ask?mode=research` becomes `/research?mode=research` (Next passes the query on), which shows the right page.
+- **Sessions waiting for a person are listed first** on the page, above the earlier runs.
+- **Not renamed:** the folder `frontend/ask/` and the API's `/twitter/asks` and `/lookups`; renaming them is churn with no gain for anyone who uses the site.
+- **Checked:** the redirects with curl, the nav, the tabs, the form, the list and the three run pages in a browser against a fake API; typecheck and the unit tests. **Not checked:** the page behind the real login and proxy (the dev run has the login off).
 

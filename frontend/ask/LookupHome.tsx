@@ -1,5 +1,5 @@
 'use client';
-// The Event lookup tab: the form, and the lookups made before.
+// The Quick lookup tab (it was called Event lookup): the form, and the lookups made before.
 import Link from 'next/link';
 import type { LookupSummary } from '../../api/contract';
 import * as f from '../lib/format';
@@ -17,7 +17,7 @@ export function LookupHome({ lookups }: { lookups: LookupSummary[] }) {
         <>
           <h3 className="st-sub">Earlier lookups</h3>
           {lookups.map((l) => (
-            <Link key={l.id} href={`/ask/lookup/${l.id}`} className="st-ask-row st-lookup-row">
+            <Link key={l.id} href={`/research/lookup/${l.id}`} className="st-ask-row st-lookup-row">
               <span className="mono muted">#{l.id}</span>
               <span className="st-ask-q">{l.description}</span>
               <span className="muted">{f.plural(l.found, 'item')}</span>

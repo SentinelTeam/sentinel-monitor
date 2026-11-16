@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { ResearchOnePage } from '../../../../ask/ResearchOnePage';
+import { ResearchOnePage } from '../../../ask/ResearchOnePage';
 
 export const metadata: Metadata = { title: 'Research' };
 

@@ -4,8 +4,8 @@
 //   /api/auth/...     → the API's /api/auth/...   (Better Auth: sign in with Google, the callback, sign out)
 //   /api/twitter/...  → the API's /twitter/...
 //   /api/items        → the API's /items
-//   /api/lookups      → the API's /lookups (Ask's event lookups: analysts and above, the API says so)
-//   /api/research     → the API's /research (Ask's research runs: analysts and above, the API says so)
+//   /api/lookups      → the API's /lookups (the quick lookups of Research: analysts and above, the API says so)
+//   /api/research     → the API's /research (Research's runs: analysts and above, the API says so)
 //   /api/users        → the API's /users (the Users screen: administrators only, the API says so)
 //   /api/models       → the API's /models (the model list of Settings → Analysis: administrators only)
 //   /api/analysis-settings → the API's /analysis-settings (changing a model there: administrators only)

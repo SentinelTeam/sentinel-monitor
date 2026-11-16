@@ -17,7 +17,7 @@ export function LookupForm({ changes }: { changes: Changes }) {
     setStarting(true);
     const made = await changes.run(() => lookupApi.start(description.trim(), days));
     if (!made) return setStarting(false);
-    router.push(`/ask/lookup/${made.id}`);
+    router.push(`/research/lookup/${made.id}`);
   }
 
   return (

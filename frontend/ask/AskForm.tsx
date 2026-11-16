@@ -25,7 +25,7 @@ export function AskForm({ lists, changes }: { lists: List[]; changes: Changes })
       twitterApi.startAsk({ filter, summary, days, ...(list ? { list } : { usernames: accounts }) }),
     );
     if (!made) return setStarting(false);
-    router.push(`/ask/${made.id}`);
+    router.push(`/research/tweets/${made.id}`);
   }
 
   return (

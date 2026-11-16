@@ -1,4 +1,4 @@
-// Before the pages that need a person (Browse, Ask, Settings) and the calls behind them: no session cookie, no entry (a page goes to the
+// Before the pages that need a person (Browse, Research, Settings) and the calls behind them: no session cookie, no entry (a page goes to the
 // login, an API call gets a 401). The Digest and the Weekly are open to anyone, as to a reader. This only looks for the
 // cookie, which is quick and is all a proxy should do on every request; whether the session is real is asked of the database by
 // the API, which every read and every change goes through with the cookie (lib/api.ts, lib/forward.ts).
@@ -6,7 +6,16 @@ import { getSessionCookie } from 'better-auth/cookies';
 import { NextResponse, type NextRequest } from 'next/server';
 import { authDisabled } from './lib/authMode';
 
-const MEMBERS_ONLY = ['/browse', '/ask', '/countries', '/settings', '/possibly-new/chan', '/no-access', '/api'];
+const MEMBERS_ONLY = [
+  '/browse',
+  '/research',
+  '/ask',
+  '/countries',
+  '/settings',
+  '/possibly-new/chan',
+  '/no-access',
+  '/api',
+];
 
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;

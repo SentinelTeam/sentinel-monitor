@@ -1,4 +1,4 @@
-// One research run, at its own address (/ask/research/14): its trace as it goes, then the report and the sources behind it. The address can be sent to someone.
+// One research run, at its own address (/research/14): its trace as it goes, then the report and the sources behind it. The address can be sent to someone.
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
@@ -15,12 +15,12 @@ export async function ResearchOnePage({ id }: { id: number }) {
   if (!run) notFound();
   return (
     <>
-      <Header place={{ section: 'ask' }} reportLinks={reportLinks({})} />
+      <Header place={{ section: 'research' }} reportLinks={reportLinks({})} />
       <div className="head">
         <div className="head-title">
           <h1>Research</h1>
           <span className="period">#{run.id}</span>
-          <Link href="/ask?mode=research" className="accent">
+          <Link href="/research" className="accent">
             ← all asks
           </Link>
         </div>

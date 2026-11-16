@@ -1,4 +1,4 @@
-// One ask, at its own address (/ask/14): how far it is, then the answer and the tweets behind it. The address can be sent to someone.
+// One ask, at its own address (/research/tweets/14): how far it is, then the answer and the tweets behind it. The address can be sent to someone.
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
@@ -15,12 +15,12 @@ export async function AskOnePage({ id }: { id: number }) {
   if (!ask) notFound();
   return (
     <>
-      <Header place={{ section: 'ask' }} reportLinks={reportLinks({})} />
+      <Header place={{ section: 'research' }} reportLinks={reportLinks({})} />
       <div className="head">
         <div className="head-title">
-          <h1>Ask</h1>
+          <h1>Tweet list</h1>
           <span className="period">#{ask.id}</span>
-          <Link href="/ask" className="accent">
+          <Link href="/research?mode=tweets" className="accent">
             ← all asks
           </Link>
         </div>

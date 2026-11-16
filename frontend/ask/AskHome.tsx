@@ -18,7 +18,7 @@ export function AskHome({ asks, lists }: { asks: TwitterAskSummary[]; lists: Lis
         <>
           <h3 className="st-sub">Earlier asks</h3>
           {asks.map((a) => (
-            <Link key={a.id} href={`/ask/${a.id}`} className="st-ask-row">
+            <Link key={a.id} href={`/research/tweets/${a.id}`} className="st-ask-row">
               <span className="mono muted">#{a.id}</span>
               <span className="st-ask-q">{a.filterQuestion}</span>
               <span className="muted">{a.list ?? a.usernames.join(', ')}</span>

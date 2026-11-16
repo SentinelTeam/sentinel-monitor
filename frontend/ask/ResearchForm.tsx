@@ -18,7 +18,7 @@ export function ResearchForm({ changes }: { changes: Changes }) {
     setStarting(true);
     const made = await changes.run(() => researchApi.start(question.trim(), days, cap, mode));
     if (!made) return setStarting(false);
-    router.push(`/ask/research/${made.id}`);
+    router.push(`/research/${made.id}`);
   }
 
   return (
@@ -64,7 +64,7 @@ export function ResearchForm({ changes }: { changes: Changes }) {
       <p className="muted st-hint">
         Plans a few searches, looks through the items we kept and the web, and writes a short report where every claim
         names its source. It takes one to two minutes and stops at the amount you choose; a typical run costs under 10
-        cents. For a quick look at one event, use Event lookup.
+        cents. For a quick look at one event, use Quick lookup.
       </p>
     </div>
   );

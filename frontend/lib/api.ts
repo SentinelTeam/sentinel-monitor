@@ -98,7 +98,7 @@ export async function getTwitterLists(): Promise<TwitterList[]> {
   return (await res.json()).lists;
 }
 
-// The asks made over the tweets of a list (the Ask pages), newest first; and one of them, or null when there is none with that id.
+// The asks made over the tweets of a list (Research's third tab), newest first; and one of them, or null when there is none with that id.
 export async function getTwitterAsks(): Promise<TwitterAskSummary[]> {
   const res = await call('/twitter/asks');
   if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
@@ -112,14 +112,14 @@ export async function getTwitterAsk(id: number): Promise<TwitterAsk | null> {
   return res.json();
 }
 
-// The event lookups (Ask's first tab), newest first; and one of them, or null when there is none with that id.
+// The event lookups (Research's Quick lookup tab), newest first; and one of them, or null when there is none with that id.
 export async function getLookups(): Promise<LookupSummary[]> {
   const res = await call('/lookups');
   if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
   return (await res.json()).lookups;
 }
 
-// The research runs (Ask's second tab), newest first; and one of them with its trace and report, or null when there is none with that id.
+// The research runs (Research's main tab), newest first; and one of them with its trace and report, or null when there is none with that id.
 export async function getResearchRuns(): Promise<ResearchSummary[]> {
   const res = await call('/research');
   if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);

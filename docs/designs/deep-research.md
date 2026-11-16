@@ -1,4 +1,4 @@
-# Deep research (Ask → Research)
+# Deep research (the Research page)
 
 Written 2026-11-13. Status: **built 2026-11-13, local commits, not pushed or deployed, not reviewed** (see docs/status.md). The decisions listed below were made with the user on 2026-11-13; the section "Proposed design" is still a proposal.
 

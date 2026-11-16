@@ -14,12 +14,12 @@ describe('roles', () => {
     expect(atLeast('analyst', 'analyst')).toBe(true);
   });
 
-  it('canOpen: a reader the Digest, the Map and Possibly new, an analyst also Countries, Browse and Ask, an admin also Settings', () => {
+  it('canOpen: a reader the Digest, the Map and Possibly new, an analyst also Countries, Browse and Research, an admin also Settings', () => {
     const open = (role: (typeof ROLES)[number]) =>
       (Object.keys(SECTION_NEEDS) as Section[]).filter((s) => canOpen(role, s));
     expect(open('reader')).toEqual(['digest', 'map', 'possibly-new']);
-    expect(open('analyst')).toEqual(['digest', 'map', 'possibly-new', 'countries', 'browse', 'ask']);
-    expect(open('admin')).toEqual(['digest', 'map', 'possibly-new', 'countries', 'browse', 'ask', 'settings']);
+    expect(open('analyst')).toEqual(['digest', 'map', 'possibly-new', 'countries', 'browse', 'research']);
+    expect(open('admin')).toEqual(['digest', 'map', 'possibly-new', 'countries', 'browse', 'research', 'settings']);
   });
 });
 
@@ -31,7 +31,7 @@ describe('agrees with the API about each page', () => {
     'possibly-new': '/possibly-new',
     countries: '/country-leads',
     browse: '/items',
-    ask: '/twitter/asks',
+    research: '/research',
     settings: '/twitter/accounts',
   };
 
