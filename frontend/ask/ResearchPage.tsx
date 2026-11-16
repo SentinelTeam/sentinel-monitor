@@ -14,6 +14,10 @@ import { AskHome } from './AskHome';
 import { LookupHome } from './LookupHome';
 import { ResearchHome } from './ResearchHome';
 
+// The tabs (Research, Quick lookup, Tweet lists) are hidden for now (2026-11-16): the page is the research form and its runs. The other two are
+// still there at ?mode=lookup and ?mode=tweets, and the runs of each at their own addresses. Set this to true to show the tabs again.
+const SHOW_TABS = false;
+
 export async function ResearchPage({ mode }: { mode?: string }) {
   // Render per request: the asks come from the reading API, which does not exist while the image is built.
   await connection();
@@ -30,25 +34,27 @@ export async function ResearchPage({ mode }: { mode?: string }) {
         </div>
       </div>
       <div className="page st-main">
-        <nav className="st-tabs" aria-label="What to do">
-          <Link href="/research" className={research ? 'on' : undefined} aria-current={research ? 'page' : undefined}>
-            Research
-          </Link>
-          <Link
-            href="/research?mode=lookup"
-            className={lookup ? 'on' : undefined}
-            aria-current={lookup ? 'page' : undefined}
-          >
-            Quick lookup
-          </Link>
-          <Link
-            href="/research?mode=tweets"
-            className={tweets ? 'on' : undefined}
-            aria-current={tweets ? 'page' : undefined}
-          >
-            Tweet lists
-          </Link>
-        </nav>
+        {SHOW_TABS && (
+          <nav className="st-tabs" aria-label="What to do">
+            <Link href="/research" className={research ? 'on' : undefined} aria-current={research ? 'page' : undefined}>
+              Research
+            </Link>
+            <Link
+              href="/research?mode=lookup"
+              className={lookup ? 'on' : undefined}
+              aria-current={lookup ? 'page' : undefined}
+            >
+              Quick lookup
+            </Link>
+            <Link
+              href="/research?mode=tweets"
+              className={tweets ? 'on' : undefined}
+              aria-current={tweets ? 'page' : undefined}
+            >
+              Tweet lists
+            </Link>
+          </nav>
+        )}
         {tweets ? (
           await twitterTab()
         ) : lookup ? (

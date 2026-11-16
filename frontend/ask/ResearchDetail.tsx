@@ -109,12 +109,10 @@ export function ResearchDetail({ initial }: { initial: Research }) {
                 ? `Round ${run.round + 1} · the agent is working`
                 : RESEARCH_STATUS_TEXT[run.status]}
           </span>
-          <span className="mono muted st-spent">
-            ${spent.toFixed(3)} of ${run.capUsd.toFixed(2)}
-          </span>
+          <span className="mono muted st-spent">${spent.toFixed(3)}</span>
         </div>
       ) : (
-        <Meter spent={spent} cap={run.capUsd} />
+        <p className="mono muted st-spent">${spent.toFixed(3)}</p>
       )}
       {live && (
         <div className="st-progress">
@@ -146,8 +144,8 @@ export function ResearchDetail({ initial }: { initial: Research }) {
         <>
           {run.partial && (
             <p className="warn">
-              This report is partial: the run reached its limit before it had searched everything it planned, so it says
-              what is missing.
+              This report is partial: the run stopped at its limit before it had searched everything it planned, so it
+              says what is missing.
             </p>
           )}
           <Answer text={report.text} items={report.items} web={report.web} talk={talk} />
@@ -208,28 +206,6 @@ export function ResearchDetail({ initial }: { initial: Research }) {
         </>
       )}
     </section>
-  );
-}
-
-// The money spent against the most the run may spend.
-function Meter({ spent, cap }: { spent: number; cap: number }) {
-  const share = cap > 0 ? Math.min(1, spent / cap) : 0;
-  return (
-    <div className="st-meter-row">
-      <div
-        className="st-meter"
-        role="meter"
-        aria-valuemin={0}
-        aria-valuemax={cap}
-        aria-valuenow={spent}
-        aria-label="Money spent"
-      >
-        <span style={{ width: `${(share * 100).toFixed(1)}%` }} />
-      </div>
-      <span className="mono muted">
-        ${spent.toFixed(3)} of ${cap.toFixed(2)}
-      </span>
-    </div>
   );
 }
 

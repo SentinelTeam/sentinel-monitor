@@ -377,7 +377,7 @@ export const ResearchSummary = z.strictObject({
   createdAt: Time,
   question: z.string(),
   days: z.number().int(),
-  capUsd: z.number(), // the most the run may spend
+  capUsd: z.number().nullable(), // the most the run may spend; null: no limit (new runs have none, the earlier ones keep theirs)
   mode: ResearchMode, // auto goes from round to round to the report; supervised waits after every round
   round: z.number().int(), // rounds done
   createdByName: z.string().nullable(), // who asked (null for runs made before this was kept)
@@ -447,7 +447,7 @@ export const ResearchStep = z.discriminatedUnion('kind', [
     kind: z.literal('start'),
     question: z.string(),
     days: z.number().int(),
-    capUsd: z.number(),
+    capUsd: z.number().nullable(),
   }),
   z.strictObject({ ...Step, kind: z.literal('plan'), text: z.string() }), // what the main model says it will find out
   z.strictObject({ ...Step, kind: z.literal('delegate'), id: z.number().int(), question: z.string() }), // a search is handed out

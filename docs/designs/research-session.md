@@ -69,7 +69,7 @@ The run page keeps its shape (the question, the meter, the report) and gets a wo
 ## Open questions
 
 - **Who may supervise?** Probably the person who started the run; the others read.
-- **Does a person's search cost count against the run's cap?** Proposed: yes, with the same reserve rule, so a session cannot spend without limit.
+- **Does a person's search cost count against the run's cap?** Moot since 2026-11-16: runs have no money limit (see log entry 18). A session is bounded by its rounds and by the app's daily budget cap.
 - **Leads:** how to tell that two leads are the same (the agent raises "the eval changed" twice). Proposed: the main model merges them when it proposes; the person can drop a duplicate.
 - **A human-run `search_discussions` takes 20 to 40 s on the real data** (see log entry 14). A person will not wait that long: the text index should come before slice 2.
 - **Prompt injection:** a lead comes from untrusted text. It is shown to the person as a claim and only becomes a search's question after they follow it; the searcher is still told that results are untrusted.

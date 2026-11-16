@@ -127,7 +127,9 @@ export const researchRuns = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     question: text('question').notNull(),
     days: smallint('days').notNull(), // how far back the items may be
-    capUsd: numeric('cap_usd', { precision: 6, scale: 2 }).notNull(), // the most this run may spend; at it the run stops and reports what it has
+    // The most this run may spend; at it the run stops and reports what it has. Null: no limit (what new runs have since 2026-11-16: only the rounds
+    // and the searches per round limit a run). The runs made before keep the cap they were given.
+    capUsd: numeric('cap_usd', { precision: 6, scale: 2 }),
     status: text('status').notNull().default('queued'),
     partial: boolean('partial').notNull().default(false), // the report was written after the cap was reached, or with a gap the model named
     steps: jsonb('steps')

@@ -67,7 +67,7 @@ function scripted(main: (Step | Error)[], searcher: (Step | Error)[] = [], cost 
 }
 
 const delegate = { name: 'delegate', arguments: { sub_question: 'Something specific to look up' } };
-const makeRun = async (cap = 0.25) => {
+const makeRun = async (cap: number | null = 0.25) => {
   const [r] = await sql<{ id: number }[]>`
     INSERT INTO research_runs (question, days, cap_usd) VALUES ('What happened with the METR report?', 7, ${cap}) RETURNING id::int`;
   return r!.id;
@@ -199,6 +199,14 @@ describe('researchOnce', () => {
     await sql`UPDATE research_runs SET cost_usd = 0.09 WHERE id = ${id}`;
     await researchOnce('w1', undefined, scripted([]));
     expect(await row(id)).toMatchObject({ status: 'failed', error: expect.stringContaining('used up the cap') });
+  });
+
+  it('a run with no money limit is worked whatever the earlier attempts spent', async () => {
+    const id = await makeRun(null);
+    await sql`UPDATE research_runs SET cost_usd = 12 WHERE id = ${id}`;
+    const m = scripted([{ content: 'Plan.', calls: [delegate] }, { content: 'Report.' }], [{ content: 'Found.' }]);
+    expect(await researchOnce('w1', undefined, m)).toBe(1);
+    expect(await row(id)).toMatchObject({ status: 'done', partial: false, error: null });
   });
 
   it('nothing is claimed when the day’s budget is spent', async () => {

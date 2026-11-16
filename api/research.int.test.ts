@@ -13,14 +13,14 @@ const root: Asker = { email: 'root@example.org', name: 'Root', admin: true };
 
 describe('dbResearch', () => {
   it('makes a queued run, lists it and reads it with an empty trace and no report', async () => {
-    const made = await dbResearch.create('What is known about METR?', 7, 0.25, 'auto', ana);
+    const made = await dbResearch.create('What is known about METR?', 7, 'auto', ana);
     expect(made).toEqual({ id: 1 });
     const [s] = await dbResearch.list(10);
     expect(s).toMatchObject({
       id: 1,
       question: 'What is known about METR?',
       days: 7,
-      capUsd: 0.25,
+      capUsd: null, // a new run has no money limit
       status: 'queued',
       mode: 'auto',
       createdByName: 'Ana Ruiz',
@@ -33,14 +33,14 @@ describe('dbResearch', () => {
 
   it('refuses a run when RESEARCH.maxActive are already queued or working, and takes one again when one is done', async () => {
     for (let i = 0; i < RESEARCH.maxActive; i++)
-      expect(await dbResearch.create('A question about something', 7, 0.1, 'auto', ana)).not.toBeNull();
-    expect(await dbResearch.create('One more question', 7, 0.1, 'auto', ana)).toBeNull();
+      expect(await dbResearch.create('A question about something', 7, 'auto', ana)).not.toBeNull();
+    expect(await dbResearch.create('One more question', 7, 'auto', ana)).toBeNull();
     await sql`UPDATE research_runs SET status = 'done' WHERE id = 1`;
-    expect(await dbResearch.create('One more question', 7, 0.1, 'auto', ana)).not.toBeNull();
+    expect(await dbResearch.create('One more question', 7, 'auto', ana)).not.toBeNull();
   });
 
   it('cancels a queued or working run, and says finished or unknown otherwise', async () => {
-    await dbResearch.create('A question about something', 7, 0.1, 'auto', ana);
+    await dbResearch.create('A question about something', 7, 'auto', ana);
     expect(await dbResearch.cancel(1)).toBe('cancelled');
     expect(await dbResearch.cancel(1)).toBe('finished');
     expect(await dbResearch.cancel(99)).toBe('unknown');
@@ -59,7 +59,7 @@ const lead = (id: string, text: string, suggestion: 'follow' | 'skip' = 'follow'
   why: '',
 });
 async function waitingSession(): Promise<number> {
-  const made = (await dbResearch.create('What is known about METR?', 7, 0.25, 'supervised', ana))!;
+  const made = (await dbResearch.create('What is known about METR?', 7, 'supervised', ana))!;
   const state = {
     version: 1,
     round: 1,
@@ -116,7 +116,7 @@ describe('a supervised session', () => {
     await sql`UPDATE research_runs SET status = 'working' WHERE id = ${id}`;
     expect(await dbResearch.command(id, ana, { kind: 'continue' })).toBe('not_waiting');
     // an automatic run has nothing to steer
-    const auto = (await dbResearch.create('A question about something', 7, 0.1, 'auto', ana))!;
+    const auto = (await dbResearch.create('A question about something', 7, 'auto', ana))!;
     expect(await dbResearch.command(auto.id, ana, { kind: 'continue' })).toBe('not_waiting');
   });
 
@@ -126,7 +126,11 @@ describe('a supervised session', () => {
     expect((await dbResearch.get(id, ana))!.session!.canContinue).toBe(false);
     expect(await dbResearch.command(id, ana, { kind: 'continue' })).toBe('cannot_continue');
     expect(await dbResearch.command(id, ana, { kind: 'write_report' })).toBe('ok');
-    await sql`UPDATE research_runs SET round = 1, cost_usd = 0.24 WHERE id = ${id}`; // the money is nearly used up
+    // a run with no cap can always go on while rounds are left, whatever it has spent
+    await sql`UPDATE research_runs SET round = 1, cost_usd = 5 WHERE id = ${id}`;
+    expect((await dbResearch.get(id, ana))!.session!.canContinue).toBe(true);
+    // one made before the limit was removed keeps its cap: the money nearly used up stops another round
+    await sql`UPDATE research_runs SET cap_usd = 0.25, cost_usd = 0.24 WHERE id = ${id}`;
     expect((await dbResearch.get(id, ana))!.session!.canContinue).toBe(false);
   });
 

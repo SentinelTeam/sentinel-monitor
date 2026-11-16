@@ -4,19 +4,18 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { researchApi } from '../lib/browserApi';
 import type { Changes } from '../lib/changes';
-import { CAPS, DAYS } from './research';
+import { DAYS } from './research';
 
 export function ResearchForm({ changes }: { changes: Changes }) {
   const router = useRouter();
   const [question, setQuestion] = useState('');
   const [days, setDays] = useState(7);
-  const [cap, setCap] = useState(0.25);
   const [mode, setMode] = useState<'auto' | 'supervised'>('auto');
   const [starting, setStarting] = useState(false);
 
   async function start() {
     setStarting(true);
-    const made = await changes.run(() => researchApi.start(question.trim(), days, cap, mode));
+    const made = await changes.run(() => researchApi.start(question.trim(), days, mode));
     if (!made) return setStarting(false);
     router.push(`/research/${made.id}`);
   }
@@ -41,13 +40,6 @@ export function ResearchForm({ changes }: { changes: Changes }) {
             </option>
           ))}
         </select>
-        <select value={cap} onChange={(e) => setCap(Number(e.target.value))} aria-label="Most it may spend">
-          {CAPS.map((c) => (
-            <option key={c} value={c}>
-              Up to ${c.toFixed(2)}
-            </option>
-          ))}
-        </select>
         <select value={mode} onChange={(e) => setMode(e.target.value as 'auto' | 'supervised')} aria-label="Who steers">
           <option value="auto">The agent works alone</option>
           <option value="supervised">I steer: it waits for me after every round</option>
@@ -62,9 +54,9 @@ export function ResearchForm({ changes }: { changes: Changes }) {
         </button>
       </div>
       <p className="muted st-hint">
-        Plans a few searches, looks through the items we kept and the web, and writes a short report where every claim
-        names its source. It takes one to two minutes and stops at the amount you choose; a typical run costs under 10
-        cents. For a quick look at one event, use Quick lookup.
+        Plans a few searches, looks through the items we kept, the web and what people wrote, and writes a short report
+        where every claim names its source. It takes a few minutes. Choose “I steer” to decide what it follows between
+        rounds.
       </p>
     </div>
   );

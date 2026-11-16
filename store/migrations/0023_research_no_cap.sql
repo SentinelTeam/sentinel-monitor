@@ -1,0 +1,1 @@
+ALTER TABLE "research_runs" ALTER COLUMN "cap_usd" DROP NOT NULL;

@@ -149,3 +149,12 @@ Research is now the main subject of the page that was called Ask. The user's ide
 - **Not renamed:** the folder `frontend/ask/` and the API's `/twitter/asks` and `/lookups`; renaming them is churn with no gain for anyone who uses the site.
 - **Checked:** the redirects with curl, the nav, the tabs, the form, the list and the three run pages in a browser against a fake API; typecheck and the unit tests. **Not checked:** the page behind the real login and proxy (the dev run has the login off).
 
+### 18. The money limit is removed, and the tabs are hidden
+
+The user (2026-11-16): hide the tabs for now, hide the money limit, and remove the money limit for any operation.
+- **The tabs** (Research, Quick lookup, Tweet lists) are hidden by one constant, `SHOW_TABS` in `frontend/ask/ResearchPage.tsx`. The other two are still at `?mode=lookup` and `?mode=tweets`.
+- **No per-run money limit.** `research_runs.cap_usd` may be null (migration `0023`, one `DROP NOT NULL`) and new runs have null: the form has no "Up to $" choice, `POST /research` refuses a `capUsd` like any field it does not know, the loop and the worker skip the reserve and the "cap used up" failure when there is no cap, `canStartRound` looks only at the rounds, and the page shows what was spent and not the limit or a bar. Runs made before keep their cap and it is still enforced. The scripts for trials (`research-trial.ts`, `research-gold.ts`) keep their own budget: they spend real money from a terminal.
+- **What still limits spending:** at most 5 rounds, 3 searches at once, 5 tool calls each (and 5 delegations a turn), at most 3 runs queued or working at once, and the app's **daily budget cap** (`overBudget`: the worker takes nothing when the day's ledger is over it). Nothing else did, per operation, before: lookups and tweet asks have no cap either (the tweet ask shows an estimate).
+- **Why it deserves care:** a run can now cost whatever 5 rounds cost. The first real run cost $0.07; a session that goes on for 5 rounds with 5 searches each could cost several times that (the web search is the dearest part). Worth watching on the first real runs.
+- **Checked:** unit and integration tests (a run with no cap goes on however much it has spent, one with a cap still stops, a session can always start another round while rounds are left), and a browser against a fake API (no tabs, no cap choice, no bar, no "of $"). **Not checked:** a real run.
+

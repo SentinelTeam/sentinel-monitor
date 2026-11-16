@@ -23,7 +23,7 @@ const summary = {
   createdAt: '2026-11-13T08:00:00.000Z',
   question: 'What is known about the METR report?',
   days: 7,
-  capUsd: 0.25,
+  capUsd: null,
   mode: 'auto' as const,
   round: 0,
   createdByName: 'analyst',
@@ -48,10 +48,7 @@ const item = {
 };
 const store: ResearchStore = {
   ...noResearch,
-  create: async (q, days, cap, mode, by) => (
-    calls.push(['create', q, days, cap, mode, by.email]),
-    full ? null : { id: 4 }
-  ),
+  create: async (q, days, mode, by) => (calls.push(['create', q, days, mode, by.email]), full ? null : { id: 4 }),
   command: async (id, by, body) => (calls.push(['command', id, by.email, by.admin, body]), commandResult),
   list: async () => [summary],
   get: async (id) =>
@@ -65,7 +62,7 @@ const store: ResearchStore = {
               kind: 'start',
               question: summary.question,
               days: 7,
-              capUsd: 0.25,
+              capUsd: null,
             },
             { at: '2026-11-13T08:00:04.000Z', spent: 0.004, kind: 'plan', text: 'Find the report.' },
             { at: '2026-11-13T08:00:05.000Z', spent: 0.004, kind: 'delegate', id: 1, question: 'Who reported it?' },
@@ -185,20 +182,17 @@ describe('research', () => {
     expect((await send('GET', '/research', undefined, null)).status).toBe(401);
   });
 
-  it('starts one, with 7 days and a cap of 0.25 when none is given', async () => {
+  it('starts one, with 7 days when none is given, and no money limit', async () => {
     const r = await send('POST', '/research', { question: '  What is known about the METR report?  ' });
     expect(r.status).toBe(201);
     expect(ResearchCreated.parse(r.body).id).toBe(4);
-    expect(calls).toEqual([['create', 'What is known about the METR report?', 7, 0.25, 'auto', 'analyst@example.org']]);
+    expect(calls).toEqual([['create', 'What is known about the METR report?', 7, 'auto', 'analyst@example.org']]);
   });
 
-  it('takes a cap from the list only, and a window from 1 to 30 days', async () => {
-    expect(
-      (await send('POST', '/research', { question: 'What is known about METR?', capUsd: 0.5, days: 30 })).status,
-    ).toBe(201);
-    expect((await send('POST', '/research', { question: 'What is known about METR?', capUsd: 5 })).status).toBe(400);
-    expect((await send('POST', '/research', { question: 'What is known about METR?', capUsd: 0.3 })).status).toBe(400);
+  it('takes a window from 1 to 30 days, and no money limit: a cap in the body is refused as any field it does not know', async () => {
+    expect((await send('POST', '/research', { question: 'What is known about METR?', days: 30 })).status).toBe(201);
     expect((await send('POST', '/research', { question: 'What is known about METR?', days: 31 })).status).toBe(400);
+    expect((await send('POST', '/research', { question: 'What is known about METR?', capUsd: 0.5 })).status).toBe(400);
   });
 
   it('refuses a question that is too short or too long, and fields it does not know', async () => {
@@ -227,7 +221,7 @@ describe('research', () => {
     expect(
       (await send('POST', '/research', { question: 'What is known about METR?', mode: 'supervised' })).status,
     ).toBe(201);
-    expect(calls).toEqual([['create', 'What is known about METR?', 7, 0.25, 'supervised', 'analyst@example.org']]);
+    expect(calls).toEqual([['create', 'What is known about METR?', 7, 'supervised', 'analyst@example.org']]);
     expect((await send('POST', '/research', { question: 'What is known about METR?', mode: 'robot' })).status).toBe(
       400,
     );

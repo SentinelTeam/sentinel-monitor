@@ -60,7 +60,7 @@ export interface Choices {
 
 // What the page draws, in order. `spent` is the run's total so far, in dollars.
 export type TraceEvent = { at: string; spent: number } & (
-  | { kind: 'start'; question: string; days: number; capUsd: number }
+  | { kind: 'start'; question: string; days: number; capUsd: number | null }
   | { kind: 'plan'; text: string }
   | { kind: 'delegate'; id: number; question: string }
   | { kind: 'tool'; delegate: number; name: string; query: string; found: string[]; ms?: number; detail?: ToolDetail }
@@ -107,7 +107,7 @@ export interface LoopDeps {
 export interface RunInput {
   question: string;
   days: number;
-  capUsd: number;
+  capUsd: number | null; // the most it may spend; null: no limit (the rounds and the searches per round are what limit it)
   mode?: 'auto' | 'supervised'; // supervised: stop after every round and wait
   // Carry on from a saved state, with what the person decided while it waited (null: nobody did, as after a crash).
   resume?: { state: SessionState; choices: Choices | null };
@@ -156,8 +156,8 @@ export function parseLeads(findings: string): { text: string; keys: string[] }[]
 
 // The money left for searching: the cap minus what the report needs. Exported so the API can tell the page whether another round is possible.
 export const searchReserve = (capUsd: number) => Math.max(RESEARCH.minReserveUsd, capUsd * RESEARCH.reserveShare);
-export const canStartRound = (round: number, spentUsd: number, capUsd: number) =>
-  round + 1 < RESEARCH.maxRounds && spentUsd < capUsd - searchReserve(capUsd);
+export const canStartRound = (round: number, spentUsd: number, capUsd: number | null) =>
+  round + 1 < RESEARCH.maxRounds && (capUsd === null || spentUsd < capUsd - searchReserve(capUsd));
 
 // What the main model is told when the person has decided. Pure, so it can be read in a test.
 export function choicesMessage(leads: Lead[], c: Choices): string {
@@ -232,9 +232,10 @@ export async function runResearch(input: RunInput, deps: LoopDeps): Promise<Outc
     if (over || (await deps.shouldStop?.())) throw new Cancelled();
   };
 
-  // Searching stops when the spend reaches the cap minus what the report needs, so a run normally ends under its cap.
-  const reserve = Math.max(RESEARCH.minReserveUsd, input.capUsd * RESEARCH.reserveShare);
-  const canSearch = () => spent < input.capUsd - reserve;
+  // Searching stops when the spend reaches the cap minus what the report needs, so a run normally ends under its cap. With no cap (null) only the
+  // rounds and the searches per round limit it.
+  const cap = input.capUsd;
+  const canSearch = () => cap === null || spent < cap - searchReserve(cap);
 
   const tools = deps.makeTools(evidence, (u, what) => charge(u, what));
   const toolByName = new Map(tools.map((t) => [t.name, t]));

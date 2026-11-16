@@ -21,7 +21,7 @@ is told apart from what comes from the web; and what is missing or disputed is s
 
 1. **Sources:** our collected items and web search (Brave).
 2. **The page:** shows the plan, then each step as it runs, with the money spent so far and a cancel button. It checks for news every 2 seconds, like lookups.
-3. **Cost:** every run has a dollar limit the user picks (0.10, 0.25 or 0.50). At the limit it stops and writes a report marked "partial".
+3. **Cost:** every run had a dollar limit the user picked (0.10, 0.25 or 0.50); at the limit it stopped and wrote a report marked "partial". **Removed 2026-11-16:** new runs have no money limit (`cap_usd` is null, the form has no choice and the page shows only what was spent). What still limits a run is structural: at most 5 rounds, 3 searches at once, 5 tool calls each. The app's daily budget cap (the ledger) is untouched. Runs made before keep their cap.
 4. **No framework:** we write the loop ourselves, on `analyze/lib/openrouter.ts`. Why, below.
 5. **Two levels:** one main model plans and writes the report; it hands each sub-question to a searcher, and several run at once.
 6. **Its own worker:** so a long run does not hold up lookups.

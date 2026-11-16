@@ -224,6 +224,27 @@ describe('runResearch', () => {
     expect(searcherTurns.some((x) => x.toolChoice === 'none')).toBe(true);
   });
 
+  it('with no money limit a run never stops for money, however much it has spent: only the rounds limit it', async () => {
+    const s = setup(
+      {
+        orchestrator: [
+          { calls: [delegate('Something to look up')] },
+          { calls: [delegate('Something more')] },
+          { content: 'Report.' },
+        ],
+        searcher: [{ calls: [searchCall('first thing')] }, { content: 'Findings one.' }, { content: 'Findings two.' }],
+      },
+      { cost: 50 }, // every model turn "costs" 50 dollars: with any cap the run would have stopped at once
+    );
+    const out = await runResearch({ ...input, capUsd: null }, s.deps);
+    expect(out.status).toBe('done');
+    if (out.status !== 'done') return;
+    expect(out.partial).toBe(false);
+    expect(s.events.some((e) => e.kind === 'budget')).toBe(false);
+    expect(out.spent).toBeGreaterThan(100);
+    expect(s.events.find((e) => e.kind === 'start')).toMatchObject({ capUsd: null });
+  });
+
   it('a delegation asked for after the budget is used up is not started, and the model is told', async () => {
     const s = setup(
       { orchestrator: [{ calls: [delegate('Something to look up')] }, { content: 'Nothing more to say.' }] },
@@ -532,6 +553,8 @@ describe('leads', () => {
     expect(canStartRound(1, 0.05, 0.25)).toBe(true);
     expect(canStartRound(RESEARCH.maxRounds - 1, 0.05, 0.25)).toBe(false); // the next one would be the report
     expect(canStartRound(1, 0.24, 0.25)).toBe(false); // the reserve for the report is all that is left
+    expect(canStartRound(1, 500, null)).toBe(true); // no cap: only the rounds count
+    expect(canStartRound(RESEARCH.maxRounds - 1, 0, null)).toBe(false);
   });
 });
 

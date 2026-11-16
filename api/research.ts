@@ -1,5 +1,5 @@
 // Research runs: an analyst asks a question that needs several searches and gets a sourced report (analyze/research/ does the work).
-//   POST   /research        { question, days?, capUsd? }   queue a run; the research worker takes it within seconds
+//   POST   /research        { question, days?, mode? }   queue a run (it has no money limit: only the rounds and the searches per round); the research worker takes it within seconds
 //   GET    /research        the runs made, newest first
 //   GET    /research/:id    one run: its status and trace (growing while it works), and the report when done
 //   POST   /research/:id/commands  a person steering a supervised session: { kind: 'lead_choice', lead, choice } | { kind: 'continue' } | { kind: 'write_report' }
@@ -28,13 +28,7 @@ export type CommandResult = 'ok' | 'unknown' | 'forbidden' | 'not_waiting' | 'ba
 
 export interface ResearchStore {
   // null: too many runs are queued or working (RESEARCH.maxActive); each one costs money.
-  create(
-    question: string,
-    days: number,
-    capUsd: number,
-    mode: 'auto' | 'supervised',
-    by: Asker,
-  ): Promise<{ id: number } | null>;
+  create(question: string, days: number, mode: 'auto' | 'supervised', by: Asker): Promise<{ id: number } | null>;
   list(limit: number): Promise<ResearchSummary[]>;
   get(id: number, by: Asker): Promise<Research | null>;
   // 'finished' = it was already done, failed or cancelled.
@@ -47,7 +41,7 @@ interface Row {
   created_at: string;
   question: string;
   days: number;
-  cap_usd: string;
+  cap_usd: string | null;
   mode: 'auto' | 'supervised';
   round: number;
   created_by_name: string | null;
@@ -69,7 +63,7 @@ const toSummary = (r: Row): ResearchSummary => ({
   createdAt: new Date(r.created_at).toISOString(),
   question: r.question,
   days: r.days,
-  capUsd: Number(r.cap_usd),
+  capUsd: r.cap_usd === null ? null : Number(r.cap_usd),
   mode: r.mode,
   round: r.round,
   createdByName: r.created_by_name,
@@ -149,7 +143,9 @@ function toSession(row: Row, commands: CommandRow[], by: Asker): ResearchSession
         cited: false,
       })),
     },
-    canContinue: row.status === 'waiting' && canStartRound(row.round, Number(row.cost_usd), Number(row.cap_usd)),
+    canContinue:
+      row.status === 'waiting' &&
+      canStartRound(row.round, Number(row.cost_usd), row.cap_usd === null ? null : Number(row.cap_usd)),
     waitingSince: since ? since.toISOString() : null,
     closesAt: since && row.status === 'waiting' ? new Date(since.getTime() + idleMs).toISOString() : null,
     mayAct: mayAct(row, by),
@@ -157,11 +153,11 @@ function toSession(row: Row, commands: CommandRow[], by: Asker): ResearchSession
 }
 
 export const dbResearch: ResearchStore = {
-  async create(question, days, capUsd, mode, by) {
+  async create(question, days, mode, by) {
     // One statement, so two requests at once cannot both slip under the limit.
     const [row] = await sql<{ id: number }[]>`
-      INSERT INTO research_runs (question, days, cap_usd, mode, created_by, created_by_name)
-      SELECT ${question}, ${days}, ${capUsd}, ${mode}, ${by.email}, ${by.name}
+      INSERT INTO research_runs (question, days, mode, created_by, created_by_name)
+      SELECT ${question}, ${days}, ${mode}, ${by.email}, ${by.name}
       WHERE (SELECT count(*) FROM research_runs WHERE status IN ('queued', 'working')) < ${RESEARCH.maxActive}
       RETURNING id::int`;
     return row ?? null;
@@ -212,7 +208,10 @@ export const dbResearch: ResearchStore = {
     if (row.mode !== 'supervised' || row.status !== 'waiting' || !row.state) return 'not_waiting';
     if (body.kind === 'lead_choice' && !openLeads(row.state.leads, row.state.round).some((l) => l.id === body.lead))
       return 'bad_lead';
-    if (body.kind === 'continue' && !canStartRound(row.round, Number(row.cost_usd), Number(row.cap_usd)))
+    if (
+      body.kind === 'continue' &&
+      !canStartRound(row.round, Number(row.cost_usd), row.cap_usd === null ? null : Number(row.cap_usd))
+    )
       return 'cannot_continue';
     const args = body.kind === 'lead_choice' ? { lead: body.lead, choice: body.choice } : {};
     // Only while it is still waiting: the worker may have taken it between the read and this insert.
@@ -240,10 +239,6 @@ const Body = z.strictObject({
   mode: ResearchMode.default('auto'),
   question: z.string().trim().min(RESEARCH.minChars).max(RESEARCH.maxChars),
   days: z.number().int().min(1).max(RESEARCH.maxDays).default(RESEARCH.defaultDays),
-  capUsd: z
-    .number()
-    .refine((v) => RESEARCH.caps.includes(v), { message: `must be one of ${RESEARCH.caps.join(', ')}` })
-    .default(RESEARCH.defaultCap),
 });
 
 const bad = (res: Response, error: string) => void res.status(400).json({ error });
@@ -292,7 +287,7 @@ export function researchRouter(store: ResearchStore): Router {
   router.post('/', async (req, res) => {
     const body = Body.safeParse(req.body);
     if (!body.success) return bad(res, z.prettifyError(body.error));
-    const made = await store.create(body.data.question, body.data.days, body.data.capUsd, body.data.mode, asker(res));
+    const made = await store.create(body.data.question, body.data.days, body.data.mode, asker(res));
     if (!made)
       return void res
         .status(429)

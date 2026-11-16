@@ -2,7 +2,6 @@
 // helpers of ask/lookup.ts (headings, lists, "[n12]" and "[w3]" marks).
 import type { Research, ResearchLead, ResearchSession, ResearchStep, ResearchToolDetail } from '../../api/contract';
 
-export const CAPS = [0.1, 0.25, 0.5]; // the same list as RESEARCH.caps (analyze/config.ts); the API refuses any other
 export const DAYS = [1, 3, 7, 14, 30];
 
 export const RESEARCH_STATUS_TEXT: Record<string, string> = {

@@ -16,7 +16,7 @@ interface Run {
   id: number;
   question: string;
   days: number;
-  cap_usd: string;
+  cap_usd: string | null; // null: no limit
   cost_usd: string;
   mode: 'auto' | 'supervised';
   state: SessionState | null;
@@ -99,8 +99,9 @@ export async function researchOnce(owner: string, dailyCapUsd?: number, override
 
 async function work(run: Run, owner: string, overrides: Overrides): Promise<void> {
   const before = Number(run.cost_usd); // spent by earlier attempts: it counts against the cap
-  const capUsd = Math.round((Number(run.cap_usd) - before) * 100) / 100;
-  if (capUsd < RESEARCH.minCapUsd) {
+  // What is left of the cap after the earlier attempts and rounds; null when the run has no cap.
+  const capUsd = run.cap_usd === null ? null : Math.round((Number(run.cap_usd) - before) * 100) / 100;
+  if (capUsd !== null && capUsd < RESEARCH.minCapUsd) {
     await sql`
       UPDATE research_runs SET status = 'failed', error = 'The earlier attempts used up the cap before the run could finish.', finished_at = now()
       WHERE id = ${run.id} AND status = 'working'`;
