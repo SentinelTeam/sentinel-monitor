@@ -1,6 +1,6 @@
 # Research session: a person steering a research run
 
-Written 2026-11-16. Status: **a proposal, nothing built.** Decided with the user on 2026-11-16: the shape (a session on shared state, automatic or supervised), and not using a framework for it. Everything under "Proposed" is open to change. The screens are in a Claude Design canvas, [Research session screens](https://claude.ai/artifact/4R6ZtsqtaVat8BLDQcfnwG) (private to the owner; four boards: waiting after round 1, running a search yourself, the report written from your choices, the states and commands). The doc is the source of truth: the canvas shows how it could look.
+Written 2026-11-16. Status: **slice 1 built (2026-11-16, local, not committed, not deployed); slices 2 and 3 not built.** Claude Design reviewed the screens and sent a handoff ([research-session-handoff/](research-session-handoff/README.md), with HTML prototypes); we build its **direction B, "The order"**. Where this document and the handoff differ, the handoff's README is the newer. Decided with the user on 2026-11-16: the shape (a session on shared state, automatic or supervised), and not using a framework for it. Everything under "Proposed" is open to change. The screens are in a Claude Design canvas, [Research session screens](https://claude.ai/artifact/4R6ZtsqtaVat8BLDQcfnwG) (private to the owner; four boards: waiting after round 1, running a search yourself, the report written from your choices, the states and commands). The doc is the source of truth: the canvas shows how it could look.
 
 ## What we want
 
@@ -73,3 +73,25 @@ The run page keeps its shape (the question, the meter, the report) and gets a wo
 - **Leads:** how to tell that two leads are the same (the agent raises "the eval changed" twice). Proposed: the main model merges them when it proposes; the person can drop a duplicate.
 - **A human-run `search_discussions` takes 20 to 40 s on the real data** (see log entry 14). A person will not wait that long: the text index should come before slice 2.
 - **Prompt injection:** a lead comes from untrusted text. It is shown to the person as a claim and only becomes a search's question after they follow it; the searcher is still told that results are untrusted.
+
+## After the design review (2026-11-16)
+
+Claude Design's handoff changes and adds to the proposal above. What we decided:
+
+- **Direction B**: one column (leads, search, evidence) and a sticky right rail "Round N" with every queued choice, with undo, and the Start / Write buttons. Your own search results are queued and join the evidence at the start of the next round.
+- **Three-way choice per lead:** Follow, Let the agent decide (it shows the agent's suggestion), Drop. The default is the suggestion, so a person who changes nothing sees what will happen. The suggestion comes from one short model turn after each round (`proposeLeads` in `analyze/research/loop.ts`).
+- **"Must use" and "leave out"** replace pin and dismiss (slice 2). A "must use" post from a discussion is cited only under "What people are saying"; the report prompt says so and a check will make sure every must-use item is cited.
+- **"Check it now"** (slice 2, new): a small run of up to 3 searches for one lead while the session waits, results held until the person uses or discards them. It will be a queued job like a lookup, so a waiting session costs nothing until someone asks.
+- **Discussions search** (slice 2) gets a **Match** choice: exact words, or similar meaning (vector search). The vector search assumes the raw posts are embedded (a pool in `item_embeddings` with a row per post); that is being done separately, and until it is, only exact words work for discussions. The sources of discussions are to include **Hacker News** (stories are already collected, in `news_articles` with origin `hn`; the comments are not) and **LessWrong** (no collector yet: a new one, following `collect/new-collector-checklist.md`).
+- **The report names the person** ("Ana Ruiz chose 3 sources…"), not "you", because reports are shared; `research_runs` now keeps who asked (`created_by`, `created_by_name`). Per-action cost is out of scope for now.
+
+### Slice 1: what is built
+
+Everything for a supervised session that waits and goes on, with the screens of direction B for the waiting state (not the search, evidence marks or lead checks).
+- **Database** (migration `0022_research_sessions.sql`): `research_runs` gets `mode`, `round`, `state` (the checkpoint, JSON), `waiting_since`, `created_by`, `created_by_name`, and the status `waiting`; a new table `research_commands` (who did what, when, in order; applied only once the round that used it is saved).
+- **The loop** (`analyze/research/loop.ts`): `runResearch` takes `mode` and an optional `resume` (a saved state and the person's choices); after each round it saves the state, and a supervised run raises leads (read by code from the searchers' "Worth following:" lines), asks the main model what it would do about each, and stops. Automatic runs save too, so a worker that dies carries on from its last round instead of starting again.
+- **The worker**: claims a waiting session when a `continue` or `write_report` command arrives, applies the choices, closes a session left for 7 days (writes its report), and sends a session whose round could not be answered back to waiting with the reason (the choices are kept), instead of failing it.
+- **The API**: `POST /research` takes `mode`; `GET /research/:id` has a `session` (leads, choices, evidence, whether another round is possible, when it closes, whether the reader may steer); `POST /research/:id/commands` (lead choice, continue, write report); only the person who asked, or an administrator, may steer.
+- **The page**: the mode choice on the form, the supervised header, the waiting screen with the leads, the rail and the evidence in three groups (the discussions in the amber box), the closing notice, the failed-round banner, and "the session stops after this round" while a round runs.
+- **Not in slice 1:** the finished-report changes (the steered line, the timeline), the search, must-use and leave-out, lead checks, "also look into", take over, reopening, and the edge states E5 and E6.
+

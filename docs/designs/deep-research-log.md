@@ -133,3 +133,10 @@ The user wants to step in during a run: follow or drop a lead, ask a follow-up, 
 - **Proposed first slice:** save the loop's state after each round (also fixes a worker that dies: today the run starts again), a `waiting` status, structured leads, `follow_lead`, `drop_lead`, `continue`, `write_report`.
 - **Blocker for the second slice:** a person's own `search_discussions` would take 20 to 40 s on the real data; the text index (entry 14) should come first.
 
+### 16. Slice 1 of the research session is built (not committed)
+
+Direction B of the Claude Design handoff, for the waiting state. See [research-session.md](research-session.md) for what is built and what the design review changed.
+- **Checked:** unit tests of the loop (a supervised run waits and saves; carries on with the choices; writes the report on request; an automatic run saves and does not stop; the leads are read from the findings), of the API routes, of the page helpers; integration tests on the throwaway Postgres (a session waits and is not claimed, goes on when told with its commands applied only after the round is saved, writes the report, a failed round returns to waiting and does not start by itself, a week-old session is closed, a run whose worker died carries on from its saved state); in a browser against a fake API (the choices, the rail with "you · undo", Start round 2, the session waiting again with the earlier leads' outcomes).
+- **Not checked:** a real run with real models and a real worker; the quality of the agent's suggestions; the screen at phone width; what happens when two people open the same session.
+- **Decisions worth the post:** the person's commands are *applied* only when the round they started is saved, so a worker that dies in the middle finds them again; a session that fails a round goes back to waiting instead of failing, because the person's choices are worth more than the round; and waiting costs nothing (no lease, no worker).
+
