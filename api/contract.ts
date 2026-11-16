@@ -472,6 +472,7 @@ export const ResearchStep = z.discriminatedUnion('kind', [
     outputTokens: z.number().int(),
     costUsd: z.number(),
     toolCalls: z.number().int(), // how many tools it asked for
+    thought: z.string().optional(), // a searcher's own words before its tool calls: why it uses them (absent in runs made before this was recorded)
   }),
   z.strictObject({ ...Step, kind: z.literal('findings'), delegate: z.number().int(), text: z.string() }),
   z.strictObject({ ...Step, kind: z.literal('round'), round: z.number().int() }), // a round starts

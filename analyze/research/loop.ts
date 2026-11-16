@@ -74,6 +74,7 @@ export type TraceEvent = { at: string; spent: number } & (
       outputTokens: number;
       costUsd: number;
       toolCalls: number;
+      thought?: string; // a searcher's own words before it called its tools: why it uses them
     }
   | { kind: 'findings'; delegate: number; text: string }
   | { kind: 'round'; round: number } // a round starts
@@ -144,7 +145,7 @@ export function parseLeads(findings: string): { text: string; keys: string[] }[]
   const out: { text: string; keys: string[] }[] = [];
   for (const m of findings.matchAll(/^[\s>*-]*Worth following:\s*(.+)$/gim)) {
     const line = m[1]!.trim();
-    const text = line
+    const text = line.replace(/^[-*•\s]+/, '')
       .replace(KEY, '')
       .replace(/\s{2,}/g, ' ')
       .replace(/\s+([.,;:])/g, '$1')
@@ -269,6 +270,7 @@ export async function runResearch(input: RunInput, deps: LoopDeps): Promise<Outc
       outputTokens,
       costUsd: round6(costUsd),
       toolCalls: t.toolCalls.length,
+      ...(role === 'searcher' && t.toolCalls.length > 0 && t.content?.trim() ? { thought: t.content.trim().slice(0, 600) } : {}),
     });
     return t;
   }
