@@ -8,6 +8,7 @@ import type {
   TwitterAddResult,
   Lookup,
   Research,
+  ResearchCommandBody,
   TwitterAsk,
   TwitterAskSummary,
   TwitterReplaceResult,
@@ -60,9 +61,11 @@ export interface NewAsk {
 
 export const researchApi = {
   run: (id: number) => call<Research>('GET', `research/${id}`),
-  start: (question: string, days: number, capUsd: number) =>
-    call<{ id: number }>('POST', 'research', { question, days, capUsd }),
+  start: (question: string, days: number, capUsd: number, mode: 'auto' | 'supervised' = 'auto') =>
+    call<{ id: number }>('POST', 'research', { question, days, capUsd, mode }),
   cancel: (id: number) => call<unknown>('DELETE', `research/${id}`),
+  // A person steering a supervised session (api/research.ts): change a lead's choice, start the next round, or write the report now.
+  command: (id: number, body: ResearchCommandBody) => call<unknown>('POST', `research/${id}/commands`, body),
 };
 export const lookupApi = {
   lookup: (id: number) => call<Lookup>('GET', `lookups/${id}`),

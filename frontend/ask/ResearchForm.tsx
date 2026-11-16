@@ -11,11 +11,12 @@ export function ResearchForm({ changes }: { changes: Changes }) {
   const [question, setQuestion] = useState('');
   const [days, setDays] = useState(7);
   const [cap, setCap] = useState(0.25);
+  const [mode, setMode] = useState<'auto' | 'supervised'>('auto');
   const [starting, setStarting] = useState(false);
 
   async function start() {
     setStarting(true);
-    const made = await changes.run(() => researchApi.start(question.trim(), days, cap));
+    const made = await changes.run(() => researchApi.start(question.trim(), days, cap, mode));
     if (!made) return setStarting(false);
     router.push(`/ask/research/${made.id}`);
   }
@@ -46,6 +47,10 @@ export function ResearchForm({ changes }: { changes: Changes }) {
               Up to ${c.toFixed(2)}
             </option>
           ))}
+        </select>
+        <select value={mode} onChange={(e) => setMode(e.target.value as 'auto' | 'supervised')} aria-label="Who steers">
+          <option value="auto">The agent works alone</option>
+          <option value="supervised">I steer: it waits for me after every round</option>
         </select>
         <button
           type="button"

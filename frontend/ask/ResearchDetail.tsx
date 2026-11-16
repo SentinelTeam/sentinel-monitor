@@ -9,6 +9,7 @@ import * as f from '../lib/format';
 import { ChangeNotice, useChanges } from '../lib/changes';
 import { citeNumbers, citeParts, isLookupLive, lookupBlocks } from './lookup';
 import { Found } from './LookupDetail';
+import { SessionWaiting } from './SessionWaiting';
 import {
   detailLines,
   foundText,
@@ -32,9 +33,11 @@ export function ResearchDetail({ initial }: { initial: Research }) {
   const { say } = changes;
   const latest = useRef(0);
   const live = isLookupLive(run.status);
+  const waiting = run.status === 'waiting';
+  const poll = live || waiting; // a waiting session is read again too, slowly: someone else may act on it, and the worker takes it when told to go on
 
   useEffect(() => {
-    if (!live) return;
+    if (!poll) return;
     let stop = false;
     let timer: ReturnType<typeof setTimeout>;
     const mine = ++latest.current;
@@ -44,6 +47,7 @@ export function ResearchDetail({ initial }: { initial: Research }) {
         if (stop || mine !== latest.current) return;
         setRun(got);
         if (isLookupLive(got.status)) timer = setTimeout(tick, 2000);
+        else if (got.status === 'waiting') timer = setTimeout(tick, 8000);
       } catch (err) {
         if (!stop) {
           say(`Could not read the run: ${(err as Error).message}`);
@@ -51,12 +55,12 @@ export function ResearchDetail({ initial }: { initial: Research }) {
         }
       }
     }
-    timer = setTimeout(tick, 2000);
+    timer = setTimeout(tick, waiting ? 8000 : 2000);
     return () => {
       stop = true;
       clearTimeout(timer);
     };
-  }, [initial.id, live, say]);
+  }, [initial.id, poll, waiting, say]);
 
   async function cancel() {
     const done = await changes.run(() => researchApi.cancel(run.id));
@@ -87,17 +91,51 @@ export function ResearchDetail({ initial }: { initial: Research }) {
       <ChangeNotice changes={changes} />
       <p className="st-ask-meta muted">
         Last {f.plural(run.days, 'day')} · {f.dayMonthTime(run.createdAt)} UTC
+        {run.createdByName && ` · asked by ${run.createdByName}`}
       </p>
-      <p>{run.question}</p>
+      <p className={run.mode === 'supervised' ? 'st-question' : undefined}>{run.question}</p>
 
-      <Meter spent={spent} cap={run.capUsd} />
+      {run.mode === 'supervised' ? (
+        <div className="st-modeline">
+          <span
+            className={`st-pill ${run.status === 'done' ? 'done' : run.status === 'failed' ? 'failed' : 'supervised'}`}
+          >
+            {run.status === 'done' ? 'Done' : run.status === 'failed' ? 'Failed' : 'Supervised'}
+          </span>
+          <span>
+            {run.status === 'waiting'
+              ? `Round ${run.round} done · waiting for you`
+              : run.status === 'working'
+                ? `Round ${run.round + 1} · the agent is working`
+                : RESEARCH_STATUS_TEXT[run.status]}
+          </span>
+          <span className="mono muted st-spent">
+            ${spent.toFixed(3)} of ${run.capUsd.toFixed(2)}
+          </span>
+        </div>
+      ) : (
+        <Meter spent={spent} cap={run.capUsd} />
+      )}
       {live && (
         <div className="st-progress">
           <span className="mono">{RESEARCH_STATUS_TEXT[run.status]}…</span>
           <button type="button" className="link" onClick={cancel}>
             cancel
           </button>
+          {run.mode === 'supervised' && (
+            <span className="muted st-hint">The session stops after this round and waits for you.</span>
+          )}
         </div>
+      )}
+      {waiting && run.session && (
+        <>
+          <SessionWaiting run={run} session={run.session} changes={changes} onChange={setRun} />
+          <p className="st-hint">
+            <button type="button" className="link" onClick={cancel}>
+              cancel this session
+            </button>
+          </p>
+        </>
       )}
       {run.status === 'failed' && <p className="warn">It failed: {run.error ?? 'no reason was kept'}.</p>}
       {run.status === 'cancelled' && <p className="muted">Cancelled. What was spent stays spent.</p>}

@@ -1,6 +1,6 @@
 // Showing a research run: its trace (what the model planned, each search and what it found) and its report. The report's text is read with the
 // helpers of ask/lookup.ts (headings, lists, "[n12]" and "[w3]" marks).
-import type { ResearchStep, ResearchToolDetail } from '../../api/contract';
+import type { Research, ResearchLead, ResearchSession, ResearchStep, ResearchToolDetail } from '../../api/contract';
 
 export const CAPS = [0.1, 0.25, 0.5]; // the same list as RESEARCH.caps (analyze/config.ts); the API refuses any other
 export const DAYS = [1, 3, 7, 14, 30];
@@ -8,6 +8,7 @@ export const DAYS = [1, 3, 7, 14, 30];
 export const RESEARCH_STATUS_TEXT: Record<string, string> = {
   queued: 'waiting for the worker',
   working: 'researching',
+  waiting: 'waiting for you',
   done: 'done',
   failed: 'failed',
   cancelled: 'cancelled',
@@ -159,4 +160,92 @@ export function detailLines(d: ResearchToolDetail): string[] {
     `merged: similarity bar ${d.merge.bar.toFixed(2)}, ${d.merge.kept} passed${merged}; ${d.returned} returned`,
   );
   return lines;
+}
+
+// ── a supervised session, as the page shows it while it waits (docs/designs/research-session.md, direction B) ─────────────────────────────
+
+export type LeadChoice = 'follow' | 'agent' | 'drop';
+
+// The leads still to decide: those the last round raised. The earlier ones were decided before the round that followed.
+export const openLeads = (run: Pick<Research, 'round'>, session: ResearchSession): ResearchLead[] =>
+  session.leads.filter((l) => l.round === run.round);
+export const earlierLeads = (run: Pick<Research, 'round'>, session: ResearchSession): ResearchLead[] =>
+  session.leads.filter((l) => l.round < run.round);
+
+// What the person chose for a lead; left alone, the agent decides.
+export const choiceOf = (session: ResearchSession, lead: string): LeadChoice => session.choices[lead] ?? 'agent';
+
+// What will happen to a lead in the next round: the choice, or the agent's own suggestion when it is left to it.
+export const willFollow = (session: ResearchSession, lead: ResearchLead): boolean => {
+  const c = choiceOf(session, lead.id);
+  return c === 'follow' || (c === 'agent' && lead.suggestion === 'follow');
+};
+
+const KIND_LABEL: Record<string, string> = {
+  reddit_post: 'Reddit post',
+  reddit_comment: 'Reddit comment',
+  tweet: 'tweet',
+  chan_post: '4chan post',
+};
+
+// Where a lead came from: "[d2] Reddit comment, r/singularity", and whether that source is one nobody reviewed.
+export function leadSources(
+  session: ResearchSession,
+  lead: ResearchLead,
+): { key: string; label: string; unreviewed: boolean }[] {
+  return lead.keys.map((key) => {
+    const talk = session.evidence.talk.find((t) => t.key === key);
+    if (talk) return { key, label: `${KIND_LABEL[talk.kind] ?? 'post'}, ${talk.source}`, unreviewed: true };
+    const item = session.evidence.items.find((i) => i.key === key);
+    if (item) return { key, label: item.source, unreviewed: false };
+    const page = session.evidence.web.find((w) => w.key === key);
+    if (page)
+      return { key, label: page.url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0] ?? 'the web', unreviewed: false };
+    return { key, label: '', unreviewed: key.startsWith('d') };
+  });
+}
+
+// What came of a lead from an earlier round, in words.
+export function leadOutcome(session: ResearchSession, lead: ResearchLead): string {
+  const c = choiceOfApplied(session, lead.id);
+  if (c === 'drop') return 'dropped by you; the agent does not raise it again';
+  if (c === 'follow') return 'followed, as you chose';
+  return lead.suggestion === 'follow' ? 'followed, the agent’s suggestion' : 'skipped, the agent’s suggestion';
+}
+// The choice that was in force when the round that followed started: the newest `lead_choice` command for the lead, applied or not.
+function choiceOfApplied(session: ResearchSession, lead: string): LeadChoice {
+  let out: LeadChoice = 'agent';
+  for (const c of session.commands) {
+    if (c.kind !== 'lead_choice') continue;
+    const a = c.args as { lead?: string; choice?: LeadChoice };
+    if (a.lead === lead && a.choice) out = a.choice;
+  }
+  return out;
+}
+
+export interface RoundLine {
+  lead: string;
+  verb: 'Follow' | 'Skip' | 'Drop';
+  text: string;
+  by: 'you' | 'agent'; // who decided: the person, or the agent's own suggestion
+}
+// The list in the rail: what the next round will do with each open lead, and who decided it.
+export function roundList(run: Pick<Research, 'round'>, session: ResearchSession): RoundLine[] {
+  return openLeads(run, session).map((l) => {
+    const c = choiceOf(session, l.id);
+    if (c === 'follow') return { lead: l.id, verb: 'Follow', text: l.text, by: 'you' };
+    if (c === 'drop') return { lead: l.id, verb: 'Drop', text: l.text, by: 'you' };
+    return { lead: l.id, verb: l.suggestion === 'follow' ? 'Follow' : 'Skip', text: l.text, by: 'agent' };
+  });
+}
+
+// "This session closes tomorrow, 17 Nov." from the sixth day of waiting; nothing before.
+export function closingNotice(closesAt: string | null, now: Date): string | null {
+  if (!closesAt) return null;
+  const left = Date.parse(closesAt) - now.getTime();
+  if (left > 86_400_000) return null;
+  const when = new Date(closesAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  return left > 0
+    ? `This session closes ${when}. If nothing happens, Sentinel writes the report from what it has.`
+    : 'This session is about to close. Sentinel writes the report from what it has.';
 }

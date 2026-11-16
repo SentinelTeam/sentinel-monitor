@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import type { ResearchStep } from '../../api/contract';
+import type { ResearchSession, ResearchStep } from '../../api/contract';
 import {
   type SearchView,
   TOOL_LABEL,
+  choiceOf,
+  closingNotice,
   detailLines,
+  earlierLeads,
+  leadOutcome,
+  leadSources,
+  openLeads,
+  roundList,
+  willFollow,
   foundText,
   modelLine,
   seconds,
@@ -211,5 +219,150 @@ describe('the discussion tools', () => {
     expect(detailLines({ kind: 'thread', ms: 1500, source: 'r/singularity', entries: 1 })).toEqual([
       'r/singularity: 1 reply read (1.5 s)',
     ]);
+  });
+});
+
+// A session after round 2: L1 and L2 from round 1 (decided), L3 and L4 from round 2 (to decide).
+const lead = (id: string, round: number, suggestion: 'follow' | 'skip', keys: string[] = []) => ({
+  id,
+  round,
+  delegate: 1,
+  text: `Lead ${id}`,
+  keys,
+  suggestion,
+  why: '',
+});
+const session = (over: Partial<ResearchSession> = {}): ResearchSession => ({
+  maxRounds: 5,
+  leads: [
+    lead('L1', 1, 'follow'),
+    lead('L2', 1, 'skip'),
+    lead('L3', 2, 'follow', ['d2', 'n12', 'w1']),
+    lead('L4', 2, 'skip'),
+  ],
+  choices: {},
+  commands: [],
+  evidence: {
+    items: [
+      {
+        key: 'n12',
+        kind: 'news_article',
+        source: 'rss:theverge-ai',
+        title: 'T',
+        summary: 'S',
+        url: null,
+        discussionUrl: null,
+        publishedAt: at,
+        lang: 'en',
+        similarity: 0.7,
+        copies: 1,
+        cited: false,
+      },
+    ],
+    web: [{ key: 'w1', title: 'METR', url: 'https://www.metr.org/time-horizons/', description: 'D', cited: false }],
+    talk: [
+      {
+        key: 'd2',
+        kind: 'reddit_comment',
+        source: 'r/singularity',
+        author: 'someone',
+        title: null,
+        text: 'They changed it',
+        url: null,
+        publishedAt: at,
+        cited: false,
+      },
+    ],
+  },
+  canContinue: true,
+  waitingSince: at,
+  closesAt: '2026-11-20T08:00:00.000Z',
+  mayAct: true,
+  ...over,
+});
+const run = { round: 2 };
+
+describe('a session that waits', () => {
+  it('has the leads of the last round to decide, and the earlier ones apart', () => {
+    expect(openLeads(run, session()).map((l) => l.id)).toEqual(['L3', 'L4']);
+    expect(earlierLeads(run, session()).map((l) => l.id)).toEqual(['L1', 'L2']);
+  });
+
+  it('follows what the person chose, and what the agent suggested for what is left to it', () => {
+    const s = session({ choices: { L3: 'drop' } });
+    expect(choiceOf(s, 'L3')).toBe('drop');
+    expect(choiceOf(s, 'L4')).toBe('agent');
+    expect(willFollow(s, s.leads[2]!)).toBe(false); // dropped, though the agent would have followed
+    expect(willFollow(s, s.leads[3]!)).toBe(false); // left to the agent, which suggested skipping
+    expect(willFollow(session({ choices: { L4: 'follow' } }), s.leads[3]!)).toBe(true);
+    expect(willFollow(session(), session().leads[2]!)).toBe(true); // left to the agent, which suggested following
+  });
+
+  it('lists in the rail what the next round will do, and who decided each', () => {
+    expect(roundList(run, session({ choices: { L3: 'drop' } }))).toEqual([
+      { lead: 'L3', verb: 'Drop', text: 'Lead L3', by: 'you' },
+      { lead: 'L4', verb: 'Skip', text: 'Lead L4', by: 'agent' },
+    ]);
+    expect(roundList(run, session({ choices: { L4: 'follow' } })).map((l) => [l.verb, l.by])).toEqual([
+      ['Follow', 'agent'],
+      ['Follow', 'you'],
+    ]);
+  });
+
+  it('says where a lead came from, and that a discussion was never reviewed', () => {
+    const s = session();
+    expect(leadSources(s, s.leads[2]!)).toEqual([
+      { key: 'd2', label: 'Reddit comment, r/singularity', unreviewed: true },
+      { key: 'n12', label: 'rss:theverge-ai', unreviewed: false },
+      { key: 'w1', label: 'metr.org', unreviewed: false },
+    ]);
+    expect(leadSources(s, s.leads[3]!)).toEqual([]);
+  });
+
+  it('says what came of a lead of an earlier round, from the commands', () => {
+    const s = session({
+      commands: [
+        {
+          id: 1,
+          kind: 'lead_choice',
+          args: { lead: 'L1', choice: 'drop' },
+          actor: 'a',
+          createdAt: at,
+          appliedAt: at,
+          error: null,
+        },
+        {
+          id: 2,
+          kind: 'lead_choice',
+          args: { lead: 'L1', choice: 'follow' },
+          actor: 'a',
+          createdAt: at,
+          appliedAt: at,
+          error: null,
+        },
+        {
+          id: 3,
+          kind: 'lead_choice',
+          args: { lead: 'L2', choice: 'drop' },
+          actor: 'a',
+          createdAt: at,
+          appliedAt: at,
+          error: null,
+        },
+      ],
+    });
+    expect(leadOutcome(s, s.leads[0]!)).toBe('followed, as you chose'); // the newest choice wins
+    expect(leadOutcome(s, s.leads[1]!)).toBe('dropped by you; the agent does not raise it again');
+    expect(leadOutcome(session(), session().leads[1]!)).toBe('skipped, the agent’s suggestion');
+  });
+
+  it('warns on the last day before a waiting session is closed, and not before', () => {
+    const closes = '2026-11-20T08:00:00.000Z';
+    expect(closingNotice(closes, new Date('2026-11-18T08:00:00.000Z'))).toBeNull();
+    expect(closingNotice(closes, new Date('2026-11-19T12:00:00.000Z'))).toBe(
+      'This session closes 20 Nov. If nothing happens, Sentinel writes the report from what it has.',
+    );
+    expect(closingNotice(closes, new Date('2026-11-20T09:00:00.000Z'))).toMatch(/about to close/);
+    expect(closingNotice(null, new Date())).toBeNull();
   });
 });
