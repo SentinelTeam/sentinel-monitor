@@ -169,6 +169,13 @@
       "when": 1794856170709,
       "tag": "0023_research_no_cap",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1794862793310,
+      "tag": "0024_research_checks",
+      "breakpoints": true
     }
   ]
 }

@@ -17,6 +17,9 @@ import {
   ResearchMode,
   type ResearchSession,
   type ResearchSummary,
+  ResearchCheckBody,
+  ResearchCheckDecision,
+  type ResearchCheck,
 } from './contract';
 import type { Me } from './auth/access';
 import { canStartRound, type Lead, type SessionState } from '../analyze/research/loop';
@@ -34,6 +37,15 @@ export interface ResearchStore {
   // 'finished' = it was already done, failed or cancelled.
   cancel(id: number): Promise<'cancelled' | 'unknown' | 'finished'>;
   command(id: number, by: Asker, body: ResearchCommandBody): Promise<CommandResult>;
+  // "Check it now": queue one search for a lead; at most one check undecided at a time ('busy').
+  check(id: number, by: Asker, lead: string): Promise<CommandResult | 'busy'>;
+  // Use a finished check (its findings and sources join the session, and the next round is told) or discard it.
+  decide(
+    id: number,
+    by: Asker,
+    checkId: number,
+    decision: 'use' | 'discard',
+  ): Promise<CommandResult | 'no_check' | 'not_ready'>;
 }
 
 interface Row {
@@ -94,8 +106,37 @@ const toCommand = (c: {
 const mayAct = (row: Pick<Row, 'created_by'>, by: Asker) =>
   by.admin || (!!row.created_by && row.created_by === by.email);
 
+// The evidence as the page shows it: nothing is cited yet.
+function toEvidence(ev: SessionState['evidence'] | undefined): ResearchSession['evidence'] {
+  return {
+    items: (ev?.items ?? []).map((i) => ({
+      ...i,
+      kind: i.kind as ResearchSession['evidence']['items'][number]['kind'],
+      cited: false,
+    })),
+    web: (ev?.web ?? []).map((w) => ({
+      key: w.key,
+      title: w.title,
+      url: w.url,
+      description: w.description,
+      cited: false,
+    })),
+    talk: (ev?.talk ?? []).map((t) => ({
+      key: t.key,
+      kind: t.kind,
+      source: t.source,
+      author: t.author,
+      title: t.title,
+      text: t.text,
+      url: t.url,
+      publishedAt: t.publishedAt,
+      cited: false,
+    })),
+  };
+}
+
 // What the page needs while a supervised session waits (and to read what became of it afterwards).
-function toSession(row: Row, commands: CommandRow[], by: Asker): ResearchSession | null {
+function toSession(row: Row, commands: CommandRow[], by: Asker, checks: ResearchCheck[] = []): ResearchSession | null {
   if (row.mode !== 'supervised') return null;
   const state = row.state ?? null;
   const leads: Lead[] = state?.leads ?? [];
@@ -106,6 +147,7 @@ function toSession(row: Row, commands: CommandRow[], by: Asker): ResearchSession
   const since = row.waiting_since ? new Date(row.waiting_since) : null;
   const ev = state?.evidence;
   return {
+    checks,
     maxRounds: RESEARCH.maxRounds,
     leads,
     choices,
@@ -118,31 +160,7 @@ function toSession(row: Row, commands: CommandRow[], by: Asker): ResearchSession
       appliedAt: c.appliedAt,
       error: c.error,
     })),
-    evidence: {
-      items: (ev?.items ?? []).map((i) => ({
-        ...i,
-        kind: i.kind as ResearchSession['evidence']['items'][number]['kind'],
-        cited: false,
-      })),
-      web: (ev?.web ?? []).map((w) => ({
-        key: w.key,
-        title: w.title,
-        url: w.url,
-        description: w.description,
-        cited: false,
-      })),
-      talk: (ev?.talk ?? []).map((t) => ({
-        key: t.key,
-        kind: t.kind,
-        source: t.source,
-        author: t.author,
-        title: t.title,
-        text: t.text,
-        url: t.url,
-        publishedAt: t.publishedAt,
-        cited: false,
-      })),
-    },
+    evidence: toEvidence(ev),
     canContinue:
       row.status === 'waiting' &&
       canStartRound(row.round, Number(row.cost_usd), row.cap_usd === null ? null : Number(row.cap_usd)),
@@ -185,11 +203,40 @@ export const dbResearch: ResearchStore = {
             >`SELECT id::int, kind, args, actor, created_at::text, applied_at::text, error FROM research_commands WHERE run_id = ${id} ORDER BY id`
           ).map(toCommand)
         : [];
+    const checks =
+      row.mode === 'supervised'
+        ? (
+            await sql<
+              {
+                id: number;
+                lead_id: string;
+                status: ResearchCheck['status'];
+                decision: 'use' | 'discard' | null;
+                findings: string | null;
+                evidence: SessionState['evidence'] | null;
+                cost_usd: string;
+                error: string | null;
+                created_at: string;
+              }[]
+            >`SELECT id::int, lead_id, status, decision, findings, evidence, cost_usd::text, error, created_at::text
+              FROM research_checks WHERE run_id = ${id} AND base_round = ${row.round} ORDER BY id`
+          ).map((c): ResearchCheck => ({
+            id: c.id,
+            lead: c.lead_id,
+            status: c.status,
+            decision: c.decision,
+            findings: c.findings,
+            found: toEvidence(c.evidence ?? undefined),
+            costUsd: Number(c.cost_usd),
+            error: c.error,
+            createdAt: new Date(c.created_at).toISOString(),
+          }))
+        : [];
     return {
       ...toSummary(row),
       steps: row.steps ?? [],
       report: row.report ?? null,
-      session: toSession(row, commands, by),
+      session: toSession(row, commands, by, checks),
     };
   },
   async cancel(id) {
@@ -220,7 +267,76 @@ export const dbResearch: ResearchStore = {
       SELECT ${id}, ${body.kind}, ${JSON.stringify(args)}::jsonb, ${by.email}
       WHERE EXISTS (SELECT 1 FROM research_runs WHERE id = ${id} AND status = 'waiting')
       RETURNING id::int`;
+    if (made && body.kind !== 'lead_choice')
+      await sql`UPDATE research_checks SET decision = 'discard' WHERE run_id = ${id} AND decision IS NULL`; // starting the round leaves them behind
     return made ? 'ok' : 'not_waiting';
+  },
+  async check(id, by, lead) {
+    const [row] = await sql<Row[]>`SELECT ${COLUMNS}, state, created_by FROM research_runs WHERE id = ${id}`;
+    if (!row) return 'unknown';
+    if (!mayAct(row, by)) return 'forbidden';
+    if (row.mode !== 'supervised' || row.status !== 'waiting' || !row.state) return 'not_waiting';
+    if (!openLeads(row.state.leads, row.state.round).some((l) => l.id === lead)) return 'bad_lead';
+    // One statement: no check undecided, and the session still waiting.
+    const [made] = await sql<{ id: number }[]>`
+      INSERT INTO research_checks (run_id, lead_id, base_round, created_by)
+      SELECT ${id}, ${lead}, ${row.round}, ${by.email}
+      WHERE EXISTS (SELECT 1 FROM research_runs WHERE id = ${id} AND status = 'waiting')
+        AND NOT EXISTS (SELECT 1 FROM research_checks WHERE run_id = ${id} AND decision IS NULL AND status <> 'failed')
+      RETURNING id::int`;
+    return made ? 'ok' : 'busy';
+  },
+  async decide(id, by, checkId, decision) {
+    const [row] = await sql<Row[]>`SELECT ${COLUMNS}, state, created_by FROM research_runs WHERE id = ${id}`;
+    if (!row) return 'unknown';
+    if (!mayAct(row, by)) return 'forbidden';
+    const [c] = await sql<
+      {
+        status: string;
+        decision: string | null;
+        base_round: number;
+        lead_id: string;
+        findings: string | null;
+        evidence: SessionState['evidence'] | null;
+      }[]
+    >`SELECT status, decision, base_round::int, lead_id, findings, evidence FROM research_checks WHERE id = ${checkId} AND run_id = ${id}`;
+    if (!c) return 'no_check';
+    if (c.decision !== null) return 'ok'; // decided already: nothing more to do
+    if (decision === 'discard') {
+      await sql`UPDATE research_checks SET decision = 'discard' WHERE id = ${checkId} AND decision IS NULL`;
+      return 'ok';
+    }
+    if (row.status !== 'waiting' || !row.state || c.base_round !== row.round) return 'not_waiting';
+    if (c.status !== 'done' || !c.evidence || !c.findings) return 'not_ready';
+    // Into the session's state: the sources it has, and a note to the main model, which reads it at the start of the next round. Only while the
+    // session still waits and the check is undecided, so it happens once.
+    const state = row.state;
+    const have = {
+      items: new Set(state.evidence.items.map((i) => i.key)),
+      web: new Set(state.evidence.web.map((w) => w.key)),
+      talk: new Set(state.evidence.talk.map((t) => t.key)),
+    };
+    const lead = state.leads.find((l) => l.id === c.lead_id);
+    const next: SessionState = {
+      ...state,
+      evidence: {
+        items: [...state.evidence.items, ...c.evidence.items.filter((i) => !have.items.has(i.key))],
+        web: [...state.evidence.web, ...c.evidence.web.filter((w) => !have.web.has(w.key))],
+        talk: [...state.evidence.talk, ...c.evidence.talk.filter((t) => !have.talk.has(t.key))],
+      },
+      messages: [
+        ...state.messages,
+        {
+          role: 'user',
+          content: `While the analyst waited, they had one lead checked: "${lead?.text ?? c.lead_id}". The searcher found:\n${c.findings}\nThe sources it cites are now among your evidence. Use them like the others.`,
+        },
+      ],
+    };
+    const done = await sql`
+      WITH d AS (UPDATE research_checks SET decision = 'use' WHERE id = ${checkId} AND decision IS NULL RETURNING 1)
+      UPDATE research_runs SET state = ${JSON.stringify(next)}::jsonb
+      WHERE id = ${id} AND status = 'waiting' AND EXISTS (SELECT 1 FROM d) RETURNING id`;
+    return done.length ? 'ok' : 'not_waiting';
   },
 };
 
@@ -233,6 +349,8 @@ export const noResearch: ResearchStore = {
   get: async () => null,
   cancel: async () => 'unknown',
   command: async () => 'unknown',
+  check: async () => 'unknown',
+  decide: async () => 'unknown',
 };
 
 const Body = z.strictObject({
@@ -282,6 +400,38 @@ export function researchRouter(store: ResearchStore): Router {
     if (r === 'cannot_continue')
       return void res.status(409).json({ error: 'no round is left (rounds or money): write the report' });
     res.status(201).json({ id, accepted: body.data.kind });
+  });
+
+  const answer = (res: Response, id: number, r: string) => {
+    if (r === 'unknown' || r === 'no_check')
+      return void res.status(404).json({ error: `no such research run or check` });
+    if (r === 'forbidden')
+      return void res
+        .status(403)
+        .json({ error: 'only the person who asked, or an administrator, can steer this session' });
+    if (r === 'not_waiting') return void res.status(409).json({ error: `research run ${id} is not waiting for you` });
+    if (r === 'bad_lead')
+      return void res.status(409).json({ error: 'that lead is not one of the leads still to decide' });
+    if (r === 'busy')
+      return void res.status(409).json({ error: 'a check is still undecided: use it or discard it first' });
+    if (r === 'not_ready') return void res.status(409).json({ error: 'that check has not finished' });
+    res.status(201).json({ id });
+  };
+  router.post('/:id/checks', async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) return bad(res, `bad research id "${req.params.id}"`);
+    const body = ResearchCheckBody.safeParse(req.body);
+    if (!body.success) return bad(res, z.prettifyError(body.error));
+    answer(res, id, await store.check(id, asker(res), body.data.lead));
+  });
+  router.post('/:id/checks/:check', async (req, res) => {
+    const id = Number(req.params.id);
+    const checkId = Number(req.params.check);
+    if (!Number.isSafeInteger(id) || id <= 0 || !Number.isSafeInteger(checkId) || checkId <= 0)
+      return bad(res, 'bad id');
+    const body = ResearchCheckDecision.safeParse(req.body);
+    if (!body.success) return bad(res, z.prettifyError(body.error));
+    answer(res, id, await store.decide(id, asker(res), checkId, body.data.decision));
   });
 
   router.post('/', async (req, res) => {

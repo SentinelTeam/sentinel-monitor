@@ -234,6 +234,7 @@ const lead = (id: string, round: number, suggestion: 'follow' | 'skip', keys: st
   why: '',
 });
 const session = (over: Partial<ResearchSession> = {}): ResearchSession => ({
+  checks: [],
   maxRounds: 5,
   leads: [
     lead('L1', 1, 'follow'),

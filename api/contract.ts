@@ -476,6 +476,7 @@ export const ResearchStep = z.discriminatedUnion('kind', [
   }),
   z.strictObject({ ...Step, kind: z.literal('findings'), delegate: z.number().int(), text: z.string() }),
   z.strictObject({ ...Step, kind: z.literal('round'), round: z.number().int() }), // a round starts
+  z.strictObject({ ...Step, kind: z.literal('interim'), round: z.number().int(), text: z.string() }), // the short report so far, after a supervised round
   z.strictObject({
     ...Step,
     kind: z.literal('leads'),
@@ -540,7 +541,21 @@ export const ResearchCommand = z.strictObject({
 });
 
 // A supervised session as the page needs it while it waits.
+// A check the person asked for on one lead: one small search, run on its own, whose findings wait for the person to use or discard them.
+export const ResearchCheck = z.strictObject({
+  id: z.number().int(),
+  lead: z.string(), // the lead's id
+  status: z.enum(['queued', 'working', 'done', 'failed']),
+  decision: z.enum(['use', 'discard']).nullable(), // null: not decided yet
+  findings: z.string().nullable(), // what the searcher wrote, with the keys
+  found: z.strictObject({ items: z.array(LookupItem), web: z.array(ResearchWeb), talk: z.array(ResearchTalk) }), // what it retrieved that the session did not have
+  costUsd: z.number(),
+  error: z.string().nullable(),
+  createdAt: Time,
+});
+
 export const ResearchSession = z.strictObject({
+  checks: z.array(ResearchCheck), // the checks asked for, of the round the session is at
   maxRounds: z.number().int(),
   leads: z.array(ResearchLead), // every lead of every round
   choices: z.record(z.string(), LeadChoice), // the person's current choice for each lead of the last round (absent: left to the agent)
@@ -565,11 +580,14 @@ export const ResearchCommandBody = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('continue') }),
   z.strictObject({ kind: z.literal('write_report') }),
 ]);
+export const ResearchCheckBody = z.strictObject({ lead: z.string().min(1).max(20) });
+export const ResearchCheckDecision = z.strictObject({ decision: z.enum(['use', 'discard']) });
 export const ResearchList = z.strictObject({ runs: z.array(ResearchSummary) });
 export const ResearchCreated = z.strictObject({ id: z.number().int() });
 
 export type ResearchSummary = z.infer<typeof ResearchSummary>;
 export type ResearchLead = z.infer<typeof ResearchLead>;
+export type ResearchCheck = z.infer<typeof ResearchCheck>;
 export type ResearchSession = z.infer<typeof ResearchSession>;
 export type ResearchCommandBody = z.infer<typeof ResearchCommandBody>;
 export type ResearchStep = z.infer<typeof ResearchStep>;

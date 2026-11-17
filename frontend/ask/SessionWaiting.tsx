@@ -46,6 +46,26 @@ export function SessionWaiting({ run, session, changes, onChange }: Props) {
     }
   }
   const choose = (lead: string, choice: LeadChoice) => send({ kind: 'lead_choice', lead, choice });
+  // Checks: one at a time (the one not decided yet blocks the others), each held until the person uses or discards it.
+  const undecided = session.checks.find((c) => c.decision === null && c.status !== 'failed');
+  async function check(lead: string) {
+    setBusy(true);
+    try {
+      const done = await changes.run(() => researchApi.check(run.id, lead));
+      if (done !== undefined) onChange(await researchApi.run(run.id));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function decide(id: number, decision: 'use' | 'discard') {
+    setBusy(true);
+    try {
+      const done = await changes.run(() => researchApi.decide(run.id, id, decision));
+      if (done !== undefined) onChange(await researchApi.run(run.id));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const raised = open.length;
   return (
@@ -75,7 +95,12 @@ export function SessionWaiting({ run, session, changes, onChange }: Props) {
             : 'It raised no lead it could not check.'}
         </p>
 
-        <h3 className="st-sub">Leads the agent could not check · {open.length}</h3>
+        <div className="st-sess-grid">
+          <div className="st-sess-left">
+        <div className="st-sess-headrow">
+          <h3 className="st-sub">Leads · {open.length}</h3>
+          <span className="muted st-hint">what the agent saw but could not check</span>
+        </div>
         {open.length === 0 && <p className="muted st-hint">Nothing to decide. Write the report now, or stop here.</p>}
         {open.map((lead) => {
           const choice = choiceOf(session, lead.id);
@@ -84,7 +109,7 @@ export function SessionWaiting({ run, session, changes, onChange }: Props) {
             <div key={lead.id} className={`st-lead${choice === 'drop' ? ' dropped' : ''}`}>
               <p className="st-lead-text">{lead.text}</p>
               <p className="st-lead-from mono muted">
-                {sources.length > 0 && 'from '}
+                {'raised by the agent · '}{sources.length > 0 && 'from '}
                 {sources.map((s, i) => (
                   <span key={s.key}>
                     {i > 0 && ' · '}[{s.key}] {s.label}
@@ -109,8 +134,25 @@ export function SessionWaiting({ run, session, changes, onChange }: Props) {
                           : `Let the agent ${lead.suggestion === 'follow' ? 'follow' : 'skip'}`}
                     </label>
                   ))}
+                  <span className={`st-lead-outcome${choice === 'drop' ? ' off' : ''}`}>
+                    {choice === 'drop'
+                      ? 'Dropped. The agent will not raise it again.'
+                      : (choice === 'follow' || (choice === 'agent' && lead.suggestion === 'follow'))
+                        ? `Round ${next} will look into this`
+                        : `Round ${next} will skip this`}
+                  </span>
                   {lead.why && <span className="muted st-hint st-lead-why">the agent: {lead.why}</span>}
                 </fieldset>
+              )}
+              {canSteer && choice !== 'drop' && (
+                <LeadCheck
+                  checks={session.checks.filter((c) => c.lead === lead.id && c.decision !== 'discard')}
+                  blockedBy={undecided && undecided.lead !== lead.id ? undecided.lead : null}
+                  busy={busy}
+                  next={next}
+                  onCheck={() => void check(lead.id)}
+                  onDecide={(id, d) => void decide(id, d)}
+                />
               )}
             </div>
           );
@@ -165,9 +207,95 @@ export function SessionWaiting({ run, session, changes, onChange }: Props) {
             )}
           </div>
         </div>
-        <Evidence session={session} />
+          </div>
+          <div className="st-sess-side">
+            <Evidence session={session} />
+          </div>
+        </div>
       </div>
 
+    </div>
+  );
+}
+
+// "Check it now" on a lead: the button, and under it what the check is doing or found, held until the person uses or discards it.
+function LeadCheck({
+  checks,
+  blockedBy,
+  busy,
+  next,
+  onCheck,
+  onDecide,
+}: {
+  checks: ResearchSession['checks'];
+  blockedBy: string | null;
+  busy: boolean;
+  next: number;
+  onCheck: () => void;
+  onDecide: (id: number, decision: 'use' | 'discard') => void;
+}) {
+  const last = checks.at(-1);
+  const running = last && (last.status === 'queued' || last.status === 'working');
+  const pending = last && last.status === 'done' && last.decision === null;
+  return (
+    <div className="st-check">
+      {!running && !pending && (
+        <button
+          type="button"
+          className="st-btn"
+          disabled={busy || blockedBy !== null}
+          title={blockedBy ? `Use or discard the check on lead ${blockedBy} first` : undefined}
+          onClick={onCheck}
+        >
+          {last?.status === 'failed' ? 'Check it again' : last?.decision === 'use' ? 'Check it again' : 'Check it now'}
+        </button>
+      )}
+      {blockedBy && !running && !pending && (
+        <span className="muted st-hint"> Use or discard the check on {blockedBy} first.</span>
+      )}
+      {running && <p className="st-check-live">Checking… one search in our items and on the web. Nothing changes until you use it.</p>}
+      {last?.status === 'failed' && <p className="muted st-hint">The check failed: {last.error ?? 'no reason was kept'}.</p>}
+      {last?.decision === 'use' && (
+        <p className="muted st-hint">Used. Its sources are in the evidence and round {next} knows what it found.</p>
+      )}
+      {pending && (
+        <div className="st-check-found">
+          <p className="st-check-head">What the check found · held, not in the evidence yet</p>
+          <p className="st-check-text">{last.findings}</p>
+          {(['items', 'web', 'talk'] as const).some((k) => last.found[k].length > 0) && (
+            <div className="st-check-new">
+              {last.found.items.map((i) => (
+                <p key={i.key} className="st-ev-row">
+                  <span className="mono muted st-ev-key">{i.key}</span>
+                  <span>{i.title ?? i.summary.slice(0, 120)}</span>
+                </p>
+              ))}
+              {last.found.web.map((w) => (
+                <p key={w.key} className="st-ev-row">
+                  <span className="mono muted st-ev-key">{w.key}</span>
+                  <span>{w.title}</span>
+                </p>
+              ))}
+              {last.found.talk.map((t) => (
+                <p key={t.key} className="st-ev-row unreviewed">
+                  <span className="mono muted st-ev-key">{t.key}</span>
+                  <span>
+                    <span className="st-unreviewed-tag">unreviewed</span> {t.title ?? t.text.slice(0, 140)}
+                  </span>
+                </p>
+              ))}
+            </div>
+          )}
+          <div className="st-check-actions">
+            <button type="button" className="st-btn blue" disabled={busy} onClick={() => onDecide(last.id, 'use')}>
+              Use it in round {next}
+            </button>
+            <button type="button" className="st-btn" disabled={busy} onClick={() => onDecide(last.id, 'discard')}>
+              Discard
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -178,13 +306,13 @@ function Evidence({ session }: { session: ResearchSession }) {
   const total = items.length + web.length + talk.length;
   if (total === 0) return null;
   return (
-    <details className="st-more st-evidence">
-      <summary className="st-sub">Evidence · {total} shown to the model</summary>
+    <div className="st-evidence">
+      <h3 className="st-sub st-sess-evhead">Evidence · {total} shown to the model</h3>
       {items.length > 0 && (
         <div className="st-ev-group">
           <p className="st-ev-head">Our items · {items.length}</p>
           {items.map((i) => (
-            <p key={i.key} className="st-ev-row">
+            <p key={i.key} id={`m-${i.key}`} className="st-ev-row">
               <span className="mono muted st-ev-key">{i.key}</span>
               <span>{i.title ?? i.summary.slice(0, 120)}</span>
               <span className="muted st-hint">
@@ -198,7 +326,7 @@ function Evidence({ session }: { session: ResearchSession }) {
         <div className="st-ev-group">
           <p className="st-ev-head">The web · {web.length}</p>
           {web.map((w) => (
-            <p key={w.key} className="st-ev-row">
+            <p key={w.key} id={`m-${w.key}`} className="st-ev-row">
               <span className="mono muted st-ev-key">{w.key}</span>
               <span>{w.title}</span>
               <span className="muted st-hint">{w.url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]}</span>
@@ -213,7 +341,7 @@ function Evidence({ session }: { session: ResearchSession }) {
             Nobody checked these. The report cites them only under “What people are saying”.
           </p>
           {talk.map((t) => (
-            <p key={t.key} className="st-ev-row">
+            <p key={t.key} id={`m-${t.key}`} className="st-ev-row">
               <span className="mono muted st-ev-key">{t.key}</span>
               <span>{t.title ?? t.text.slice(0, 140)}</span>
               <span className="muted st-hint">
@@ -223,6 +351,6 @@ function Evidence({ session }: { session: ResearchSession }) {
           ))}
         </div>
       )}
-    </details>
+    </div>
   );
 }

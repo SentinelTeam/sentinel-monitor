@@ -87,6 +87,12 @@ const ledgerModel = (what: string) =>
 export async function researchOnce(owner: string, dailyCapUsd?: number, overrides: Overrides = {}): Promise<number> {
   if (await overBudget(dailyCapUsd)) return 0;
   await closeIdleSessions();
+  // A check somebody is waiting for goes first: it is one small search.
+  const check = await claimCheck(owner);
+  if (check) {
+    await workCheck(check, owner, overrides);
+    return 1;
+  }
   const run = await claim(owner);
   if (!run) return 0;
   try {
@@ -187,6 +193,7 @@ async function work(run: Run, owner: string, overrides: Overrides): Promise<void
       },
       deps,
     );
+    if (outcome.status === 'checked') throw new Error('a run was given a check');
     if (outcome.status === 'cancelled') {
       await saveCost();
       return;
@@ -225,5 +232,89 @@ async function work(run: Run, owner: string, overrides: Overrides): Promise<void
           UPDATE research_runs SET status = 'failed', error = ${message.slice(0, 500)}, finished_at = now()
           WHERE id = ${run.id} AND status = 'working'`;
     }
+  }
+}
+
+interface CheckRow {
+  id: number;
+  run_id: number;
+  lead_id: string;
+}
+
+// The oldest check nobody holds, that nobody has decided on: queued, or one whose worker's lease ran out.
+async function claimCheck(owner: string): Promise<CheckRow | null> {
+  const [row] = await sql<CheckRow[]>`
+    UPDATE research_checks SET status = 'working', lease_owner = ${owner},
+      lease_expires_at = now() + make_interval(secs => ${RESEARCH.leaseSeconds})
+    WHERE id = (
+      SELECT id FROM research_checks
+      WHERE decision IS NULL AND (status = 'queued' OR (status = 'working' AND lease_expires_at < now()))
+      ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED)
+    RETURNING id::int, run_id::int, lead_id`;
+  return row ?? null;
+}
+
+// One search for one lead of a waiting session, from the session's saved state. The findings and what was retrieved are kept on the check; the
+// session's state is not touched until the person uses them (api/research.ts).
+async function workCheck(check: CheckRow, owner: string, overrides: Overrides): Promise<void> {
+  const [run] = await sql<{ days: number; status: string; state: SessionState | null }[]>`
+    SELECT days::int, status, state FROM research_runs WHERE id = ${check.run_id}`;
+  const lead = run?.state?.leads.find((l) => l.id === check.lead_id);
+  if (!run || run.status !== 'waiting' || !run.state || !lead) {
+    await sql`UPDATE research_checks SET status = 'failed', error = 'The session is no longer waiting on this lead.', lease_owner = NULL WHERE id = ${check.id}`;
+    return;
+  }
+  let spent = 0;
+  const deps: LoopDeps = {
+    turn: overrides.turn ?? realTurn,
+    makeTools: overrides.makeTools ?? ((evidence, onUsage) => researchTools({ evidence, days: run.days, onUsage })),
+    prompts: overrides.prompts ?? loadResearchPrompts(),
+    modelFor,
+    onUsage: async (u, what) => {
+      spent += u.costUsd;
+      await recordSpend('research', ledgerModel(what))(u);
+    },
+    emit: async (event: TraceEvent) => {
+      await sql`
+        UPDATE research_checks SET steps = steps || ${JSON.stringify([event])}::jsonb, cost_usd = ${spent.toFixed(6)},
+          lease_expires_at = now() + make_interval(secs => ${RESEARCH.leaseSeconds})
+        WHERE id = ${check.id}`;
+    },
+    // Discarded while it ran, or the session went on to the next round: stop spending.
+    shouldStop: async () => {
+      const [r] = await sql<{ decision: string | null; run_status: string }[]>`
+        SELECT c.decision, r.status AS run_status FROM research_checks c JOIN research_runs r ON r.id = c.run_id WHERE c.id = ${check.id}`;
+      return !r || r.decision !== null || r.run_status !== 'waiting';
+    },
+  };
+  const question = `Check this lead, in our items and on the web${lead.keys.some((k) => k.startsWith('d')) ? ' (it came from a discussion, which nobody reviewed)' : ''}: ${lead.text}`;
+  try {
+    const outcome = await runResearch(
+      {
+        question: run.state.leads.length ? lead.text : question,
+        days: run.days,
+        capUsd: null,
+        check: { question },
+        resume: { state: run.state, choices: null },
+      },
+      deps,
+    );
+    if (outcome.status !== 'checked') {
+      await sql`UPDATE research_checks SET status = 'failed', error = 'It was stopped.', lease_owner = NULL WHERE id = ${check.id}`;
+    } else {
+      await sql`
+        UPDATE research_checks SET status = 'done', findings = ${outcome.findings}, evidence = ${JSON.stringify(outcome.found)}::jsonb,
+          cost_usd = ${spent.toFixed(6)}, lease_owner = NULL, lease_expires_at = NULL
+        WHERE id = ${check.id}`;
+    }
+  } catch (e) {
+    if (!isAnswerError(e)) {
+      // The provider, the database: give the check back; the next tick takes it again.
+      await sql`UPDATE research_checks SET status = 'queued', lease_owner = NULL, lease_expires_at = NULL WHERE id = ${check.id}`;
+      throw e;
+    }
+    await sql`UPDATE research_checks SET status = 'failed', error = ${(e as Error).message.slice(0, 500)}, lease_owner = NULL WHERE id = ${check.id}`;
+  } finally {
+    await sql`UPDATE research_runs SET cost_usd = cost_usd + ${spent.toFixed(6)} WHERE id = ${check.run_id}`;
   }
 }

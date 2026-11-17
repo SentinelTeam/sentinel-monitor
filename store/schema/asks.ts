@@ -182,3 +182,33 @@ export const researchCommands = pgTable(
   (t) => [index('research_commands_run_idx').on(t.runId, t.id)],
 );
 
+
+// A check the person asked for on one lead of a waiting session ("Check it now"): one small search, run by the worker on its own, whose findings
+// are held until the person uses or discards them. `evidence` is what the check retrieved that the session did not have yet; using the check
+// puts it into the session's state and tells the next round what was found. One undecided check per session at a time (the keys of the web
+// pages and discussions count from what the session holds).
+export const researchChecks = pgTable(
+  'research_checks',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    runId: bigint('run_id', { mode: 'number' })
+      .notNull()
+      .references(() => researchRuns.id, { onDelete: 'cascade' }),
+    leadId: text('lead_id').notNull(), // L1, L2, ...
+    baseRound: integer('base_round').notNull(), // the round the session was at: a check does not outlive the round it was asked in
+    status: text('status').notNull().default('queued'), // queued | working | done | failed
+    findings: text('findings'),
+    evidence: jsonb('evidence'), // { items, web, talk }: new to the session
+    steps: jsonb('steps')
+      .notNull()
+      .default(sql`'[]'::jsonb`), // the trace of the search, as a run's
+    costUsd: numeric('cost_usd', { precision: 8, scale: 6 }).notNull().default('0'),
+    error: text('error'),
+    decision: text('decision'), // null (undecided) | use | discard
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    leaseOwner: text('lease_owner'),
+    leaseExpiresAt: timestamp('lease_expires_at', { withTimezone: true }),
+  },
+  (t) => [index('research_checks_run_idx').on(t.runId, t.id)],
+);

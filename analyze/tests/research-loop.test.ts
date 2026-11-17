@@ -572,6 +572,7 @@ describe('a supervised run', () => {
       orchestrator: [
         { content: 'Plan.', calls: [delegate('What do people say about the METR result?')] },
         { content: suggestions },
+        { content: '## Answer so far\nPeople discuss it.' },
       ],
       searcher: [{ content: findings1 }],
     });
@@ -609,7 +610,15 @@ describe('a supervised run', () => {
     expect(saved[0]).toEqual(out.state);
     // the conversation was kept: the system prompt, the question, the plan, the findings
     expect(out.state.messages.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'tool']);
-    expect(s.events.map((e) => e.kind).filter((k) => k === 'round' || k === 'leads')).toEqual(['round', 'leads']);
+    expect(s.events.map((e) => e.kind).filter((k) => k === 'round' || k === 'interim' || k === 'leads')).toEqual([
+      'round',
+      'interim',
+      'leads',
+    ]); // the report so far comes before the leads
+    expect(s.events.find((e) => e.kind === 'interim')).toMatchObject({
+      round: 1,
+      text: '## Answer so far\nPeople discuss it.',
+    });
     expect(s.events.some((e) => e.kind === 'report')).toBe(false);
     expect(s.left().orchestrator).toHaveLength(0); // no turn was left over: it did not go on to a second round by itself
   });
@@ -619,6 +628,7 @@ describe('a supervised run', () => {
       orchestrator: [
         { calls: [delegate('What do people say about the METR result?')] },
         { content: 'I think L1 matters.' },
+        { content: '## Answer so far\nPeople discuss it.' },
       ],
       searcher: [{ content: findings1 }],
     });
@@ -629,7 +639,10 @@ describe('a supervised run', () => {
 
   it('a round that raised no lead waits without asking the main model for any suggestion', async () => {
     const s = setup({
-      orchestrator: [{ calls: [delegate('What do people say about the METR result?')] }],
+      orchestrator: [
+        { calls: [delegate('What do people say about the METR result?')] },
+        { content: '## Answer so far\nPeople discuss it.' },
+      ],
       searcher: [{ content: '- Nothing special [n1].' }],
     });
     const out = await runResearch({ ...input, mode: 'supervised' }, s.deps);
@@ -647,6 +660,7 @@ describe('a supervised run', () => {
           content: 'Checking it.',
           calls: [delegate('Check that the eval changed quietly, in our items and on the web')],
         },
+        { content: '## Answer so far\nPeople discuss it.' },
       ],
       searcher: [{ content: 'Our items say nothing about it. Not found: the claim.' }],
     });
@@ -688,6 +702,22 @@ describe('a supervised run', () => {
     expect(turn.toolChoice).toBe('none');
     expect((turn.messages.at(-1) as { content: string }).content).toContain('The analyst asks for the report now');
     expect(s2.events.some((e) => e.kind === 'budget' && /analyst asked/.test(e.message))).toBe(true);
+  });
+
+  it('checks one lead from the saved state: one search, nothing saved, the findings come back', async () => {
+    const { out } = await roundOne();
+    if (out.status !== 'waiting') throw new Error('it should wait');
+    const s2 = setup({ orchestrator: [], searcher: [{ content: 'Our items say nothing about it. Not found: the claim.' }] });
+    const saved: SessionState[] = [];
+    s2.deps.save = (state) => void saved.push(state);
+    const out2 = await runResearch(
+      { ...input, mode: 'supervised', resume: { state: out.state, choices: null }, check: { question: 'Check L1' } },
+      s2.deps,
+    );
+    expect(out2).toMatchObject({ status: 'checked', findings: expect.stringContaining('Our items say nothing') });
+    expect(saved).toHaveLength(0); // the session's state is not touched
+    expect(s2.events.map((e) => e.kind).filter((k) => k !== 'model')).toEqual(['delegate', 'findings']);
+    expect(s2.left().orchestrator).toHaveLength(0); // the main model was not asked anything
   });
 
   it('an automatic run saves after each round but does not stop, and raises no leads', async () => {

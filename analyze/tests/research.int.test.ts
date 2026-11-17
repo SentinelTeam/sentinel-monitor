@@ -252,7 +252,10 @@ describe('a supervised session in the worker', () => {
 
   it('does a round, waits (saving its state and the leads), and is not claimed again until a person asks it to go on', async () => {
     const id = await makeSession();
-    const m = scripted([{ content: 'Plan.', calls: [delegate] }, { content: judged }], [{ content: withLeads }]);
+    const m = scripted(
+      [{ content: 'Plan.', calls: [delegate] }, { content: judged }, { content: '## Answer so far\nIt is discussed.' }],
+      [{ content: withLeads }],
+    );
     expect(await researchOnce('w1', undefined, m)).toBe(1);
     const r = await sessionRow(id);
     expect(r).toMatchObject({ status: 'waiting', round: 1, error: null, lease_owner: null });
@@ -274,14 +277,20 @@ describe('a supervised session in the worker', () => {
     await researchOnce(
       'w1',
       undefined,
-      scripted([{ calls: [delegate] }, { content: judged }], [{ content: withLeads }]),
+      scripted(
+        [{ calls: [delegate] }, { content: judged }, { content: '## Answer so far\nIt is discussed.' }],
+        [{ content: withLeads }],
+      ),
     );
     await dbResearch.command(id, ana, { kind: 'lead_choice', lead: 'L1', choice: 'drop' });
     await dbResearch.command(id, ana, { kind: 'lead_choice', lead: 'L2', choice: 'follow' });
     await dbResearch.command(id, ana, { kind: 'continue' });
     expect((await commandRows(id)).every((c) => !c.applied)).toBe(true);
 
-    const m = scripted([{ content: 'Checking.', calls: [delegate] }], [{ content: 'Nothing found about it.' }]);
+    const m = scripted(
+      [{ content: 'Checking.', calls: [delegate] }, { content: '## Answer so far\nChecked.' }],
+      [{ content: 'Nothing found about it.' }],
+    );
     const seenByMain: string[] = [];
     const inner = m.turn!;
     m.turn = async (role, o) => {
@@ -311,7 +320,10 @@ describe('a supervised session in the worker', () => {
     await researchOnce(
       'w1',
       undefined,
-      scripted([{ calls: [delegate] }, { content: judged }], [{ content: withLeads }]),
+      scripted(
+        [{ calls: [delegate] }, { content: judged }, { content: '## Answer so far\nIt is discussed.' }],
+        [{ content: withLeads }],
+      ),
     );
     await dbResearch.command(id, ana, { kind: 'write_report' });
     const m = scripted([
@@ -329,7 +341,10 @@ describe('a supervised session in the worker', () => {
     await researchOnce(
       'w1',
       undefined,
-      scripted([{ calls: [delegate] }, { content: judged }], [{ content: withLeads }]),
+      scripted(
+        [{ calls: [delegate] }, { content: judged }, { content: '## Answer so far\nIt is discussed.' }],
+        [{ content: withLeads }],
+      ),
     );
     await dbResearch.command(id, ana, { kind: 'lead_choice', lead: 'L1', choice: 'follow' });
     await dbResearch.command(id, ana, { kind: 'continue' });
@@ -348,9 +363,48 @@ describe('a supervised session in the worker', () => {
     // the person starts the round again, and this time it works
     await dbResearch.command(id, ana, { kind: 'continue' });
     expect(
-      await researchOnce('w9', undefined, scripted([{ calls: [delegate] }], [{ content: 'Found nothing.' }])),
+      await researchOnce(
+        'w9',
+        undefined,
+        scripted([{ calls: [delegate] }, { content: '## Answer so far\nNothing.' }], [{ content: 'Found nothing.' }]),
+      ),
     ).toBe(1);
     expect(await sessionRow(id)).toMatchObject({ status: 'waiting', round: 2, error: null });
+  });
+
+  it('checks a lead on its own: the worker runs one search, the findings are held, using them puts them in the session, and the next check can start', async () => {
+    const id = await makeSession();
+    await researchOnce(
+      'w1',
+      undefined,
+      scripted(
+        [{ calls: [delegate] }, { content: judged }, { content: '## Answer so far\nx' }],
+        [{ content: withLeads }],
+      ),
+    );
+    expect(await dbResearch.check(id, ana, 'L1')).toBe('ok');
+    expect(await dbResearch.check(id, ana, 'L2')).toBe('busy'); // one undecided check at a time
+    expect(await dbResearch.check(id, { ...ana, email: 'x@example.org', admin: false }, 'L2')).toBe('forbidden');
+    expect(await researchOnce('w2', undefined, scripted([], [{ content: 'Our items confirm it [n1].' }]))).toBe(1);
+    const got = (await dbResearch.get(id, ana))!.session!;
+    expect(got.checks).toHaveLength(1);
+    expect(got.checks[0]).toMatchObject({
+      lead: 'L1',
+      status: 'done',
+      decision: null,
+      findings: 'Our items confirm it [n1].',
+    });
+    expect((await sessionRow(id)).status).toBe('waiting'); // checking did not move the session
+    expect(await dbResearch.decide(id, ana, got.checks[0]!.id, 'use')).toBe('ok');
+    const after = (await sessionRow(id)).state as unknown as { messages: { content: string }[] };
+    expect(JSON.stringify(after.messages.at(-1))).toContain('Our items confirm it [n1].');
+    expect(await dbResearch.check(id, ana, 'L2')).toBe('ok'); // decided: the next one can start
+    // starting the round leaves an undecided check behind
+    await dbResearch.command(id, ana, { kind: 'write_report' });
+    const [left] = await sql<
+      { decision: string | null }[]
+    >`SELECT decision FROM research_checks WHERE run_id = ${id} ORDER BY id DESC LIMIT 1`;
+    expect(left!.decision).toBe('discard');
   });
 
   it('a session nobody touches for a week is closed: the report is written from what it has', async () => {
@@ -358,7 +412,10 @@ describe('a supervised session in the worker', () => {
     await researchOnce(
       'w1',
       undefined,
-      scripted([{ calls: [delegate] }, { content: judged }], [{ content: withLeads }]),
+      scripted(
+        [{ calls: [delegate] }, { content: judged }, { content: '## Answer so far\nIt is discussed.' }],
+        [{ content: withLeads }],
+      ),
     );
     await sql`UPDATE research_runs SET waiting_since = now() - make_interval(days => ${RESEARCH.sessionIdleDays + 1}) WHERE id = ${id}`;
     const m = scripted([{ content: '## Answer\nWhat we have [n1].' }]);
@@ -370,7 +427,10 @@ describe('a supervised session in the worker', () => {
     await researchOnce(
       'w1',
       undefined,
-      scripted([{ calls: [delegate] }, { content: judged }], [{ content: withLeads }]),
+      scripted(
+        [{ calls: [delegate] }, { content: judged }, { content: '## Answer so far\nIt is discussed.' }],
+        [{ content: withLeads }],
+      ),
     );
     expect(await researchOnce('w3', undefined, scripted([]))).toBe(0);
     expect((await sessionRow(other)).status).toBe('waiting');

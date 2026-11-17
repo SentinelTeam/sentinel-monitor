@@ -34,6 +34,7 @@ export function ResearchDetail({ initial }: { initial: Research }) {
   const latest = useRef(0);
   const live = isLookupLive(run.status);
   const waiting = run.status === 'waiting';
+  const checking = !!run.session?.checks.some((c) => c.status === 'queued' || c.status === 'working'); // a check is running: read faster
   const poll = live || waiting; // a waiting session is read again too, slowly: someone else may act on it, and the worker takes it when told to go on
 
   useEffect(() => {
@@ -47,7 +48,8 @@ export function ResearchDetail({ initial }: { initial: Research }) {
         if (stop || mine !== latest.current) return;
         setRun(got);
         if (isLookupLive(got.status)) timer = setTimeout(tick, 2000);
-        else if (got.status === 'waiting') timer = setTimeout(tick, 8000);
+        else if (got.status === 'waiting')
+          timer = setTimeout(tick, got.session?.checks.some((c) => c.status === 'queued' || c.status === 'working') ? 2000 : 8000);
       } catch (err) {
         if (!stop) {
           say(`Could not read the run: ${(err as Error).message}`);
@@ -55,12 +57,12 @@ export function ResearchDetail({ initial }: { initial: Research }) {
         }
       }
     }
-    timer = setTimeout(tick, waiting ? 8000 : 2000);
+    timer = setTimeout(tick, waiting && !checking ? 8000 : 2000);
     return () => {
       stop = true;
       clearTimeout(timer);
     };
-  }, [initial.id, poll, waiting, say]);
+  }, [initial.id, poll, waiting, checking, say]);
 
   async function cancel() {
     const done = await changes.run(() => researchApi.cancel(run.id));
@@ -71,6 +73,7 @@ export function ResearchDetail({ initial }: { initial: Research }) {
   }
 
   const spent = spentSoFar(run.steps, run.costUsd);
+  const interim = run.steps.findLast((x) => x.kind === 'interim') as Extract<ResearchStep, { kind: 'interim' }> | undefined; // the report so far, after the last round
   const report = run.report;
   const numbers = report ? citeNumbers(report.text) : new Map<string, number>();
   // The sources the report cites, items and web pages together, in the order the report numbers them.
@@ -132,6 +135,17 @@ export function ResearchDetail({ initial }: { initial: Research }) {
       )}
       {waiting && run.session && (
         <>
+          {interim && (
+            <section className="st-interim">
+              <h3 className="st-sub">Report so far · after round {interim.round}</h3>
+              <Answer
+                text={interim.text}
+                items={run.session.evidence.items}
+                web={run.session.evidence.web}
+                talk={run.session.evidence.talk}
+              />
+            </section>
+          )}
           <SessionWaiting run={run} session={run.session} changes={changes} onChange={setRun} />
           <p className="st-hint">
             <button type="button" className="link" onClick={cancel}>

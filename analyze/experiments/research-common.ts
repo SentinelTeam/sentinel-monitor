@@ -48,7 +48,9 @@ export async function trial(
                         ? `round ${e.round}`
                         : e.kind === 'leads'
                           ? `${e.leads.length} leads`
-                          : e.question.slice(0, 70);
+                          : e.kind === 'interim'
+                            ? `report so far, ${e.text.length} characters`
+                            : e.question.slice(0, 70);
         log(`${t}s $${e.spent.toFixed(4)} ${e.kind}${'delegate' in e ? ` #${e.delegate}` : ''}: ${line}`);
       },
     },
