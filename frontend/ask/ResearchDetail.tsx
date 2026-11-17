@@ -209,11 +209,6 @@ export function ResearchDetail({ initial, title }: { initial: Research; title: R
                 </details>
               )}
               <SessionWaiting run={run} session={run.session} changes={changes} onChange={setRun} />
-              <p className="st-hint">
-                <button type="button" className="link" onClick={cancel}>
-                  cancel this session
-                </button>
-              </p>
             </>
           )}
           {run.status === 'failed' && <p className="warn">It failed: {run.error ?? 'no reason was kept'}.</p>}

@@ -836,3 +836,14 @@ a:hover .map-land { stroke: var(--ink); stroke-width: 1.4px; }
 .st-sess-a { padding-bottom: 90px; } /* room under the page for the floating box */
 @media (min-width: 961px) { .st-sess-grid:has(.st-evidence:not([open])) { grid-template-columns: minmax(0, 1fr) 260px; } }
 .st-data > summary { cursor: pointer; margin: 14px 0 0; }
+
+/* The three folds of the run page are cards: a bar with the title in plain type, and the content under it. */
+details.st-trace, details.st-interim, details.st-data { margin: 10px 0; border: 1px solid var(--rule); border-radius: 6px; background: #fff; }
+details.st-trace > summary, details.st-interim > summary, details.st-data > summary { margin: 0; padding: 11px 16px; border-radius: 6px; cursor: pointer; font: 600 15px var(--sans); letter-spacing: 0; text-transform: none; color: var(--ink); }
+details.st-trace > summary:hover, details.st-interim > summary:hover, details.st-data > summary:hover { background: color-mix(in oklch, var(--accent) 5%, #fff); }
+details.st-trace[open] > summary, details.st-interim[open] > summary, details.st-data[open] > summary { border-bottom: 1px solid var(--rule2); border-radius: 6px 6px 0 0; }
+details.st-trace > summary .st-hint, details.st-interim > summary .st-hint, details.st-data > summary .st-hint { font-weight: 400; margin-left: 6px; }
+details.st-trace > :not(summary), details.st-interim > :not(summary), details.st-data > :not(summary) { margin-left: 16px; margin-right: 16px; }
+details.st-trace > :last-child, details.st-interim > :last-child, details.st-data > :last-child { margin-bottom: 14px; }
+details.st-trace > p.st-hint { margin-top: 10px; }
+details.st-interim > :nth-child(2), details.st-data > :nth-child(2) { margin-top: 12px; }
