@@ -214,11 +214,12 @@ export const dbResearch: ResearchStore = {
                 decision: 'use' | 'discard' | null;
                 findings: string | null;
                 evidence: SessionState['evidence'] | null;
+                steps: Research['steps'] | null;
                 cost_usd: string;
                 error: string | null;
                 created_at: string;
               }[]
-            >`SELECT id::int, lead_id, status, decision, findings, evidence, cost_usd::text, error, created_at::text
+            >`SELECT id::int, lead_id, status, decision, findings, evidence, steps, cost_usd::text, error, created_at::text
               FROM research_checks WHERE run_id = ${id} AND base_round = ${row.round} ORDER BY id`
           ).map((c): ResearchCheck => ({
             id: c.id,
@@ -227,6 +228,9 @@ export const dbResearch: ResearchStore = {
             decision: c.decision,
             findings: c.findings,
             found: toEvidence(c.evidence ?? undefined),
+            calls: (c.steps ?? []).flatMap((x) =>
+              x.kind === 'tool' ? [{ name: x.name, query: x.query, found: x.found.length }] : [],
+            ),
             costUsd: Number(c.cost_usd),
             error: c.error,
             createdAt: new Date(c.created_at).toISOString(),

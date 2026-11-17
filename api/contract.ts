@@ -551,6 +551,7 @@ export const ResearchCheck = z.strictObject({
   decision: z.enum(['use', 'discard']).nullable(), // null: not decided yet
   findings: z.string().nullable(), // what the searcher wrote, with the keys
   found: z.strictObject({ items: z.array(LookupItem), web: z.array(ResearchWeb), talk: z.array(ResearchTalk) }), // what it retrieved that the session did not have
+  calls: z.array(z.strictObject({ name: z.string(), query: z.string(), found: z.number().int() })), // the tool calls it made so far
   costUsd: z.number(),
   error: z.string().nullable(),
   createdAt: Time,
