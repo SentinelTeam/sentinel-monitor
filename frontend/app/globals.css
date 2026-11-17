@@ -538,8 +538,7 @@ a.st-cite:hover { text-decoration: underline; }
 .st-pill.done { background: oklch(0.93 0.04 150); color: oklch(0.4 0.09 150); }
 .st-pill.failed { background: oklch(0.93 0.04 25); color: oklch(0.45 0.13 25); }
 .st-spent { font-size: 12px; }
-.st-sess-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 40px; align-items: start; margin-top: 14px; }
-@media (max-width: 960px) { .st-sess-grid { grid-template-columns: minmax(0, 1fr); } }
+.st-sess-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 14px; }
 .st-sess-main { max-width: none; }
 .st-interim { margin: 12px 0; }
 .st-interim > summary { margin: 0 0 6px; }
@@ -835,7 +834,6 @@ a:hover .map-land { stroke: var(--ink); stroke-width: 1.4px; }
 .st-nextbox .st-btn.blue, .st-nextbox .st-btn.outline { padding: 6px 12px; min-height: 0; font-size: 13px; }
 @media (max-width: 560px) { .st-nextbox:not(.floating) .st-next { flex-direction: column; align-items: stretch; } }
 .st-sess-a { padding-bottom: 20px; }
-@media (min-width: 961px) { .st-sess-grid:has(.st-evidence:not([open])) { grid-template-columns: minmax(0, 1fr) 260px; } }
 .st-data > summary { cursor: pointer; margin: 14px 0 0; }
 
 /* The three folds of the run page are cards: a bar with the title in plain type, and the content under it. */
@@ -852,3 +850,10 @@ details.st-interim > :nth-child(2), details.st-data > :nth-child(2) { margin-top
 .st-btn.dark:hover { background: var(--ink2); color: var(--bg); }
 .st-nextbox .st-btn.dark { padding: 6px 12px; min-height: 0; font-size: 13px; }
 details.st-nextbox > :nth-child(2) { margin-top: 10px; }
+
+.st-lead-notes { margin: 8px 0 10px; display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 4px 14px; font-size: 14px; }
+.st-lead-notes dt { color: var(--ink3); font-weight: 600; }
+.st-lead-notes dd { margin: 0; text-wrap: pretty; }
+.st-lead-choice.seg .st-check-btn { margin-left: 8px; padding: 6px 12px; border: 1px solid var(--rule); border-radius: 3px; background: #fff; font: inherit; font-size: 13px; color: var(--ink); cursor: pointer; }
+.st-lead-choice.seg .st-check-btn:hover:not(:disabled) { border-color: var(--ink3); }
+.st-lead-choice.seg .st-check-btn:disabled { opacity: 0.4; cursor: default; }

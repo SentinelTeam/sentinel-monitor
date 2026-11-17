@@ -124,6 +124,22 @@ export function SessionWaiting({ run, session, changes, onChange }: Props) {
                           <span className="st-unreviewed-tag"> unreviewed source</span>
                         )}
                       </p>
+                      {(lead.matters || lead.howToCheck) && (
+                        <dl className="st-lead-notes">
+                          {lead.matters && (
+                            <>
+                              <dt>Why it matters</dt>
+                              <dd>{lead.matters}</dd>
+                            </>
+                          )}
+                          {lead.howToCheck && (
+                            <>
+                              <dt>How to check</dt>
+                              <dd>{lead.howToCheck}</dd>
+                            </>
+                          )}
+                        </dl>
+                      )}
                       {canSteer && (
                         <fieldset
                           className="st-lead-choice seg"
@@ -141,14 +157,16 @@ export function SessionWaiting({ run, session, changes, onChange }: Props) {
                               {c === 'follow' ? 'Follow' : 'Drop'}
                             </label>
                           ))}
-                          <span className={`st-lead-outcome${choice === 'drop' ? ' off' : ''}`}>
-                            {choice === 'drop'
-                              ? 'Dropped. The agent will not raise it again.'
-                              : choice === 'follow' || (choice === 'agent' && lead.suggestion === 'follow')
-                                ? `Round ${next} will look into this`
-                                : `Round ${next} will skip this`}
-                          </span>
-                          {lead.why && <span className="muted st-hint st-lead-why">the agent: {lead.why}</span>}
+                          {choice !== 'drop' && (
+                            <CheckButton
+                              checks={session.checks.filter((c) => c.lead === lead.id && c.decision !== 'discard')}
+                              blockedBy={undecided && undecided.lead !== lead.id ? undecided.lead : null}
+                              onCheck={() => void check(lead.id)}
+                            />
+                          )}
+                          {choice === 'drop' && (
+                            <span className="st-lead-outcome off">Dropped. The agent will not raise it again.</span>
+                          )}
                         </fieldset>
                       )}
                       {canSteer && choice !== 'drop' && (
@@ -157,7 +175,6 @@ export function SessionWaiting({ run, session, changes, onChange }: Props) {
                           blockedBy={undecided && undecided.lead !== lead.id ? undecided.lead : null}
                           busy={busy}
                           next={next}
-                          onCheck={() => void check(lead.id)}
                           onDecide={(id, d) => void decide(id, d)}
                         />
                       )}
@@ -231,20 +248,45 @@ export function SessionWaiting({ run, session, changes, onChange }: Props) {
   );
 }
 
+// The "Check it now" button, in the row of Follow and Drop. It hides while a check runs or waits for a decision (LeadCheck shows that).
+function CheckButton({
+  checks,
+  blockedBy,
+  onCheck,
+}: {
+  checks: ResearchSession['checks'];
+  blockedBy: string | null;
+  onCheck: () => void;
+}) {
+  const last = checks.at(-1);
+  const running = last && (last.status === 'queued' || last.status === 'working');
+  const pending = last && last.status === 'done' && last.decision === null;
+  if (running || pending) return null;
+  return (
+    <button
+      type="button"
+      className="st-check-btn"
+      disabled={blockedBy !== null}
+      title={blockedBy ? `Use or discard the check on lead ${blockedBy} first` : undefined}
+      onClick={onCheck}
+    >
+      {last?.status === 'failed' || last?.decision === 'use' ? 'Check it again' : 'Check it now'}
+    </button>
+  );
+}
+
 // "Check it now" on a lead: the button, and under it what the check is doing or found, held until the person uses or discards it.
 function LeadCheck({
   checks,
   blockedBy,
   busy,
   next,
-  onCheck,
   onDecide,
 }: {
   checks: ResearchSession['checks'];
   blockedBy: string | null;
   busy: boolean;
   next: number;
-  onCheck: () => void;
   onDecide: (id: number, decision: 'use' | 'discard') => void;
 }) {
   const last = checks.at(-1);
@@ -252,17 +294,6 @@ function LeadCheck({
   const pending = last && last.status === 'done' && last.decision === null;
   return (
     <div className="st-check">
-      {!running && !pending && (
-        <button
-          type="button"
-          className="st-btn"
-          disabled={busy || blockedBy !== null}
-          title={blockedBy ? `Use or discard the check on lead ${blockedBy} first` : undefined}
-          onClick={onCheck}
-        >
-          {last?.status === 'failed' ? 'Check it again' : last?.decision === 'use' ? 'Check it again' : 'Check it now'}
-        </button>
-      )}
       {blockedBy && !running && !pending && (
         <span className="muted st-hint"> Use or discard the check on {blockedBy} first.</span>
       )}
