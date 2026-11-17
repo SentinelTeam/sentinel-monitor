@@ -524,8 +524,10 @@ export const ResearchLead = z.strictObject({
   delegate: z.number().int(),
   text: z.string(),
   keys: z.array(z.string()), // the sources it came from: d2, n31
-  suggestion: z.enum(['follow', 'skip']),
-  why: z.string(),
+  suggestion: z.enum(['follow', 'skip']), // older runs: the main model's own suggestion (new leads: always follow)
+  why: z.string(), // older runs: why
+  matters: z.string().optional(), // what the lead would change in the answer if it were true
+  howToCheck: z.string().optional(), // what would confirm or refute it
 });
 export const LeadChoice = z.enum(['follow', 'agent', 'drop']);
 

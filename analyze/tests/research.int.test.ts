@@ -230,7 +230,7 @@ const sessionRow = async (id: number) =>
       {
         status: string;
         round: number;
-        state: { leads: { id: string; suggestion: string }[]; round: number } | null;
+        state: { leads: { id: string; suggestion: string; matters?: string; howToCheck?: string }[]; round: number } | null;
         error: string | null;
         waiting_since: string | null;
         lease_owner: string | null;
@@ -243,8 +243,8 @@ const commandRows = async (id: number) =>
 const withLeads =
   '- People discuss it [n1].\nWorth following: a commenter says the eval changed quietly [n1].\nWorth following: METR funders and their ties to labs.';
 const judged = JSON.stringify([
-  { id: 'L1', do: 'follow', why: 'it matters' },
-  { id: 'L2', do: 'skip', why: 'side issue' },
+  { id: 'L1', matters: 'it matters', check: 'look it up' },
+  { id: 'L2', matters: 'side issue', check: 'look it up' },
 ]);
 
 describe('a supervised session in the worker', () => {
@@ -260,9 +260,9 @@ describe('a supervised session in the worker', () => {
     const r = await sessionRow(id);
     expect(r).toMatchObject({ status: 'waiting', round: 1, error: null, lease_owner: null });
     expect(r.waiting_since).not.toBeNull();
-    expect(r.state!.leads.map((l) => [l.id, l.suggestion])).toEqual([
-      ['L1', 'follow'],
-      ['L2', 'skip'],
+    expect(r.state!.leads.map((l) => [l.id, l.matters, l.howToCheck])).toEqual([
+      ['L1', 'it matters', 'look it up'],
+      ['L2', 'side issue', 'look it up'],
     ]);
     // waiting costs nothing and holds nothing: a worker looking for work finds none
     expect(await researchOnce('w1', undefined, scripted([]))).toBe(0);

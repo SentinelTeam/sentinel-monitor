@@ -562,8 +562,8 @@ describe('a supervised run', () => {
   const findings1 =
     '- People discuss it [d1].\nWorth following: a commenter says the eval changed quietly [d2].\nWorth following: METR funders and their ties to labs.';
   const suggestions = JSON.stringify([
-    { id: 'L1', do: 'follow', why: 'it would change the answer' },
-    { id: 'L2', do: 'skip', why: 'a side issue' },
+    { id: 'L1', matters: 'If true, the eval result would be doubtful.', check: 'Look for METR’s changelog.' },
+    { id: 'L2', matters: 'It would show who funds METR.', check: 'Look for its funders page.' },
   ]);
 
   // Round 1: the main model plans and delegates one search, the searcher answers with leads, the main model suggests what to do about them.
@@ -581,7 +581,7 @@ describe('a supervised run', () => {
     return { s, out, saved };
   }
 
-  it('stops after the round, saves where it is, and says what it would do about each lead', async () => {
+  it('stops after the round, saves where it is, and says why each lead matters and how to check it', async () => {
     const { s, out, saved } = await roundOne();
     expect(out.status).toBe('waiting');
     if (out.status !== 'waiting') return;
@@ -594,7 +594,9 @@ describe('a supervised run', () => {
         text: 'a commenter says the eval changed quietly.',
         keys: ['d2'],
         suggestion: 'follow',
-        why: 'it would change the answer',
+        why: '',
+        matters: 'If true, the eval result would be doubtful.',
+        howToCheck: 'Look for METR’s changelog.',
       },
       {
         id: 'L2',
@@ -602,8 +604,10 @@ describe('a supervised run', () => {
         delegate: 1,
         text: 'METR funders and their ties to labs.',
         keys: [],
-        suggestion: 'skip',
-        why: 'a side issue',
+        suggestion: 'follow',
+        why: '',
+        matters: 'It would show who funds METR.',
+        howToCheck: 'Look for its funders page.',
       },
     ]);
     expect(saved).toHaveLength(1); // saved at the end of the round, once
