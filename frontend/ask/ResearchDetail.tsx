@@ -1,6 +1,6 @@
 'use client';
 // One research run: read again every two seconds while it runs, so the plan, each search and the money spent appear as they happen; when done,
-// the report with numbered links to the sources it cites (our items, web pages, and what people wrote in discussions, which nobody reviewed), and
+// the report with numbered links to the sources it cites (our items, web pages, and what people wrote in discussions), and
 // everything else the run was shown.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Research, ResearchStep } from '../../api/contract';
@@ -161,8 +161,8 @@ export function ResearchDetail({ initial, title }: { initial: Research; title: R
                 <dt>Evidence</dt>
                 <dd>
                   Everything the main model was shown. <i>Our items</i> went through our own review; <i>the web</i> are
-                  pages found by a search; <i>discussions</i> are raw posts nobody reviewed, so the report cites them
-                  only as what people are saying.
+                  pages found by a search; <i>discussions</i> are posts and comments people wrote, claims and not facts,
+                  so the report cites them only as what people are saying.
                 </dd>
                 <dt>The box under the leads</dt>
                 <dd>Starts the next round, or writes the final report now.</dd>
@@ -233,18 +233,17 @@ export function ResearchDetail({ initial, title }: { initial: Research; title: R
               {!!report.misplaced && (
                 <p className="muted st-hint">
                   {f.plural(report.misplaced, 'mark')} for what people wrote stood outside the section for it and{' '}
-                  {report.misplaced === 1 ? 'was' : 'were'} taken out: discussions are never reviewed, so they are not
-                  sources for the answer.
+                  {report.misplaced === 1 ? 'was' : 'were'} taken out: what people wrote is a claim, so it is not a
+                  source for the answer.
                 </p>
               )}
 
               {used.length > 0 && (
                 <>
                   <h3 className="st-sub">Used in the report</h3>
-                  <p className="muted st-hint">
-                    Open one to read the original. Our items are summaries a model wrote earlier; a web page is shown
-                    only as the short description the search gave; a discussion is what a person wrote, as written, and
-                    was never reviewed.
+                  <p className="st-legend muted">
+                    <span className="st-swatch web" /> found with new searches
+                    <span className="st-swatch" /> already in our items
                   </p>
                   {used.map((u) =>
                     u.item ? (
@@ -308,7 +307,6 @@ function Fan({ n, up }: { n: number; up?: boolean }) {
 // What the run did, as one picture (the sketch): per round the main model (its model and what it wrote), an arrow per search labelled with what it
 // asked for, the searcher, the tools it called each with its own reason, and the way back to the main model. Each box opens for the detail that
 // does not fit: the model turns with time, tokens and cost, and each tool call stage by stage (the vector search, the word search, the merge).
-// The boxes of the discussions are amber: nobody checked those.
 // The design of the research feature, in the repository (it only opens once the branch with the doc is pushed).
 const HOW_IT_WORKS = 'https://github.com/jcambrac/sentinel-monitor/blob/main/docs/designs/deep-research.md';
 
@@ -484,7 +482,7 @@ function Answer({
     const item = items.find((i) => i.key === key);
     if (item) return `${item.source}: ${item.summary.slice(0, 160)}`;
     const post = talk.find((t) => t.key === key);
-    if (post) return `${post.source}, unreviewed: ${post.text.slice(0, 160)}`;
+    if (post) return `${post.source}: ${post.text.slice(0, 160)}`;
     const page = web.find((w) => w.key === key);
     return page ? `${page.title} (${page.url})` : undefined;
   };
@@ -506,7 +504,7 @@ function Answer({
     if (!people) return;
     people.push(
       <p key="note" className="muted st-hint">
-        This is what people wrote. Nobody checked it.
+        This is what people wrote, not established facts.
       </p>,
     );
     sections.push(
@@ -520,7 +518,7 @@ function Answer({
     if (b.kind === 'h') {
       endPeople();
       if (/^what people are saying/i.test(b.lines[0]!)) people = [];
-      (people ?? sections).push(<h4 key={i}>{b.lines[0]}</h4>);
+      (people ?? sections).push(<h4 key={i}>{b.lines[0]!.replace(/\s*\(unreviewed\)\s*$/i, '')}</h4>);
       return;
     }
     const node =
@@ -552,10 +550,11 @@ function Answer({
 
 function WebPage({ page, number }: { page: Web; number: number | undefined }) {
   return (
-    <article id={`m-${page.key}`} className={`st-found${page.cited ? ' cited' : ''}`}>
+    <article id={`m-${page.key}`} className={`st-found web${page.cited ? ' cited' : ''}`}>
       <div className="st-found-head">
         {number !== undefined && <span className="st-cite">[{number}]</span>}
         <b>web</b>
+        <span className="muted">found by search</span>
         <a href={page.url} target="_blank" rel="noreferrer" className="muted st-tweet-link">
           open ↗
         </a>
@@ -574,14 +573,13 @@ const TALK_KIND: Record<string, string> = {
   chan_post: '4chan post',
 };
 
-// What a person wrote, as written: never reviewed, so it says so.
+// What a person wrote, as written.
 function TalkPost({ post, number }: { post: Talk; number: number | undefined }) {
   return (
-    <article id={`m-${post.key}`} className={`st-found unreviewed${post.cited ? ' cited' : ''}`}>
+    <article id={`m-${post.key}`} className={`st-found talk${post.cited ? ' cited' : ''}`}>
       <div className="st-found-head">
         {number !== undefined && <span className="st-cite">[{number}]</span>}
         <b>{TALK_KIND[post.kind] ?? 'post'}</b>
-        <span className="st-unreviewed-tag">unreviewed</span>
         {post.url && (
           <a href={post.url} target="_blank" rel="noreferrer" className="muted st-tweet-link">
             open ↗

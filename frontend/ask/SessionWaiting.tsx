@@ -18,6 +18,7 @@ import {
   roundSentence,
   type LeadChoice,
   TOOL_LABEL,
+  KIND_LABEL,
   foundText,
 } from './research';
 
@@ -122,9 +123,6 @@ export function SessionWaiting({ run, session, changes, onChange }: Props) {
                             {i > 0 && ' · '}[{s.key}] {s.label}
                           </span>
                         ))}
-                        {sources.some((s) => s.unreviewed) && (
-                          <span className="st-unreviewed-tag"> unreviewed source</span>
-                        )}
                       </p>
                       {(lead.matters || lead.howToCheck) && (
                         <dl className="st-lead-notes">
@@ -306,9 +304,8 @@ function CheckFound({ check }: { check: ResearchSession['checks'][number] }) {
             </p>
           ))}
           {check.found.talk.map((t) => (
-            <p key={t.key} className="st-ev-row unreviewed">
+            <p key={t.key} className="st-ev-row">
               <span>
-                <span className="st-unreviewed-tag">unreviewed</span>{' '}
                 <Linked url={t.url}>{t.title ?? t.text.slice(0, 140)}</Linked>
               </span>
             </p>
@@ -392,7 +389,7 @@ function LeadCheck({
   );
 }
 
-// Everything the main model was shown, in three groups. The discussions are in the amber box: nobody checked them.
+// Everything the main model was shown, in three groups.
 function Evidence({ session }: { session: ResearchSession }) {
   const { items, web, talk } = session.evidence;
   const total = items.length + web.length + talk.length;
@@ -425,16 +422,14 @@ function Evidence({ session }: { session: ResearchSession }) {
         </details>
       )}
       {talk.length > 0 && (
-        <details className="st-ev-group unreviewed" open>
-          <summary className="st-ev-head">Discussions · unreviewed · {talk.length}</summary>
-          <p className="muted st-hint">
-            Nobody checked these. The report cites them only under “What people are saying”.
-          </p>
+        <details className="st-ev-group" open>
+          <summary className="st-ev-head">Discussions · {talk.length}</summary>
+          <p className="muted st-hint">What people wrote. The report cites them only under “What people are saying”.</p>
           {talk.map((t) => (
             <p key={t.key} id={`m-${t.key}`} className="st-ev-row">
               <Linked url={t.url}>{t.title ?? t.text.slice(0, 140)}</Linked>
               <span className="muted st-hint">
-                {t.source} · {f.dayMonth(t.publishedAt)}
+                {KIND_LABEL[t.kind] ?? 'post'} · {t.source} · {f.dayMonth(t.publishedAt)}
               </span>
             </p>
           ))}

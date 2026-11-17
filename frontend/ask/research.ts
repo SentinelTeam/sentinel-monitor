@@ -73,8 +73,7 @@ export function traceBlocks(steps: ResearchStep[]): TraceBlock[] {
       search
         .get(s.delegate)
         ?.tools.push({ name: s.name, query: s.query, found: s.found, ms: s.ms, detail: s.detail, thought });
-    }
-    else if (s.kind === 'model') {
+    } else if (s.kind === 'model') {
       const call: ModelCall = {
         role: s.role,
         model: s.model,
@@ -91,8 +90,7 @@ export function traceBlocks(steps: ResearchStep[]): TraceBlock[] {
           view.model ??= s.model;
         }
         if (s.thought) pending.set(s.delegate, { thought: s.thought, left: s.toolCalls });
-      }
-      else blocks.push({ type: 'model', call });
+      } else blocks.push({ type: 'model', call });
     } else if (s.kind === 'findings') {
       const view = search.get(s.delegate);
       if (view) view.findings = s.text;
@@ -117,7 +115,8 @@ export function traceRounds(steps: ResearchStep[]): RoundView[] {
   for (const b of traceBlocks(steps)) if (b.type === 'search') searches.set(b.id, b);
   const rounds: RoundView[] = [];
   let current = null as RoundView | null;
-  const open = (round: number) => (current = rounds[rounds.push({ round, models: [], notes: [], plans: [], searches: [], leads: null }) - 1]!);
+  const open = (round: number) =>
+    (current = rounds[rounds.push({ round, models: [], notes: [], plans: [], searches: [], leads: null }) - 1]!);
   for (const s of steps) {
     if (s.kind === 'round') open(s.round);
     else if (s.kind === 'plan') (current ?? open(1)).plans.push(s.text);
@@ -194,7 +193,7 @@ export function detailLines(d: ResearchToolDetail): string[] {
   if (d.kind === 'talk') {
     const c = d.candidates;
     return [
-      `by words (${d.terms.length ? d.terms.join(', ') : 'no usable word'}) in posts nobody reviewed: reddit ${c.reddit}, twitter ${c.twitter}, 4chan ${c['4chan']} matches (${seconds(d.ms)})`,
+      `by words (${d.terms.length ? d.terms.join(', ') : 'no usable word'}) in posts: reddit ${c.reddit}, twitter ${c.twitter}, 4chan ${c['4chan']} matches (${seconds(d.ms)})`,
       `kept the ones with enough of the words: ${d.returned} returned${d.slow?.length ? `; too slow, left out: ${d.slow.join(', ')}` : ''}`,
     ];
   }
@@ -242,27 +241,23 @@ export const willFollow = (session: ResearchSession, lead: ResearchLead): boolea
   return c === 'follow' || (c === 'agent' && lead.suggestion === 'follow');
 };
 
-const KIND_LABEL: Record<string, string> = {
+export const KIND_LABEL: Record<string, string> = {
   reddit_post: 'Reddit post',
   reddit_comment: 'Reddit comment',
   tweet: 'tweet',
   chan_post: '4chan post',
 };
 
-// Where a lead came from: "[d2] Reddit comment, r/singularity", and whether that source is one nobody reviewed.
-export function leadSources(
-  session: ResearchSession,
-  lead: ResearchLead,
-): { key: string; label: string; unreviewed: boolean }[] {
+// Where a lead came from: "[d2] Reddit comment, r/singularity".
+export function leadSources(session: ResearchSession, lead: ResearchLead): { key: string; label: string }[] {
   return lead.keys.map((key) => {
     const talk = session.evidence.talk.find((t) => t.key === key);
-    if (talk) return { key, label: `${KIND_LABEL[talk.kind] ?? 'post'}, ${talk.source}`, unreviewed: true };
+    if (talk) return { key, label: `${KIND_LABEL[talk.kind] ?? 'post'}, ${talk.source}` };
     const item = session.evidence.items.find((i) => i.key === key);
-    if (item) return { key, label: item.source, unreviewed: false };
+    if (item) return { key, label: item.source };
     const page = session.evidence.web.find((w) => w.key === key);
-    if (page)
-      return { key, label: page.url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0] ?? 'the web', unreviewed: false };
-    return { key, label: '', unreviewed: key.startsWith('d') };
+    if (page) return { key, label: page.url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0] ?? 'the web' };
+    return { key, label: '' };
   });
 }
 
@@ -271,7 +266,8 @@ export function leadOutcome(session: ResearchSession, lead: ResearchLead): strin
   const c = choiceOfApplied(session, lead.id);
   if (c === 'drop') return 'dropped by you; the agent does not raise it again';
   if (c === 'follow') return 'followed';
-  if (c === 'agent') return lead.suggestion === 'follow' ? 'followed, the agent’s suggestion' : 'skipped, the agent’s suggestion';
+  if (c === 'agent')
+    return lead.suggestion === 'follow' ? 'followed, the agent’s suggestion' : 'skipped, the agent’s suggestion';
   return 'followed';
 }
 // The choice that was in force when the round that followed started: the newest `lead_choice` command for the lead, applied or not.
@@ -295,7 +291,8 @@ export interface RoundLine {
 export function roundList(run: Pick<Research, 'round'>, session: ResearchSession): RoundLine[] {
   return openLeads(run, session).map((l) => {
     const c = choiceOf(session, l.id);
-    if (c === 'follow') return { lead: l.id, verb: 'Follow', text: l.text, by: chosen(session, l.id) ? 'you' : 'agent' };
+    if (c === 'follow')
+      return { lead: l.id, verb: 'Follow', text: l.text, by: chosen(session, l.id) ? 'you' : 'agent' };
     if (c === 'drop') return { lead: l.id, verb: 'Drop', text: l.text, by: 'you' };
     return { lead: l.id, verb: l.suggestion === 'follow' ? 'Follow' : 'Skip', text: l.text, by: 'agent' };
   });

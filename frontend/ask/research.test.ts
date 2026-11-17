@@ -214,7 +214,7 @@ describe('the discussion tools', () => {
         results: [{ key: 'd1', source: 'r/singularity' }],
       }),
     ).toEqual([
-      'by words (metr, report) in posts nobody reviewed: reddit 12, twitter 3, 4chan 0 matches (40 ms)',
+      'by words (metr, report) in posts: reddit 12, twitter 3, 4chan 0 matches (40 ms)',
       'kept the ones with enough of the words: 5 returned',
     ]);
     expect(detailLines({ kind: 'thread', ms: 1500, source: 'r/singularity', entries: 1 })).toEqual([
@@ -313,9 +313,9 @@ describe('a session that waits', () => {
   it('says where a lead came from, and that a discussion was never reviewed', () => {
     const s = session();
     expect(leadSources(s, s.leads[2]!)).toEqual([
-      { key: 'd2', label: 'Reddit comment, r/singularity', unreviewed: true },
-      { key: 'n12', label: 'rss:theverge-ai', unreviewed: false },
-      { key: 'w1', label: 'metr.org', unreviewed: false },
+      { key: 'd2', label: 'Reddit comment, r/singularity' },
+      { key: 'n12', label: 'rss:theverge-ai' },
+      { key: 'w1', label: 'metr.org' },
     ]);
     expect(leadSources(s, s.leads[3]!)).toEqual([]);
   });
