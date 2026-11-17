@@ -119,7 +119,7 @@ export function SessionWaiting({ run, session, changes, onChange }: Props) {
               </p>
               {canSteer && (
                 <fieldset className="st-lead-choice seg" disabled={busy} aria-label={`What to do with this lead`}>
-                  {(['follow', 'agent', 'drop'] as const).map((c) => (
+                  {(['follow', 'drop'] as const).map((c) => (
                     <label key={c}>
                       <input
                         type="radio"
@@ -127,11 +127,7 @@ export function SessionWaiting({ run, session, changes, onChange }: Props) {
                         checked={choice === c}
                         onChange={() => void choose(lead.id, c)}
                       />{' '}
-                      {c === 'follow'
-                        ? 'Follow'
-                        : c === 'drop'
-                          ? 'Drop'
-                          : `Let the agent ${lead.suggestion === 'follow' ? 'follow' : 'skip'}`}
+                      {c === 'follow' ? 'Follow' : 'Drop'}
                     </label>
                   ))}
                   <span className={`st-lead-outcome${choice === 'drop' ? ' off' : ''}`}>
@@ -306,8 +302,8 @@ function Evidence({ session }: { session: ResearchSession }) {
     <div className="st-evidence">
       <h3 className="st-sub st-sess-evhead">Evidence · {total} shown to the model</h3>
       {items.length > 0 && (
-        <div className="st-ev-group">
-          <p className="st-ev-head">Our items · {items.length}</p>
+        <details className="st-ev-group" open>
+          <summary className="st-ev-head">Our items · {items.length}</summary>
           {items.map((i) => (
             <p key={i.key} id={`m-${i.key}`} className="st-ev-row">
               <Linked url={i.url}>{i.title ?? i.summary.slice(0, 120)}</Linked>
@@ -316,22 +312,22 @@ function Evidence({ session }: { session: ResearchSession }) {
               </span>
             </p>
           ))}
-        </div>
+        </details>
       )}
       {web.length > 0 && (
-        <div className="st-ev-group">
-          <p className="st-ev-head">The web · {web.length}</p>
+        <details className="st-ev-group" open>
+          <summary className="st-ev-head">The web · {web.length}</summary>
           {web.map((w) => (
             <p key={w.key} id={`m-${w.key}`} className="st-ev-row">
               <Linked url={w.url}>{w.title}</Linked>
               <span className="muted st-hint">{w.url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]}</span>
             </p>
           ))}
-        </div>
+        </details>
       )}
       {talk.length > 0 && (
-        <div className="st-ev-group unreviewed">
-          <p className="st-ev-head">Discussions · unreviewed · {talk.length}</p>
+        <details className="st-ev-group unreviewed" open>
+          <summary className="st-ev-head">Discussions · unreviewed · {talk.length}</summary>
           <p className="muted st-hint">
             Nobody checked these. The report cites them only under “What people are saying”.
           </p>
@@ -343,7 +339,7 @@ function Evidence({ session }: { session: ResearchSession }) {
               </span>
             </p>
           ))}
-        </div>
+        </details>
       )}
     </div>
   );

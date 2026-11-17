@@ -122,6 +122,31 @@ export function ResearchDetail({ initial }: { initial: Research }) {
       ) : (
         <p className="mono muted st-spent">${spent.toFixed(3)}</p>
       )}
+      {run.mode === 'supervised' && (
+        <details className="st-explain" open={waiting}>
+          <summary>What is what on this page</summary>
+          <dl>
+            <dt>Report so far</dt>
+            <dd>A short answer from what the agents have found up to now. It is not the final report, and it changes each round.</dd>
+            <dt>Leads</dt>
+            <dd>
+              Things the agents saw but could not check. <b>Follow</b> sends the next round after it, and <b>Drop</b> forgets it. A lead you leave alone
+              follows the agent’s own suggestion. <b>Check it now</b> runs one search for that
+              lead without starting the round, and you decide whether to use what it found.
+            </dd>
+            <dt>Evidence</dt>
+            <dd>
+              Everything the main model was shown. <i>Our items</i> went through our own review; <i>the web</i> are pages
+              found by a search; <i>discussions</i> are raw posts nobody reviewed, so the report cites them only as what
+              people are saying.
+            </dd>
+            <dt>The box under the leads</dt>
+            <dd>Starts the next round, or writes the final report now.</dd>
+            <dt>How it searched</dt>
+            <dd>Every step so far: the main model, each search it asked for and why, and each tool call. Click a box to open it.</dd>
+          </dl>
+        </details>
+      )}
       {live && (
         <div className="st-progress">
           <span className="mono">{RESEARCH_STATUS_TEXT[run.status]}…</span>
