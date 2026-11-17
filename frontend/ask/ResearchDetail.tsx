@@ -2,6 +2,7 @@
 // One research run: read again every two seconds while it runs, so the plan, each search and the money spent appear as they happen; when done,
 // the report with numbered links to the sources it cites (our items, web pages, and what people wrote in discussions), and
 // everything else the run was shown.
+import Link from 'next/link';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Research, ResearchStep } from '../../api/contract';
 import { researchApi } from '../lib/browserApi';
@@ -317,15 +318,25 @@ function Trace({ steps, open }: { steps: ResearchStep[]; open: boolean }) {
   return (
     <details className="st-more st-trace" open={open}>
       <summary className="st-sub">Search flow</summary>
-      <p className="muted st-hint">
-        Want to know how this works in more detail?{' '}
-        <a href={HOW_IT_WORKS} target="_blank" rel="noreferrer">
-          Read the design
-        </a>
-        .
-        {!anyReason &&
-          ' The reason for each tool call was not recorded for this run (it was made before the agents were asked for it).'}
-      </p>
+      <div className="st-trace-links">
+        <p className="muted st-hint">
+          Want to know how this works in more detail?{' '}
+          <a href={HOW_IT_WORKS} target="_blank" rel="noreferrer" className="st-trace-link">
+            Read the design ↗
+          </a>
+        </p>
+        <p className="muted st-hint">
+          Want a quick look at the tools the agents have?{' '}
+          <Link href="/research/tools" className="st-trace-link">
+            See the tools →
+          </Link>
+        </p>
+      </div>
+      {!anyReason && (
+        <p className="muted st-hint">
+          The reason for each tool call was not recorded for this run (it was made before the agents were asked for it).
+        </p>
+      )}
       <div className="st-graph">
         {rounds.map((r, ri) => {
           const prev = rounds[ri - 1];
