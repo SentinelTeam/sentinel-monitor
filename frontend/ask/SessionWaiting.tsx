@@ -17,6 +17,8 @@ import {
   roundList,
   roundSentence,
   type LeadChoice,
+  TOOL_LABEL,
+  foundText,
 } from './research';
 
 type Props = {
@@ -147,7 +149,14 @@ export function SessionWaiting({ run, session, changes, onChange }: Props) {
                           aria-label={`What to do with this lead`}
                         >
                           {(['follow', 'drop'] as const).map((c) => (
-                            <label key={c}>
+                            <label
+                              key={c}
+                              title={
+                                c === 'follow'
+                                  ? `Round ${next} will search this lead in our items and on the web.`
+                                  : 'Forget this lead. The agent will not raise it again.'
+                              }
+                            >
                               <input
                                 type="radio"
                                 name={`lead-${lead.id}`}
@@ -267,11 +276,46 @@ function CheckButton({
       type="button"
       className="st-check-btn"
       disabled={blockedBy !== null}
-      title={blockedBy ? `Use or discard the check on lead ${blockedBy} first` : undefined}
+      title={
+        blockedBy
+          ? `Use or discard the check on lead ${blockedBy} first`
+          : 'Run one search for this lead now, without starting the round. You decide whether to use what it finds.'
+      }
       onClick={onCheck}
     >
       {last?.status === 'failed' || last?.decision === 'use' ? 'Check it again' : 'Check it now'}
     </button>
+  );
+}
+
+// What a check found: the searcher's words, and the sources it retrieved that the session did not have.
+function CheckFound({ check }: { check: ResearchSession['checks'][number] }) {
+  return (
+    <>
+      <p className="st-check-text">{check.findings}</p>
+      {(['items', 'web', 'talk'] as const).some((k) => check.found[k].length > 0) && (
+        <div className="st-check-new">
+          {check.found.items.map((i) => (
+            <p key={i.key} className="st-ev-row">
+              <Linked url={i.url}>{i.title ?? i.summary.slice(0, 120)}</Linked>
+            </p>
+          ))}
+          {check.found.web.map((w) => (
+            <p key={w.key} className="st-ev-row">
+              <Linked url={w.url}>{w.title}</Linked>
+            </p>
+          ))}
+          {check.found.talk.map((t) => (
+            <p key={t.key} className="st-ev-row unreviewed">
+              <span>
+                <span className="st-unreviewed-tag">unreviewed</span>{' '}
+                <Linked url={t.url}>{t.title ?? t.text.slice(0, 140)}</Linked>
+              </span>
+            </p>
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -298,42 +342,42 @@ function LeadCheck({
         <span className="muted st-hint"> Use or discard the check on {blockedBy} first.</span>
       )}
       {running && (
-        <p className="st-check-live">
-          Checking… one search in our items and on the web. Nothing changes until you use it.
-        </p>
+        <div className="st-check-live">
+          <p>{last.status === 'queued' ? 'Waiting for the research worker to take it…' : 'Checking…'}</p>
+          {last.calls.length > 0 && (
+            <ul>
+              {last.calls.map((c, i) => (
+                <li key={i} className="mono">
+                  {TOOL_LABEL[c.name] ?? c.name}: “{c.query}”{' '}
+                  <span className="muted">
+                    →{' '}
+                    {foundText(
+                      c.name,
+                      Array.from({ length: c.found }, () => ''),
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
       {last?.status === 'failed' && (
         <p className="muted st-hint">The check failed: {last.error ?? 'no reason was kept'}.</p>
       )}
-      {last?.decision === 'use' && (
-        <p className="muted st-hint">Used. Its sources are in the evidence and round {next} knows what it found.</p>
-      )}
+      {checks
+        .filter((c) => c.decision === 'use')
+        .map((c) => (
+          <div key={c.id} className="st-check-used">
+            <p className="st-check-usedhead">✓ Used in round {next}</p>
+            <p className="muted st-hint">Its sources are in the evidence, and round {next} knows what it found.</p>
+            <CheckFound check={c} />
+          </div>
+        ))}
       {pending && (
         <div className="st-check-found">
           <p className="st-check-head">What the check found · held, not in the evidence yet</p>
-          <p className="st-check-text">{last.findings}</p>
-          {(['items', 'web', 'talk'] as const).some((k) => last.found[k].length > 0) && (
-            <div className="st-check-new">
-              {last.found.items.map((i) => (
-                <p key={i.key} className="st-ev-row">
-                  <Linked url={i.url}>{i.title ?? i.summary.slice(0, 120)}</Linked>
-                </p>
-              ))}
-              {last.found.web.map((w) => (
-                <p key={w.key} className="st-ev-row">
-                  <Linked url={w.url}>{w.title}</Linked>
-                </p>
-              ))}
-              {last.found.talk.map((t) => (
-                <p key={t.key} className="st-ev-row unreviewed">
-                  <span>
-                    <span className="st-unreviewed-tag">unreviewed</span>{' '}
-                    <Linked url={t.url}>{t.title ?? t.text.slice(0, 140)}</Linked>
-                  </span>
-                </p>
-              ))}
-            </div>
-          )}
+          <CheckFound check={last} />
           <div className="st-check-actions">
             <button type="button" className="st-btn blue" disabled={busy} onClick={() => onDecide(last.id, 'use')}>
               Use it in round {next}

@@ -547,7 +547,9 @@ a.st-cite:hover { text-decoration: underline; }
 .st-sess-headrow .st-sub { margin-top: 18px; }
 .st-sess-evhead { margin-top: 18px; }
 .st-check { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
-.st-check-live { margin: 0; font-size: 13px; color: var(--accent); }
+.st-check-live { font-size: 13px; color: var(--accent); }
+.st-check-live p { margin: 0; }
+.st-check-live ul { margin: 4px 0 0; padding: 0; list-style: none; color: var(--ink2); font-size: 12px; }
 .st-check-found { align-self: stretch; padding: 12px 14px; border-radius: 3px; background: color-mix(in oklch, var(--ink) 4%, var(--bg)); display: flex; flex-direction: column; gap: 8px; }
 .st-check-head { margin: 0; font: 600 10.5px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink2); }
 .st-check-text { margin: 0; font-size: 14px; white-space: pre-wrap; text-wrap: pretty; }
@@ -857,3 +859,7 @@ details.st-nextbox > :nth-child(2) { margin-top: 10px; }
 .st-lead-choice.seg .st-check-btn { margin-left: 8px; padding: 6px 12px; border: 1px solid var(--rule); border-radius: 3px; background: #fff; font: inherit; font-size: 13px; color: var(--ink); cursor: pointer; }
 .st-lead-choice.seg .st-check-btn:hover:not(:disabled) { border-color: var(--ink3); }
 .st-lead-choice.seg .st-check-btn:disabled { opacity: 0.4; cursor: default; }
+
+.st-check-used { align-self: stretch; padding: 10px 14px 12px; border: 1px solid oklch(0.78 0.08 150); border-left-width: 4px; border-radius: 3px; background: oklch(0.96 0.03 150); display: flex; flex-direction: column; gap: 6px; }
+.st-check-usedhead { margin: 0; font: 600 15px var(--sans); color: oklch(0.38 0.09 150); }
+.st-check-used .st-hint { margin: 0; }
