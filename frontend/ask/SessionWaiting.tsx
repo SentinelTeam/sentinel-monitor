@@ -67,7 +67,6 @@ export function SessionWaiting({ run, session, changes, onChange }: Props) {
     }
   }
 
-  const raised = open.length;
   return (
     <div className="st-sess-a">
       <div className="st-sess-main">
@@ -84,132 +83,140 @@ export function SessionWaiting({ run, session, changes, onChange }: Props) {
           </p>
         )}
 
-        <p className="st-sess-brief">
-          Round {run.round} found {f.plural(session.evidence.items.length, 'item')} of ours and{' '}
-          {f.plural(session.evidence.web.length, 'web page')}
-          {session.evidence.talk.length > 0 &&
-            `, and read ${f.plural(session.evidence.talk.length, 'discussion post')}`}
-          .{' '}
-          {raised > 0
-            ? `It raised ${f.plural(raised, 'lead')} it could not check. Anything you leave alone, the agent decides. The box below the leads says what round ${next} will do.`
-            : 'It raised no lead it could not check.'}
-        </p>
+        <details className="st-more st-data" open>
+          <summary className="st-sub">Data</summary>
+          <div className="st-sess-grid">
+            <div className="st-sess-left">
+              <details className="st-more st-leads" open>
+                <summary className="st-sub">
+                  Leads · {open.length} <span className="muted st-hint">what the agent saw but could not check</span>
+                </summary>
+                {open.length === 0 && (
+                  <p className="muted st-hint">Nothing to decide. Write the report now, or stop here.</p>
+                )}
+                {open.map((lead) => {
+                  const choice = choiceOf(session, lead.id);
+                  const sources = leadSources(session, lead);
+                  return (
+                    <div key={lead.id} className={`st-lead${choice === 'drop' ? ' dropped' : ''}`}>
+                      <p className="st-lead-text">{lead.text}</p>
+                      <p className="st-lead-from mono muted">
+                        {'raised by the agent · '}
+                        {sources.length > 0 && 'from '}
+                        {sources.map((s, i) => (
+                          <span key={s.key}>
+                            {i > 0 && ' · '}[{s.key}] {s.label}
+                          </span>
+                        ))}
+                        {sources.some((s) => s.unreviewed) && (
+                          <span className="st-unreviewed-tag"> unreviewed source</span>
+                        )}
+                      </p>
+                      {canSteer && (
+                        <fieldset
+                          className="st-lead-choice seg"
+                          disabled={busy}
+                          aria-label={`What to do with this lead`}
+                        >
+                          {(['follow', 'drop'] as const).map((c) => (
+                            <label key={c}>
+                              <input
+                                type="radio"
+                                name={`lead-${lead.id}`}
+                                checked={choice === c}
+                                onChange={() => void choose(lead.id, c)}
+                              />{' '}
+                              {c === 'follow' ? 'Follow' : 'Drop'}
+                            </label>
+                          ))}
+                          <span className={`st-lead-outcome${choice === 'drop' ? ' off' : ''}`}>
+                            {choice === 'drop'
+                              ? 'Dropped. The agent will not raise it again.'
+                              : choice === 'follow' || (choice === 'agent' && lead.suggestion === 'follow')
+                                ? `Round ${next} will look into this`
+                                : `Round ${next} will skip this`}
+                          </span>
+                          {lead.why && <span className="muted st-hint st-lead-why">the agent: {lead.why}</span>}
+                        </fieldset>
+                      )}
+                      {canSteer && choice !== 'drop' && (
+                        <LeadCheck
+                          checks={session.checks.filter((c) => c.lead === lead.id && c.decision !== 'discard')}
+                          blockedBy={undecided && undecided.lead !== lead.id ? undecided.lead : null}
+                          busy={busy}
+                          next={next}
+                          onCheck={() => void check(lead.id)}
+                          onDecide={(id, d) => void decide(id, d)}
+                        />
+                      )}
+                    </div>
+                  );
+                })}
+                {!session.canContinue && open.length > 0 && (
+                  <p className="muted st-hint">
+                    This is the last round allowed (rounds or money are used up). The leads above are listed under the
+                    gaps in the report.
+                  </p>
+                )}
 
-        <div className="st-sess-grid">
-          <div className="st-sess-left">
-        <div className="st-sess-headrow">
-          <h3 className="st-sub">Leads · {open.length}</h3>
-          <span className="muted st-hint">what the agent saw but could not check</span>
-        </div>
-        {open.length === 0 && <p className="muted st-hint">Nothing to decide. Write the report now, or stop here.</p>}
-        {open.map((lead) => {
-          const choice = choiceOf(session, lead.id);
-          const sources = leadSources(session, lead);
-          return (
-            <div key={lead.id} className={`st-lead${choice === 'drop' ? ' dropped' : ''}`}>
-              <p className="st-lead-text">{lead.text}</p>
-              <p className="st-lead-from mono muted">
-                {'raised by the agent · '}{sources.length > 0 && 'from '}
-                {sources.map((s, i) => (
-                  <span key={s.key}>
-                    {i > 0 && ' · '}[{s.key}] {s.label}
-                  </span>
-                ))}
-                {sources.some((s) => s.unreviewed) && <span className="st-unreviewed-tag"> unreviewed source</span>}
-              </p>
-              {canSteer && (
-                <fieldset className="st-lead-choice seg" disabled={busy} aria-label={`What to do with this lead`}>
-                  {(['follow', 'drop'] as const).map((c) => (
-                    <label key={c}>
-                      <input
-                        type="radio"
-                        name={`lead-${lead.id}`}
-                        checked={choice === c}
-                        onChange={() => void choose(lead.id, c)}
-                      />{' '}
-                      {c === 'follow' ? 'Follow' : 'Drop'}
-                    </label>
-                  ))}
-                  <span className={`st-lead-outcome${choice === 'drop' ? ' off' : ''}`}>
-                    {choice === 'drop'
-                      ? 'Dropped. The agent will not raise it again.'
-                      : (choice === 'follow' || (choice === 'agent' && lead.suggestion === 'follow'))
-                        ? `Round ${next} will look into this`
-                        : `Round ${next} will skip this`}
-                  </span>
-                  {lead.why && <span className="muted st-hint st-lead-why">the agent: {lead.why}</span>}
-                </fieldset>
-              )}
-              {canSteer && choice !== 'drop' && (
-                <LeadCheck
-                  checks={session.checks.filter((c) => c.lead === lead.id && c.decision !== 'discard')}
-                  blockedBy={undecided && undecided.lead !== lead.id ? undecided.lead : null}
-                  busy={busy}
-                  next={next}
-                  onCheck={() => void check(lead.id)}
-                  onDecide={(id, d) => void decide(id, d)}
-                />
-              )}
+                {earlier.length > 0 && (
+                  <details className="st-more st-leads-old">
+                    <summary className="st-sub">From earlier rounds · {earlier.length}</summary>
+                    {earlier.map((lead) => (
+                      <p key={lead.id} className="st-lead-old">
+                        {lead.text}{' '}
+                        <span className="muted">
+                          · round {lead.round}: {leadOutcome(session, lead)}
+                        </span>
+                      </p>
+                    ))}
+                  </details>
+                )}
+              </details>
+
+              <details className="st-more st-nextbox" open>
+                <summary className="st-sub">
+                  Next round · {session.canContinue ? `round ${next}` : 'the report'}
+                </summary>
+                <div className="st-next" id="next-round">
+                  <p className="st-next-sentence">
+                    <span className="muted st-next-label">{session.canContinue ? `Round ${next}` : 'Report'}</span>{' '}
+                    {session.canContinue
+                      ? roundSentence(next, lines)
+                      : 'No round is left. The report is written from what the agent has found.'}
+                    {session.canContinue && lines.some((l) => l.by === 'agent') && (
+                      <span className="muted st-hint"> Leads you leave alone are followed.</span>
+                    )}
+                  </p>
+                  <div className="st-next-buttons">
+                    <button
+                      type="button"
+                      className={session.canContinue && open.length > 0 ? 'st-btn outline' : 'st-btn blue'}
+                      disabled={!may || busy}
+                      onClick={() => void send({ kind: 'write_report' })}
+                    >
+                      Write the report now
+                    </button>
+                    {session.canContinue && (
+                      <button
+                        type="button"
+                        className="st-btn blue"
+                        disabled={!may || busy}
+                        onClick={() => void send({ kind: 'continue' })}
+                      >
+                        {run.error ? `Run round ${next} again` : `Start round ${next}`}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </details>
             </div>
-          );
-        })}
-        {!session.canContinue && open.length > 0 && (
-          <p className="muted st-hint">
-            This is the last round allowed (rounds or money are used up). The leads above are listed under the gaps in
-            the report.
-          </p>
-        )}
-
-        {earlier.length > 0 && (
-          <>
-            <h3 className="st-sub">From earlier rounds</h3>
-            {earlier.map((lead) => (
-              <p key={lead.id} className="st-lead-old">
-                {lead.text}{' '}
-                <span className="muted">
-                  · round {lead.round}: {leadOutcome(session, lead)}
-                </span>
-              </p>
-            ))}
-          </>
-        )}
-
-        <div className="st-next" id="next-round">
-          <p className="st-next-sentence">
-            <span className="muted st-next-label">{session.canContinue ? `Round ${next}` : 'Report'}</span>{' '}
-            {session.canContinue ? roundSentence(next, lines) : 'No round is left. The report is written from what the agent has found.'}
-            {session.canContinue && lines.some((l) => l.by === 'agent') && (
-              <span className="muted st-hint"> Leads you leave alone follow the agent’s suggestion.</span>
-            )}
-          </p>
-          <div className="st-next-buttons">
-            <button
-              type="button"
-              className={session.canContinue && open.length > 0 ? 'st-btn outline' : 'st-btn blue'}
-              disabled={!may || busy}
-              onClick={() => void send({ kind: 'write_report' })}
-            >
-              Write the report now
-            </button>
-            {session.canContinue && (
-              <button
-                type="button"
-                className="st-btn blue"
-                disabled={!may || busy}
-                onClick={() => void send({ kind: 'continue' })}
-              >
-                {run.error ? `Run round ${next} again` : `Start round ${next}`}
-              </button>
-            )}
+            <div className="st-sess-side">
+              <Evidence session={session} />
+            </div>
           </div>
-        </div>
-          </div>
-          <div className="st-sess-side">
-            <Evidence session={session} />
-          </div>
-        </div>
+        </details>
       </div>
-
     </div>
   );
 }
@@ -249,8 +256,14 @@ function LeadCheck({
       {blockedBy && !running && !pending && (
         <span className="muted st-hint"> Use or discard the check on {blockedBy} first.</span>
       )}
-      {running && <p className="st-check-live">Checking… one search in our items and on the web. Nothing changes until you use it.</p>}
-      {last?.status === 'failed' && <p className="muted st-hint">The check failed: {last.error ?? 'no reason was kept'}.</p>}
+      {running && (
+        <p className="st-check-live">
+          Checking… one search in our items and on the web. Nothing changes until you use it.
+        </p>
+      )}
+      {last?.status === 'failed' && (
+        <p className="muted st-hint">The check failed: {last.error ?? 'no reason was kept'}.</p>
+      )}
       {last?.decision === 'use' && (
         <p className="muted st-hint">Used. Its sources are in the evidence and round {next} knows what it found.</p>
       )}
@@ -273,7 +286,8 @@ function LeadCheck({
               {last.found.talk.map((t) => (
                 <p key={t.key} className="st-ev-row unreviewed">
                   <span>
-                    <span className="st-unreviewed-tag">unreviewed</span> <Linked url={t.url}>{t.title ?? t.text.slice(0, 140)}</Linked>
+                    <span className="st-unreviewed-tag">unreviewed</span>{' '}
+                    <Linked url={t.url}>{t.title ?? t.text.slice(0, 140)}</Linked>
                   </span>
                 </p>
               ))}
@@ -299,8 +313,8 @@ function Evidence({ session }: { session: ResearchSession }) {
   const total = items.length + web.length + talk.length;
   if (total === 0) return null;
   return (
-    <div className="st-evidence">
-      <h3 className="st-sub st-sess-evhead">Evidence · {total} shown to the model</h3>
+    <details className="st-more st-evidence" open>
+      <summary className="st-sub st-sess-evhead">Evidence · {total} shown to the model</summary>
       {items.length > 0 && (
         <details className="st-ev-group" open>
           <summary className="st-ev-head">Our items · {items.length}</summary>
@@ -341,7 +355,7 @@ function Evidence({ session }: { session: ResearchSession }) {
           ))}
         </details>
       )}
-    </div>
+    </details>
   );
 }
 

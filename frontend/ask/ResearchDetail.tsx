@@ -2,7 +2,7 @@
 // One research run: read again every two seconds while it runs, so the plan, each search and the money spent appear as they happen; when done,
 // the report with numbered links to the sources it cites (our items, web pages, and what people wrote in discussions, which nobody reviewed), and
 // everything else the run was shown.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Research, ResearchStep } from '../../api/contract';
 import { researchApi } from '../lib/browserApi';
 import * as f from '../lib/format';
@@ -27,8 +27,9 @@ type Talk = NonNullable<NonNullable<Research['report']>['talk']>[number];
 type ItemOf = NonNullable<Research['report']>['items'][number];
 type Used = { key: string; item?: ItemOf; page?: Web; talk?: Talk };
 
-export function ResearchDetail({ initial }: { initial: Research }) {
+export function ResearchDetail({ initial, title }: { initial: Research; title: ReactNode }) {
   const [run, setRun] = useState(initial);
+  const [explain, setExplain] = useState(initial.status === 'waiting'); // the "what is what" panel
   const changes = useChanges();
   const { say } = changes;
   const latest = useRef(0);
@@ -49,7 +50,10 @@ export function ResearchDetail({ initial }: { initial: Research }) {
         setRun(got);
         if (isLookupLive(got.status)) timer = setTimeout(tick, 2000);
         else if (got.status === 'waiting')
-          timer = setTimeout(tick, got.session?.checks.some((c) => c.status === 'queued' || c.status === 'working') ? 2000 : 8000);
+          timer = setTimeout(
+            tick,
+            got.session?.checks.some((c) => c.status === 'queued' || c.status === 'working') ? 2000 : 8000,
+          );
       } catch (err) {
         if (!stop) {
           say(`Could not read the run: ${(err as Error).message}`);
@@ -73,7 +77,8 @@ export function ResearchDetail({ initial }: { initial: Research }) {
   }
 
   const spent = spentSoFar(run.steps, run.costUsd);
-  const interim = run.steps.findLast((x) => x.kind === 'interim') as Extract<ResearchStep, { kind: 'interim' }> | undefined; // the report so far, after the last round
+  const interim = run.steps.findLast((x) => x.kind === 'interim') as
+    Extract<ResearchStep, { kind: 'interim' }> | undefined; // the report so far, after the last round
   const report = run.report;
   const numbers = report ? citeNumbers(report.text) : new Map<string, number>();
   // The sources the report cites, items and web pages together, in the order the report numbers them.
@@ -90,166 +95,218 @@ export function ResearchDetail({ initial }: { initial: Research }) {
   const otherTalk = talk.filter((t) => !t.cited);
 
   return (
-    <section className="st-ask-detail st-wide" aria-label={`Research ${run.id}`}>
-      <ChangeNotice changes={changes} />
-      <p className="st-ask-meta muted">
-        Last {f.plural(run.days, 'day')} · {f.dayMonthTime(run.createdAt)} UTC
-        {run.createdByName && ` · asked by ${run.createdByName}`}
-      </p>
-      <p className={run.mode === 'supervised' ? 'st-question' : undefined}>{run.question}</p>
-
-      {run.mode === 'supervised' ? (
-        <div className="st-modeline">
-          <span
-            className={`st-pill ${run.status === 'done' ? 'done' : run.status === 'failed' ? 'failed' : 'supervised'}`}
-          >
-            {run.status === 'done' ? 'Done' : run.status === 'failed' ? 'Failed' : 'Supervised'}
-          </span>
-          <span>
-            {run.status === 'waiting'
-              ? `Round ${run.round} done · waiting for you`
-              : run.status === 'working'
-                ? `Round ${run.round + 1} · the agent is working`
-                : RESEARCH_STATUS_TEXT[run.status]}
-          </span>
-          {run.status === 'waiting' && (
-            <a href="#next-round" className="st-jump">
-              Round {run.round + 1} ↓
-            </a>
-          )}
-          <span className="mono muted st-spent">${spent.toFixed(3)}</span>
+    <>
+      <div className="head">
+        <div className="st-headrow">
+          <div className="st-head-main">
+            {title}
+            <p className="st-ask-meta muted">
+              Last {f.plural(run.days, 'day')} · {f.dayMonthTime(run.createdAt)} UTC
+              {run.createdByName && ` · asked by ${run.createdByName}`}
+            </p>
+          </div>
+          <div className="st-head-side">
+            {run.mode === 'supervised' ? (
+              <div className="st-modeline">
+                <span
+                  className={`st-pill ${run.status === 'done' ? 'done' : run.status === 'failed' ? 'failed' : 'supervised'}`}
+                >
+                  {run.status === 'done' ? 'Done' : run.status === 'failed' ? 'Failed' : 'Supervised'}
+                </span>
+                <span>
+                  {run.status === 'waiting'
+                    ? `Round ${run.round} done · waiting for you`
+                    : run.status === 'working'
+                      ? `Round ${run.round + 1} · the agent is working`
+                      : RESEARCH_STATUS_TEXT[run.status]}
+                </span>
+                <span className="mono muted st-spent">${spent.toFixed(3)}</span>
+              </div>
+            ) : (
+              <p className="mono muted st-spent">${spent.toFixed(3)}</p>
+            )}
+          </div>
         </div>
-      ) : (
-        <p className="mono muted st-spent">${spent.toFixed(3)}</p>
-      )}
-      {run.mode === 'supervised' && (
-        <details className="st-explain" open={waiting}>
-          <summary>What is what on this page</summary>
-          <dl>
-            <dt>Report so far</dt>
-            <dd>A short answer from what the agents have found up to now. It is not the final report, and it changes each round.</dd>
-            <dt>Leads</dt>
-            <dd>
-              Things the agents saw but could not check. <b>Follow</b> sends the next round after it, and <b>Drop</b> forgets it. A lead you leave alone
-              follows the agent’s own suggestion. <b>Check it now</b> runs one search for that
-              lead without starting the round, and you decide whether to use what it found.
-            </dd>
-            <dt>Evidence</dt>
-            <dd>
-              Everything the main model was shown. <i>Our items</i> went through our own review; <i>the web</i> are pages
-              found by a search; <i>discussions</i> are raw posts nobody reviewed, so the report cites them only as what
-              people are saying.
-            </dd>
-            <dt>The box under the leads</dt>
-            <dd>Starts the next round, or writes the final report now.</dd>
-            <dt>How it searched</dt>
-            <dd>Every step so far: the main model, each search it asked for and why, and each tool call. Click a box to open it.</dd>
-          </dl>
-        </details>
-      )}
-      {live && (
-        <div className="st-progress">
-          <span className="mono">{RESEARCH_STATUS_TEXT[run.status]}…</span>
-          <button type="button" className="link" onClick={cancel}>
-            cancel
-          </button>
-          {run.mode === 'supervised' && (
-            <span className="muted st-hint">The session stops after this round and waits for you.</span>
+      </div>
+      <div className="page st-main st-run-page">
+        <section className="st-ask-detail st-wide" aria-label={`Research ${run.id}`}>
+          <ChangeNotice changes={changes} />
+          <div className="st-qrow">
+            <p className={run.mode === 'supervised' ? 'st-question' : undefined}>{run.question}</p>
+            {run.mode === 'supervised' && (
+              <button
+                type="button"
+                className="st-explain-btn"
+                aria-expanded={explain}
+                onClick={() => setExplain(!explain)}
+              >
+                {explain ? '▾' : '▸'} What is what on this page
+              </button>
+            )}
+          </div>
+          {run.mode === 'supervised' && explain && (
+            <div className="st-explain">
+              <dl>
+                <dt>Report so far</dt>
+                <dd>
+                  A short answer from what the agents have found up to now. It is not the final report, and it changes
+                  each round.
+                </dd>
+                <dt>Leads</dt>
+                <dd>
+                  Things the agents saw but could not check. <b>Follow</b> sends the next round after it, and{' '}
+                  <b>Drop</b> forgets it. A lead you leave alone is followed. <b>Check it now</b> runs one search for
+                  that lead without starting the round, and you decide whether to use what it found.
+                </dd>
+                <dt>Evidence</dt>
+                <dd>
+                  Everything the main model was shown. <i>Our items</i> went through our own review; <i>the web</i> are
+                  pages found by a search; <i>discussions</i> are raw posts nobody reviewed, so the report cites them
+                  only as what people are saying.
+                </dd>
+                <dt>The box under the leads</dt>
+                <dd>Starts the next round, or writes the final report now.</dd>
+                <dt>How it searched</dt>
+                <dd>
+                  Every step so far: the main model, each search it asked for and why, and each tool call. Click a box
+                  to open it.
+                </dd>
+              </dl>
+            </div>
           )}
-        </div>
-      )}
-      {waiting && run.session && (
-        <>
-          {interim && (
-            <section className="st-interim">
-              <h3 className="st-sub">Report so far · after round {interim.round}</h3>
-              <Answer
-                text={interim.text}
-                items={run.session.evidence.items}
-                web={run.session.evidence.web}
-                talk={run.session.evidence.talk}
-              />
-            </section>
+          {live && (
+            <div className="st-progress">
+              <span className="mono">{RESEARCH_STATUS_TEXT[run.status]}…</span>
+              <button type="button" className="link" onClick={cancel}>
+                cancel
+              </button>
+              {run.mode === 'supervised' && (
+                <span className="muted st-hint">The session stops after this round and waits for you.</span>
+              )}
+            </div>
           )}
-          <SessionWaiting run={run} session={run.session} changes={changes} onChange={setRun} />
-          <p className="st-hint">
-            <button type="button" className="link" onClick={cancel}>
-              cancel this session
-            </button>
-          </p>
-        </>
-      )}
-      {run.status === 'failed' && <p className="warn">It failed: {run.error ?? 'no reason was kept'}.</p>}
-      {run.status === 'cancelled' && <p className="muted">Cancelled. What was spent stays spent.</p>}
-
-      <Trace steps={run.steps} open={live || (!report && !waiting)} />
-
-      {report && (
-        <>
-          {run.partial && (
-            <p className="warn">
-              This report is partial: the run stopped at its limit before it had searched everything it planned, so it
-              says what is missing.
-            </p>
-          )}
-          <Answer text={report.text} items={report.items} web={report.web} talk={talk} />
-          {report.removed > 0 && (
-            <p className="muted st-hint">
-              {f.plural(report.removed, 'citation')} the model wrote for sources it never retrieved{' '}
-              {report.removed === 1 ? 'was' : 'were'} taken out.
-            </p>
-          )}
-
-          {!!report.misplaced && (
-            <p className="muted st-hint">
-              {f.plural(report.misplaced, 'mark')} for what people wrote stood outside the section for it and{' '}
-              {report.misplaced === 1 ? 'was' : 'were'} taken out: discussions are never reviewed, so they are not
-              sources for the answer.
-            </p>
-          )}
-
-          {used.length > 0 && (
+          <Trace steps={run.steps} open={live} />
+          {waiting && run.session && (
             <>
-              <h3 className="st-sub">Used in the report</h3>
-              <p className="muted st-hint">
-                Open one to read the original. Our items are summaries a model wrote earlier; a web page is shown only
-                as the short description the search gave; a discussion is what a person wrote, as written, and was never
-                reviewed.
+              {interim && (
+                <details className="st-more st-interim" open>
+                  <summary className="st-sub">
+                    Report so far · after round {interim.round}{' '}
+                    <span className="muted st-hint">
+                      {f.plural(run.session.evidence.items.length, 'item')} of ours,{' '}
+                      {f.plural(run.session.evidence.web.length, 'web page')}
+                      {run.session.evidence.talk.length > 0 &&
+                        `, ${f.plural(run.session.evidence.talk.length, 'discussion post')}`}
+                    </span>
+                  </summary>
+                  <Answer
+                    bare
+                    text={interim.text.replace(/^\s*#+\s*Answer so far\s*\n/i, '')}
+                    items={run.session.evidence.items}
+                    web={run.session.evidence.web}
+                    talk={run.session.evidence.talk}
+                  />
+                </details>
+              )}
+              <SessionWaiting run={run} session={run.session} changes={changes} onChange={setRun} />
+              <p className="st-hint">
+                <button type="button" className="link" onClick={cancel}>
+                  cancel this session
+                </button>
               </p>
-              {used.map((u) =>
-                u.item ? (
-                  <Found key={u.key} item={u.item} number={numbers.get(u.key)} />
-                ) : u.talk ? (
-                  <TalkPost key={u.key} post={u.talk} number={numbers.get(u.key)} />
-                ) : (
-                  <WebPage key={u.key} page={u.page!} number={numbers.get(u.key)} />
-                ),
+            </>
+          )}
+          {run.status === 'failed' && <p className="warn">It failed: {run.error ?? 'no reason was kept'}.</p>}
+          {run.status === 'cancelled' && <p className="muted">Cancelled. What was spent stays spent.</p>}
+
+          {report && (
+            <>
+              {run.partial && (
+                <p className="warn">
+                  This report is partial: the run stopped at its limit before it had searched everything it planned, so
+                  it says what is missing.
+                </p>
+              )}
+              <Answer text={report.text} items={report.items} web={report.web} talk={talk} />
+              {report.removed > 0 && (
+                <p className="muted st-hint">
+                  {f.plural(report.removed, 'citation')} the model wrote for sources it never retrieved{' '}
+                  {report.removed === 1 ? 'was' : 'were'} taken out.
+                </p>
+              )}
+
+              {!!report.misplaced && (
+                <p className="muted st-hint">
+                  {f.plural(report.misplaced, 'mark')} for what people wrote stood outside the section for it and{' '}
+                  {report.misplaced === 1 ? 'was' : 'were'} taken out: discussions are never reviewed, so they are not
+                  sources for the answer.
+                </p>
+              )}
+
+              {used.length > 0 && (
+                <>
+                  <h3 className="st-sub">Used in the report</h3>
+                  <p className="muted st-hint">
+                    Open one to read the original. Our items are summaries a model wrote earlier; a web page is shown
+                    only as the short description the search gave; a discussion is what a person wrote, as written, and
+                    was never reviewed.
+                  </p>
+                  {used.map((u) =>
+                    u.item ? (
+                      <Found key={u.key} item={u.item} number={numbers.get(u.key)} />
+                    ) : u.talk ? (
+                      <TalkPost key={u.key} post={u.talk} number={numbers.get(u.key)} />
+                    ) : (
+                      <WebPage key={u.key} page={u.page!} number={numbers.get(u.key)} />
+                    ),
+                  )}
+                </>
+              )}
+              {(otherItems.length > 0 || otherWeb.length > 0 || otherTalk.length > 0) && (
+                <details className="st-more" open={used.length === 0}>
+                  <summary className="st-sub">
+                    Also shown to the model ({f.num(otherItems.length)} of our items, {f.num(otherWeb.length)} web
+                    pages, {f.num(otherTalk.length)} discussion posts)
+                  </summary>
+                  <p className="muted st-hint">
+                    The model read these and did not cite them. Look here if you think something is missing.
+                  </p>
+                  {otherItems.map((i) => (
+                    <Found key={i.key} item={i} number={undefined} />
+                  ))}
+                  {otherWeb.map((w) => (
+                    <WebPage key={w.key} page={w} number={undefined} />
+                  ))}
+                  {otherTalk.map((t) => (
+                    <TalkPost key={t.key} post={t} number={undefined} />
+                  ))}
+                </details>
               )}
             </>
           )}
-          {(otherItems.length > 0 || otherWeb.length > 0 || otherTalk.length > 0) && (
-            <details className="st-more" open={used.length === 0}>
-              <summary className="st-sub">
-                Also shown to the model ({f.num(otherItems.length)} of our items, {f.num(otherWeb.length)} web pages,{' '}
-                {f.num(otherTalk.length)} discussion posts)
-              </summary>
-              <p className="muted st-hint">
-                The model read these and did not cite them. Look here if you think something is missing.
-              </p>
-              {otherItems.map((i) => (
-                <Found key={i.key} item={i} number={undefined} />
-              ))}
-              {otherWeb.map((w) => (
-                <WebPage key={w.key} page={w} number={undefined} />
-              ))}
-              {otherTalk.map((t) => (
-                <TalkPost key={t.key} post={t} number={undefined} />
-              ))}
-            </details>
-          )}
-        </>
-      )}
-    </section>
+        </section>
+      </div>
+    </>
+  );
+}
+
+// The lines between the main model and its searchers, drawn across the full width: down from the middle, along, and down into the middle of each
+// searcher's column (the columns are equal, so the middle of column i of n is at (i + 0.5) / n). `up` draws the way back, from the columns into the middle.
+function Fan({ n, up }: { n: number; up?: boolean }) {
+  const H = 44;
+  return (
+    <svg
+      className={`st-g-fan${up ? ' up' : ''}`}
+      viewBox={`0 0 100 ${H}`}
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      {Array.from({ length: n }, (_, i) => {
+        const x = ((i + 0.5) / n) * 100;
+        const d = up ? `M${x} 0 V${H / 2} H50 V${H}` : `M50 0 V${H / 2} H${x} V${H}`;
+        return <path key={i} d={d} fill="none" vectorEffect="non-scaling-stroke" />;
+      })}
+    </svg>
   );
 }
 
@@ -261,100 +318,112 @@ function Trace({ steps, open }: { steps: ResearchStep[]; open: boolean }) {
   const rounds = traceRounds(steps);
   if (!rounds.length) return null;
   const searches = rounds.reduce((n, r) => n + r.searches.length, 0);
+  const anyReason = rounds.some((r) => r.searches.some((sr) => sr.tools.some((t) => t.thought)));
   return (
     <details className="st-more st-trace" open={open}>
       <summary className="st-sub">How it searched ({f.plural(searches, 'search', 'searches')})</summary>
-      <p className="muted st-hint">Click a box to open what is inside it.</p>
+      <p className="muted st-hint">
+        Click a box to open what is inside it.
+        {!anyReason &&
+          ' The reason for each tool call was not recorded for this run (it was made before the agents were asked for it).'}
+      </p>
       <div className="st-graph">
-        {rounds.map((r, ri) => (
-          <div key={r.round} className="st-g-round">
-            {ri > 0 && <p className="st-g-back muted">↑ back to the main model with what the searchers found</p>}
-            <div className="st-g-node main">
-              <p className="st-g-title">
-                <b>Main model</b>
-                {r.model && <span className="mono muted"> · {r.model}</span>}
-                <span className="muted"> · round {r.round}</span>
-              </p>
-              {r.plans.length === 0 ? (
-                <p className="muted st-hint">
-                  {ri === 0 ? 'It wrote no reasoning.' : 'It wrote no reason for this round (runs made before it was asked have none).'}
-                </p>
-              ) : (
-                r.plans.map((t, i) => (
-                  <details key={i} className="st-g-why" open={t.length < 400}>
-                    <summary>{t.length > 120 ? t.slice(0, 120) + '…' : t}</summary>
-                    <p>{t}</p>
-                  </details>
-                ))
+        {rounds.map((r, ri) => {
+          const prev = rounds[ri - 1];
+          return (
+            <div key={r.round} className="st-g-round">
+              {prev && prev.searches.length > 0 && (
+                <>
+                  <Fan n={prev.searches.length} up />
+                  <p className="st-g-back muted">back to the main model with what the searchers found</p>
+                </>
               )}
-              {r.notes.map((n, i) => (
-                <p key={i} className="muted st-hint">
-                  {n}
+              <div className="st-g-node main">
+                <p className="st-g-title">
+                  <b>Main model</b>
+                  {r.model && <span className="mono muted"> · {r.model}</span>}
+                  <span className="muted"> · round {r.round}</span>
                 </p>
-              ))}
-              {r.models.length > 0 && (
-                <details className="st-g-inner">
-                  <summary className="muted">its model turns</summary>
-                  {r.models.map((m, i) => (
-                    <ModelLine key={i} call={m} />
-                  ))}
-                </details>
-              )}
-            </div>
-            <div className="st-g-branches">
-              {r.searches.map((sr) => (
-                <div key={sr.id} className="st-g-col">
-                  <p className="st-g-asks">
-                    <span className="muted">asks for</span> {sr.question}
+                {r.plans.length === 0 ? (
+                  <p className="muted st-hint">
+                    {ri === 0
+                      ? 'It wrote no reasoning.'
+                      : 'It wrote no reason for this round (runs made before it was asked have none).'}
                   </p>
-                  <details className="st-g-node searcher">
-                    <summary>
-                      <b>Searcher {sr.id}</b>
-                      {sr.model && <span className="mono muted"> · {sr.model}</span>}
-                    </summary>
-                    {sr.models.length === 0 ? (
-                      <p className="muted st-hint">no model turns were recorded</p>
-                    ) : (
-                      sr.models.map((m, i) => <ModelLine key={i} call={m} />)
-                    )}
-                  </details>
-                  {sr.tools.map((t, j) => {
-                    const talk = t.name === 'search_discussions' || t.name === 'read_thread';
-                    return (
-                      <details key={j} className={`st-g-node tool${talk ? ' talk' : ''}`}>
-                        <summary>
-                          {t.thought ? (
-                            <span className="st-g-thought">{t.thought}</span>
-                          ) : (
-                            <span className="st-g-thought muted">no reason recorded</span>
-                          )}
-                          <span className="mono st-g-call">
-                            {TOOL_LABEL[t.name] ?? t.name}: “{t.query}”
-                          </span>
-                          <span className="muted st-hint">→ {foundText(t.name, t.found)}</span>
-                        </summary>
-                        {t.ms !== undefined && <p className="mono muted st-internals">{t.ms} ms</p>}
-                        <ToolInternals tool={t} />
-                      </details>
-                    );
-                  })}
-                  {sr.findings === null ? (
-                    <p className="st-g-live">searching…</p>
-                  ) : (
-                    <details className="st-g-found">
-                      <summary className="muted">what it brought back</summary>
-                      <p className="st-trace-findings">{sr.findings}</p>
+                ) : (
+                  r.plans.map((t, i) => (
+                    <details key={i} className="st-g-why" open={t.length < 400}>
+                      <summary>{t.length > 120 ? t.slice(0, 120) + '…' : t}</summary>
+                      <p>{t}</p>
                     </details>
-                  )}
-                </div>
-              ))}
-              {r.searches.length === 0 && <span className="muted st-hint">no search</span>}
+                  ))
+                )}
+                {r.notes.map((n, i) => (
+                  <p key={i} className="muted st-hint">
+                    {n}
+                  </p>
+                ))}
+                {r.models.length > 0 && (
+                  <details className="st-g-inner">
+                    <summary className="muted">its model turns</summary>
+                    {r.models.map((m, i) => (
+                      <ModelLine key={i} call={m} />
+                    ))}
+                  </details>
+                )}
+              </div>
+              {r.searches.length > 0 && <Fan n={r.searches.length} />}
+              <div className="st-g-branches" style={{ '--n': Math.max(r.searches.length, 1) } as CSSProperties}>
+                {r.searches.map((sr) => (
+                  <div key={sr.id} className="st-g-col">
+                    <p className="st-g-asks">
+                      <span className="muted">asks for</span> {sr.question}
+                    </p>
+                    <details className="st-g-node searcher">
+                      <summary>
+                        <b>Searcher {sr.id}</b>
+                        {sr.model && <span className="mono muted"> · {sr.model}</span>}
+                      </summary>
+                      {sr.models.length === 0 ? (
+                        <p className="muted st-hint">no model turns were recorded</p>
+                      ) : (
+                        sr.models.map((m, i) => <ModelLine key={i} call={m} />)
+                      )}
+                    </details>
+                    {sr.tools.map((t, j) => {
+                      const talk = t.name === 'search_discussions' || t.name === 'read_thread';
+                      return (
+                        <details key={j} className={`st-g-node tool${talk ? ' talk' : ''}`}>
+                          <summary>
+                            {t.thought && <span className="st-g-thought">{t.thought}</span>}
+                            <span className="mono st-g-call">
+                              {TOOL_LABEL[t.name] ?? t.name}: “{t.query}”
+                            </span>
+                            <span className="muted st-hint">→ {foundText(t.name, t.found)}</span>
+                          </summary>
+                          {t.ms !== undefined && <p className="mono muted st-internals">{t.ms} ms</p>}
+                          <ToolInternals tool={t} />
+                        </details>
+                      );
+                    })}
+                    {sr.findings === null ? (
+                      <p className="st-g-live">searching…</p>
+                    ) : (
+                      <details className="st-g-found">
+                        <summary className="muted">what it brought back</summary>
+                        <p className="st-trace-findings">{sr.findings}</p>
+                      </details>
+                    )}
+                  </div>
+                ))}
+                {r.searches.length === 0 && <span className="muted st-hint">no search</span>}
+              </div>
+              {r.leads !== null && r.leads > 0 && (
+                <p className="st-g-leads muted">↳ raised {f.plural(r.leads, 'lead')} it could not check</p>
+              )}
             </div>
-            {r.leads !== null && r.leads > 0 && (
-              <p className="st-g-leads muted">↳ raised {f.plural(r.leads, 'lead')} it could not check</p>
-            )}
-          </div>
-        ))}
+          );
+        })}
       </div>
     </details>
   );
@@ -401,11 +470,13 @@ function Answer({
   items,
   web,
   talk,
+  bare,
 }: {
   text: string;
   items: { key: string; source: string; summary: string }[];
   web: Web[];
   talk: Talk[];
+  bare?: boolean; // no heading and a short note: the report so far sits under a title of its own
 }) {
   const numbers = citeNumbers(text);
   const tip = (key: string) => {
@@ -466,12 +537,14 @@ function Answer({
   endPeople();
   return (
     <div className="st-answer st-report">
-      <h3 className="st-sub">Report</h3>
+      {!bare && <h3 className="st-sub">Report</h3>}
       {sections}
-      <p className="muted st-hint">
-        A model wrote this from the sources below: follow the numbers to check it. It cannot cite anything the search
-        did not return.
-      </p>
+      {!bare && (
+        <p className="muted st-hint">
+          A model wrote this from the sources below: follow the numbers to check it. It cannot cite anything the search
+          did not return.
+        </p>
+      )}
     </div>
   );
 }

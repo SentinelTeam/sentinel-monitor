@@ -16,18 +16,18 @@ export async function ResearchOnePage({ id }: { id: number }) {
   return (
     <>
       <Header place={{ section: 'research' }} reportLinks={reportLinks({})} />
-      <div className="head">
-        <div className="head-title">
-          <h1>Research</h1>
-          <span className="period">#{run.id}</span>
-          <Link href="/research" className="accent">
-            ← all asks
-          </Link>
-        </div>
-      </div>
-      <div className="page st-main">
-        <ResearchDetail initial={run} />
-      </div>
+      <ResearchDetail
+        initial={run}
+        title={
+          <div className="head-title">
+            <h1>Research</h1>
+            <span className="period">#{run.id}</span>
+            <Link href="/research" className="accent">
+              ← all asks
+            </Link>
+          </div>
+        }
+      />
     </>
   );
 }
