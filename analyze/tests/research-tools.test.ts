@@ -176,13 +176,13 @@ describe('web_search', () => {
 });
 
 describe('search_discussions', () => {
-  it('shows each post under a key d1, d2, ... marked unreviewed, remembers it, and passes the window, source and scope on', async () => {
+  it('shows each post under a key d1, d2, ..., remembers it, and passes the window, source and scope on', async () => {
     const { evidence, talk, tool } = setup();
     const out = await tool('search_discussions').execute('{"query":"metr report","source":"reddit","scope":"ai"}');
     expect(talk).toHaveBeenCalledWith('metr report', { days: 7, source: 'reddit', scope: 'ai' }, expect.any(Function));
-    expect(out).toContain('2 unreviewed posts');
+    expect(out).toContain('2 posts');
     expect(out).toContain(
-      '[d1] Reddit post · r/singularity · someone · 2026-11-10 · UNREVIEWED\nTITLE: Post 1\nTEXT: Text of post 1',
+      '[d1] Reddit post · r/singularity · someone · 2026-11-10\nTITLE: Post 1\nTEXT: Text of post 1',
     );
     expect(out).toContain('[d2] tweet · @acct');
     expect([...evidence.talk.keys()]).toEqual(['d1', 'd2']);
@@ -198,7 +198,7 @@ describe('search_discussions', () => {
   it('nothing found says so; a scope that is not a topic is refused', async () => {
     const none = setup({ talk: vi.fn(async () => []) });
     expect(await none.tool('search_discussions').execute('{"query":"nothing here"}')).toContain(
-      'No unreviewed post matches',
+      'No post matches',
     );
     const { talk, tool } = setup();
     expect(await tool('search_discussions').execute('{"query":"metr","scope":"cooking"}')).toMatch(/bad arguments/);
@@ -258,7 +258,7 @@ describe('read_thread', () => {
     expect(read).toHaveBeenCalledWith({ type: 'reddit', postId: 1 });
     expect(out).toContain('[d1] Reddit post');
     expect(out).toContain(
-      '[d3] Reddit comment · r/singularity · someone · 2026-11-10 · score 42 · UNREVIEWED\nTEXT: a commenter says something',
+      '[d3] Reddit comment · r/singularity · someone · 2026-11-10 · score 42\nTEXT: a commenter says something',
     );
     expect(out).toContain('Note: 1 of the 5 comments');
     expect([...evidence.talk.keys()]).toEqual(['d1', 'd2', 'd3']);

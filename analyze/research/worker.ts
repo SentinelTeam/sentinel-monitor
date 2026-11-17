@@ -287,7 +287,7 @@ async function workCheck(check: CheckRow, owner: string, overrides: Overrides): 
       return !r || r.decision !== null || r.run_status !== 'waiting';
     },
   };
-  const question = `Check this lead, in our items and on the web${lead.keys.some((k) => k.startsWith('d')) ? ' (it came from a discussion, which nobody reviewed)' : ''}: ${lead.text}`;
+  const question = `Check this lead, in our items and on the web${lead.keys.some((k) => k.startsWith('d')) ? ' (it came from a discussion post: a claim by one person)' : ''}: ${lead.text}`;
   try {
     const outcome = await runResearch(
       {

@@ -14,7 +14,7 @@ import type { ToolSpec } from '../lib/openrouter';
 export type Usage = { costUsd: number; inputTokens: number; outputTokens: number };
 
 // What a run has retrieved so far: our items by their key (n12, p3, ...) and web pages by theirs (w1, w2, ...).
-// Discussions (d1, d2, ...) are what people wrote, never reviewed: a post, a comment, a tweet, a 4chan post. Numbered in the order the run met them.
+// Discussions (d1, d2, ...) are what people wrote, claims and not facts: a post, a comment, a tweet, a 4chan post. Numbered in the order the run met them.
 export type TalkEntry = Talk & { key: string };
 export interface Evidence {
   items: Map<string, Found>;
@@ -113,7 +113,7 @@ const TALK_KIND: Record<string, string> = {
 function renderTalk(key: string, t: Talk, chars: number): string {
   const who = t.author && !t.source.includes(t.author) ? ` · ${t.author}` : '';
   const score = t.score !== null ? ` · score ${t.score}` : '';
-  const lines = [`[${key}] ${TALK_KIND[t.kind]} · ${t.source}${who} · ${day(t.publishedAt)}${score} · UNREVIEWED`];
+  const lines = [`[${key}] ${TALK_KIND[t.kind]} · ${t.source}${who} · ${day(t.publishedAt)}${score}`];
   if (t.title) lines.push(`TITLE: ${clip(t.title, 200)}`);
   lines.push(`TEXT: ${t.text ? clip(t.text.replace(/\s+/g, ' '), chars) : '(no text)'}`);
   return lines.join('\n');
@@ -212,7 +212,7 @@ export function researchTools(deps: ToolDeps): Tool[] {
   const searchDiscussions = defineTool({
     name: 'search_discussions',
     description:
-      'Search what people wrote, as they wrote it: Reddit posts, tweets and the opening posts of 4chan threads that nobody reviewed or summarised. Use it to see what people ' +
+      'Search what people wrote, as they wrote it: Reddit posts, tweets and the opening posts of 4chan threads. Use it to see what people ' +
       'say or think about something, or to find a lead (a name, a claim, an event) that the news items do not have. It matches words, so use the ' +
       'names and distinctive words. Returns up to ' +
       RESEARCH.talkResults +
@@ -257,9 +257,9 @@ export function researchTools(deps: ToolDeps): Tool[] {
         ? `\n\nNote: the search of ${detail.slow.join(' and ')} took too long and is missing. Try a topic scope (such as "ai"), a source, or a shorter window.`
         : '';
       if (!found.length)
-        return `No unreviewed post matches "${query}" in the last ${window} days. Try other words (a name, a place), or a wider window.${slow}`;
+        return `No post matches "${query}" in the last ${window} days. Try other words (a name, a place), or a wider window.${slow}`;
       return (
-        `${found.length} unreviewed posts for "${query}" (last ${window} days). Nobody checked them: they are what people wrote.\n\n` +
+        `${found.length} posts for "${query}" (last ${window} days). They are what people wrote, not established facts.\n\n` +
         keyed.map(({ t, key }) => renderTalk(key, t, RESEARCH.talkChars)).join('\n\n') +
         slow
       );
@@ -289,7 +289,7 @@ export function researchTools(deps: ToolDeps): Tool[] {
       const entries = thread.entries.map((e) => ({ e, key: talkKey(e) }));
       onDetail?.({ kind: 'thread', ms: Date.now() - started, source: thread.head.source, entries: entries.length });
       const lines = [
-        `Thread of [${key}] · ${thread.head.source} · nobody reviewed it: these are what people wrote.`,
+        `Thread of [${key}] · ${thread.head.source} · these are what people wrote.`,
         '',
         renderTalk(headKey, thread.head, RESEARCH.talkChars),
         '',
