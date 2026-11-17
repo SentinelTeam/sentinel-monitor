@@ -35,6 +35,7 @@ export interface SearchView {
   type: 'search';
   id: number;
   question: string;
+  why?: string; // the main model's reason for starting this search (runs before it was asked have none)
   tools: ToolCallView[];
   models: ModelCall[]; // the turns of this searcher's model
   model?: string; // the searcher's model
@@ -60,6 +61,7 @@ export function traceBlocks(steps: ResearchStep[]): TraceBlock[] {
         type: 'search',
         id: s.id,
         question: s.question,
+        ...(s.why ? { why: s.why } : {}),
         tools: [],
         models: [],
         findings: null,

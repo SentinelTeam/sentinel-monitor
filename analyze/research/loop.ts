@@ -1,5 +1,5 @@
 // The research loop (docs/designs/deep-research.md). Two levels:
-//   the main model gets the question, writes a plan, and calls `delegate(sub_question)` for each thing to find out (several in one turn run
+//   the main model gets the question, writes a plan, and calls `delegate(sub_question, why)` for each thing to find out (several in one turn run
 //   at the same time); when it has enough it answers in words, and that answer is the report;
 //   a searcher is a short loop of its own: it calls search_items, web_search, search_discussions and read_thread, then writes what it found,
 //   with the keys to cite and the leads worth following.
@@ -64,7 +64,7 @@ export interface Choices {
 export type TraceEvent = { at: string; spent: number } & (
   | { kind: 'start'; question: string; days: number; capUsd: number | null }
   | { kind: 'plan'; text: string }
-  | { kind: 'delegate'; id: number; question: string }
+  | { kind: 'delegate'; id: number; question: string; why?: string } // `why`: the main model's reason for this search; runs before it was asked have none
   | { kind: 'tool'; delegate: number; name: string; query: string; found: string[]; ms?: number; detail?: ToolDetail }
   | {
       kind: 'model'; // one model turn: who, how long, how many tokens, what it cost, and how many tools it asked for
@@ -363,16 +363,18 @@ export async function runResearch(input: RunInput, deps: LoopDeps): Promise<Outc
     name: 'delegate',
     description:
       'Hand one sub-question to a searcher, which searches our collected items and the web and reports what it found, with the keys to cite. ' +
-      'Make the sub-question specific and able to stand alone: the searcher knows nothing but what you write here.',
-    parameters: z.object({ sub_question: z.string().min(5).max(500) }),
-    example: '{"sub_question":"Which outlets reported the METR result, and what numbers did they give?"}',
-    async run({ sub_question }) {
+      'Make the sub-question specific and able to stand alone: the searcher knows nothing but what you write here. ' +
+      'Say in `why` what you do not know yet and why this search would settle it; the analyst reads it next to the search.',
+    parameters: z.object({ sub_question: z.string().min(5).max(500), why: z.string().min(10).max(400) }),
+    example:
+      '{"sub_question":"Which outlets reported the METR result, and what numbers did they give?","why":"The question rests on one report; I need to know who else confirmed it and whether the numbers agree."}',
+    async run({ sub_question, why }) {
       if (!canSearch()) {
         await emit({ kind: 'budget', message: 'not searched: the budget for searching is used up' });
         return 'Not searched: the budget for searching is used up. Write the report from what you already have.';
       }
       const id = ++delegations;
-      await emit({ kind: 'delegate', id, question: sub_question });
+      await emit({ kind: 'delegate', id, question: sub_question, why });
       let findings: string;
       try {
         findings = await search(id, sub_question);

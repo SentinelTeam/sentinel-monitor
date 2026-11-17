@@ -66,7 +66,7 @@ function scripted(main: (Step | Error)[], searcher: (Step | Error)[] = [], cost 
   };
 }
 
-const delegate = { name: 'delegate', arguments: { sub_question: 'Something specific to look up' } };
+const delegate = { name: 'delegate', arguments: { sub_question: 'Something specific to look up', why: 'Nothing is known about it yet' } };
 const makeRun = async (cap: number | null = 0.25) => {
   const [r] = await sql<{ id: number }[]>`
     INSERT INTO research_runs (question, days, cap_usd) VALUES ('What happened with the METR report?', 7, ${cap}) RETURNING id::int`;

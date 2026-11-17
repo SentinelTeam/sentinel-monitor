@@ -100,7 +100,7 @@ function setup(
 }
 
 const input = { question: 'What happened with METR?', days: 7, capUsd: 0.25 };
-const delegate = (q: string) => ({ name: 'delegate', arguments: { sub_question: q } });
+const delegate = (q: string) => ({ name: 'delegate', arguments: { sub_question: q, why: 'a reason for this search' } });
 const searchCall = (q: string) => ({ name: 'search_items', arguments: { query: q } });
 
 describe('runResearch', () => {

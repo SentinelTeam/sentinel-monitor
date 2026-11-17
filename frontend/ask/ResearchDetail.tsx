@@ -387,6 +387,11 @@ function Trace({ steps, open }: { steps: ResearchStep[]; open: boolean }) {
                     <p className="st-g-asks">
                       <span className="muted">asks for</span> {sr.question}
                     </p>
+                    {sr.why && (
+                      <p className="st-g-asks st-g-whyline">
+                        <span className="muted">because</span> {sr.why}
+                      </p>
+                    )}
                     <details className="st-g-node searcher">
                       <summary>
                         <b>Searcher {sr.id}</b>

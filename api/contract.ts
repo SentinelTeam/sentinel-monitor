@@ -450,7 +450,7 @@ export const ResearchStep = z.discriminatedUnion('kind', [
     capUsd: z.number().nullable(),
   }),
   z.strictObject({ ...Step, kind: z.literal('plan'), text: z.string() }), // what the main model says it will find out
-  z.strictObject({ ...Step, kind: z.literal('delegate'), id: z.number().int(), question: z.string() }), // a search is handed out
+  z.strictObject({ ...Step, kind: z.literal('delegate'), id: z.number().int(), question: z.string(), why: z.string().optional() }), // a search is handed out
   z.strictObject({
     ...Step,
     kind: z.literal('tool'), // a search called a tool: search_items, web_search, search_discussions or read_thread
