@@ -242,10 +242,7 @@ export function ResearchDetail({ initial, title }: { initial: Research; title: R
               {used.length > 0 && (
                 <>
                   <h3 className="st-sub">Used in the report</h3>
-                  <p className="st-legend muted">
-                    <span className="st-swatch web" /> found with new searches
-                    <span className="st-swatch" /> already in our items
-                  </p>
+                  <Legend />
                   {used.map((u) =>
                     u.item ? (
                       <Found key={u.key} item={u.item} number={numbers.get(u.key)} />
@@ -266,6 +263,7 @@ export function ResearchDetail({ initial, title }: { initial: Research; title: R
                   <p className="muted st-hint">
                     The model read these and did not cite them. Look here if you think something is missing.
                   </p>
+                  <Legend />
                   {otherItems.map((i) => (
                     <Found key={i.key} item={i} number={undefined} />
                   ))}
@@ -556,6 +554,16 @@ function Answer({
         </p>
       )}
     </div>
+  );
+}
+
+// What the colours of the source cards mean: blue is what the run's own web searches found, white is already in our items.
+function Legend() {
+  return (
+    <p className="st-legend muted">
+      <span className="st-swatch web" /> found with new searches
+      <span className="st-swatch" /> already in our items
+    </p>
   );
 }
 
