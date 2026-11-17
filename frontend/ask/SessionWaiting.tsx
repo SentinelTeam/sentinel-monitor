@@ -266,19 +266,16 @@ function LeadCheck({
             <div className="st-check-new">
               {last.found.items.map((i) => (
                 <p key={i.key} className="st-ev-row">
-                  <span className="mono muted st-ev-key">{i.key}</span>
                   <span>{i.title ?? i.summary.slice(0, 120)}</span>
                 </p>
               ))}
               {last.found.web.map((w) => (
                 <p key={w.key} className="st-ev-row">
-                  <span className="mono muted st-ev-key">{w.key}</span>
                   <span>{w.title}</span>
                 </p>
               ))}
               {last.found.talk.map((t) => (
                 <p key={t.key} className="st-ev-row unreviewed">
-                  <span className="mono muted st-ev-key">{t.key}</span>
                   <span>
                     <span className="st-unreviewed-tag">unreviewed</span> {t.title ?? t.text.slice(0, 140)}
                   </span>
@@ -313,7 +310,6 @@ function Evidence({ session }: { session: ResearchSession }) {
           <p className="st-ev-head">Our items · {items.length}</p>
           {items.map((i) => (
             <p key={i.key} id={`m-${i.key}`} className="st-ev-row">
-              <span className="mono muted st-ev-key">{i.key}</span>
               <span>{i.title ?? i.summary.slice(0, 120)}</span>
               <span className="muted st-hint">
                 {i.source} · {f.dayMonth(i.publishedAt)}
@@ -327,7 +323,6 @@ function Evidence({ session }: { session: ResearchSession }) {
           <p className="st-ev-head">The web · {web.length}</p>
           {web.map((w) => (
             <p key={w.key} id={`m-${w.key}`} className="st-ev-row">
-              <span className="mono muted st-ev-key">{w.key}</span>
               <span>{w.title}</span>
               <span className="muted st-hint">{w.url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]}</span>
             </p>
@@ -342,7 +337,6 @@ function Evidence({ session }: { session: ResearchSession }) {
           </p>
           {talk.map((t) => (
             <p key={t.key} id={`m-${t.key}`} className="st-ev-row">
-              <span className="mono muted st-ev-key">{t.key}</span>
               <span>{t.title ?? t.text.slice(0, 140)}</span>
               <span className="muted st-hint">
                 {t.source} · {f.dayMonth(t.publishedAt)}

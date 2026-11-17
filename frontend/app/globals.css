@@ -596,10 +596,9 @@ a.st-cite:hover { text-decoration: underline; }
 .st-ev-group.unreviewed { border: 1px dashed var(--warn); border-radius: 3px; background: color-mix(in oklch, var(--warn) 6%, var(--bg)); }
 .st-ev-head { margin: 0; padding: 9px 14px; font: 600 12px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink2); }
 .st-ev-group.unreviewed .st-ev-head { color: var(--warn); }
-.st-ev-row { margin: 0; padding: 10px 14px; border-top: 1px solid var(--rule2); display: grid; grid-template-columns: 48px minmax(0, 1fr); column-gap: 12px; font-size: 14px; scroll-margin-top: 16px; }
+.st-ev-row { margin: 0; padding: 10px 14px; border-top: 1px solid var(--rule2); display: grid; grid-template-columns: minmax(0, 1fr); font-size: 14px; scroll-margin-top: 16px; }
 .st-ev-group > .st-hint { padding: 0 14px 8px; margin: 0; }
-.st-ev-row .st-hint { grid-column: 2; margin: 0; }
-.st-ev-key { font-size: 12px; padding-top: 2px; }
+.st-ev-row .st-hint { margin: 0; }
 .st-found.unreviewed { border-left: 2px dashed var(--warn); padding-left: 10px; }
 .st-unreviewed-tag { font: 600 10.5px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--warn); }
 .st-people { margin: 18px 0 8px; padding: 2px 14px 6px; max-width: 86ch; border: 1px dashed var(--warn); border-radius: 4px; background: color-mix(in oklch, var(--warn) 6%, var(--bg)); }
