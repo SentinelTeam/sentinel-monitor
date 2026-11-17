@@ -549,6 +549,24 @@ describe('leads', () => {
     expect(text.split('\n\n')[1]).not.toContain('L2'); // L2 is not in the followed list
   });
 
+  it('tells the main model why a lead the analyst added matters, and how to check it', () => {
+    const lead = {
+      id: 'L5',
+      round: 1,
+      delegate: 0,
+      text: 'A planned review was cancelled',
+      keys: [],
+      suggestion: 'follow' as const,
+      why: '',
+      matters: 'It would show the lab skipped a check',
+      howToCheck: 'Look for the lab announcement',
+      manual: true,
+    };
+    const text = choicesMessage([lead], { action: 'continue', follow: ['L5'], drop: [], agent: [] });
+    expect(text).toContain('- L5: A planned review was cancelled (to check: Look for the lab announcement)');
+    expect(text).toContain('(why it matters: It would show the lab skipped a check)');
+  });
+
   it('a round is possible while rounds and money are left, and not after the last one', () => {
     expect(canStartRound(1, 0.05, 0.25)).toBe(true);
     expect(canStartRound(RESEARCH.maxRounds - 1, 0.05, 0.25)).toBe(false); // the next one would be the report

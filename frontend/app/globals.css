@@ -881,3 +881,10 @@ details.st-nextbox > :nth-child(2) { margin-top: 10px; }
 .st-tool-code > summary { cursor: pointer; font-size: 13px; color: var(--accent); }
 .st-tool-code pre { margin: 8px 0 4px; padding: 12px 14px; overflow-x: auto; border: 1px solid var(--rule2); border-radius: 3px; background: var(--bg); font-size: 12.5px; line-height: 1.5; }
 @media (max-width: 700px) { .st-tool-card dl { grid-template-columns: minmax(0, 1fr); } }
+
+.st-addlead { margin: 0 0 12px; }
+.st-addlead-form { margin-top: 10px; padding: 16px; border: 1px solid var(--rule); border-radius: 3px; background: #fff; display: flex; flex-direction: column; gap: 12px; }
+.st-addlead-form label { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 4px 14px; align-items: start; font-size: 14px; }
+.st-addlead-form label > span { color: var(--ink3); font-weight: 600; padding-top: 6px; }
+.st-addlead-form textarea { width: 100%; font: inherit; padding: 6px 8px; border: 1px solid var(--rule); border-radius: 3px; resize: vertical; }
+.st-addlead-row { display: flex; align-items: center; gap: 14px; }

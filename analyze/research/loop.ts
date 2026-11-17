@@ -40,6 +40,7 @@ export interface Lead {
   why: string; // older runs: why it suggested that
   matters?: string; // what the lead would change in the answer if it were true
   howToCheck?: string; // what would confirm or refute it
+  manual?: boolean; // added by the analyst on the page, not raised by a searcher (delegate is 0 and there are no keys)
 }
 
 export interface SessionState {
@@ -181,7 +182,7 @@ export function choicesMessage(leads: Lead[], c: Choices): string {
     lines.push(
       '',
       'They chose to FOLLOW these. Delegate each as its own sub-question, asking the searcher to check it in our items and on the web:',
-      ...follow.map((l) => `- ${show(l)}${l.howToCheck ? ` (to check: ${l.howToCheck})` : ''}`),
+      ...follow.map((l) => `- ${show(l)}${l.howToCheck ? ` (to check: ${l.howToCheck})` : ''}${l.manual && l.matters ? ` (why it matters: ${l.matters})` : ''}`),
     );
   const doIt = agent.filter((l) => l.suggestion === 'follow');
   const skip = agent.filter((l) => l.suggestion === 'skip');

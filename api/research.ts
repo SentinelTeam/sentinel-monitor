@@ -3,6 +3,7 @@
 //   GET    /research        the runs made, newest first
 //   GET    /research/:id    one run: its status and trace (growing while it works), and the report when done
 //   POST   /research/:id/commands  a person steering a supervised session: { kind: 'lead_choice', lead, choice } | { kind: 'continue' } | { kind: 'write_report' }
+//   POST   /research/:id/leads     a person adding a lead by hand: { text, matters?, howToCheck? }
 //   DELETE /research/:id    cancel it (the worker stops at its next step; what was spent stays spent)
 // Who may do this is decided before a request gets here (api/auth/access.ts): analysts and administrators.
 import express, { Router, type Response } from 'express';
@@ -18,6 +19,7 @@ import {
   type ResearchSession,
   type ResearchSummary,
   ResearchCheckBody,
+  ResearchLeadBody,
   ResearchCheckDecision,
   type ResearchCheck,
 } from './contract';
@@ -37,6 +39,8 @@ export interface ResearchStore {
   // 'finished' = it was already done, failed or cancelled.
   cancel(id: number): Promise<'cancelled' | 'unknown' | 'finished'>;
   command(id: number, by: Asker, body: ResearchCommandBody): Promise<CommandResult>;
+  // Add a lead by hand to the round the session is at; it is followed unless the person drops it. 'busy': another lead was added at the same moment.
+  addLead(id: number, by: Asker, lead: ResearchLeadBody): Promise<CommandResult | 'busy'>;
   // "Check it now": queue one search for a lead; at most one check undecided at a time ('busy').
   check(id: number, by: Asker, lead: string): Promise<CommandResult | 'busy'>;
   // Use a finished check (its findings and sources join the session, and the next round is told) or discard it.
@@ -275,6 +279,33 @@ export const dbResearch: ResearchStore = {
       await sql`UPDATE research_checks SET decision = 'discard' WHERE run_id = ${id} AND decision IS NULL`; // starting the round leaves them behind
     return made ? 'ok' : 'not_waiting';
   },
+  async addLead(id, by, body) {
+    const [row] = await sql<Row[]>`SELECT ${COLUMNS}, state, created_by FROM research_runs WHERE id = ${id}`;
+    if (!row) return 'unknown';
+    if (!mayAct(row, by)) return 'forbidden';
+    if (row.mode !== 'supervised' || row.status !== 'waiting' || !row.state) return 'not_waiting';
+    const have = row.state.leads;
+    const n = have.reduce((m, l) => Math.max(m, Number(/^L(\d+)$/.exec(l.id)?.[1] ?? 0)), 0);
+    const lead: Lead = {
+      id: `L${n + 1}`,
+      round: row.state.round,
+      delegate: 0,
+      text: body.text,
+      keys: [],
+      suggestion: 'follow',
+      why: '',
+      ...(body.matters ? { matters: body.matters } : {}),
+      ...(body.howToCheck ? { howToCheck: body.howToCheck } : {}),
+      manual: true,
+    };
+    // Only while it is still waiting and the leads are still the ones read above (two added together would get the same id).
+    const [made] = await sql<{ id: number }[]>`
+      UPDATE research_runs
+      SET state = jsonb_set(state, '{leads}', (state->'leads') || ${JSON.stringify(lead)}::jsonb)
+      WHERE id = ${id} AND status = 'waiting' AND jsonb_array_length(state->'leads') = ${have.length}
+      RETURNING id::int`;
+    return made ? 'ok' : 'busy';
+  },
   async check(id, by, lead) {
     const [row] = await sql<Row[]>`SELECT ${COLUMNS}, state, created_by FROM research_runs WHERE id = ${id}`;
     if (!row) return 'unknown';
@@ -353,6 +384,7 @@ export const noResearch: ResearchStore = {
   get: async () => null,
   cancel: async () => 'unknown',
   command: async () => 'unknown',
+  addLead: async () => 'unknown',
   check: async () => 'unknown',
   decide: async () => 'unknown',
 };
@@ -421,6 +453,15 @@ export function researchRouter(store: ResearchStore): Router {
     if (r === 'not_ready') return void res.status(409).json({ error: 'that check has not finished' });
     res.status(201).json({ id });
   };
+  router.post('/:id/leads', async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) return bad(res, `bad research id "${req.params.id}"`);
+    const body = ResearchLeadBody.safeParse(req.body);
+    if (!body.success) return bad(res, z.prettifyError(body.error));
+    const r = await store.addLead(id, asker(res), body.data);
+    if (r === 'busy') return void res.status(409).json({ error: 'the leads changed at the same moment: try again' });
+    answer(res, id, r);
+  });
   router.post('/:id/checks', async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isSafeInteger(id) || id <= 0) return bad(res, `bad research id "${req.params.id}"`);

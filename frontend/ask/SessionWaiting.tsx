@@ -116,7 +116,7 @@ export function SessionWaiting({ run, session, changes, onChange }: Props) {
                     <div key={lead.id} className={`st-lead${choice === 'drop' ? ' dropped' : ''}`}>
                       <p className="st-lead-text">{lead.text}</p>
                       <p className="st-lead-from mono muted">
-                        {'raised by the agent · '}
+                        {lead.manual ? 'added by you · ' : 'raised by the agent · '}
                         {sources.length > 0 && 'from '}
                         {sources.map((s, i) => (
                           <span key={s.key}>
@@ -188,6 +188,23 @@ export function SessionWaiting({ run, session, changes, onChange }: Props) {
                     </div>
                   );
                 })}
+                {canSteer && (
+                  <AddLead
+                    busy={busy}
+                    next={next}
+                    onAdd={async (lead) => {
+                      setBusy(true);
+                      try {
+                        const done = await changes.run(() => researchApi.addLead(run.id, lead));
+                        if (done === undefined) return false;
+                        onChange(await researchApi.run(run.id));
+                        return true;
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                  />
+                )}
                 {!session.canContinue && open.length > 0 && (
                   <p className="muted st-hint">
                     This is the last round allowed (rounds or money are used up). The leads above are listed under the
@@ -446,5 +463,82 @@ function Linked({ url, children }: { url: string | null; children: ReactNode }) 
     <a href={url} target="_blank" rel="noreferrer" className="st-ev-link">
       {children}
     </a>
+  );
+}
+
+// A lead the person adds by hand, with the same notes an agent's lead has. It starts as "Follow", like the agent's.
+function AddLead({
+  busy,
+  next,
+  onAdd,
+}: {
+  busy: boolean;
+  next: number;
+  onAdd: (lead: { text: string; matters?: string; howToCheck?: string }) => Promise<boolean>;
+}) {
+  const [text, setText] = useState('');
+  const [matters, setMatters] = useState('');
+  const [check, setCheck] = useState('');
+  const ready = text.trim().length >= 5;
+  async function submit() {
+    const added = await onAdd({
+      text: text.trim(),
+      ...(matters.trim() ? { matters: matters.trim() } : {}),
+      ...(check.trim() ? { howToCheck: check.trim() } : {}),
+    });
+    if (added) {
+      setText('');
+      setMatters('');
+      setCheck('');
+    }
+  }
+  return (
+    <details className="st-more st-addlead">
+      <summary className="st-sub">Add a lead</summary>
+      <form
+        className="st-addlead-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (ready && !busy) void submit();
+        }}
+      >
+        <label>
+          <span>What to look into</span>
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            maxLength={500}
+            rows={2}
+            placeholder="A claim, a name or an event the agent did not raise"
+          />
+        </label>
+        <label>
+          <span>Why it matters</span>
+          <textarea
+            value={matters}
+            onChange={(e) => setMatters(e.target.value)}
+            maxLength={500}
+            rows={2}
+            placeholder="What it would change in the answer if it were true (optional)"
+          />
+        </label>
+        <label>
+          <span>How to check</span>
+          <textarea
+            value={check}
+            onChange={(e) => setCheck(e.target.value)}
+            maxLength={500}
+            rows={2}
+            placeholder="What would confirm or refute it (optional)"
+          />
+        </label>
+        <div className="st-addlead-row">
+          <button type="submit" className="st-btn" disabled={!ready || busy}>
+            Add lead
+          </button>
+          <span className="muted st-hint">It starts as Follow: round {next} will search it.</span>
+        </div>
+      </form>
+    </details>
   );
 }

@@ -66,6 +66,9 @@ export const researchApi = {
   cancel: (id: number) => call<unknown>('DELETE', `research/${id}`),
   // A person steering a supervised session (api/research.ts): change a lead's choice, start the next round, or write the report now.
   command: (id: number, body: ResearchCommandBody) => call<unknown>('POST', `research/${id}/commands`, body),
+  // A lead the person adds by hand (what to look into, why it matters, how to check it).
+  addLead: (id: number, lead: { text: string; matters?: string; howToCheck?: string }) =>
+    call<unknown>('POST', `research/${id}/leads`, lead),
   // "Check it now": one search for a lead; its findings wait to be used or discarded.
   check: (id: number, lead: string) => call<unknown>('POST', `research/${id}/checks`, { lead }),
   decide: (id: number, check: number, decision: 'use' | 'discard') =>

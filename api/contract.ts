@@ -528,6 +528,7 @@ export const ResearchLead = z.strictObject({
   why: z.string(), // older runs: why
   matters: z.string().optional(), // what the lead would change in the answer if it were true
   howToCheck: z.string().optional(), // what would confirm or refute it
+  manual: z.boolean().optional(), // added by the analyst, not raised by a searcher
 });
 export const LeadChoice = z.enum(['follow', 'agent', 'drop']);
 
@@ -583,6 +584,12 @@ export const ResearchCommandBody = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('continue') }),
   z.strictObject({ kind: z.literal('write_report') }),
 ]);
+// A lead the analyst adds by hand, with the same notes an agent's lead has.
+export const ResearchLeadBody = z.strictObject({
+  text: z.string().trim().min(5).max(500),
+  matters: z.string().trim().max(500).optional(),
+  howToCheck: z.string().trim().max(500).optional(),
+});
 export const ResearchCheckBody = z.strictObject({ lead: z.string().min(1).max(20) });
 export const ResearchCheckDecision = z.strictObject({ decision: z.enum(['use', 'discard']) });
 export const ResearchList = z.strictObject({ runs: z.array(ResearchSummary) });
@@ -590,6 +597,7 @@ export const ResearchCreated = z.strictObject({ id: z.number().int() });
 
 export type ResearchSummary = z.infer<typeof ResearchSummary>;
 export type ResearchLead = z.infer<typeof ResearchLead>;
+export type ResearchLeadBody = z.infer<typeof ResearchLeadBody>;
 export type ResearchCheck = z.infer<typeof ResearchCheck>;
 export type ResearchSession = z.infer<typeof ResearchSession>;
 export type ResearchCommandBody = z.infer<typeof ResearchCommandBody>;

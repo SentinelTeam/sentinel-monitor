@@ -18,6 +18,7 @@ let calls: [string, ...unknown[]][] = [];
 let cancelled: Awaited<ReturnType<ResearchStore['cancel']>> = 'cancelled';
 let full = false;
 let commandResult: Awaited<ReturnType<ResearchStore['command']>> = 'ok';
+let addLeadResult: Awaited<ReturnType<ResearchStore['addLead']>> = 'ok';
 const summary = {
   id: 4,
   createdAt: '2026-11-13T08:00:00.000Z',
@@ -49,6 +50,7 @@ const item = {
 const store: ResearchStore = {
   ...noResearch,
   create: async (q, days, mode, by) => (calls.push(['create', q, days, mode, by.email]), full ? null : { id: 4 }),
+  addLead: async (id, by, lead) => (calls.push(['addLead', id, by.email, lead]), addLeadResult),
   command: async (id, by, body) => (calls.push(['command', id, by.email, by.admin, body]), commandResult),
   list: async () => [summary],
   get: async (id) =>
@@ -143,6 +145,7 @@ beforeEach(() => {
   calls = [];
   cancelled = 'cancelled';
   full = false;
+  addLeadResult = 'ok';
   commandResult = 'ok';
 });
 
@@ -267,5 +270,32 @@ describe('research commands', () => {
     const r = await send('POST', '/research/4/commands', body);
     expect(r.status).toBe(409);
     expect(r.body.error).toMatch(/write the report/);
+  });
+});
+
+describe('research leads added by hand', () => {
+  it('passes the lead on with who sent it', async () => {
+    const lead = { text: 'Did the lab change the test?', matters: 'It would change the number', howToCheck: 'Compare the two reports' };
+    expect((await send('POST', '/research/4/leads', lead)).status).toBe(201);
+    expect(calls).toEqual([['addLead', 4, 'analyst@example.org', lead]]);
+  });
+
+  it('refuses a lead that is too short, fields it does not know, and a reader', async () => {
+    expect((await send('POST', '/research/4/leads', { text: 'no' })).status).toBe(400);
+    expect((await send('POST', '/research/4/leads', { text: 'A real lead here', extra: 1 })).status).toBe(400);
+    expect((await send('POST', '/research/4/leads', { text: 'A real lead here' }, 'reader')).status).toBe(403);
+    expect(calls).toEqual([]);
+  });
+
+  it('turns what the store says into a status', async () => {
+    const body = { text: 'A real lead here' };
+    addLeadResult = 'forbidden';
+    expect((await send('POST', '/research/4/leads', body)).status).toBe(403);
+    addLeadResult = 'not_waiting';
+    expect((await send('POST', '/research/4/leads', body)).status).toBe(409);
+    addLeadResult = 'busy';
+    expect((await send('POST', '/research/4/leads', body)).status).toBe(409);
+    addLeadResult = 'unknown';
+    expect((await send('POST', '/research/4/leads', body)).status).toBe(404);
   });
 });
