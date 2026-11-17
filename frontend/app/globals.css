@@ -825,25 +825,29 @@ a:hover .map-land { stroke: var(--ink); stroke-width: 1.4px; }
 .st-head-main .st-ask-meta { margin-bottom: 0; }
 /* Every section of the waiting page folds. With the evidence folded, the leads take the width and the evidence is a slim bar beside them. */
 .st-evidence > summary, .st-nextbox > summary, .st-leads > summary { cursor: pointer; }
-.st-nextbox { position: fixed; right: 20px; bottom: 20px; z-index: 20; width: min(640px, calc(100vw - 40px)); padding: 6px 12px 8px; border: 1px solid var(--ink); border-radius: 4px; background: #fff; box-shadow: 0 6px 24px rgb(0 0 0 / 0.16); }
-.st-nextbox > summary { margin: 0; font-size: 11px; }
-.st-nextbox .st-next { flex-wrap: nowrap; align-items: center; gap: 14px; margin: 4px 0 0; padding: 0; border: 0; background: transparent; }
+.st-nextanchor { height: 1px; }
+.st-nextbox.floating { position: fixed; right: 20px; bottom: 20px; z-index: 20; width: min(640px, calc(100vw - 40px)); margin: 0; box-shadow: 0 6px 24px rgb(0 0 0 / 0.16); }
+.st-nextbox .st-next { flex-wrap: nowrap; align-items: center; gap: 14px; padding: 0; border: 0; background: transparent; }
 .st-nextbox .st-next-sentence { margin: 0; font-size: 13px; }
 .st-nextbox .st-next-sentence .st-hint, .st-nextbox .st-next-label { display: none; }
 .st-nextbox .st-next-buttons { display: flex; gap: 8px; flex: none; }
 .st-nextbox .st-btn.blue, .st-nextbox .st-btn.outline { padding: 6px 12px; min-height: 0; font-size: 13px; }
 @media (max-width: 560px) { .st-nextbox .st-next { flex-wrap: wrap; } }
-.st-sess-a { padding-bottom: 90px; } /* room under the page for the floating box */
+.st-sess-a { padding-bottom: 20px; }
 @media (min-width: 961px) { .st-sess-grid:has(.st-evidence:not([open])) { grid-template-columns: minmax(0, 1fr) 260px; } }
 .st-data > summary { cursor: pointer; margin: 14px 0 0; }
 
 /* The three folds of the run page are cards: a bar with the title in plain type, and the content under it. */
-details.st-trace, details.st-interim, details.st-data { margin: 10px 0; border: 1px solid var(--rule); border-radius: 6px; background: #fff; }
-details.st-trace > summary, details.st-interim > summary, details.st-data > summary { margin: 0; padding: 11px 16px; border-radius: 6px; cursor: pointer; font: 600 15px var(--sans); letter-spacing: 0; text-transform: none; color: var(--ink); }
-details.st-trace > summary:hover, details.st-interim > summary:hover, details.st-data > summary:hover { background: color-mix(in oklch, var(--accent) 5%, #fff); }
-details.st-trace[open] > summary, details.st-interim[open] > summary, details.st-data[open] > summary { border-bottom: 1px solid var(--rule2); border-radius: 6px 6px 0 0; }
+details.st-trace, details.st-interim, details.st-data, details.st-nextbox { margin: 10px 0; border: 1px solid var(--rule); border-radius: 6px; background: #fff; }
+details.st-trace > summary, details.st-interim > summary, details.st-data > summary, details.st-nextbox > summary { margin: 0; padding: 11px 16px; border-radius: 6px; cursor: pointer; font: 600 15px var(--sans); letter-spacing: 0; text-transform: none; color: var(--ink); }
+details.st-trace > summary:hover, details.st-interim > summary:hover, details.st-data > summary:hover, details.st-nextbox > summary:hover { background: color-mix(in oklch, var(--accent) 5%, #fff); }
+details.st-trace[open] > summary, details.st-interim[open] > summary, details.st-data[open] > summary, details.st-nextbox[open] > summary { border-bottom: 1px solid var(--rule2); border-radius: 6px 6px 0 0; }
 details.st-trace > summary .st-hint, details.st-interim > summary .st-hint, details.st-data > summary .st-hint { font-weight: 400; margin-left: 6px; }
-details.st-trace > :not(summary), details.st-interim > :not(summary), details.st-data > :not(summary) { margin-left: 16px; margin-right: 16px; }
-details.st-trace > :last-child, details.st-interim > :last-child, details.st-data > :last-child { margin-bottom: 14px; }
+details.st-trace > :not(summary), details.st-interim > :not(summary), details.st-data > :not(summary), details.st-nextbox > :not(summary) { margin-left: 16px; margin-right: 16px; }
+details.st-trace > :last-child, details.st-interim > :last-child, details.st-data > :last-child, details.st-nextbox > :last-child { margin-bottom: 14px; }
 details.st-trace > p.st-hint { margin-top: 10px; }
 details.st-interim > :nth-child(2), details.st-data > :nth-child(2) { margin-top: 12px; }
+.st-btn.dark { background: var(--ink); border-color: var(--ink); color: var(--bg); padding: 9px 14px; min-height: 40px; }
+.st-btn.dark:hover { background: var(--ink2); color: var(--bg); }
+.st-nextbox .st-btn.dark { padding: 6px 12px; min-height: 0; font-size: 13px; }
+details.st-nextbox > :nth-child(2) { margin-top: 10px; }

@@ -301,19 +301,18 @@ export function roundList(run: Pick<Research, 'round'>, session: ResearchSession
   });
 }
 
-// What the next round will do, in one sentence: "Round 2 will follow 2 leads, skip 1 and drop 1."
+// What the next round will do, in a line: "2 leads to follow · 1 dropped".
 export function roundSentence(round: number, lines: RoundLine[]): string {
   const count = (verb: string) => lines.filter((l) => l.verb === verb).length;
+  const follow = count('Follow');
+  const skip = count('Skip');
+  const drop = count('Drop');
   const parts = [
-    ['follow', count('Follow')],
-    ['skip', count('Skip')],
-    ['drop', count('Drop')],
-  ]
-    .filter(([, n]) => (n as number) > 0)
-    .map(([v, n]) => `${v} ${n} ${n === 1 ? 'lead' : 'leads'}`);
-  if (parts.length === 0) return `Round ${round} has no lead to decide.`;
-  const last = parts.pop()!;
-  return `Round ${round} will ${parts.length ? parts.join(', ') + ' and ' + last : last}.`;
+    follow > 0 && `${follow} ${follow === 1 ? 'lead' : 'leads'} to follow`,
+    skip > 0 && `${skip} to skip`,
+    drop > 0 && `${drop} dropped`,
+  ].filter(Boolean);
+  return parts.length === 0 ? `Round ${round} has no lead to decide.` : parts.join(' · ');
 }
 
 // "This session closes tomorrow, 17 Nov." from the sixth day of waiting; nothing before.

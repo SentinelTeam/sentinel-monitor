@@ -2,7 +2,7 @@
 // A supervised research session that has finished a round and waits (docs/designs/research-session.md, direction B "The order"): one column
 // (what the agent found, the leads to decide, the evidence) and a right rail, "Round N", that lists what the next round will do and has the buttons.
 // A choice is a command to the API; nothing runs until the person starts the round.
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Research, ResearchSession } from '../../api/contract';
 import { researchApi } from '../lib/browserApi';
 import type { Changes } from '../lib/changes';
@@ -28,6 +28,18 @@ type Props = {
 
 export function SessionWaiting({ run, session, changes, onChange }: Props) {
   const [busy, setBusy] = useState(false);
+  // The next-round box floats at the bottom right of the screen until the page reaches its own place, right after Data; there it is a section.
+  const anchor = useRef<HTMLDivElement>(null);
+  const [floating, setFloating] = useState(true);
+  useEffect(() => {
+    const el = anchor.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const watch = new IntersectionObserver(([e]) => {
+      if (e) setFloating(!e.isIntersecting && e.boundingClientRect.top > 0); // its place is below the screen
+    });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
   const may = session.mayAct;
   const next = run.round + 1;
   const open = openLeads(run, session);
@@ -173,46 +185,44 @@ export function SessionWaiting({ run, session, changes, onChange }: Props) {
                   </details>
                 )}
               </details>
-
-              <details className="st-more st-nextbox" open>
-                <summary className="st-sub">
-                  Next round · {session.canContinue ? `round ${next}` : 'the report'}
-                </summary>
-                <div className="st-next" id="next-round">
-                  <p className="st-next-sentence">
-                    <span className="muted st-next-label">{session.canContinue ? `Round ${next}` : 'Report'}</span>{' '}
-                    {session.canContinue
-                      ? roundSentence(next, lines)
-                      : 'No round is left. The report is written from what the agent has found.'}
-                    {session.canContinue && lines.some((l) => l.by === 'agent') && (
-                      <span className="muted st-hint"> Leads you leave alone are followed.</span>
-                    )}
-                  </p>
-                  <div className="st-next-buttons">
-                    <button
-                      type="button"
-                      className={session.canContinue && open.length > 0 ? 'st-btn outline' : 'st-btn blue'}
-                      disabled={!may || busy}
-                      onClick={() => void send({ kind: 'write_report' })}
-                    >
-                      Write the report now
-                    </button>
-                    {session.canContinue && (
-                      <button
-                        type="button"
-                        className="st-btn blue"
-                        disabled={!may || busy}
-                        onClick={() => void send({ kind: 'continue' })}
-                      >
-                        {run.error ? `Run round ${next} again` : `Start round ${next}`}
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </details>
             </div>
             <div className="st-sess-side">
               <Evidence session={session} />
+            </div>
+          </div>
+        </details>
+        <div ref={anchor} className="st-nextanchor" />
+        <details className={`st-more st-nextbox${floating ? ' floating' : ''}`} open>
+          <summary className="st-sub">Next round · {session.canContinue ? `round ${next}` : 'the report'}</summary>
+          <div className="st-next" id="next-round">
+            <p className="st-next-sentence">
+              <span className="muted st-next-label">{session.canContinue ? `Round ${next}` : 'Report'}</span>{' '}
+              {session.canContinue
+                ? roundSentence(next, lines)
+                : 'No round is left. The report is written from what the agent has found.'}
+              {session.canContinue && lines.some((l) => l.by === 'agent') && (
+                <span className="muted st-hint"> Leads you leave alone are followed.</span>
+              )}
+            </p>
+            <div className="st-next-buttons">
+              <button
+                type="button"
+                className={session.canContinue && open.length > 0 ? 'st-btn outline' : 'st-btn blue'}
+                disabled={!may || busy}
+                onClick={() => void send({ kind: 'write_report' })}
+              >
+                Write the report now
+              </button>
+              {session.canContinue && (
+                <button
+                  type="button"
+                  className="st-btn dark"
+                  disabled={!may || busy}
+                  onClick={() => void send({ kind: 'continue' })}
+                >
+                  {run.error ? `Run round ${next} again` : `Start round ${next}`}
+                </button>
+              )}
             </div>
           </div>
         </details>

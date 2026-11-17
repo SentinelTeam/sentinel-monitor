@@ -99,7 +99,7 @@ export function ResearchDetail({ initial, title }: { initial: Research; title: R
       <div className="head">
         <div className="st-headrow">
           <div className="st-head-main">
-            {title}
+            <div className="st-head-title">{title}</div>
             <p className="st-ask-meta muted">
               Last {f.plural(run.days, 'day')} · {f.dayMonthTime(run.createdAt)} UTC
               {run.createdByName && ` · asked by ${run.createdByName}`}
@@ -166,7 +166,7 @@ export function ResearchDetail({ initial, title }: { initial: Research; title: R
                 </dd>
                 <dt>The box under the leads</dt>
                 <dd>Starts the next round, or writes the final report now.</dd>
-                <dt>How it searched</dt>
+                <dt>Search flow</dt>
                 <dd>
                   Every step so far: the main model, each search it asked for and why, and each tool call. Click a box
                   to open it.
@@ -309,16 +309,22 @@ function Fan({ n, up }: { n: number; up?: boolean }) {
 // asked for, the searcher, the tools it called each with its own reason, and the way back to the main model. Each box opens for the detail that
 // does not fit: the model turns with time, tokens and cost, and each tool call stage by stage (the vector search, the word search, the merge).
 // The boxes of the discussions are amber: nobody checked those.
+// The design of the research feature, in the repository (it only opens once the branch with the doc is pushed).
+const HOW_IT_WORKS = 'https://github.com/jcambrac/sentinel-monitor/blob/main/docs/designs/deep-research.md';
+
 function Trace({ steps, open }: { steps: ResearchStep[]; open: boolean }) {
   const rounds = traceRounds(steps);
   if (!rounds.length) return null;
-  const searches = rounds.reduce((n, r) => n + r.searches.length, 0);
   const anyReason = rounds.some((r) => r.searches.some((sr) => sr.tools.some((t) => t.thought)));
   return (
     <details className="st-more st-trace" open={open}>
-      <summary className="st-sub">How it searched ({f.plural(searches, 'search', 'searches')})</summary>
+      <summary className="st-sub">Search flow</summary>
       <p className="muted st-hint">
-        Click a box to open what is inside it.
+        Want to know how this works in more detail?{' '}
+        <a href={HOW_IT_WORKS} target="_blank" rel="noreferrer">
+          Read the design
+        </a>
+        .
         {!anyReason &&
           ' The reason for each tool call was not recorded for this run (it was made before the agents were asked for it).'}
       </p>
