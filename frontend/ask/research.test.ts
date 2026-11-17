@@ -290,20 +290,19 @@ describe('a session that waits', () => {
     expect(earlierLeads(run, session()).map((l) => l.id)).toEqual(['L1', 'L2']);
   });
 
-  it('follows what the person chose, and what the agent suggested for what is left to it', () => {
+  it('follows what the person chose, and follows a lead left alone', () => {
     const s = session({ choices: { L3: 'drop' } });
     expect(choiceOf(s, 'L3')).toBe('drop');
-    expect(choiceOf(s, 'L4')).toBe('agent');
+    expect(choiceOf(s, 'L4')).toBe('follow');
     expect(willFollow(s, s.leads[2]!)).toBe(false); // dropped, though the agent would have followed
-    expect(willFollow(s, s.leads[3]!)).toBe(false); // left to the agent, which suggested skipping
-    expect(willFollow(session({ choices: { L4: 'follow' } }), s.leads[3]!)).toBe(true);
-    expect(willFollow(session(), session().leads[2]!)).toBe(true); // left to the agent, which suggested following
+    expect(willFollow(s, s.leads[3]!)).toBe(true); // left alone, so followed, though the agent suggested skipping
+    expect(willFollow(session({ choices: { L4: 'agent' } }), s.leads[3]!)).toBe(false); // the older choice: the agent's suggestion
   });
 
   it('lists in the rail what the next round will do, and who decided each', () => {
     expect(roundList(run, session({ choices: { L3: 'drop' } }))).toEqual([
       { lead: 'L3', verb: 'Drop', text: 'Lead L3', by: 'you' },
-      { lead: 'L4', verb: 'Skip', text: 'Lead L4', by: 'agent' },
+      { lead: 'L4', verb: 'Follow', text: 'Lead L4', by: 'agent' },
     ]);
     expect(roundList(run, session({ choices: { L4: 'follow' } })).map((l) => [l.verb, l.by])).toEqual([
       ['Follow', 'agent'],
@@ -353,9 +352,9 @@ describe('a session that waits', () => {
         },
       ],
     });
-    expect(leadOutcome(s, s.leads[0]!)).toBe('followed, as you chose'); // the newest choice wins
+    expect(leadOutcome(s, s.leads[0]!)).toBe('followed'); // the newest choice wins
     expect(leadOutcome(s, s.leads[1]!)).toBe('dropped by you; the agent does not raise it again');
-    expect(leadOutcome(session(), session().leads[1]!)).toBe('skipped, the agent’s suggestion');
+    expect(leadOutcome(session(), session().leads[1]!)).toBe('followed'); // left alone
   });
 
   it('warns on the last day before a waiting session is closed, and not before', () => {

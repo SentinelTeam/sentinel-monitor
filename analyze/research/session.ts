@@ -39,7 +39,7 @@ export function toChoices(commands: CommandRow[], leads: Lead[], round: number):
   const chosen = currentChoices(commands);
   const out: Choices = { action: ask.kind === 'write_report' ? 'report' : 'continue', follow: [], drop: [], agent: [] };
   for (const l of openLeads(leads, round)) {
-    const c = chosen.get(l.id) ?? 'agent';
+    const c = chosen.get(l.id) ?? 'follow'; // a lead nobody touched is followed
     out[c].push(l.id);
   }
   return out;

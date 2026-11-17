@@ -205,10 +205,7 @@ export function choicesMessage(leads: Lead[], c: Choices): string {
 }
 
 // A short report so far, written when a supervised round ends, so the person decides the leads knowing what is already established.
-const INTERIM_PROMPT = `Do not write the final report. The person who asked is reading along between rounds. Write a short report so far from what the searchers brought back, in this form:
-
-## Answer so far
-Two to four sentences: what is established, with the keys of the sources in square brackets as in the final report. If nothing is, say so.
+const INTERIM_PROMPT = `Do not write the final report. The person who asked is reading along between rounds. Write a short report so far from what the searchers brought back, in this form. Start with the answer itself, with no title and no heading above it: two to four sentences saying what is established, with the keys of the sources in square brackets as in the final report. If nothing is, say so. Then:
 
 ## Still open
 A "- " line for each thing that is missing or disputed, and for each lead worth checking. Keep it short: when there are many leads, name only the ones that would change the answer and keep the whole report under 150 words. Say who said what; a discussion is a claim, and you may not cite a discussion with a key here.

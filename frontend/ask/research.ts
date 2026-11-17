@@ -231,10 +231,12 @@ export const openLeads = (run: Pick<Research, 'round'>, session: ResearchSession
 export const earlierLeads = (run: Pick<Research, 'round'>, session: ResearchSession): ResearchLead[] =>
   session.leads.filter((l) => l.round < run.round);
 
-// What the person chose for a lead; left alone, the agent decides.
-export const choiceOf = (session: ResearchSession, lead: string): LeadChoice => session.choices[lead] ?? 'agent';
+// What the person chose for a lead; left alone, it is followed. ('agent' is an older choice: the agent's own suggestion decides.)
+export const choiceOf = (session: ResearchSession, lead: string): LeadChoice => session.choices[lead] ?? 'follow';
+// Whether the person chose anything for the lead.
+export const chosen = (session: ResearchSession, lead: string): boolean => session.choices[lead] !== undefined;
 
-// What will happen to a lead in the next round: the choice, or the agent's own suggestion when it is left to it.
+// What will happen to a lead in the next round: the choice (followed when left alone), or the agent's own suggestion for the older 'agent' choice.
 export const willFollow = (session: ResearchSession, lead: ResearchLead): boolean => {
   const c = choiceOf(session, lead.id);
   return c === 'follow' || (c === 'agent' && lead.suggestion === 'follow');
@@ -268,12 +270,13 @@ export function leadSources(
 export function leadOutcome(session: ResearchSession, lead: ResearchLead): string {
   const c = choiceOfApplied(session, lead.id);
   if (c === 'drop') return 'dropped by you; the agent does not raise it again';
-  if (c === 'follow') return 'followed, as you chose';
-  return lead.suggestion === 'follow' ? 'followed, the agent’s suggestion' : 'skipped, the agent’s suggestion';
+  if (c === 'follow') return 'followed';
+  if (c === 'agent') return lead.suggestion === 'follow' ? 'followed, the agent’s suggestion' : 'skipped, the agent’s suggestion';
+  return 'followed';
 }
 // The choice that was in force when the round that followed started: the newest `lead_choice` command for the lead, applied or not.
 function choiceOfApplied(session: ResearchSession, lead: string): LeadChoice {
-  let out: LeadChoice = 'agent';
+  let out: LeadChoice = 'follow';
   for (const c of session.commands) {
     if (c.kind !== 'lead_choice') continue;
     const a = c.args as { lead?: string; choice?: LeadChoice };
@@ -286,13 +289,13 @@ export interface RoundLine {
   lead: string;
   verb: 'Follow' | 'Skip' | 'Drop';
   text: string;
-  by: 'you' | 'agent'; // who decided: the person, or the agent's own suggestion
+  by: 'you' | 'agent'; // who decided: the person, or nobody (a lead left alone is followed)
 }
 // The list in the rail: what the next round will do with each open lead, and who decided it.
 export function roundList(run: Pick<Research, 'round'>, session: ResearchSession): RoundLine[] {
   return openLeads(run, session).map((l) => {
     const c = choiceOf(session, l.id);
-    if (c === 'follow') return { lead: l.id, verb: 'Follow', text: l.text, by: 'you' };
+    if (c === 'follow') return { lead: l.id, verb: 'Follow', text: l.text, by: chosen(session, l.id) ? 'you' : 'agent' };
     if (c === 'drop') return { lead: l.id, verb: 'Drop', text: l.text, by: 'you' };
     return { lead: l.id, verb: l.suggestion === 'follow' ? 'Follow' : 'Skip', text: l.text, by: 'agent' };
   });
