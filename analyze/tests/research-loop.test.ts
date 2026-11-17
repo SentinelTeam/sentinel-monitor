@@ -521,6 +521,7 @@ describe('leads', () => {
     ]);
     expect(parseLeads('Nothing to follow here.')).toEqual([]);
     expect(parseLeads('Worth following: x')).toEqual([]); // too short to be a lead
+    expect(parseLeads('**Worth following:** None from these results that could change the answer.')).toEqual([]); // a line that says there is none
   });
 
   it('tell the main model what the person chose, and what it had suggested for the ones left to it', () => {

@@ -148,6 +148,9 @@ const keysIn = (text: string) => [...text.matchAll(/^\[([ncptxwd]\d+)\]/gm)].map
 
 const KEY = /\[([ncptxwd]\d+)\]/g;
 
+// A searcher with nothing to follow sometimes still writes the line ("Worth following: None from these results ..."): that is not a lead.
+const NO_LEAD = /^(none|nothing|no\s+(lead|leads|further|new|other)|n\/a|not applicable)\b/i;
+
 // The "Worth following:" lines of a searcher's findings, as leads: the sentence, and the keys it names.
 export function parseLeads(findings: string): { text: string; keys: string[] }[] {
   const out: { text: string; keys: string[] }[] = [];
@@ -159,7 +162,7 @@ export function parseLeads(findings: string): { text: string; keys: string[] }[]
       .replace(/\s{2,}/g, ' ')
       .replace(/\s+([.,;:])/g, '$1')
       .trim();
-    if (text.length >= 5) out.push({ text, keys: [...new Set([...line.matchAll(KEY)].map((k) => k[1]!))] });
+    if (text.length >= 5 && !NO_LEAD.test(text)) out.push({ text, keys: [...new Set([...line.matchAll(KEY)].map((k) => k[1]!))] });
   }
   return out;
 }
