@@ -826,13 +826,14 @@ a:hover .map-land { stroke: var(--ink); stroke-width: 1.4px; }
 /* Every section of the waiting page folds. With the evidence folded, the leads take the width and the evidence is a slim bar beside them. */
 .st-evidence > summary, .st-nextbox > summary, .st-leads > summary { cursor: pointer; }
 .st-nextanchor { height: 1px; }
-.st-nextbox.floating { position: fixed; right: 20px; bottom: 20px; z-index: 20; width: min(640px, calc(100vw - 40px)); margin: 0; box-shadow: 0 6px 24px rgb(0 0 0 / 0.16); }
-.st-nextbox .st-next { flex-wrap: nowrap; align-items: center; gap: 14px; padding: 0; border: 0; background: transparent; }
+.st-nextbox.floating { position: fixed; right: 20px; bottom: 20px; z-index: 20; width: min(340px, calc(100vw - 40px)); margin: 0; box-shadow: 0 6px 24px rgb(0 0 0 / 0.16); }
+.st-nextbox .st-next { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 10px; padding: 0; border: 0; background: transparent; }
+.st-nextbox:not(.floating) .st-next { flex-direction: row; align-items: center; justify-content: space-between; gap: 14px; }
 .st-nextbox .st-next-sentence { margin: 0; font-size: 13px; }
 .st-nextbox .st-next-sentence .st-hint, .st-nextbox .st-next-label { display: none; }
 .st-nextbox .st-next-buttons { display: flex; gap: 8px; flex: none; }
 .st-nextbox .st-btn.blue, .st-nextbox .st-btn.outline { padding: 6px 12px; min-height: 0; font-size: 13px; }
-@media (max-width: 560px) { .st-nextbox .st-next { flex-wrap: wrap; } }
+@media (max-width: 560px) { .st-nextbox:not(.floating) .st-next { flex-direction: column; align-items: stretch; } }
 .st-sess-a { padding-bottom: 20px; }
 @media (min-width: 961px) { .st-sess-grid:has(.st-evidence:not([open])) { grid-template-columns: minmax(0, 1fr) 260px; } }
 .st-data > summary { cursor: pointer; margin: 14px 0 0; }
