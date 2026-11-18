@@ -8,6 +8,7 @@
 // (turns, delegations, parallel searches), cancelling, what a bad tool call is told, and the trace of everything that happened.
 import { z } from 'zod';
 import { RESEARCH } from '../config';
+import { clip } from '../items';
 import { LlmError, isAnswerError } from '../lib/llm-error';
 import type { ChatMessage, ToolTurn, ToolTurnOptions } from '../lib/openrouter';
 import { type Report, cleanReport } from './cite';
@@ -54,6 +55,8 @@ export interface SessionState {
   leads: Lead[]; // every lead raised so far, from all rounds
   // What the analyst's latest search by hand found, kept only so that what they attach to a lead can be checked against it (a round clears it).
   found?: { items: Found[]; talk: Talk[] };
+  starred?: string[]; // the keys of the evidence the analyst starred as important
+  starTold?: string[]; // the starred keys the main model has been told about
 }
 
 // What the person decided while the session waited. The ids are leads; a lead in none of the three lists is left to the agent.
@@ -165,7 +168,8 @@ export function parseLeads(findings: string): { text: string; keys: string[] }[]
       .replace(/\s{2,}/g, ' ')
       .replace(/\s+([.,;:])/g, '$1')
       .trim();
-    if (text.length >= 5 && !NO_LEAD.test(text)) out.push({ text, keys: [...new Set([...line.matchAll(KEY)].map((k) => k[1]!))] });
+    if (text.length >= 5 && !NO_LEAD.test(text))
+      out.push({ text, keys: [...new Set([...line.matchAll(KEY)].map((k) => k[1]!))] });
   }
   return out;
 }
@@ -176,7 +180,7 @@ export const canStartRound = (round: number, spentUsd: number, capUsd: number | 
   round + 1 < RESEARCH.maxRounds && (capUsd === null || spentUsd < capUsd - searchReserve(capUsd));
 
 // What the main model is told when the person has decided. Pure, so it can be read in a test.
-export function choicesMessage(leads: Lead[], c: Choices): string {
+export function choicesMessage(leads: Lead[], c: Choices, starred: { key: string; label: string }[] = []): string {
   const lines: string[] = [];
   const by = (id: string) => leads.find((l) => l.id === id);
   const show = (l: Lead) => `${l.id}: ${l.text}${l.keys.length ? ` ${l.keys.map((k) => `[${k}]`).join('')}` : ''}`;
@@ -188,7 +192,10 @@ export function choicesMessage(leads: Lead[], c: Choices): string {
     lines.push(
       '',
       'They chose to FOLLOW these. Delegate each as its own sub-question, asking the searcher to check it in our items and on the web:',
-      ...follow.map((l) => `- ${show(l)}${l.howToCheck ? ` (to check: ${l.howToCheck})` : ''}${l.manual && l.matters ? ` (why it matters: ${l.matters})` : ''}`),
+      ...follow.map(
+        (l) =>
+          `- ${show(l)}${l.howToCheck ? ` (to check: ${l.howToCheck})` : ''}${l.manual && l.matters ? ` (why it matters: ${l.matters})` : ''}`,
+      ),
     );
   const doIt = agent.filter((l) => l.suggestion === 'follow');
   const skip = agent.filter((l) => l.suggestion === 'skip');
@@ -209,6 +216,12 @@ export function choicesMessage(leads: Lead[], c: Choices): string {
       '',
       'They DROPPED these. Do not follow them and do not raise them again:',
       ...drop.map((l) => `- ${show(l)}`),
+    );
+  if (starred.length)
+    lines.push(
+      '',
+      'They STARRED these sources as important. Give them weight, and make sure the report accounts for each one: use it, or say why it did not count:',
+      ...starred.map((s) => `- [${s.key}] ${s.label}`),
     );
   return lines.join('\n');
 }
@@ -400,7 +413,18 @@ export async function runResearch(input: RunInput, deps: LoopDeps): Promise<Outc
   // What the person decided while the session waited goes to the main model as a message; what a lead is, and what it suggested, it already knows.
   const choices = input.resume?.choices ?? null;
   const reportNow = choices?.action === 'report';
-  const decision = choices ? choicesMessage(leads, choices) : null;
+  // The sources the analyst starred since the model was last told: it is told once.
+  const label = (key: string) => {
+    const t = evidence.items.get(key)?.title ?? evidence.items.get(key)?.summary ?? evidence.web.get(key)?.title;
+    const post = evidence.talk.get(key);
+    return clip(t ?? post?.title ?? post?.text ?? '', 120);
+  };
+  const starred = saved?.starred ?? [];
+  const newStars = starred
+    .filter((k) => !(saved?.starTold ?? []).includes(k))
+    .filter((k) => evidence.items.has(k) || evidence.web.has(k) || evidence.talk.has(k))
+    .map((key) => ({ key, label: label(key) }));
+  const decision = choices ? choicesMessage(leads, choices, newStars) : null;
 
   if (input.check) {
     const had = {
@@ -457,6 +481,8 @@ export async function runResearch(input: RunInput, deps: LoopDeps): Promise<Outc
           talk: [...evidence.talk.values()],
         },
         leads,
+        starred,
+        starTold: starred,
       } satisfies SessionState),
     ) as SessionState;
 

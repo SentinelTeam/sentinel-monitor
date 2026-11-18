@@ -73,6 +73,7 @@ export const researchApi = {
   // A search by hand over our items or the discussions; the latest results can then be attached to a lead (as a new one or an existing one).
   search: (id: number, query: string, source: 'items' | 'discussions', mode: 'both' | 'words' | 'meaning' = 'both') =>
     call<ResearchSearchResult>('POST', `research/${id}/searches`, { query, source, mode }),
+  star: (id: number, key: string, starred: boolean) => call<unknown>('POST', `research/${id}/stars`, { key, starred }),
   addItems: (id: number, refs: string[]) => call<unknown>('POST', `research/${id}/items`, { refs }),
   addLeadItems: (id: number, lead: string, refs: string[]) =>
     call<unknown>('POST', `research/${id}/leads/${lead}/items`, { refs }),

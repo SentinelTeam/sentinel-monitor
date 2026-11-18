@@ -250,6 +250,16 @@ export function SessionWaiting({ run, session, changes, onChange }: Props) {
               <Evidence
                 session={session}
                 leads={canSteer ? open : []}
+                canStar={may}
+                onStar={async (key, starred) => {
+                  setBusy(true);
+                  try {
+                    const done = await changes.run(() => researchApi.star(run.id, key, starred));
+                    if (done !== undefined) onChange(await researchApi.run(run.id));
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
                 busy={busy}
                 onAttach={async (lead, key) => {
                   setBusy(true);
@@ -442,15 +452,38 @@ function LeadCheck({
 function Evidence({
   session,
   leads,
+  canStar,
+  onStar,
   busy,
   onAttach,
 }: {
   session: ResearchSession;
+  canStar: boolean; // the person may steer: the star is a button, and not only a mark
+  onStar: (key: string, starred: boolean) => Promise<void>;
   leads: { id: string; text: string }[]; // the open leads an item may be attached to (none when the person may not steer)
   busy: boolean;
   onAttach: (lead: string, key: string) => Promise<void>;
 }) {
   const { items, web, talk } = session.evidence;
+  const starred = new Set(session.starred);
+  // The star: the agent is told to weigh a starred source, and the report must account for it.
+  const star = (key: string) => (
+    <button
+      type="button"
+      className={`st-star${starred.has(key) ? ' on' : ''}`}
+      aria-pressed={starred.has(key)}
+      aria-label={starred.has(key) ? 'Remove the star' : 'Star this source'}
+      title={
+        starred.has(key)
+          ? 'Starred: the agent will weigh it and the report must account for it. Click to remove.'
+          : 'Star it if it matters: the agent will be told to weigh it, and the report must account for it.'
+      }
+      disabled={busy || !canStar}
+      onClick={() => void onStar(key, !starred.has(key))}
+    >
+      {starred.has(key) ? '★' : '☆'}
+    </button>
+  );
   // What an item is attached to, and the way to attach it to another lead.
   const onLeads = (key: string) => {
     const ids = session.leads.filter((l) => l.keys.includes(key)).map((l) => l.id);
@@ -479,13 +512,18 @@ function Evidence({
   if (total === 0) return null;
   return (
     <details className="st-more st-evidence" open>
-      <summary className="st-sub st-sess-evhead">Evidence · {total} shown to the model</summary>
+      <summary className="st-sub st-sess-evhead">
+        Evidence · {total} shown to the model{starred.size > 0 && ` · ${starred.size} starred`}
+      </summary>
       {items.length > 0 && (
         <details className="st-ev-group" open>
           <summary className="st-ev-head">Our items · {items.length}</summary>
           {items.map((i) => (
             <p key={i.key} id={`m-${i.key}`} className="st-ev-row">
-              <Linked url={i.url}>{i.title ?? i.summary.slice(0, 120)}</Linked>
+              <span className="st-ev-main">
+                {star(i.key)}
+                <Linked url={i.url}>{i.title ?? i.summary.slice(0, 120)}</Linked>
+              </span>
               <span className="muted st-hint">
                 {i.source} · {f.dayMonth(i.publishedAt)}
                 {onLeads(i.key)}
@@ -500,7 +538,10 @@ function Evidence({
           <summary className="st-ev-head">The web · {web.length}</summary>
           {web.map((w) => (
             <p key={w.key} id={`m-${w.key}`} className="st-ev-row">
-              <Linked url={w.url}>{w.title}</Linked>
+              <span className="st-ev-main">
+                {star(w.key)}
+                <Linked url={w.url}>{w.title}</Linked>
+              </span>
               <span className="muted st-hint">
                 {w.url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]}
                 {onLeads(w.key)}
@@ -516,7 +557,10 @@ function Evidence({
           <p className="muted st-hint">What people wrote. The report cites them only under “What people are saying”.</p>
           {talk.map((t) => (
             <p key={t.key} id={`m-${t.key}`} className="st-ev-row">
-              <Linked url={t.url}>{t.title ?? t.text.slice(0, 140)}</Linked>
+              <span className="st-ev-main">
+                {star(t.key)}
+                <Linked url={t.url}>{t.title ?? t.text.slice(0, 140)}</Linked>
+              </span>
               <span className="muted st-hint">
                 {KIND_LABEL[t.kind] ?? 'post'} · {t.source} · {f.dayMonth(t.publishedAt)}
                 {onLeads(t.key)}

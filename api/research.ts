@@ -4,6 +4,7 @@
 //   GET    /research/:id    one run: its status and trace (growing while it works), and the report when done
 //   POST   /research/:id/commands  a person steering a supervised session: { kind: 'lead_choice', lead, choice } | { kind: 'continue' } | { kind: 'write_report' }
 //   POST   /research/:id/leads     a person adding a lead by hand: { text, matters?, howToCheck? }
+//   POST   /research/:id/stars     star or unstar a source of the evidence: { key, starred }
 //   POST   /research/:id/items     bring results of the latest search by hand into the evidence: { refs }
 //   POST   /research/:id/leads/:lead/items  attach to a lead results of that search, or evidence by key: { refs }
 //   POST   /research/:id/searches  a search by hand over our items or the discussions: { query, source }
@@ -25,6 +26,7 @@ import {
   ResearchLeadBody,
   ResearchSearchBody,
   ResearchRefsBody,
+  ResearchStarBody,
   ResearchSearchResult,
   ResearchCheckDecision,
   type ResearchCheck,
@@ -51,6 +53,8 @@ export interface ResearchStore {
   addLead(id: number, by: Asker, lead: ResearchLeadBody): Promise<CommandResult | 'busy'>;
   // A search by hand over our items or the discussions; the results are kept as the latest, so that they can be brought into the evidence.
   search(id: number, by: Asker, body: ResearchSearchBody): Promise<ResearchSearchResult | CommandResult>;
+  // Star or unstar a source of the evidence ('bad_ref': the session does not have it).
+  star(id: number, by: Asker, key: string, starred: boolean): Promise<CommandResult | 'busy' | 'bad_ref'>;
   // Bring results of the latest search into the session's evidence ('bad_ref': one is not among them).
   addItems(id: number, by: Asker, refs: string[]): Promise<CommandResult | 'busy' | 'bad_ref'>;
   // Attach to a lead results of the latest search, or evidence the session has, by key.
@@ -168,6 +172,7 @@ function toSession(row: Row, commands: CommandRow[], by: Asker, checks: Research
     checks,
     maxRounds: RESEARCH.maxRounds,
     leads,
+    starred: state?.starred ?? [],
     choices,
     commands: commands.map((c) => ({
       id: c.id,
@@ -323,6 +328,18 @@ export const dbResearch: ResearchStore = {
     };
     return saveIfUnchanged(id, old, { ...old, leads: [...old.leads, lead] });
   },
+  async star(id, by, key, starred) {
+    const [row] = await sql<Row[]>`SELECT ${COLUMNS}, state, created_by FROM research_runs WHERE id = ${id}`;
+    if (!row) return 'unknown';
+    if (!mayAct(row, by)) return 'forbidden';
+    if (row.mode !== 'supervised' || row.status !== 'waiting' || !row.state) return 'not_waiting';
+    const ev = row.state.evidence;
+    if (![...ev.items, ...ev.web, ...ev.talk].some((e) => e.key === key)) return 'bad_ref';
+    const now = new Set(row.state.starred ?? []);
+    if (starred) now.add(key);
+    else now.delete(key);
+    return saveIfUnchanged(id, row.state, { ...row.state, starred: [...now] });
+  },
   async addItems(id, by, refs) {
     const [row] = await sql<Row[]>`SELECT ${COLUMNS}, state, created_by FROM research_runs WHERE id = ${id}`;
     if (!row) return 'unknown';
@@ -460,6 +477,7 @@ export const noResearch: ResearchStore = {
   addLead: async () => 'unknown',
   addLeadItems: async () => 'unknown',
   addItems: async () => 'unknown',
+  star: async () => 'unknown',
   search: async () => 'unknown',
   check: async () => 'unknown',
   decide: async () => 'unknown',
@@ -536,6 +554,16 @@ export function researchRouter(store: ResearchStore): Router {
     if (!body.success) return bad(res, z.prettifyError(body.error));
     const r = await store.addLead(id, asker(res), body.data);
     if (r === 'busy') return void res.status(409).json({ error: 'the session changed at the same moment: try again' });
+    answer(res, id, r);
+  });
+  router.post('/:id/stars', async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) return bad(res, `bad research id "${req.params.id}"`);
+    const body = ResearchStarBody.safeParse(req.body);
+    if (!body.success) return bad(res, z.prettifyError(body.error));
+    const r = await store.star(id, asker(res), body.data.key, body.data.starred);
+    if (r === 'busy') return void res.status(409).json({ error: 'the session changed at the same moment: try again' });
+    if (r === 'bad_ref') return void res.status(409).json({ error: 'the session has no such source' });
     answer(res, id, r);
   });
   router.post('/:id/items', async (req, res) => {

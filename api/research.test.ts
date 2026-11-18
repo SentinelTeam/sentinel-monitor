@@ -18,6 +18,7 @@ let calls: [string, ...unknown[]][] = [];
 let cancelled: Awaited<ReturnType<ResearchStore['cancel']>> = 'cancelled';
 let full = false;
 let commandResult: Awaited<ReturnType<ResearchStore['command']>> = 'ok';
+let starResult: Awaited<ReturnType<ResearchStore['star']>> = 'ok';
 let attachResult: Awaited<ReturnType<ResearchStore['addLeadItems']>> = 'ok';
 let searchResult: Awaited<ReturnType<ResearchStore['search']>> = { items: [], talk: [] };
 let addLeadResult: Awaited<ReturnType<ResearchStore['addLead']>> = 'ok';
@@ -52,6 +53,7 @@ const item = {
 const store: ResearchStore = {
   ...noResearch,
   create: async (q, days, mode, by) => (calls.push(['create', q, days, mode, by.email]), full ? null : { id: 4 }),
+  star: async (id, by, key, starred) => (calls.push(['star', id, by.email, key, starred]), starResult),
   addItems: async (id, by, refs) => (calls.push(['addItems', id, by.email, refs]), attachResult),
   addLeadItems: async (id, by, lead, refs) => (calls.push(['addLeadItems', id, by.email, lead, refs]), attachResult),
   search: async (id, by, body) => (calls.push(['search', id, by.email, body]), searchResult),
@@ -152,6 +154,7 @@ beforeEach(() => {
   full = false;
   addLeadResult = 'ok';
   attachResult = 'ok';
+  starResult = 'ok';
   searchResult = { items: [], talk: [] };
   commandResult = 'ok';
 });
@@ -363,5 +366,24 @@ describe('research searches by hand', () => {
       (await send('POST', '/research/4/searches', { query: 'METR report', source: 'items', mode: 'x' })).status,
     ).toBe(400);
     expect(calls.map((c) => (c[3] as { mode: string }).mode)).toEqual(['both', 'words']);
+  });
+});
+
+describe('research stars', () => {
+  it('stars and unstars a source, and says when the session has no such source', async () => {
+    expect((await send('POST', '/research/4/stars', { key: 'n2', starred: true })).status).toBe(201);
+    expect((await send('POST', '/research/4/stars', { key: 'n2', starred: false })).status).toBe(201);
+    expect(calls).toEqual([
+      ['star', 4, 'analyst@example.org', 'n2', true],
+      ['star', 4, 'analyst@example.org', 'n2', false],
+    ]);
+    starResult = 'bad_ref';
+    expect((await send('POST', '/research/4/stars', { key: 'n9', starred: true })).status).toBe(409);
+  });
+
+  it('refuses a body that is not a key and a yes or no, and a reader', async () => {
+    expect((await send('POST', '/research/4/stars', { key: 'n2' })).status).toBe(400);
+    expect((await send('POST', '/research/4/stars', { key: 'n2', starred: 'yes' })).status).toBe(400);
+    expect((await send('POST', '/research/4/stars', { key: 'n2', starred: true }, 'reader')).status).toBe(403);
   });
 });

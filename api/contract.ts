@@ -562,6 +562,7 @@ export const ResearchSession = z.strictObject({
   checks: z.array(ResearchCheck), // the checks asked for, of the round the session is at
   maxRounds: z.number().int(),
   leads: z.array(ResearchLead), // every lead of every round
+  starred: z.array(z.string()), // the keys of the evidence the person starred as important
   choices: z.record(z.string(), LeadChoice), // the person's current choice for each lead of the last round (absent: left to the agent)
   commands: z.array(ResearchCommand),
   evidence: z.strictObject({ items: z.array(LookupItem), web: z.array(ResearchWeb), talk: z.array(ResearchTalk) }), // everything the model was shown, none cited yet
@@ -612,6 +613,8 @@ export const ResearchSearchResult = z.strictObject({
   talk: z.array(ResearchFoundTalk),
 });
 // What to attach: results of the latest search by hand, or keys the session already has (to attach them to a lead).
+// Star or unstar one source of the evidence: the main model is told to weigh it and the report to account for it.
+export const ResearchStarBody = z.strictObject({ key: z.string().min(1).max(40), starred: z.boolean() });
 export const ResearchRefsBody = z.strictObject({ refs: z.array(z.string().min(1).max(60)).min(1).max(10) });
 export const ResearchCheckBody = z.strictObject({ lead: z.string().min(1).max(20) });
 export const ResearchCheckDecision = z.strictObject({ decision: z.enum(['use', 'discard']) });
@@ -621,6 +624,7 @@ export const ResearchCreated = z.strictObject({ id: z.number().int() });
 export type ResearchSummary = z.infer<typeof ResearchSummary>;
 export type ResearchLead = z.infer<typeof ResearchLead>;
 export type ResearchLeadBody = z.infer<typeof ResearchLeadBody>;
+export type ResearchStarBody = z.infer<typeof ResearchStarBody>;
 export type ResearchSearchBody = z.infer<typeof ResearchSearchBody>;
 export type ResearchSearchResult = z.infer<typeof ResearchSearchResult>;
 export type ResearchCheck = z.infer<typeof ResearchCheck>;

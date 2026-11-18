@@ -673,6 +673,44 @@ describe('a supervised run', () => {
     if (out.status === 'waiting') expect(out.state.leads).toEqual([]);
   });
 
+  it('tells the main model once about the sources the analyst starred, and carries the stars on', async () => {
+    const { out } = await roundOne();
+    if (out.status !== 'waiting') throw new Error('it should wait');
+    const key = 'n77';
+    const found = {
+      key,
+      kind: 'news_article',
+      source: 'rss:wired',
+      title: 'A starred report',
+      summary: 'It says something.',
+      url: null,
+      discussionUrl: null,
+      publishedAt: '2026-11-10T00:00:00.000Z',
+      lang: 'en',
+      similarity: 0.8,
+      copies: 1,
+    };
+    const starred = { ...out.state, evidence: { ...out.state.evidence, items: [found] }, starred: [key] };
+    const choices: Choices = { action: 'continue', follow: [], drop: [], agent: [] };
+    const turn = [
+      { content: 'Checking.', calls: [delegate('Check something specific, in our items and the web')] },
+      { content: '## Answer so far\nx' },
+    ];
+    const s2 = setup({ orchestrator: turn, searcher: [{ content: 'Nothing. Not found: it.' }] });
+    const out2 = await runResearch({ ...input, mode: 'supervised', resume: { state: starred, choices } }, s2.deps);
+    const told = s2.seen.find((x) => x.role === 'orchestrator')!.messages.at(-1) as { content: string };
+    expect(told.content).toContain('STARRED these sources as important');
+    expect(told.content).toContain(`[${key}]`);
+    if (out2.status !== 'waiting') throw new Error('it should wait');
+    expect(out2.state.starred).toEqual([key]);
+    expect(out2.state.starTold).toEqual([key]);
+    // the next round does not say it again
+    const s3 = setup({ orchestrator: turn, searcher: [{ content: 'Nothing. Not found: it.' }] });
+    await runResearch({ ...input, mode: 'supervised', resume: { state: out2.state, choices } }, s3.deps);
+    const again = s3.seen.find((x) => x.role === 'orchestrator')!.messages.at(-1) as { content: string };
+    expect(again.content).not.toContain('STARRED');
+  });
+
   it('carries on from the saved state with the person’s choices: the main model is told them, and the next round is round 2', async () => {
     const { out } = await roundOne();
     if (out.status !== 'waiting') throw new Error('it should wait');
@@ -730,7 +768,10 @@ describe('a supervised run', () => {
   it('checks one lead from the saved state: one search, nothing saved, the findings come back', async () => {
     const { out } = await roundOne();
     if (out.status !== 'waiting') throw new Error('it should wait');
-    const s2 = setup({ orchestrator: [], searcher: [{ content: 'Our items say nothing about it. Not found: the claim.' }] });
+    const s2 = setup({
+      orchestrator: [],
+      searcher: [{ content: 'Our items say nothing about it. Not found: the claim.' }],
+    });
     const saved: SessionState[] = [];
     s2.deps.save = (state) => void saved.push(state);
     const out2 = await runResearch(

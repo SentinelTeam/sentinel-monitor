@@ -897,3 +897,8 @@ details.st-nextbox > :nth-child(2) { margin-top: 10px; }
 .st-hit-search input { flex: 1 1 260px; min-width: 0; }
 .st-hit-head { margin: 14px 0 8px; font-weight: 600; font-size: 14px; }
 .st-ev-attach { justify-self: start; margin-top: 4px; font: inherit; font-size: 12px; padding: 2px 6px; border: 1px solid var(--rule); border-radius: 3px; background: #fff; max-width: 190px; }
+.st-ev-main { display: flex; gap: 6px; align-items: baseline; }
+.st-star { padding: 0 2px; border: 0; background: none; font-size: 16px; line-height: 1; color: var(--ink3); cursor: pointer; }
+.st-star:hover:not(:disabled) { color: var(--ink); }
+.st-star.on { color: #b7791f; }
+.st-star:disabled { cursor: default; }
