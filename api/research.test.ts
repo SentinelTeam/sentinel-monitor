@@ -18,6 +18,8 @@ let calls: [string, ...unknown[]][] = [];
 let cancelled: Awaited<ReturnType<ResearchStore['cancel']>> = 'cancelled';
 let full = false;
 let commandResult: Awaited<ReturnType<ResearchStore['command']>> = 'ok';
+let attachResult: Awaited<ReturnType<ResearchStore['addLeadItems']>> = 'ok';
+let searchResult: Awaited<ReturnType<ResearchStore['search']>> = { items: [], talk: [] };
 let addLeadResult: Awaited<ReturnType<ResearchStore['addLead']>> = 'ok';
 const summary = {
   id: 4,
@@ -50,6 +52,9 @@ const item = {
 const store: ResearchStore = {
   ...noResearch,
   create: async (q, days, mode, by) => (calls.push(['create', q, days, mode, by.email]), full ? null : { id: 4 }),
+  addItems: async (id, by, refs) => (calls.push(['addItems', id, by.email, refs]), attachResult),
+  addLeadItems: async (id, by, lead, refs) => (calls.push(['addLeadItems', id, by.email, lead, refs]), attachResult),
+  search: async (id, by, body) => (calls.push(['search', id, by.email, body]), searchResult),
   addLead: async (id, by, lead) => (calls.push(['addLead', id, by.email, lead]), addLeadResult),
   command: async (id, by, body) => (calls.push(['command', id, by.email, by.admin, body]), commandResult),
   list: async () => [summary],
@@ -146,6 +151,8 @@ beforeEach(() => {
   cancelled = 'cancelled';
   full = false;
   addLeadResult = 'ok';
+  attachResult = 'ok';
+  searchResult = { items: [], talk: [] };
   commandResult = 'ok';
 });
 
@@ -275,7 +282,11 @@ describe('research commands', () => {
 
 describe('research leads added by hand', () => {
   it('passes the lead on with who sent it', async () => {
-    const lead = { text: 'Did the lab change the test?', matters: 'It would change the number', howToCheck: 'Compare the two reports' };
+    const lead = {
+      text: 'Did the lab change the test?',
+      matters: 'It would change the number',
+      howToCheck: 'Compare the two reports',
+    };
     expect((await send('POST', '/research/4/leads', lead)).status).toBe(201);
     expect(calls).toEqual([['addLead', 4, 'analyst@example.org', lead]]);
   });
@@ -297,5 +308,60 @@ describe('research leads added by hand', () => {
     expect((await send('POST', '/research/4/leads', body)).status).toBe(409);
     addLeadResult = 'unknown';
     expect((await send('POST', '/research/4/leads', body)).status).toBe(404);
+  });
+});
+
+describe('research searches by hand', () => {
+  it('searches and returns what the store found', async () => {
+    const r = await send('POST', '/research/4/searches', { query: 'METR report', source: 'items' });
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual({ items: [], talk: [] });
+    expect(calls).toEqual([
+      ['search', 4, 'analyst@example.org', { query: 'METR report', source: 'items', mode: 'both' }],
+    ]);
+  });
+
+  it('refuses a short query, another source, fields it does not know and a reader', async () => {
+    expect((await send('POST', '/research/4/searches', { query: 'no', source: 'items' })).status).toBe(400);
+    expect((await send('POST', '/research/4/searches', { query: 'METR report', source: 'web' })).status).toBe(400);
+    expect((await send('POST', '/research/4/searches', { query: 'METR report', source: 'items', x: 1 })).status).toBe(
+      400,
+    );
+    expect(
+      (await send('POST', '/research/4/searches', { query: 'METR report', source: 'items' }, 'reader')).status,
+    ).toBe(403);
+    expect(calls).toEqual([]);
+  });
+
+  it('says 409 when the session is not waiting', async () => {
+    searchResult = 'not_waiting';
+    expect((await send('POST', '/research/4/searches', { query: 'METR report', source: 'items' })).status).toBe(409);
+  });
+
+  it('attaches results to a lead, and says when one is not from the latest search', async () => {
+    expect((await send('POST', '/research/4/leads/L1/items', { refs: ['n2'] })).status).toBe(201);
+    expect(calls).toEqual([['addLeadItems', 4, 'analyst@example.org', 'L1', ['n2']]]);
+    attachResult = 'bad_ref';
+    const r = await send('POST', '/research/4/leads/L1/items', { refs: ['n9'] });
+    expect(r.status).toBe(409);
+    expect(r.body.error).toMatch(/latest search/);
+    expect((await send('POST', '/research/4/leads/L1/items', { refs: [] })).status).toBe(400);
+  });
+
+  it('brings results into the evidence, and refuses an empty list', async () => {
+    expect((await send('POST', '/research/4/items', { refs: ['n2', 'reddit_post:8'] })).status).toBe(201);
+    expect(calls).toEqual([['addItems', 4, 'analyst@example.org', ['n2', 'reddit_post:8']]]);
+    attachResult = 'bad_ref';
+    expect((await send('POST', '/research/4/items', { refs: ['n9'] })).status).toBe(409);
+    expect((await send('POST', '/research/4/items', { refs: [] })).status).toBe(400);
+  });
+
+  it('searches by meaning and words unless told otherwise, and takes the two other ways', async () => {
+    await send('POST', '/research/4/searches', { query: 'METR report', source: 'items' });
+    await send('POST', '/research/4/searches', { query: 'METR report', source: 'items', mode: 'words' });
+    expect(
+      (await send('POST', '/research/4/searches', { query: 'METR report', source: 'items', mode: 'x' })).status,
+    ).toBe(400);
+    expect(calls.map((c) => (c[3] as { mode: string }).mode)).toEqual(['both', 'words']);
   });
 });

@@ -52,10 +52,10 @@ interface Detail {
 }
 
 // What the model and the page need of each item: the source, the title, the summary and where to read it.
-async function details(ids: number[], vector: number[]): Promise<Detail[]> {
+async function details(ids: number[], vector: number[] | null): Promise<Detail[]> {
   if (!ids.length) return [];
   return sql<Detail[]>`
-    SELECT a.id::int AS id, a.kind, a.summary, (1 - (e.embedding <=> ${JSON.stringify(vector)}::vector))::float8 AS similarity,
+    SELECT a.id::int AS id, a.kind, a.summary, (1 - (e.embedding <=> ${vector ? JSON.stringify(vector) : null}::vector))::float8 AS similarity,
       CASE a.kind WHEN 'news_article' THEN n.origin WHEN 'reddit_post' THEN 'r/' || ps.name WHEN 'reddit_comment' THEN 'r/' || cs.name
                   WHEN 'tweet' THEN '@' || coalesce(t.author, ta.username) WHEN 'chan_post' THEN '4chan/' || ch.board END AS source,
       CASE a.kind WHEN 'news_article' THEN n.title WHEN 'reddit_post' THEN p.title WHEN 'reddit_comment' THEN 'Comment on: ' || cp.title
@@ -99,6 +99,9 @@ export interface SearchDetail {
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
 const ms = (since: number) => Math.round(performance.now() - since);
 
+// What a search uses: the vectors and the words together (the default), only the words, or only the vectors.
+export type FindMode = 'both' | 'words' | 'meaning';
+
 // The kept items of the last `days` days that are about `description`, best first (at most maxItems, newest first): the two searches below,
 // merged, with copies of the same headline collapsed. `onDetail`, when given, is told what each stage did.
 export async function findItems(
@@ -107,28 +110,30 @@ export async function findItems(
   maxItems: number,
   onUsage: (u: { costUsd: number; inputTokens: number; outputTokens: number }) => void | Promise<void>,
   onDetail?: (detail: SearchDetail) => void,
+  mode: FindMode = 'both',
 ): Promise<Found[]> {
   const terms = searchTerms(description);
+  const byVector = mode !== 'words';
+  const byTerms = mode !== 'meaning';
   const t = performance.now();
-  const [vector] = await embedTexts([description], {
-    model: NOVELTY.model,
-    dimensions: NOVELTY.dimensions,
-    onUsage,
-  });
-  const embedMs = ms(t);
+  // 'words' needs no vector, so no embedding is paid for and no similarity is known (null).
+  const vector = byVector
+    ? (await embedTexts([description], { model: NOVELTY.model, dimensions: NOVELTY.dimensions, onUsage }))[0]!
+    : null;
+  const embedMs = byVector ? ms(t) : 0;
   // The two searches run at the same time; each is timed on its own.
   const timed = async <T>(search: () => Promise<T>) => {
     const start = performance.now();
     return { found: await search(), ms: ms(start) };
   };
   const [meaning, wordsFound] = await Promise.all([
-    timed(() => byMeaning(vector!, days)),
-    timed(() => byWords(terms, days)),
+    timed(() => (vector ? byMeaning(vector, days) : Promise.resolve([]))),
+    timed(() => (byTerms ? byWords(terms, days) : Promise.resolve([]))),
   ]);
   const near = meaning.found;
   const worded = wordsFound.found;
   const rows = new Map(
-    (await details([...new Set([...near.map((n) => n.id), ...worded])], vector!)).map((r) => [r.id, r]),
+    (await details([...new Set([...near.map((n) => n.id), ...worded])], vector)).map((r) => [r.id, r]),
   );
   const hit = (id: number): Hit | null => {
     const r = rows.get(id);
@@ -136,7 +141,7 @@ export async function findItems(
   };
   const nearHits = near.map((n) => hit(n.id)).filter((h): h is Hit => !!h);
   const wordHits = worded.map(hit).filter((h): h is Hit => !!h);
-  const merged = mergeHits(nearHits, wordHits, terms.length, Infinity);
+  const merged = mergeHits(nearHits, wordHits, byTerms ? terms.length : 0, Infinity);
   const idOfKey = new Map<string, number>();
   const found = merged.map((h): Found => {
     const r = rows.get(h.id)!;

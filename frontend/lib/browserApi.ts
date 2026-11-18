@@ -9,6 +9,7 @@ import type {
   Lookup,
   Research,
   ResearchCommandBody,
+  ResearchSearchResult,
   TwitterAsk,
   TwitterAskSummary,
   TwitterReplaceResult,
@@ -69,6 +70,12 @@ export const researchApi = {
   // A lead the person adds by hand (what to look into, why it matters, how to check it).
   addLead: (id: number, lead: { text: string; matters?: string; howToCheck?: string }) =>
     call<unknown>('POST', `research/${id}/leads`, lead),
+  // A search by hand over our items or the discussions; the latest results can then be attached to a lead (as a new one or an existing one).
+  search: (id: number, query: string, source: 'items' | 'discussions', mode: 'both' | 'words' | 'meaning' = 'both') =>
+    call<ResearchSearchResult>('POST', `research/${id}/searches`, { query, source, mode }),
+  addItems: (id: number, refs: string[]) => call<unknown>('POST', `research/${id}/items`, { refs }),
+  addLeadItems: (id: number, lead: string, refs: string[]) =>
+    call<unknown>('POST', `research/${id}/leads/${lead}/items`, { refs }),
   // "Check it now": one search for a lead; its findings wait to be used or discarded.
   check: (id: number, lead: string) => call<unknown>('POST', `research/${id}/checks`, { lead }),
   decide: (id: number, check: number, decision: 'use' | 'discard') =>

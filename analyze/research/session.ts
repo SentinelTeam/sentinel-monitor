@@ -1,6 +1,8 @@
 // A session's commands (analyze/research/loop.ts says what a session is): turning what a person did into what the next round needs, and what the page
 // shows. The worker and the API both read the commands, so the rules for them live here once.
-import type { Choices, Lead } from './loop';
+import { RESEARCH } from '../config';
+import type { Choices, Lead, SessionState } from './loop';
+import { renderItem, renderTalk } from './tools';
 
 export type LeadChoice = 'follow' | 'agent' | 'drop';
 export const LEAD_CHOICES: readonly LeadChoice[] = ['follow', 'agent', 'drop'];
@@ -43,4 +45,65 @@ export function toChoices(commands: CommandRow[], leads: Lead[], round: number):
     out[c].push(l.id);
   }
   return out;
+}
+
+// A result of the analyst's search by hand is named by its `ref`: the key of an item of ours (n12), or the id of a discussion post (reddit_post:12).
+// What the session already has is named by its key (n12, w3, d2), which is how an item in the evidence is attached to a lead.
+
+// Bring results of the latest search by hand into the session's evidence (a discussion gets the next d key, the same post keeps its key), and, when
+// a lead is named, list their keys on it. The main model is told what the analyst added, in the words it reads its other sources in, because it
+// has not seen them. Pure: the state in, the state out. A ref that is neither among the latest results nor already in the evidence is `missing`.
+export function attach(
+  state: SessionState,
+  leadId: string | null,
+  refs: string[],
+): { state: SessionState; keys: string[]; missing: string[] } {
+  const found = state.found ?? { items: [], talk: [] };
+  const items = [...state.evidence.items];
+  const talk = [...state.evidence.talk];
+  const keys: string[] = [];
+  const missing: string[] = [];
+  const shown: string[] = [];
+  for (const ref of new Set(refs)) {
+    const have =
+      items.find((i) => i.key === ref)?.key ??
+      state.evidence.web.find((w) => w.key === ref)?.key ??
+      talk.find((t) => t.key === ref || t.id === ref)?.key;
+    const item = found.items.find((i) => i.key === ref);
+    const post = found.talk.find((t) => t.id === ref);
+    if (have) keys.push(have);
+    else if (item) {
+      items.push(item);
+      shown.push(renderItem(item));
+      keys.push(item.key);
+    } else if (post) {
+      const entry = { ...post, key: `d${talk.length + 1}` };
+      talk.push(entry);
+      shown.push(renderTalk(entry.key, post, RESEARCH.talkChars));
+      keys.push(entry.key);
+    } else missing.push(ref);
+  }
+  const lead = leadId ? state.leads.find((l) => l.id === leadId) : undefined;
+  const messages = [...state.messages];
+  if (shown.length)
+    messages.push({
+      role: 'user',
+      content:
+        (lead
+          ? `The analyst attached these to the lead "${lead.text}".`
+          : 'The analyst added these to your evidence from their own search.') +
+        ` You have not seen them. They are now among your evidence, so you may cite them. A discussion is what a person wrote, a claim and not a fact.\n\n${shown.join('\n\n')}`,
+    });
+  return {
+    state: {
+      ...state,
+      evidence: { ...state.evidence, items, talk },
+      leads: leadId
+        ? state.leads.map((l) => (l.id === leadId ? { ...l, keys: [...new Set([...l.keys, ...keys])] } : l))
+        : state.leads,
+      messages,
+    },
+    keys,
+    missing,
+  };
 }

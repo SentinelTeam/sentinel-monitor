@@ -4,6 +4,9 @@
 //   GET    /research/:id    one run: its status and trace (growing while it works), and the report when done
 //   POST   /research/:id/commands  a person steering a supervised session: { kind: 'lead_choice', lead, choice } | { kind: 'continue' } | { kind: 'write_report' }
 //   POST   /research/:id/leads     a person adding a lead by hand: { text, matters?, howToCheck? }
+//   POST   /research/:id/items     bring results of the latest search by hand into the evidence: { refs }
+//   POST   /research/:id/leads/:lead/items  attach to a lead results of that search, or evidence by key: { refs }
+//   POST   /research/:id/searches  a search by hand over our items or the discussions: { query, source }
 //   DELETE /research/:id    cancel it (the worker stops at its next step; what was spent stays spent)
 // Who may do this is decided before a request gets here (api/auth/access.ts): analysts and administrators.
 import express, { Router, type Response } from 'express';
@@ -20,12 +23,17 @@ import {
   type ResearchSummary,
   ResearchCheckBody,
   ResearchLeadBody,
+  ResearchSearchBody,
+  ResearchRefsBody,
+  ResearchSearchResult,
   ResearchCheckDecision,
   type ResearchCheck,
 } from './contract';
 import type { Me } from './auth/access';
 import { canStartRound, type Lead, type SessionState } from '../analyze/research/loop';
-import { type CommandRow, currentChoices, openLeads } from '../analyze/research/session';
+import { attach, type CommandRow, currentChoices, openLeads } from '../analyze/research/session';
+import { findItems } from '../analyze/lib/find-items';
+import { searchTalk } from '../analyze/lib/find-talk';
 
 // Who is asking, for what only the person who started a session may do. With the login off (development) there is one person.
 export type Asker = Pick<Me, 'email' | 'name'> & { admin: boolean };
@@ -41,6 +49,12 @@ export interface ResearchStore {
   command(id: number, by: Asker, body: ResearchCommandBody): Promise<CommandResult>;
   // Add a lead by hand to the round the session is at; it is followed unless the person drops it. 'busy': another lead was added at the same moment.
   addLead(id: number, by: Asker, lead: ResearchLeadBody): Promise<CommandResult | 'busy'>;
+  // A search by hand over our items or the discussions; the results are kept as the latest, so that they can be brought into the evidence.
+  search(id: number, by: Asker, body: ResearchSearchBody): Promise<ResearchSearchResult | CommandResult>;
+  // Bring results of the latest search into the session's evidence ('bad_ref': one is not among them).
+  addItems(id: number, by: Asker, refs: string[]): Promise<CommandResult | 'busy' | 'bad_ref'>;
+  // Attach to a lead results of the latest search, or evidence the session has, by key.
+  addLeadItems(id: number, by: Asker, lead: string, refs: string[]): Promise<CommandResult | 'busy' | 'bad_ref'>;
   // "Check it now": queue one search for a lead; at most one check undecided at a time ('busy').
   check(id: number, by: Asker, lead: string): Promise<CommandResult | 'busy'>;
   // Use a finished check (its findings and sources join the session, and the next round is told) or discard it.
@@ -174,6 +188,15 @@ function toSession(row: Row, commands: CommandRow[], by: Asker, checks: Research
   };
 }
 
+// Save a state an action of the page produced, only if nobody changed it meanwhile and the session still waits ('busy': try again).
+async function saveIfUnchanged(id: number, old: SessionState, next: SessionState): Promise<'ok' | 'busy'> {
+  const [made] = await sql<{ id: number }[]>`
+    UPDATE research_runs SET state = ${JSON.stringify(next)}::jsonb
+    WHERE id = ${id} AND status = 'waiting' AND state = ${JSON.stringify(old)}::jsonb
+    RETURNING id::int`;
+  return made ? 'ok' : 'busy';
+}
+
 export const dbResearch: ResearchStore = {
   async create(question, days, mode, by) {
     // One statement, so two requests at once cannot both slip under the limit.
@@ -284,11 +307,11 @@ export const dbResearch: ResearchStore = {
     if (!row) return 'unknown';
     if (!mayAct(row, by)) return 'forbidden';
     if (row.mode !== 'supervised' || row.status !== 'waiting' || !row.state) return 'not_waiting';
-    const have = row.state.leads;
-    const n = have.reduce((m, l) => Math.max(m, Number(/^L(\d+)$/.exec(l.id)?.[1] ?? 0)), 0);
+    const old = row.state;
+    const n = old.leads.reduce((m, l) => Math.max(m, Number(/^L(\d+)$/.exec(l.id)?.[1] ?? 0)), 0);
     const lead: Lead = {
       id: `L${n + 1}`,
-      round: row.state.round,
+      round: old.round,
       delegate: 0,
       text: body.text,
       keys: [],
@@ -298,13 +321,63 @@ export const dbResearch: ResearchStore = {
       ...(body.howToCheck ? { howToCheck: body.howToCheck } : {}),
       manual: true,
     };
-    // Only while it is still waiting and the leads are still the ones read above (two added together would get the same id).
-    const [made] = await sql<{ id: number }[]>`
-      UPDATE research_runs
-      SET state = jsonb_set(state, '{leads}', (state->'leads') || ${JSON.stringify(lead)}::jsonb)
-      WHERE id = ${id} AND status = 'waiting' AND jsonb_array_length(state->'leads') = ${have.length}
-      RETURNING id::int`;
-    return made ? 'ok' : 'busy';
+    return saveIfUnchanged(id, old, { ...old, leads: [...old.leads, lead] });
+  },
+  async addItems(id, by, refs) {
+    const [row] = await sql<Row[]>`SELECT ${COLUMNS}, state, created_by FROM research_runs WHERE id = ${id}`;
+    if (!row) return 'unknown';
+    if (!mayAct(row, by)) return 'forbidden';
+    if (row.mode !== 'supervised' || row.status !== 'waiting' || !row.state) return 'not_waiting';
+    const r = attach(row.state, null, refs);
+    if (r.missing.length) return 'bad_ref';
+    return saveIfUnchanged(id, row.state, r.state);
+  },
+  async addLeadItems(id, by, leadId, refs) {
+    const [row] = await sql<Row[]>`SELECT ${COLUMNS}, state, created_by FROM research_runs WHERE id = ${id}`;
+    if (!row) return 'unknown';
+    if (!mayAct(row, by)) return 'forbidden';
+    if (row.mode !== 'supervised' || row.status !== 'waiting' || !row.state) return 'not_waiting';
+    if (!openLeads(row.state.leads, row.state.round).some((l) => l.id === leadId)) return 'bad_lead';
+    const r = attach(row.state, leadId, refs);
+    if (r.missing.length) return 'bad_ref';
+    return saveIfUnchanged(id, row.state, r.state);
+  },
+  async search(id, by, body) {
+    const [row] = await sql<Row[]>`SELECT ${COLUMNS}, state, created_by FROM research_runs WHERE id = ${id}`;
+    if (!row) return 'unknown';
+    if (!mayAct(row, by)) return 'forbidden';
+    if (row.mode !== 'supervised' || row.status !== 'waiting' || !row.state) return 'not_waiting';
+    // What a search costs (an embedding of the query, a fraction of a cent) is not added to the run.
+    const items =
+      body.source === 'items'
+        ? await findItems(body.query, row.days, RESEARCH.itemsPerSearch, () => undefined, undefined, body.mode)
+        : [];
+    const talk = body.source === 'discussions' ? await searchTalk(body.query, { days: row.days }) : [];
+    // The latest results replace the earlier ones; only while it still waits (the state may have changed during the search, so only `found` is set).
+    const kept = { items, talk: talk.slice(0, RESEARCH.talkResults) };
+    const [saved] = await sql<{ id: number }[]>`
+      UPDATE research_runs SET state = jsonb_set(state, '{found}', ${JSON.stringify(kept)}::jsonb)
+      WHERE id = ${id} AND status = 'waiting' RETURNING id::int`;
+    if (!saved) return 'not_waiting';
+    const have = row.state.evidence.talk;
+    return {
+      items: items.map((i) => ({
+        ...i,
+        kind: i.kind as ResearchSearchResult['items'][number]['kind'],
+        cited: false,
+      })),
+      talk: kept.talk.map((t) => ({
+        ref: t.id,
+        key: have.find((e) => e.id === t.id)?.key ?? null,
+        kind: t.kind,
+        source: t.source,
+        author: t.author,
+        title: t.title,
+        text: t.text,
+        url: t.url,
+        publishedAt: t.publishedAt,
+      })),
+    };
   },
   async check(id, by, lead) {
     const [row] = await sql<Row[]>`SELECT ${COLUMNS}, state, created_by FROM research_runs WHERE id = ${id}`;
@@ -385,6 +458,9 @@ export const noResearch: ResearchStore = {
   cancel: async () => 'unknown',
   command: async () => 'unknown',
   addLead: async () => 'unknown',
+  addLeadItems: async () => 'unknown',
+  addItems: async () => 'unknown',
+  search: async () => 'unknown',
   check: async () => 'unknown',
   decide: async () => 'unknown',
 };
@@ -459,8 +535,39 @@ export function researchRouter(store: ResearchStore): Router {
     const body = ResearchLeadBody.safeParse(req.body);
     if (!body.success) return bad(res, z.prettifyError(body.error));
     const r = await store.addLead(id, asker(res), body.data);
-    if (r === 'busy') return void res.status(409).json({ error: 'the leads changed at the same moment: try again' });
+    if (r === 'busy') return void res.status(409).json({ error: 'the session changed at the same moment: try again' });
     answer(res, id, r);
+  });
+  router.post('/:id/items', async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) return bad(res, `bad research id "${req.params.id}"`);
+    const body = ResearchRefsBody.safeParse(req.body);
+    if (!body.success) return bad(res, z.prettifyError(body.error));
+    const r = await store.addItems(id, asker(res), body.data.refs);
+    if (r === 'busy') return void res.status(409).json({ error: 'the session changed at the same moment: try again' });
+    if (r === 'bad_ref')
+      return void res.status(409).json({ error: 'one of those results is not from your latest search: search again' });
+    answer(res, id, r);
+  });
+  router.post('/:id/leads/:lead/items', async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) return bad(res, `bad research id "${req.params.id}"`);
+    const body = ResearchRefsBody.safeParse(req.body);
+    if (!body.success) return bad(res, z.prettifyError(body.error));
+    const r = await store.addLeadItems(id, asker(res), req.params.lead!, body.data.refs);
+    if (r === 'busy') return void res.status(409).json({ error: 'the session changed at the same moment: try again' });
+    if (r === 'bad_ref')
+      return void res.status(409).json({ error: 'one of those results is not from your latest search: search again' });
+    answer(res, id, r);
+  });
+  router.post('/:id/searches', async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) return bad(res, `bad research id "${req.params.id}"`);
+    const body = ResearchSearchBody.safeParse(req.body);
+    if (!body.success) return bad(res, z.prettifyError(body.error));
+    const r = await store.search(id, asker(res), body.data);
+    if (typeof r === 'string') return answer(res, id, r);
+    res.json(ResearchSearchResult.parse(r));
   });
   router.post('/:id/checks', async (req, res) => {
     const id = Number(req.params.id);

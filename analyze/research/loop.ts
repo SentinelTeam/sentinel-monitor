@@ -22,6 +22,7 @@ import {
 } from './tools';
 import type { WebResult } from '../lib/brave';
 import type { Found } from '../lib/lookup';
+import type { Talk } from '../lib/find-talk';
 
 export type Role = 'orchestrator' | 'searcher';
 
@@ -51,6 +52,8 @@ export interface SessionState {
   messages: ChatMessage[]; // the main model's conversation
   evidence: { items: Found[]; web: (WebResult & { key: string })[]; talk: TalkEntry[] };
   leads: Lead[]; // every lead raised so far, from all rounds
+  // What the analyst's latest search by hand found, kept only so that what they attach to a lead can be checked against it (a round clears it).
+  found?: { items: Found[]; talk: Talk[] };
 }
 
 // What the person decided while the session waited. The ids are leads; a lead in none of the three lists is left to the agent.

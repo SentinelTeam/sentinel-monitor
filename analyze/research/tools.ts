@@ -93,7 +93,7 @@ function hostOf(url: string): string {
 }
 
 // One item as the model reads it. The summary was written by a model from the source; the text is untrusted all the same (the prompt says so).
-function renderItem(i: Found): string {
+export function renderItem(i: Found): string {
   const lang = i.lang && i.lang !== 'en' ? ` · language ${i.lang}` : '';
   const lines = [`[${i.key}] ${kindName(i.kind)} · ${i.source} · ${day(i.publishedAt)}${lang}`];
   if (i.title) lines.push(`TITLE: ${clip(i.title, 200)}`);
@@ -110,7 +110,7 @@ const TALK_KIND: Record<string, string> = {
 };
 
 // One discussion post as the model reads it: who, where, when, and the text as written (clipped). Untrusted all the same.
-function renderTalk(key: string, t: Talk, chars: number): string {
+export function renderTalk(key: string, t: Talk, chars: number): string {
   const who = t.author && !t.source.includes(t.author) ? ` · ${t.author}` : '';
   const score = t.score !== null ? ` · score ${t.score}` : '';
   const lines = [`[${key}] ${TALK_KIND[t.kind]} · ${t.source}${who} · ${day(t.publishedAt)}${score}`];

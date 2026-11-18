@@ -1,0 +1,103 @@
+// Attaching results of an analyst's search by hand to a lead: what joins the session, which key it gets, and what the main model is told.
+import { describe, expect, it } from 'vitest';
+import type { Talk } from '../lib/find-talk';
+import type { Found } from '../lib/lookup';
+import type { Lead, SessionState } from '../research/loop';
+import { attach } from '../research/session';
+
+const item = (n: number): Found => ({
+  key: `n${n}`,
+  kind: 'news_article',
+  source: 'rss:wired',
+  title: `Title ${n}`,
+  summary: `Summary ${n}`,
+  url: null,
+  discussionUrl: null,
+  publishedAt: '2026-11-10T00:00:00.000Z',
+  lang: 'en',
+  similarity: 0.8,
+  copies: 1,
+});
+const post = (n: number): Talk => ({
+  id: `reddit_post:${n}`,
+  thread: { type: 'reddit', postId: n },
+  kind: 'reddit_post',
+  source: 'r/cybersecurity',
+  author: 'someone',
+  title: `Post ${n}`,
+  text: `What they wrote ${n}`,
+  url: null,
+  publishedAt: '2026-11-11T00:00:00.000Z',
+  score: null,
+});
+const lead: Lead = { id: 'L1', round: 1, delegate: 1, text: 'A claim', keys: ['n1'], suggestion: 'follow', why: '' };
+const state = (over: Partial<SessionState> = {}): SessionState => ({
+  version: 1,
+  round: 1,
+  delegations: 1,
+  leadSeq: 1,
+  messages: [],
+  evidence: { items: [item(1)], web: [], talk: [{ ...post(7), key: 'd1' }] },
+  leads: [lead],
+  found: { items: [item(1), item(2)], talk: [post(7), post(8)] },
+  ...over,
+});
+
+describe('attach', () => {
+  it('adds a new item and a new post to the evidence, lists their keys on the lead and tells the main model', () => {
+    const r = attach(state(), 'L1', ['n2', 'reddit_post:8']);
+    expect(r.missing).toEqual([]);
+    expect(r.keys).toEqual(['n2', 'd2']); // the post gets the next d key
+    expect(r.state.evidence.items.map((i) => i.key)).toEqual(['n1', 'n2']);
+    expect(r.state.evidence.talk.map((t) => t.key)).toEqual(['d1', 'd2']);
+    expect(r.state.leads[0]!.keys).toEqual(['n1', 'n2', 'd2']);
+    const told = r.state.messages.at(-1)!.content as string;
+    expect(told).toContain('The analyst attached these to the lead "A claim"');
+    expect(told).toContain('[n2]');
+    expect(told).toContain('[d2]');
+    expect(told).toContain('Summary 2');
+  });
+
+  it('keeps the key a post already has, and does not repeat what the model has seen', () => {
+    const r = attach(state(), 'L1', ['n1', 'reddit_post:7']);
+    expect(r.keys).toEqual(['n1', 'd1']);
+    expect(r.state.evidence.items).toHaveLength(1);
+    expect(r.state.evidence.talk).toHaveLength(1);
+    expect(r.state.messages).toEqual([]); // nothing new to tell it
+  });
+
+  it('refuses what is not among the latest results, and changes nothing for it', () => {
+    const r = attach(state(), 'L1', ['n99', 'n2']);
+    expect(r.missing).toEqual(['n99']);
+    expect(attach(state({ found: undefined }), 'L1', ['n2']).missing).toEqual(['n2']);
+  });
+
+  it('adds to the evidence without a lead, and says so to the main model', () => {
+    const r = attach(state(), null, ['n2']);
+    expect(r.state.evidence.items.map((i) => i.key)).toEqual(['n1', 'n2']);
+    expect(r.state.leads[0]!.keys).toEqual(['n1']); // no lead named: no lead changes
+    expect(r.state.messages.at(-1)!.content).toContain('added these to your evidence');
+  });
+
+  it('attaches evidence the session already has, by its key, without telling the model again', () => {
+    const s = state({
+      evidence: {
+        items: [item(1), item(5)],
+        web: [{ key: 'w1', title: 'T', url: 'https://x.org', description: 'd' }],
+        talk: [{ ...post(7), key: 'd1' }],
+      },
+      found: undefined,
+    });
+    const r = attach(s, 'L1', ['n5', 'w1', 'd1']);
+    expect(r.missing).toEqual([]);
+    expect(r.state.leads[0]!.keys).toEqual(['n1', 'n5', 'w1', 'd1']);
+    expect(r.state.messages).toEqual([]);
+  });
+
+  it('does not change the state it was given', () => {
+    const s = state();
+    const before = JSON.stringify(s);
+    attach(s, 'L1', ['n2']);
+    expect(JSON.stringify(s)).toBe(before);
+  });
+});

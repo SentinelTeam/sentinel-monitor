@@ -590,6 +590,29 @@ export const ResearchLeadBody = z.strictObject({
   matters: z.string().trim().max(500).optional(),
   howToCheck: z.string().trim().max(500).optional(),
 });
+// A search by hand over our own data: the words, and where to look. Items are searched by meaning and by words together; discussions by words.
+export const ResearchSearchBody = z.strictObject({
+  query: z.string().trim().min(3).max(300),
+  source: z.enum(['items', 'discussions']),
+  mode: z.enum(['both', 'words', 'meaning']).default('both'), // items only: by meaning and words, by words only, by meaning only
+});
+export const ResearchFoundTalk = z.strictObject({
+  ref: z.string(), // what to send back to attach it (reddit_post:12)
+  key: z.string().nullable(), // its d key when the session already has it
+  kind: z.string(),
+  source: z.string(),
+  author: z.string().nullable(),
+  title: z.string().nullable(),
+  text: z.string(),
+  url: z.string().nullable(),
+  publishedAt: Time,
+});
+export const ResearchSearchResult = z.strictObject({
+  items: z.array(LookupItem), // `key` is the ref
+  talk: z.array(ResearchFoundTalk),
+});
+// What to attach: results of the latest search by hand, or keys the session already has (to attach them to a lead).
+export const ResearchRefsBody = z.strictObject({ refs: z.array(z.string().min(1).max(60)).min(1).max(10) });
 export const ResearchCheckBody = z.strictObject({ lead: z.string().min(1).max(20) });
 export const ResearchCheckDecision = z.strictObject({ decision: z.enum(['use', 'discard']) });
 export const ResearchList = z.strictObject({ runs: z.array(ResearchSummary) });
@@ -598,6 +621,8 @@ export const ResearchCreated = z.strictObject({ id: z.number().int() });
 export type ResearchSummary = z.infer<typeof ResearchSummary>;
 export type ResearchLead = z.infer<typeof ResearchLead>;
 export type ResearchLeadBody = z.infer<typeof ResearchLeadBody>;
+export type ResearchSearchBody = z.infer<typeof ResearchSearchBody>;
+export type ResearchSearchResult = z.infer<typeof ResearchSearchResult>;
 export type ResearchCheck = z.infer<typeof ResearchCheck>;
 export type ResearchSession = z.infer<typeof ResearchSession>;
 export type ResearchCommandBody = z.infer<typeof ResearchCommandBody>;

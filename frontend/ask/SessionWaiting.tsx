@@ -3,7 +3,7 @@
 // (what the agent found, the leads to decide, the evidence) and a right rail, "Round N", that lists what the next round will do and has the buttons.
 // A choice is a command to the API; nothing runs until the person starts the round.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { Research, ResearchSession } from '../../api/contract';
+import type { Research, ResearchSearchResult, ResearchSession } from '../../api/contract';
 import { researchApi } from '../lib/browserApi';
 import type { Changes } from '../lib/changes';
 import * as f from '../lib/format';
@@ -189,6 +189,25 @@ export function SessionWaiting({ run, session, changes, onChange }: Props) {
                   );
                 })}
                 {canSteer && (
+                  <SearchByHand
+                    runId={run.id}
+                    have={new Set(session.evidence.items.map((i) => i.key))}
+                    busy={busy}
+                    changes={changes}
+                    onAddItem={async (ref) => {
+                      setBusy(true);
+                      try {
+                        const done = await changes.run(() => researchApi.addItems(run.id, [ref]));
+                        if (done === undefined) return false;
+                        onChange(await researchApi.run(run.id));
+                        return true;
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                  />
+                )}
+                {canSteer && (
                   <AddLead
                     busy={busy}
                     next={next}
@@ -228,7 +247,20 @@ export function SessionWaiting({ run, session, changes, onChange }: Props) {
               </details>
             </div>
             <div className="st-sess-side">
-              <Evidence session={session} />
+              <Evidence
+                session={session}
+                leads={canSteer ? open : []}
+                busy={busy}
+                onAttach={async (lead, key) => {
+                  setBusy(true);
+                  try {
+                    const done = await changes.run(() => researchApi.addLeadItems(run.id, lead, [key]));
+                    if (done !== undefined) onChange(await researchApi.run(run.id));
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              />
             </div>
           </div>
         </details>
@@ -407,8 +439,42 @@ function LeadCheck({
 }
 
 // Everything the main model was shown, in three groups.
-function Evidence({ session }: { session: ResearchSession }) {
+function Evidence({
+  session,
+  leads,
+  busy,
+  onAttach,
+}: {
+  session: ResearchSession;
+  leads: { id: string; text: string }[]; // the open leads an item may be attached to (none when the person may not steer)
+  busy: boolean;
+  onAttach: (lead: string, key: string) => Promise<void>;
+}) {
   const { items, web, talk } = session.evidence;
+  // What an item is attached to, and the way to attach it to another lead.
+  const onLeads = (key: string) => {
+    const ids = session.leads.filter((l) => l.keys.includes(key)).map((l) => l.id);
+    return ids.length ? ` · on ${ids.join(', ')}` : '';
+  };
+  const attach = (key: string) =>
+    leads.length > 0 && (
+      <select
+        className="st-ev-attach"
+        aria-label="Add to a lead"
+        disabled={busy}
+        value=""
+        onChange={(e) => e.target.value && void onAttach(e.target.value, key)}
+      >
+        <option value="">Add to a lead…</option>
+        {leads
+          .filter((l) => !session.leads.find((x) => x.id === l.id)?.keys.includes(key))
+          .map((l) => (
+            <option key={l.id} value={l.id}>
+              {l.id} · {l.text.length > 60 ? l.text.slice(0, 60) + '…' : l.text}
+            </option>
+          ))}
+      </select>
+    );
   const total = items.length + web.length + talk.length;
   if (total === 0) return null;
   return (
@@ -422,7 +488,9 @@ function Evidence({ session }: { session: ResearchSession }) {
               <Linked url={i.url}>{i.title ?? i.summary.slice(0, 120)}</Linked>
               <span className="muted st-hint">
                 {i.source} · {f.dayMonth(i.publishedAt)}
+                {onLeads(i.key)}
               </span>
+              {attach(i.key)}
             </p>
           ))}
         </details>
@@ -433,7 +501,11 @@ function Evidence({ session }: { session: ResearchSession }) {
           {web.map((w) => (
             <p key={w.key} id={`m-${w.key}`} className="st-ev-row">
               <Linked url={w.url}>{w.title}</Linked>
-              <span className="muted st-hint">{w.url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]}</span>
+              <span className="muted st-hint">
+                {w.url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]}
+                {onLeads(w.key)}
+              </span>
+              {attach(w.key)}
             </p>
           ))}
         </details>
@@ -447,7 +519,9 @@ function Evidence({ session }: { session: ResearchSession }) {
               <Linked url={t.url}>{t.title ?? t.text.slice(0, 140)}</Linked>
               <span className="muted st-hint">
                 {KIND_LABEL[t.kind] ?? 'post'} · {t.source} · {f.dayMonth(t.publishedAt)}
+                {onLeads(t.key)}
               </span>
+              {attach(t.key)}
             </p>
           ))}
         </details>
@@ -466,6 +540,167 @@ function Linked({ url, children }: { url: string | null; children: ReactNode }) 
   );
 }
 
+type SearchMode = 'both' | 'words' | 'meaning';
+type SearchParams = { query: string; source: 'items' | 'discussions'; mode: SearchMode };
+
+// A search by hand over our own data. Our items are searched as the person types; a result can be brought into the evidence, and from the
+// evidence an item is attached to a lead (so a lead may rest on several items).
+function SearchByHand({
+  runId,
+  have,
+  busy,
+  changes,
+  onAddItem,
+}: {
+  runId: number;
+  have: Set<string>; // the keys of the items the session already has
+  busy: boolean;
+  changes: Changes;
+  onAddItem: (ref: string) => Promise<boolean>;
+}) {
+  const [query, setQuery] = useState('');
+  const [source, setSource] = useState<'items' | 'discussions'>('items');
+  const [mode, setMode] = useState<SearchMode>('both');
+  const [results, setResults] = useState<ResearchSearchResult | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [added, setAdded] = useState<Set<string>>(new Set());
+  // One search at a time, in the order asked: a slow one must not overwrite what a later one found, or the server's copy of the latest results
+  // (which an item is attached from) would not be the one on the screen.
+  const running = useRef(false);
+  const wanted = useRef<SearchParams | null>(null);
+  async function run(p: SearchParams) {
+    wanted.current = p;
+    if (running.current) return;
+    running.current = true;
+    setSearching(true);
+    try {
+      while (wanted.current) {
+        const q = wanted.current;
+        wanted.current = null;
+        const r = await changes.run(() => researchApi.search(runId, q.query, q.source, q.mode));
+        if (r !== undefined && !wanted.current) {
+          setResults(r);
+          setAdded(new Set());
+        }
+      }
+    } finally {
+      running.current = false;
+      setSearching(false);
+    }
+  }
+  // Our items: search while typing, a moment after the last key. Discussions can take half a minute, so they wait for the button.
+  useEffect(() => {
+    const q = query.trim();
+    if (source !== 'items' || q.length < 3) return;
+    const t = setTimeout(() => void run({ query: q, source, mode }), 450);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, source, mode]);
+  const shown = results ? results.items.length + results.talk.length : 0;
+  const add = (ref: string, already: boolean) =>
+    already || added.has(ref) ? (
+      <span className="muted st-hint">In the evidence</span>
+    ) : (
+      <button
+        type="button"
+        className="st-btn"
+        disabled={busy}
+        title="Adds it to the evidence below, and tells the agent about it in the next round. Then you can attach it to a lead."
+        onClick={async () => {
+          if (await onAddItem(ref)) setAdded((a) => new Set(a).add(ref));
+        }}
+      >
+        Make this an item
+      </button>
+    );
+  return (
+    <details className="st-more st-addlead">
+      <summary className="st-sub">Search our data</summary>
+      <form
+        className="st-addlead-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (query.trim().length >= 3) void run({ query: query.trim(), source, mode });
+        }}
+      >
+        <div className="st-hit-search">
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            maxLength={300}
+            placeholder="Names, places, numbers, or a sentence"
+            aria-label="What to search for"
+          />
+          <select
+            value={source}
+            onChange={(e) => setSource(e.target.value as 'items' | 'discussions')}
+            aria-label="Where to search"
+          >
+            <option value="items">Our items</option>
+            <option value="discussions">Discussions</option>
+          </select>
+          {source === 'items' && (
+            <select
+              value={mode}
+              onChange={(e) => setMode(e.target.value as SearchMode)}
+              aria-label="How to search"
+              title="Meaning finds items that say the same thing in other words. Words finds the exact names and numbers you typed."
+            >
+              <option value="both">Meaning and words</option>
+              <option value="words">Words only</option>
+              <option value="meaning">Meaning only</option>
+            </select>
+          )}
+          {source === 'discussions' && (
+            <button type="submit" className="st-btn" disabled={query.trim().length < 3 || searching}>
+              {searching ? 'Searching…' : 'Search'}
+            </button>
+          )}
+        </div>
+        <p className="muted st-hint">
+          {source === 'items'
+            ? 'Items our system collected, filtered and summarised: news, Reddit posts and comments, tweets and 4chan posts. They are what the agents search first. Results appear as you type.'
+            : 'What people wrote, as they wrote it: Reddit posts, tweets and 4chan opening posts. Not summarised and not filtered, so there is more noise, and each one is a claim, not a fact. Words only. It can take up to 30 seconds: press Search.'}
+        </p>
+      </form>
+      {results && (
+        <p className="st-hit-head">
+          Results · {shown}
+          {searching && <span className="muted st-hint"> searching…</span>}
+        </p>
+      )}
+      {results && shown === 0 && <p className="muted st-hint">Nothing found.</p>}
+      {results?.items.map((i) => (
+        <div key={i.key} className="st-hit">
+          <p>
+            <Linked url={i.url}>{i.title ?? i.summary.slice(0, 120)}</Linked>
+            <span className="muted st-hint">
+              {' '}
+              {KIND_LABEL[i.kind] ?? i.kind} · {i.source} · {f.dayMonth(i.publishedAt)}
+              {i.similarity !== null && ` · ${Math.round(i.similarity * 100)}% similar`}
+            </span>
+          </p>
+          <p className="st-hit-text">{i.summary}</p>
+          <span className="st-hit-actions">{add(i.key, have.has(i.key))}</span>
+        </div>
+      ))}
+      {results?.talk.map((t) => (
+        <div key={t.ref} className="st-hit">
+          <p>
+            <Linked url={t.url}>{t.title ?? t.text.slice(0, 120)}</Linked>
+            <span className="muted st-hint">
+              {' '}
+              {KIND_LABEL[t.kind] ?? 'post'} · {t.source} · {f.dayMonth(t.publishedAt)}
+            </span>
+          </p>
+          <p className="st-hit-text">{t.text.length > 400 ? t.text.slice(0, 400) + '…' : t.text}</p>
+          <span className="st-hit-actions">{add(t.ref, t.key !== null)}</span>
+        </div>
+      ))}
+    </details>
+  );
+}
+
 // A lead the person adds by hand, with the same notes an agent's lead has. It starts as "Follow", like the agent's.
 function AddLead({
   busy,
@@ -479,6 +714,7 @@ function AddLead({
   const [text, setText] = useState('');
   const [matters, setMatters] = useState('');
   const [check, setCheck] = useState('');
+
   const ready = text.trim().length >= 5;
   async function submit() {
     const added = await onAdd({
