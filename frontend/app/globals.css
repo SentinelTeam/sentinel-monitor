@@ -902,3 +902,6 @@ details.st-nextbox > :nth-child(2) { margin-top: 10px; }
 .st-star:hover:not(:disabled) { color: var(--ink); }
 .st-star.on { color: #b7791f; }
 .st-star:disabled { cursor: default; }
+.st-snip { margin: 4px 0 0; font-size: 13px; color: var(--ink2); text-wrap: pretty; }
+.st-snip.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.st-snip-more { margin: 2px 0 0; padding: 0; border: 0; background: none; color: var(--ink3); font-size: 12px; cursor: pointer; text-decoration: underline; justify-self: start; }

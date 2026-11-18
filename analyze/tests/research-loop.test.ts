@@ -11,6 +11,7 @@ import {
   type TraceEvent,
   canStartRound,
   choicesMessage,
+  fromFirstHeading,
   parseLeads,
   runResearch,
 } from '../research/loop';
@@ -566,6 +567,14 @@ describe('leads', () => {
     const text = choicesMessage([lead], { action: 'continue', follow: ['L5'], drop: [], agent: [] });
     expect(text).toContain('- L5: A planned review was cancelled (to check: Look for the lab announcement)');
     expect(text).toContain('(why it matters: It would show the lab skipped a check)');
+  });
+
+  it('the final report starts at its first heading: a line the model wrote before it is dropped', () => {
+    expect(fromFirstHeading('I will check it once.\n\n## Answer\nIt happened [n1].')).toBe(
+      '## Answer\nIt happened [n1].',
+    );
+    expect(fromFirstHeading('## Answer\nIt happened.')).toBe('## Answer\nIt happened.');
+    expect(fromFirstHeading('No heading at all.')).toBe('No heading at all.');
   });
 
   it('a round is possible while rounds and money are left, and not after the last one', () => {

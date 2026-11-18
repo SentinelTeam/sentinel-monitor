@@ -226,6 +226,13 @@ export function choicesMessage(leads: Lead[], c: Choices, starred: { key: string
   return lines.join('\n');
 }
 
+// The final report starts at its first "## " heading: a model sometimes writes a line or two about what it did before it (the page shows its reasons
+// elsewhere), and those are not part of the report. Without a heading the text is kept whole.
+export function fromFirstHeading(text: string): string {
+  const at = text.search(/^##\s/m);
+  return at > 0 ? text.slice(at).trimStart() : text;
+}
+
 // A short report so far, written when a supervised round ends, so the person decides the leads knowing what is already established.
 const INTERIM_PROMPT = `Do not write the final report. The person who asked is reading along between rounds. Write a short report so far from what the searchers brought back, in this form. Start with the answer itself, with no title and no heading above it: two to four sentences saying what is established, with the keys of the sources in square brackets as in the final report. If nothing is, say so. Then:
 
@@ -549,7 +556,7 @@ export async function runResearch(input: RunInput, deps: LoopDeps): Promise<Outc
           await emit({ kind: 'budget', message: 'writing the report now: the analyst asked for it' });
           messages.push({
             role: 'user',
-            content: `${decision}\n\nThe analyst asks for the report now. Write the final report from the findings you have. Say plainly what is missing, and list the leads that were not followed under the gaps.`,
+            content: `${decision}\n\nThe analyst asks for the report now. Write the final report from the findings you have. Say plainly what is missing, and list the leads that were not followed under "What we do not know", each with why it would matter.`,
           });
         } else {
           partial = true;
@@ -582,7 +589,7 @@ export async function runResearch(input: RunInput, deps: LoopDeps): Promise<Outc
           continue;
         }
         if (delegations === 0) partial = true; // a report that rests on nothing we retrieved
-        const report = cleanReport(t.content, evidence);
+        const report = cleanReport(fromFirstHeading(t.content), evidence);
         await emit({ kind: 'report', partial, removedCitations: report.removed });
         return { status: 'done', report, partial, spent: round6(spent) };
       }

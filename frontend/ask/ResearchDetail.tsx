@@ -500,16 +500,23 @@ function Answer({
     const page = web.find((w) => w.key === key);
     return page ? `${page.title} (${page.url})` : undefined;
   };
-  const inline = (line: string): ReactNode[] =>
+  const cites = (line: string, from: number): ReactNode[] =>
     citeParts(line).map((p, i) =>
       'text' in p ? (
         p.text
       ) : (
-        <a key={i} href={`#m-${p.cite}`} className="st-cite" title={tip(p.cite)}>
+        <a key={from + i} href={`#m-${p.cite}`} className="st-cite" title={tip(p.cite)}>
           [{numbers.get(p.cite)}]
         </a>
       ),
     );
+  // **bold** (the model marks dates and names with it) and the citations inside a line.
+  const inline = (line: string): ReactNode[] =>
+    line
+      .split(/\*\*(.+?)\*\*/g)
+      .flatMap((part, i): ReactNode[] =>
+        i % 2 === 1 ? [<strong key={`b${i}`}>{cites(part, i * 100)}</strong>] : cites(part, i * 100),
+      ) as ReactNode[];
   // What people wrote is kept apart from the sourced answer, in a box of its own: the heading "What people are saying" starts it, the next
   // heading ends it.
   const sections: ReactNode[] = [];

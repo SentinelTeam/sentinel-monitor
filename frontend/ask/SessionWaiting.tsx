@@ -227,7 +227,7 @@ export function SessionWaiting({ run, session, changes, onChange }: Props) {
                 {!session.canContinue && open.length > 0 && (
                   <p className="muted st-hint">
                     This is the last round allowed (rounds or money are used up). The leads above are listed under the
-                    gaps in the report.
+                    “What we do not know” in the report.
                   </p>
                 )}
 
@@ -519,7 +519,7 @@ function Evidence({
         <details className="st-ev-group" open>
           <summary className="st-ev-head">Our items · {items.length}</summary>
           {items.map((i) => (
-            <p key={i.key} id={`m-${i.key}`} className="st-ev-row">
+            <div key={i.key} id={`m-${i.key}`} className="st-ev-row">
               <span className="st-ev-main">
                 {star(i.key)}
                 <Linked url={i.url}>{i.title ?? i.summary.slice(0, 120)}</Linked>
@@ -528,8 +528,9 @@ function Evidence({
                 {i.source} · {f.dayMonth(i.publishedAt)}
                 {onLeads(i.key)}
               </span>
+              {!!i.title && <Snippet text={i.summary} />}
               {attach(i.key)}
-            </p>
+            </div>
           ))}
         </details>
       )}
@@ -537,7 +538,7 @@ function Evidence({
         <details className="st-ev-group" open>
           <summary className="st-ev-head">The web · {web.length}</summary>
           {web.map((w) => (
-            <p key={w.key} id={`m-${w.key}`} className="st-ev-row">
+            <div key={w.key} id={`m-${w.key}`} className="st-ev-row">
               <span className="st-ev-main">
                 {star(w.key)}
                 <Linked url={w.url}>{w.title}</Linked>
@@ -546,8 +547,9 @@ function Evidence({
                 {w.url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]}
                 {onLeads(w.key)}
               </span>
+              <Snippet text={w.description} />
               {attach(w.key)}
-            </p>
+            </div>
           ))}
         </details>
       )}
@@ -556,7 +558,7 @@ function Evidence({
           <summary className="st-ev-head">Discussions · {talk.length}</summary>
           <p className="muted st-hint">What people wrote. The report cites them only under “What people are saying”.</p>
           {talk.map((t) => (
-            <p key={t.key} id={`m-${t.key}`} className="st-ev-row">
+            <div key={t.key} id={`m-${t.key}`} className="st-ev-row">
               <span className="st-ev-main">
                 {star(t.key)}
                 <Linked url={t.url}>{t.title ?? t.text.slice(0, 140)}</Linked>
@@ -565,12 +567,30 @@ function Evidence({
                 {KIND_LABEL[t.kind] ?? 'post'} · {t.source} · {f.dayMonth(t.publishedAt)}
                 {onLeads(t.key)}
               </span>
+              {(!!t.title || t.text.length > 140) && <Snippet text={t.text} />}
               {attach(t.key)}
-            </p>
+            </div>
           ))}
         </details>
       )}
     </details>
+  );
+}
+
+// What a source says, under its title: three lines, and the rest on a click. A summary is a model's; a post is as written.
+function Snippet({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 240;
+  if (!text.trim()) return null;
+  return (
+    <>
+      <p className={`st-snip${long && !open ? ' clamp' : ''}`}>{text}</p>
+      {long && (
+        <button type="button" className="st-snip-more" onClick={() => setOpen((o) => !o)}>
+          {open ? 'less' : 'more'}
+        </button>
+      )}
+    </>
   );
 }
 
