@@ -109,14 +109,14 @@ export function ResearchNew({ runs }: { runs: ResearchSummary[] }) {
               {mode === 'views' ? 'Show conversation' : 'Expand'}
             </button>
           </div>
-          <div role="tabpanel" className="st-ws-panel" hidden={tab !== 'past'}>
+          <div role="tabpanel" className="st-ws-panel st-ws-white" hidden={tab !== 'past'}>
             {runs.length === 0 ? (
               <p className="muted st-hint">Nothing has been researched yet. Ask the first question on the right.</p>
             ) : (
               <RunList runs={runs} />
             )}
           </div>
-          <div role="tabpanel" className="st-ws-panel" hidden={tab !== 'how'}>
+          <div role="tabpanel" className="st-ws-panel st-ws-white" hidden={tab !== 'how'}>
             <HowItWorks />
           </div>
         </div>

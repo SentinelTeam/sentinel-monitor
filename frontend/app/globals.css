@@ -977,3 +977,12 @@ details.st-nextbox > :nth-child(2) { margin-top: 10px; }
 .st-ws-classic-home { text-align: right; margin: 0 0 8px; }
 .st-ws-composer select { font: 400 13px var(--sans); }
 .st-ws-composer:empty { display: none; }
+/* the research made before, and how it works: on white, as a card */
+.st-ws-white { background: #fff; border: 1px solid var(--rule); border-radius: 6px; padding: 6px 18px 14px; }
+.st-ws-white[hidden] { display: none; }
+/* a run in that list is two lines (the number, the cost and the state; then the question), so it reads at any width of the views */
+.st-ws-white .st-ask-row.st-lookup-row { grid-template-columns: auto 1fr auto; grid-template-areas: 'id cost status' 'q q q'; gap: 2px 12px; padding: 10px 0; }
+.st-ws-white .st-ask-row > :nth-child(1) { grid-area: id; }
+.st-ws-white .st-ask-row > :nth-child(2) { grid-area: q; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; overflow: hidden; }
+.st-ws-white .st-ask-row > :nth-child(3) { grid-area: cost; display: block; }
+.st-ws-white .st-ask-row > :nth-child(4) { grid-area: status; margin-left: 0; text-align: right; }
