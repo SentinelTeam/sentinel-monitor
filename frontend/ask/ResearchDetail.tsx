@@ -297,9 +297,11 @@ export function ResearchDetail({ initial, title }: { initial: Research; title: R
             ) : (
               <p className="mono muted st-spent">${spent.toFixed(3)}</p>
             )}
-            <label className="st-ws-classic">
-              <input type="checkbox" checked={classic} onChange={(e) => pickClassic(e.target.checked)} /> Classic layout
-            </label>
+            {classic && (
+              <button type="button" className="link st-ws-classic" onClick={() => pickClassic(false)}>
+                Back to the new layout
+              </button>
+            )}
           </div>
         </div>
       </div>

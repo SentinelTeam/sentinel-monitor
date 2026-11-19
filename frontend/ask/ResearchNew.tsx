@@ -59,22 +59,22 @@ export function ResearchNew({ runs }: { runs: ResearchSummary[] }) {
     router.push(`/research/${made.id}`);
   }
 
-  const toggle = (
-    <label className="st-ws-classic st-ws-classic-home">
-      <input type="checkbox" checked={classic} onChange={(e) => pickClassic(e.target.checked)} /> Classic layout
-    </label>
+  // The way back from the classic page: shown only there (it is reached with ?classic=1).
+  const back = (
+    <button type="button" className="link st-ws-classic st-ws-classic-home" onClick={() => pickClassic(false)}>
+      Back to the new layout
+    </button>
   );
   if (classic)
     return (
       <>
-        {toggle}
+        {back}
         <ResearchHome runs={runs} />
       </>
     );
 
   return (
     <section className="st-wide">
-      {toggle}
       <ChangeNotice changes={changes} />
       <div {...panes.rootProps}>
         <div className="st-ws-lens">
