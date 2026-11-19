@@ -9,6 +9,7 @@ This layer is fully separated from analysis or report. The only target of this s
 | [reddit/](reddit/) | Reddit posts and comments | `reddit_subreddits`, `reddit_posts`, `reddit_comments`, and their snapshot tables |
 | [twitter/](twitter/) | Twitter/X timelines | `twitter_accounts`, `tweets` |
 | [chan/](chan/) | 4chan (g, biz, his, k, int, news, sci): live threads followed every 2.5 minutes, archived threads read once more; every post stored | `chan_threads` (what was handled), `chan_posts` |
+| [forums/](forums/) | LessWrong and the EA Forum (the Alignment Forum is part of LessWrong): posts and comments, every 30 minutes | `news_articles` (posts), `forum_comments` |
 | [news/](news/) | Outlets, wires, government, AI labs, papers (`rss/`, `gdelt/`, `hackernews/`, `arxiv/`, `wikinews/`, `gmw/`, `anthropic/`, `swpc/`) | `news_articles` |
 
 ## How the folders are laid out
@@ -19,6 +20,7 @@ collect/
   reddit/           writes the reddit_* tables
   twitter/          writes tweets and twitter_accounts
   chan/             writes chan_posts and chan_threads (4chan)
+  forums/           writes news_articles (posts) and forum_comments (LessWrong, EA Forum)
   news/             writes news_articles
     _shared/        code only the news collectors use (the insert into news_articles)
     rss/            RSS/Atom feeds, listed in config.ts (including the Google Alerts)

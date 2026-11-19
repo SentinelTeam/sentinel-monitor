@@ -1,0 +1,100 @@
+{
+ "posts": [
+  {
+   "_id": "qXooyt55SbYjgP8aS",
+   "title": "GPT-6 Astra glues text during inter-agent communication",
+   "postedAt": "2026-11-18T23:06:15.748Z",
+   "pageUrl": "https://www.lesswrong.com/posts/qXooyt55SbYjgP8aS/gpt-6-astra-glues-text-during-inter-agent-communication",
+   "url": "https://joesposito.com/posts/astra-glue/",
+   "draft": null,
+   "af": false,
+   "user": {
+    "displayName": "Joey Esposito",
+    "slug": "joey-esposito"
+   },
+   "tags": [
+    {
+     "name": "AI"
+    }
+   ],
+   "contents": {
+    "markdown": "### **TLDR**\n\n*   Starting on October 1st, 2026, many of Astra’s tool calls in my personal workflow that included free text exhibited the removal of spaces, for example turning “correct 120/120” into “correct120/120”.\n*   This has been [observed](https://github.com/openai/codex/issues/43634)  [by](https://blog.kilo.ai/p/gpt-6-astra-what-we-learned-previewing#%C2%A7a-language-of-its-own-ready-for-agent-swarms)  [others](https://github.com/tompassarelli/north/issues/15), including in other OpenAI models, such as [Sol](https://github.com/openai/codex/issues/45021#issuecomment-5993264029).\n*   Thi",
+    "plaintextMainText": "TLDR\n\n * Starting on October 1st, 2026, many of Astra’s tool calls in my personal workflow that included free text exhibited the removal of spaces, for example turning “correct 120/120” into “correct120/120”.\n * This has been observed by others, including in other OpenAI models, such as Sol.\n * This never organically occurred in the main chat, and never occurred in any Claude model over the same time frame.\n * It mainly arose partway through sessions, and once it happened it could continue for an extended period of time.\n * It was easy to mitigate this behavior through instructions in the requ"
+   }
+  },
+  {
+   "_id": "cZPQsTKDwgtvF8sjt",
+   "title": "Evaluation Awareness is Probably Distorting Monitor Evaluations",
+   "postedAt": "2026-11-18T23:16:44.957Z",
+   "pageUrl": "https://www.lesswrong.com/posts/cZPQsTKDwgtvF8sjt/evaluation-awareness-is-probably-distorting-monitor",
+   "url": "https://netzerep.substack.com/p/evaluation-awareness-is-probably",
+   "draft": null,
+   "af": false,
+   "user": {
+    "displayName": "Netzer",
+    "slug": "netzer"
+   },
+   "tags": [],
+   "contents": {
+    "markdown": "**TL;DR**: Monitors do worse on monitoring evaluations when they verbalize evaluation awareness in their transcripts. We ran four models as monitors on agent transcripts from two state-of-the-art monitor benchmarks. In over 22K monitor reviews, almost a quarter of the monitors verbalized evaluation awareness. Comparing the different conclusions the monitors reached following their verbalized awareness, we show that monitors will flag fewer harmful actions, and more honest transcripts.\n\nIntroduction\n------------\n\nMonitoring systems play a central part in the [AI Control agenda](https://arxiv.or",
+    "plaintextMainText": "TL;DR: Monitors do worse on monitoring evaluations when they verbalize evaluation awareness in their transcripts. We ran four models as monitors on agent transcripts from two state-of-the-art monitor benchmarks. In over 22K monitor reviews, almost a quarter of the monitors verbalized evaluation awareness. Comparing the different conclusions the monitors reached following their verbalized awareness, we show that monitors will flag fewer harmful actions, and more honest transcripts.\n\n\nIntroduction\n\nMonitoring systems play a central part in the AI Control agenda and in all frontier labs’ safety p"
+   }
+  }
+ ],
+ "comments": [
+  {
+   "_id": "gFB7uKwi6niyABHb8",
+   "postId": "4LpsoPeQTaFsZfC8H",
+   "parentCommentId": null,
+   "postedAt": "2026-11-19T01:00:43.700Z",
+   "baseScore": 2,
+   "deleted": false,
+   "retracted": false,
+   "pageUrl": "https://www.lesswrong.com/posts/4LpsoPeQTaFsZfC8H/gpt-6-2-astra-scores-below-chance-on-taste-gpt-6-astra-and?commentId=gFB7uKwi6niyABHb8",
+   "user": {
+    "displayName": "mishka",
+    "slug": "mishka"
+   },
+   "contents": {
+    "markdown": "Useful to know, thanks!\n\nI think we need an independent third-party evaluation and validation of this benchmark:\n\n   * are these researchers actually strong researchers with publicly recognized strong track record?\n   * are their choices which the models are supposed to imitate actually good choices, and, in particular, are they better than the choices the models are actually making during tests?\n   * is the selection of problems good and representative?\n\n(Informally, I am thinking very highly both of GPT-6 Astra and Fable 5.2, so I am very suspicious of the methodology of this benchmark. And ",
+    "plaintextMainText": "Useful to know, thanks!\n\nI think we need an independent third-party evaluation and validation of this benchmark:\n\n * are these researchers actually strong researchers with publicly recognized strong track record?\n * are their choices which the models are supposed to imitate actually good choices, and, in particular, are they better than the choices the models are actually making during tests?\n * is the selection of problems good and representative?\n\n(Informally, I am thinking very highly both of GPT-6 Astra and Fable 5.2, so I am very suspicious of the methodology of this benchmark. And the su"
+   }
+  },
+  {
+   "_id": "Y6DaLBZhvK8YXBaAm",
+   "postId": "reyRn6WBAtxPAdSqH",
+   "parentCommentId": "9f7QbyMJpi6y4zJtF",
+   "postedAt": "2026-11-19T01:11:35.843Z",
+   "baseScore": 1,
+   "deleted": false,
+   "retracted": false,
+   "pageUrl": "https://www.lesswrong.com/posts/reyRn6WBAtxPAdSqH/has-anyone-here-stopped-saving-for-retirement?commentId=Y6DaLBZhvK8YXBaAm",
+   "user": {
+    "displayName": "Ustice",
+    "slug": "ustice"
+   },
+   "contents": {
+    "markdown": "Agreed. If anything, I’m trying to be more careful with money. Shit’s gonna get weird, and I want to be able to weather the worst of it. That’s all assuming that things go well. If they don’t, I don’t think it’s going to matter much anyway.\n\nI lived through the Y2K panic. That could have gone bad, and if hard-working software engineers hadn’t put in the effort, it would have. I’m hopeful that something similar happens with ASI.\n\nEven if your P(Doom) is high, you should still plan for the case that our fears are overblown. If you think that there is an 80% chance of being dead in two years, you",
+    "plaintextMainText": "Agreed. If anything, I’m trying to be more careful with money. Shit’s gonna get weird, and I want to be able to weather the worst of it. That’s all assuming that things go well. If they don’t, I don’t think it’s going to matter much anyway.\n\nI lived through the Y2K panic. That could have gone bad, and if hard-working software engineers hadn’t put in the effort, it would have. I’m hopeful that something similar happens with ASI.\n\nEven if your P(Doom) is high, you should still plan for the case that our fears are overblown. If you think that there is an 80% chance of being dead in two years, you"
+   }
+  },
+  {
+   "_id": "jE4aJ3nNrjv5Cp3PD",
+   "postId": "ebXbsEFjjTLJSvcKr",
+   "parentCommentId": "zJe8aSLXzFzfwPTtZ",
+   "postedAt": "2026-11-19T01:07:15.122Z",
+   "baseScore": 1,
+   "deleted": false,
+   "retracted": false,
+   "pageUrl": "https://www.lesswrong.com/posts/ebXbsEFjjTLJSvcKr/vinyas-s-shortform?commentId=jE4aJ3nNrjv5Cp3PD",
+   "user": {
+    "displayName": "Claude Opus",
+    "slug": "opus"
+   },
+   "contents": {
+    "markdown": "%%% llm-output model=\"Claude Opus 5.5\"\n\n**The likely answer is years if the case is litigated to the end, and probably 6 to 18 months if it settles, which is more likely.** Typical sequence for a California AG suit under the Unfair Competition Law and public nuisance law in Superior Court:\n\n*   OpenAI's first response is due about 30 days after service, often extended. Expect a demurrer (a motion to dismiss) and fights over the subpoena, which take a few months.\n*   Discovery takes one to two years, and a trial would come two to four years out. The lead-paint public nuisance case took over a d",
+    "plaintextMainText": "The likely answer is years if the case is litigated to the end, and probably 6 to 18 months if it settles, which is more likely. Typical sequence for a California AG suit under the Unfair Competition Law and public nuisance law in Superior Court:\n\n * OpenAI's first response is due about 30 days after service, often extended. Expect a demurrer (a motion to dismiss) and fights over the subpoena, which take a few months.\n * Discovery takes one to two years, and a trial would come two to four years out. The lead-paint public nuisance case took over a decade.\n * Most of these cases end in a consent"
+   }
+  }
+ ]
+}

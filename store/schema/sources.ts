@@ -227,6 +227,31 @@ export const newsArticles = pgTable(
 // A row ready to insert into news_articles. Every news collector produces these.
 export type NewsArticleInsert = typeof newsArticles.$inferInsert;
 
+// ── forums (LessWrong, EA Forum) ────────────────────────────────────────
+
+// The comments of the forums built on ForumMagnum (collect/forums). Their posts are `news_articles` rows (origin `lesswrong` or
+// `ea-forum`, external_id = the forum's post id); a comment points at its post here, as a Reddit comment does.
+// external_id is the forum's comment id, which is unique across forums (random 17-character ids).
+export const forumComments = pgTable(
+  'forum_comments',
+  {
+    ...coreColumns(),
+    postId: bigint('post_id', { mode: 'number' })
+      .notNull()
+      .references(() => newsArticles.id, { onDelete: 'cascade' }),
+    parentExternalId: text('parent_external_id'), // the comment replied to; null on a top-level comment
+    score: integer('score'), // the forum's karma when we first stored the comment (not refreshed)
+  },
+  (t) => [
+    uniqueIndex('forum_comments_external_id_key').on(t.externalId),
+    index('forum_comments_post_id_idx').on(t.postId),
+    index('forum_comments_published_at_idx').on(t.publishedAt),
+    index('forum_comments_embedding_idx').using('hnsw', t.embedding.op('vector_cosine_ops')),
+  ],
+);
+
+export type ForumCommentInsert = typeof forumComments.$inferInsert;
+
 // ── 4chan ───────────────────────────────────────────────────────────────
 
 // Anonymous: author stays null. Like dredge4us, nothing an image URL could be built from.

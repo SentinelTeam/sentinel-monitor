@@ -38,6 +38,7 @@ How it was checked: by reading the code of all three tools (usul's `fetch/src/`,
 | Wikipedia current events | Through the to-rss.xyz proxy, every 12 h | Same | `collect/news/wikinews`: the MediaWiki API directly, every 3 h, last 3 days | `done` 2026-10-13 |
 | Chinese news feeds: SCMP China, ECNS, BBC Chinese, RFI Chinese | – | – | In the RSS collector, 2026-10-14. Xinhua's RSS is dead, China Daily and The Paper return 404, the Ministry of Defense has a TLS error, Global Times gives titles only | `done` 2026-10-14. Stored untranslated (`lang` zh for the last two): stage 1's handling of Chinese is untested |
 | GMW Chinese military news (mil.gmw.cn) | Scraper, every 12 h | Scraper + translation | `collect/news/gmw`: the front page every 6 h, the text service fetches the articles; stored in Chinese, untranslated | `done` 2026-10-14 |
+| LessWrong, EA Forum (and the Alignment Forum, which is a view of LessWrong) | – | – | `collect/forums`: GraphQL, posts and comments, every 30 min; comments in `forum_comments` (migration `0025`) | `built` 2026-11-18, run on a scratch database only, not deployed; the analysis does not read the comments yet |
 | CNN | – | Disabled | – | `skip`: all six feeds dead (checked 2026-10-03) |
 
 ## Planned in eye-of-sauron's roadmap, never built
