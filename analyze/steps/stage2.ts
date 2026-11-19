@@ -27,8 +27,8 @@ export function render(items: Item[]): string {
     .map((i) => {
       const reply = i.kind === 'chan_post' && i.isOp === false;
       const head =
-        i.kind === 'reddit_comment'
-          ? `[${i.key}] comment on ${i.postKey} · ${i.source} · ${day(i.publishedAt)}`
+        i.kind === 'reddit_comment' || i.kind === 'forum_comment'
+          ? `[${i.key}] ${i.kind === 'forum_comment' ? 'forum comment' : 'comment'} on ${i.postKey} · ${i.source} · ${day(i.publishedAt)}`
           : reply
             ? `[${i.key}] 4chan reply${i.postKey ? ` on ${i.postKey}` : ''} · ${i.source} · ${day(i.publishedAt)}`
             : i.kind === 'chan_post'

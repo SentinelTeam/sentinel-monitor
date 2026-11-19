@@ -8,6 +8,7 @@ export const KIND_OPTIONS = [
   { value: 'reddit_comment', label: 'Reddit comments' },
   { value: 'tweet', label: 'Tweets' },
   { value: 'chan_post', label: '4chan' },
+  { value: 'forum_comment', label: 'Forum comments' },
 ] as const;
 
 export const PERIODS = [
@@ -23,6 +24,7 @@ export const KIND_LABEL: Record<BrowseItem['kind'], string> = {
   reddit_comment: 'comment',
   tweet: 'tweet',
   chan_post: '4chan',
+  forum_comment: 'forum comment',
 };
 
 // The text as far as a list can show: the first `max` characters, cut at a word.

@@ -20,6 +20,7 @@ async function postsInPlay(postKeys: string[]): Promise<Set<string>> {
   ];
   const reddit = ids(KEY_PREFIX.reddit_post);
   const chan = ids(KEY_PREFIX.chan_post);
+  const news = ids(KEY_PREFIX.news_article); // the posts of forum comments
   const out = new Set<string>();
   if (reddit.length) {
     const rows = await sql<{ id: string }[]>`
@@ -32,6 +33,12 @@ async function postsInPlay(postKeys: string[]): Promise<Set<string>> {
       SELECT chan_post_id::text AS id FROM analyzable_items
       WHERE chan_post_id = ANY(${chan}::bigint[]) AND state IN ('pending_2', 'ready', 'reported')`;
     for (const r of rows) out.add(`${KEY_PREFIX.chan_post}${r.id}`);
+  }
+  if (news.length) {
+    const rows = await sql<{ id: string }[]>`
+      SELECT news_article_id::text AS id FROM analyzable_items
+      WHERE news_article_id = ANY(${news}::bigint[]) AND state IN ('pending_2', 'ready', 'reported')`;
+    for (const r of rows) out.add(`${KEY_PREFIX.news_article}${r.id}`);
   }
   return out;
 }
@@ -66,14 +73,15 @@ export async function stage1Once(owner: string, dailyCapUsd?: number): Promise<n
   // A comment that is too old is not asked (analyze/lib/age.ts), nor is a short one under a post stage 1 rejected (analyze/lib/prefilter.ts).
   // Any failure here asks for everything, as before.
   let toAsk = items;
-  if (kind === 'reddit_comment') {
+  if (kind === 'reddit_comment' || kind === 'forum_comment') {
     try {
       const now = new Date();
       const stale = items.filter((i) => isStaleComment(i.publishedAt, now, PIPELINE.commentMaxAgeHours));
       const staleKeys = new Set(stale.map((i) => i.key));
       const fresh = items.filter((i) => !staleKeys.has(i.key));
       let short: typeof items = [];
-      if (PIPELINE.commentPrefilter.enabled) {
+      // The prefilter was measured on Reddit comments only: a forum comment is not skipped by it.
+      if (kind === 'reddit_comment' && PIPELINE.commentPrefilter.enabled) {
         const rejected = await rejectedPosts(fresh.flatMap((i) => (i.postKey ? [i.postKey] : [])));
         short = fresh.filter((i) =>
           skipsComment(

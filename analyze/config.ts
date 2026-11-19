@@ -180,7 +180,7 @@ export const PIPELINE = {
   // on 2026-10-09 workers took "the kind with the biggest backlog", which was always Reddit comments (93% of the volume,
   // 0.6% of the yield), so 8,000 news items and 10,000 tweets waited and the digest was 62 comments out of 67 items.
   // A 4chan post (the first of a thread, or a reply) goes before the Reddit comments: it is one item in many, like a post.
-  kindPriority: ['news_article', 'tweet', 'reddit_post', 'chan_post', 'reddit_comment'] as const,
+  kindPriority: ['news_article', 'tweet', 'reddit_post', 'forum_comment', 'chan_post', 'reddit_comment'] as const,
 
   // 4chan posts (docs/designs/analysis-chan.md). OFF unless ANALYSIS_CHAN=on in .env: the code can be deployed everywhere first
   // and the switch turned on after, and turned off again (items already queued are still worked through).
@@ -193,7 +193,16 @@ export const PIPELINE = {
     quoteChars: 200, // and with the post it answers (the >>12345 at its start), this much of it
   },
 
-  // A Reddit comment is news for about a day: the daily report covers 24 hours, and a comment judged later than that misses its day. One older than this
+  // Comments of LessWrong and the EA Forum (collect/forums; their posts are news articles and are judged as such). OFF unless ANALYSIS_FORUMS=on in
+  // .env, like 4chan: the code and migration 0027 can be deployed first, and the switch turned on once the reports and the API know the kind.
+  // A forum comment is judged on its own, with its post's title and the start of its text as context; it is cheap (about 500 a day for both forums).
+  forums: {
+    enabled: process.env.ANALYSIS_FORUMS === 'on',
+    firstRunLookbackHours: 24, // when first turned on, only comments collected this recently are queued
+    postChars: 300, // a comment is shown with its post: the title and this much of the text
+  },
+
+  // A Reddit (or forum) comment is news for about a day: the daily report covers 24 hours, and a comment judged later than that misses its day. One older than this
   // when it is collected, or when stage 1 takes it, is skipped ('stale'). 0 turns it off. Without it, a backlog of old comments that stage 1 never reaches
   // (it takes the newest first) holds the daily report back for the full reportMaxWaitMinutes every day, and would show up in a later report as new.
   commentMaxAgeHours: Number(process.env.COMMENT_MAX_AGE_HOURS ?? 24),

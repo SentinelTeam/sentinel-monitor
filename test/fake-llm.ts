@@ -37,7 +37,7 @@ export const fake = {
 
 const keysIn = (text: string, section?: string) => {
   const part = section ? text.slice(text.indexOf(section)) : text;
-  return [...part.matchAll(/^\s*\[([ncptx]\d+)\](?! context only)/gm)].map((m) => m[1]!);
+  return [...part.matchAll(/^\s*\[([ncptxf]\d+)\](?! context only)/gm)].map((m) => m[1]!);
 };
 
 export function resetFake() {
@@ -105,7 +105,7 @@ export async function callJson(opts: CallOptions<never>): Promise<unknown> {
     return { summary: fake.askSummary([...opts.user.matchAll(/^\[(t\d+)\] /gm)].map((m) => m[1]!)) };
   }
   if (opts.schemaName === 'lookup') {
-    return { summary: fake.lookupSummary([...opts.user.matchAll(/^\[([ncptx]\d+)\] /gm)].map((m) => m[1]!)) };
+    return { summary: fake.lookupSummary([...opts.user.matchAll(/^\[([ncptxf]\d+)\] /gm)].map((m) => m[1]!)) };
   }
   if (opts.schemaName === 'report_section') {
     // one point per desk chunk, holding every item, unless a test says otherwise

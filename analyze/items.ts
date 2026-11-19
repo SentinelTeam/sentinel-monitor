@@ -4,7 +4,7 @@ import { client as sql } from '../store/db';
 import { LIMITS, PIPELINE } from './config';
 import { isStaleComment } from './lib/age';
 
-export type ItemKind = 'news_article' | 'reddit_post' | 'reddit_comment' | 'tweet' | 'chan_post';
+export type ItemKind = 'news_article' | 'reddit_post' | 'reddit_comment' | 'tweet' | 'chan_post' | 'forum_comment';
 
 export interface Item {
   key: string; // short id shown to models: n<id>, p<id>, c<id>, t<id>, x<id>
@@ -17,8 +17,8 @@ export interface Item {
   lang: string | null;
   publishedAt: Date;
   collectedAt: Date;
-  postKey?: string; // comments, and 4chan replies: the post they reply to (a reply: the first post of its thread)
-  postTitle?: string; // comments: that post's title, for context. A 4chan reply: its thread's subject and the start of the first post
+  postKey?: string; // comments, and 4chan replies: the post they reply to (a reply: the first post of its thread). A forum comment's post is a news article: n<id>
+  postTitle?: string; // comments: that post's title, for context. A 4chan reply: its thread's subject and the start of the first post. A forum comment: the post's title and the start of its text
   isOp?: boolean; // 4chan posts: the first post of its thread (false: a reply)
   quote?: string; // 4chan replies: the start of the post it answers (its >>12345), when that is not the first post
   original?: string; // tweets: the original tweet's id (itself, or the one it retweets)
@@ -28,13 +28,14 @@ export interface Item {
 // Which column of an exclusive arc (story_items, item_labels) points at this kind of item.
 export const ARC_COLUMN: Record<
   ItemKind,
-  'news_article_id' | 'reddit_post_id' | 'reddit_comment_id' | 'tweet_id' | 'chan_post_id'
+  'news_article_id' | 'reddit_post_id' | 'reddit_comment_id' | 'tweet_id' | 'chan_post_id' | 'forum_comment_id'
 > = {
   news_article: 'news_article_id',
   reddit_post: 'reddit_post_id',
   reddit_comment: 'reddit_comment_id',
   tweet: 'tweet_id',
   chan_post: 'chan_post_id',
+  forum_comment: 'forum_comment_id',
 };
 // One letter each: a key's id is read back with slice(1) (stage 1 finds a comment's post that way).
 export const KEY_PREFIX: Record<ItemKind, string> = {
@@ -43,6 +44,7 @@ export const KEY_PREFIX: Record<ItemKind, string> = {
   reddit_comment: 'c',
   tweet: 't',
   chan_post: 'x',
+  forum_comment: 'f',
 };
 
 export const clip = (s: string | null | undefined, n = LIMITS.itemChars) =>
@@ -104,6 +106,10 @@ export async function readItems(since: Date, until: Date, limit: number): Promis
   return rows.map(rowToItem);
 }
 
+// The key letter of the post a comment hangs from: a 4chan thread's first post, a news article (a forum's post), or a Reddit post.
+const postKeyPrefix = (kind: ItemKind) =>
+  kind === 'chan_post' ? KEY_PREFIX.chan_post : kind === 'forum_comment' ? KEY_PREFIX.news_article : KEY_PREFIX.reddit_post;
+
 function rowToItem(r: Row): Item {
   return {
     key: `${KEY_PREFIX[r.kind]}${r.id}`,
@@ -116,9 +122,7 @@ function rowToItem(r: Row): Item {
     lang: r.lang,
     publishedAt: new Date(r.published_at),
     collectedAt: new Date(r.collected_at),
-    postKey: r.post_id
-      ? `${r.kind === 'chan_post' ? KEY_PREFIX.chan_post : KEY_PREFIX.reddit_post}${r.post_id}`
-      : undefined,
+    postKey: r.post_id ? `${postKeyPrefix(r.kind)}${r.post_id}` : undefined,
     postTitle: r.post_title ?? undefined,
     original: r.original ?? undefined,
     isOp: r.kind === 'chan_post' ? r.is_op === true : undefined,
@@ -141,7 +145,7 @@ type Which = { ids: number[] } | { after: number | null; lookbackDays: number };
 // done by readUnqueued with explicit lookups, so the plans do not depend on the planner's guesses about a fast-growing table.
 // Written out per kind because the table, the columns and the joins differ.
 async function selectKind(kind: ItemKind, which: Which, limit: number): Promise<Row[]> {
-  const T = { news_article: 'n', reddit_post: 'p', reddit_comment: 'c', tweet: 't', chan_post: 'ch' } as const;
+  const T = { news_article: 'n', reddit_post: 'p', reddit_comment: 'c', tweet: 't', chan_post: 'ch', forum_comment: 'fc' } as const;
   const a = sql.unsafe(T[kind]); // a fixed alias from the table above, never user input
   const table = sql.unsafe(
     {
@@ -150,6 +154,7 @@ async function selectKind(kind: ItemKind, which: Which, limit: number): Promise<
       reddit_comment: 'reddit_comments',
       tweet: 'tweets',
       chan_post: 'chan_posts',
+      forum_comment: 'forum_comments',
     }[kind],
   );
   // News is not read while the text service is still working on it.
@@ -186,6 +191,15 @@ async function selectKind(kind: ItemKind, which: Which, limit: number): Promise<
                t.published_at::text, t.collected_at::text, NULL AS post_id, NULL AS post_title,
                coalesce(t.retweeted_external_id, t.external_id) AS original
         FROM tweets t
+        WHERE ${cond} ORDER BY ${order} LIMIT ${limit}`;
+    case 'forum_comment':
+      // A comment under a forum's post (a news_articles row): read with the post's title and the start of its text, as a 4chan reply
+      // is read with its thread. The source is the forum (the post's origin), as for the post itself.
+      return sql<Row[]>`
+        SELECT 'forum_comment' AS kind, fc.id::text, n.origin AS source, NULL AS title, fc.body, fc.author, n.lang,
+               fc.published_at::text, fc.collected_at::text, n.id::text AS post_id,
+               nullif(concat_ws(' · ', n.title, left(n.body, ${PIPELINE.forums.postChars})), '') AS post_title, NULL AS original
+        FROM forum_comments fc JOIN news_articles n ON n.id = fc.post_id
         WHERE ${cond} ORDER BY ${order} LIMIT ${limit}`;
     case 'chan_post':
       // The first post of a thread has its subject as title. A reply is read with its thread: the subject and the start of the first
@@ -230,6 +244,7 @@ const STRAGGLER_ID_SPAN: Record<Exclude<ItemKind, 'news_article'>, number> = {
   reddit_post: 3_000,
   tweet: 1_000,
   chan_post: 2_000,
+  forum_comment: 1_000,
 };
 
 const TABLE: Record<ItemKind, string> = {
@@ -238,6 +253,7 @@ const TABLE: Record<ItemKind, string> = {
   reddit_comment: 'reddit_comments',
   tweet: 'tweets',
   chan_post: 'chan_posts',
+  forum_comment: 'forum_comments',
 };
 
 // Ids at or below the watermark, in the window, that have no row yet. Plain index lookups (the recent ids, then which of
@@ -295,8 +311,8 @@ export function ruleOut(item: Item, seenOriginals: Set<string> = new Set(), now:
   // The Reddit collector re-collects old posts, so collected_at says nothing about age (two thirds of the posts analyzed
   // on the first day were more than 3 days old, some from April). Older than a week is not news.
   if (now.getTime() - item.publishedAt.getTime() > PIPELINE.maxItemAgeDays * 86_400_000) return 'stale';
-  // A Reddit comment is stale much sooner (PIPELINE.commentMaxAgeHours).
-  if (item.kind === 'reddit_comment' && isStaleComment(item.publishedAt, now, PIPELINE.commentMaxAgeHours))
+  // A Reddit or forum comment is stale much sooner (PIPELINE.commentMaxAgeHours).
+  if ((item.kind === 'reddit_comment' || item.kind === 'forum_comment') && isStaleComment(item.publishedAt, now, PIPELINE.commentMaxAgeHours))
     return 'stale';
   if (item.original) {
     if (seenOriginals.has(item.original)) return 'duplicate retweet';

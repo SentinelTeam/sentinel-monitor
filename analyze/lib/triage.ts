@@ -32,12 +32,14 @@ const ARC_FIELD = {
   reddit_comment: 'redditCommentId',
   tweet: 'tweetId',
   chan_post: 'chanPostId',
+  forum_comment: 'forumCommentId',
 } as const;
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
 
 // A comment under a post, or a 4chan reply in a thread: shown under what it answers, and judged on what it adds.
-export const isReply = (i: Item) => i.kind === 'reddit_comment' || (i.kind === 'chan_post' && i.isOp === false);
+export const isReply = (i: Item) =>
+  i.kind === 'reddit_comment' || i.kind === 'forum_comment' || (i.kind === 'chan_post' && i.isOp === false);
 // The first post of a thread or a Reddit post: what replies hang from.
 const isStarter = (i: Item) => i.kind === 'reddit_post' || (i.kind === 'chan_post' && i.isOp !== false);
 
@@ -53,7 +55,9 @@ function describe(item: Item, indent = ''): string {
           ? `[${item.key}] reddit post · ${item.source} · ${day(item.publishedAt)}`
           : item.kind === 'tweet'
             ? `[${item.key}] tweet · ${item.source} · ${day(item.publishedAt)}${item.lang && item.lang !== 'en' ? ` · lang ${item.lang}` : ''}`
-            : `[${item.key}] comment on ${item.postKey}`;
+            : item.kind === 'forum_comment'
+              ? `[${item.key}] forum comment on ${item.postKey} · ${item.source} · ${day(item.publishedAt)}`
+              : `[${item.key}] comment on ${item.postKey}`;
   const lines = [indent + head];
   if (item.title) lines.push(`${indent}TITLE: ${clip(item.title, 300)}`);
   // A reply whose thread is not shown above it (its first post is not in this batch, or was not found) carries it with it.

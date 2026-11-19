@@ -125,7 +125,7 @@ export function BrowseView({ lists, initial }: { lists: List[]; initial: Filters
           <div className="br-head">
             <span className="br-kind">{KIND_LABEL[i.kind]}</span>
             <span className="br-source">{i.source}</span>
-            {i.context && i.kind !== 'reddit_comment' && i.kind !== 'chan_post' && (
+            {i.context && i.kind !== 'reddit_comment' && i.kind !== 'chan_post' && i.kind !== 'forum_comment' && (
               <span className="muted">{i.context}</span>
             )}
             <span className="mono muted br-time">{f.dayMonthTime(i.publishedAt)} UTC</span>
@@ -135,7 +135,7 @@ export function BrowseView({ lists, initial }: { lists: List[]; initial: Filters
               </a>
             )}
           </div>
-          {i.context && (i.kind === 'reddit_comment' || i.kind === 'chan_post') && (
+          {i.context && (i.kind === 'reddit_comment' || i.kind === 'chan_post' || i.kind === 'forum_comment') && (
             <p className="br-context muted">on: {excerpt(i.context, 140)}</p>
           )}
           {i.title && <p className="br-title">{i.title}</p>}

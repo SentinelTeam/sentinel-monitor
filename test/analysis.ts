@@ -120,3 +120,50 @@ export async function seedRedditThread(opts: {
   }
   return { postId: post!.id, postQueueId, commentIds, commentQueueIds };
 }
+
+let nextForumNo = 1;
+
+// Insert a forum post (a news_articles row, as collect/forums stores it) and its comments. Each comment gets a row in the queue in `state`
+// when `state` is given. The post gets one only when `postState` is given. `ageHours`: how long ago the comment was published (default: now).
+export async function seedForumThread(opts: {
+  origin?: string;
+  title?: string;
+  postBody?: string;
+  postState?: string;
+  comments: { text: string; state?: string; ageHours?: number }[];
+  collectedAgo?: string;
+}): Promise<{ postId: number; postQueueId?: number; commentIds: number[]; commentQueueIds: number[] }> {
+  const no = nextForumNo++;
+  const origin = opts.origin ?? 'lesswrong';
+  const [p] = await sql<{ id: number }[]>`
+    INSERT INTO news_articles (external_id, origin, url, title, body, published_at, collected_at, text_status, text_ready_at)
+    VALUES (${`post${no}`}, ${origin}, ${`https://forum.test/posts/post${no}`}, ${opts.title ?? 'Models that hide their goals'},
+            ${opts.postBody ?? 'The post argues that evaluation awareness distorts what monitors can see.'},
+            now() - interval '2 hours', now() - interval '2 hours', 'kept', now() - interval '2 hours')
+    RETURNING id::int`;
+  let postQueueId: number | undefined;
+  if (opts.postState) {
+    const [q] = await sql<
+      { id: number }[]
+    >`INSERT INTO analyzable_items (kind, news_article_id, state) VALUES ('news_article', ${p!.id}, ${opts.postState}) RETURNING id::int`;
+    postQueueId = q!.id;
+  }
+  const commentIds: number[] = [];
+  const commentQueueIds: number[] = [];
+  let i = 0;
+  for (const c of opts.comments) {
+    const [r] = await sql<{ id: number }[]>`
+      INSERT INTO forum_comments (external_id, url, author, body, published_at, collected_at, post_id, score)
+      VALUES (${`c${no}-${i++}`}, ${`https://forum.test/posts/post${no}?commentId=c${no}-${i}`}, 'someone', ${c.text},
+              now() - ${`${c.ageHours ?? 0} hours`}::interval, now() - ${opts.collectedAgo ?? '1 minute'}::interval, ${p!.id}, 3)
+      RETURNING id::int`;
+    commentIds.push(r!.id);
+    if (c.state) {
+      const [q] = await sql<
+        { id: number }[]
+      >`INSERT INTO analyzable_items (kind, forum_comment_id, state) VALUES ('forum_comment', ${r!.id}, ${c.state}) RETURNING id::int`;
+      commentQueueIds.push(q!.id);
+    }
+  }
+  return { postId: p!.id, postQueueId, commentIds, commentQueueIds };
+}

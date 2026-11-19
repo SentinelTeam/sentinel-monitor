@@ -51,4 +51,5 @@ export const ITEM_KIND_LABEL = {
   reddit_comment: 'comment',
   tweet: 'tweet',
   chan_post: '4chan post',
+  forum_comment: 'forum comment',
 } as const;

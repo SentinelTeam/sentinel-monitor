@@ -38,4 +38,4 @@ Run by hand with `pnpm collect:forums` (it loops until Ctrl-C and finishes the r
 
 ## Not done
 
-The analysis does not read `forum_comments` yet: the queue, stages, API and Browse know only the older kinds of item (see "Changing the schema" in [../../store/README.md](../../store/README.md)). Until that is done the comments are stored but never judged, and the posts are judged as any news article.
+The comments are not judged until the analysis reads them: see [analysis-forums.md](../../docs/designs/analysis-forums.md) (slice 1 is built and off; the reports and the rest are slice 2). The posts are judged as any news article.

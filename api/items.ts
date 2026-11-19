@@ -82,6 +82,13 @@ export const dbItems: ItemStore = {
             WHERE ${range(sql.unsafe('t.published_at'))} ${pat ? sql`AND t.body ILIKE ${pat}` : sql``}
               ${src ? sql`AND a.username ILIKE ${src}` : sql``} ${q.list ? sql`AND ${q.list} = ANY(a.lists)` : sql``}
             ORDER BY t.published_at DESC, t.id DESC LIMIT ${L})`;
+        case 'forum_comment':
+          return sql`(SELECT 'forum_comment' AS kind, fc.id::text AS id, n.origin AS source, NULL::text AS title, left(fc.body, 1500) AS body, fc.author,
+                 n.title AS context, fc.url, NULL::text AS permalink, fc.published_at, n.lang
+            FROM forum_comments fc JOIN news_articles n ON n.id = fc.post_id
+            WHERE ${range(sql.unsafe('fc.published_at'))} ${pat ? sql`AND fc.body ILIKE ${pat}` : sql``}
+              ${src ? sql`AND n.origin ILIKE ${src}` : sql``}
+            ORDER BY fc.published_at DESC, fc.id DESC LIMIT ${L})`;
         case 'chan_post':
           return sql`(SELECT 'chan_post' AS kind, ch.id::text AS id, '4chan/' || ch.board AS source,
                  CASE WHEN ch.is_op THEN ch.thread_subject END AS title, left(ch.body, 1500) AS body, NULL::text AS author,

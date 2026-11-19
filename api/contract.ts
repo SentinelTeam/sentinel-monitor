@@ -18,7 +18,7 @@ export const Tag = z.strictObject({ id: z.string(), label: z.string() });
 // A tag on a story, with how relevant the story is to it (1–10).
 export const TagScore = z.strictObject({ ...Tag.shape, relevance: z.number().int().min(1).max(10) });
 
-export const ItemKind = z.enum(['news_article', 'reddit_post', 'reddit_comment', 'tweet', 'chan_post']);
+export const ItemKind = z.enum(['news_article', 'reddit_post', 'reddit_comment', 'tweet', 'chan_post', 'forum_comment']);
 // news = a news feed; social = a subreddit or an X account.
 export const SourceType = z.enum(['news', 'social']);
 
@@ -207,7 +207,7 @@ export const WeeklyDigest = z.strictObject({
       items: z.array(
         z.strictObject({
           key: z.string(), // "<daily digest id>/<item key>": what a citation in the weekly refers to
-          kind: z.enum(['news_article', 'reddit_post', 'reddit_comment', 'tweet', 'chan_post']),
+          kind: z.enum(['news_article', 'reddit_post', 'reddit_comment', 'tweet', 'chan_post', 'forum_comment']),
           source: z.string(),
           title: z.string(), // the item's title, or the start of its summary when it has none (tweets, comments)
           url: z.string().nullable(),
@@ -498,7 +498,7 @@ export const ResearchWeb = z.strictObject({
 // What a person wrote in a discussion, as the searchers read it. Never reviewed; the report may cite it only in its own section.
 export const ResearchTalk = z.strictObject({
   key: z.string(), // d1, d2: what the report cites
-  kind: z.string(), // reddit_post | reddit_comment | tweet | chan_post
+  kind: z.string(), // reddit_post | reddit_comment | tweet | chan_post | forum_comment
   source: z.string(), // r/singularity, @name, 4chan/pol
   author: z.string().nullable(),
   title: z.string().nullable(),

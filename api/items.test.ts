@@ -54,7 +54,7 @@ describe('GET /items', () => {
     expect(r.status).toBe(200);
     expect(BrowseItemList.parse(r.body).items[0]!.key).toBe('t5');
     expect(asked).toHaveLength(1);
-    expect(asked[0]!.kinds).toEqual(['news_article', 'reddit_post', 'reddit_comment', 'tweet', 'chan_post']);
+    expect(asked[0]!.kinds).toEqual(['news_article', 'reddit_post', 'reddit_comment', 'tweet', 'chan_post', 'forum_comment']);
     expect(asked[0]!.limit).toBe(50);
     expect(Date.now() - asked[0]!.since.getTime()).toBeGreaterThan(86_400_000 - 5000);
     expect(Date.now() - asked[0]!.since.getTime()).toBeLessThan(86_400_000 + 5000);
