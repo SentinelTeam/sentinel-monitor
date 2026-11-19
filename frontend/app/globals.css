@@ -907,3 +907,49 @@ details.st-nextbox > :nth-child(2) { margin-top: 10px; }
 .st-snip { margin: 4px 0 0; font-size: 13px; color: var(--ink2); text-wrap: pretty; }
 .st-snip.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .st-snip-more { margin: 2px 0 0; padding: 0; border: 0; background: none; color: var(--ink3); font-size: 12px; cursor: pointer; text-decoration: underline; justify-self: start; }
+
+/* ── the workspace of a research run: the views on the left, the conversation on the right (ask/ResearchWorkspace.tsx) ─────────────────── */
+.st-ws { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 460px); gap: 28px; align-items: start; margin-top: 14px; }
+.st-ws-lens { min-width: 0; }
+.st-ws-seg { display: flex; flex-wrap: wrap; border: 1px solid var(--rule); border-radius: 4px; overflow: hidden; background: #fff; margin-bottom: 14px; }
+.st-ws-seg button, .st-ws-seg-link { font: 400 13px var(--sans); padding: 8px 14px; border: 0; border-right: 1px solid var(--rule2); background: #fff; color: var(--ink2); cursor: pointer; text-decoration: none; }
+.st-ws-seg button:hover, .st-ws-seg-link:hover { background: color-mix(in oklch, var(--accent) 6%, #fff); color: var(--ink); }
+.st-ws-seg button.on { background: var(--ink); color: #fff; font-weight: 500; }
+.st-ws-seg > :last-child { border-right: 0; margin-left: auto; }
+.st-ws-panel { min-width: 0; }
+.st-ws-chat { position: sticky; top: 12px; display: flex; flex-direction: column; max-height: calc(100vh - 24px); border: 1px solid var(--rule); border-radius: 6px; background: var(--bg); }
+.st-ws-thread { flex: 1 1 auto; min-height: 220px; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.st-ws-composer { border-top: 1px solid var(--ink); background: #fff; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; border-radius: 0 0 6px 6px; }
+.st-ws-composer textarea { width: 100%; box-sizing: border-box; resize: vertical; font: 400 14px var(--sans); padding: 8px 10px; border: 1px solid var(--rule); border-radius: 3px; }
+.st-ws-composer p { margin: 0; }
+.st-ws-buttons { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.st-ws-spacer { flex: 1; }
+.st-ws-classic { display: block; margin-top: 6px; font-size: 12px; color: var(--ink3); }
+.st-msg { max-width: 94%; padding: 10px 14px; font-size: 14px; line-height: 1.5; }
+.st-msg p { margin: 0 0 6px; }
+.st-msg p:last-child { margin-bottom: 0; }
+.st-msg.me { align-self: flex-end; background: var(--ink); color: #fff; border-radius: 10px 10px 2px 10px; }
+.st-msg.agent { align-self: flex-start; background: #fff; border: 1px solid var(--rule); border-radius: 10px 10px 10px 2px; }
+.st-msg-tag { font: 600 11px var(--sans); letter-spacing: 0.05em; text-transform: uppercase; opacity: 0.7; }
+.st-msg-head { font-size: 12px; }
+.st-msg-plan { font-size: 13px; }
+.st-msg-lead-head { font-size: 13px; margin-top: 8px; }
+.st-msg-lead { border: 1px solid var(--rule); border-radius: 3px; background: var(--bg); padding: 8px 10px; margin-top: 6px; }
+.st-msg-lead.dropped > p:first-child { text-decoration: line-through; opacity: 0.6; }
+.st-msg-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.st-chip { font: 400 12px var(--sans); padding: 3px 10px; border: 1px solid var(--rule); border-radius: 999px; background: #fff; color: var(--ink2); cursor: pointer; }
+.st-chip:hover { border-color: var(--ink3); color: var(--ink); }
+.st-chip.on { border-color: var(--accent); color: var(--accent); background: color-mix(in oklch, var(--accent) 8%, #fff); font-weight: 500; }
+.st-chip:disabled { opacity: 0.5; cursor: default; }
+/* one part of the session, shown as a view: no frame of its own, no "Data" title */
+.st-lens details.st-data { border: 0; background: none; margin: 0; }
+.st-lens details.st-data > summary { display: none; }
+.st-lens details.st-data > :not(summary) { margin-left: 0; margin-right: 0; }
+.st-lens .st-sess-grid { margin-top: 0; }
+.st-lens-search details.st-leads > summary { display: none; }
+@media (max-width: 1000px) {
+  .st-ws { grid-template-columns: minmax(0, 1fr); }
+  .st-ws-chat { position: static; max-height: none; order: -1; }
+}
+.st-msg button.link, .st-ws-composer button.link { padding: 0; border: 0; background: none; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
+.st-msg.me .st-msg-tag { color: #fff; }

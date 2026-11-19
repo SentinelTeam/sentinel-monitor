@@ -22,17 +22,30 @@ import {
   foundText,
 } from './research';
 
+// Which part of the session to show: all of it (the classic page), or one view of the workspace (ResearchWorkspace.tsx).
+export type Part = 'all' | 'leads' | 'search' | 'evidence';
+export type Seed = { text: string; n: number };
+
 type Props = {
   run: Research;
   session: ResearchSession;
   changes: Changes;
   onChange: (run: Research) => void; // the run as it is after what the person did
+  part?: Part;
+  seed?: Seed | null; // the workspace sends the text of a lead to the search; alone, the page keeps it itself
+  onSeed?: (seed: Seed) => void;
 };
 
-export function SessionWaiting({ run, session, changes, onChange }: Props) {
+export function SessionWaiting({ run, session, changes, onChange, part = 'all', seed: seedIn, onSeed }: Props) {
   const [busy, setBusy] = useState(false);
   // "Find items for this lead" fills the search with the lead's text; `n` makes the same lead work twice.
-  const [seed, setSeed] = useState<{ text: string; n: number } | null>(null);
+  const [seedOwn, setSeedOwn] = useState<Seed | null>(null);
+  const seed = seedIn !== undefined ? seedIn : seedOwn;
+  const setSeed = onSeed ?? setSeedOwn;
+  const showLeads = part === 'all' || part === 'leads';
+  const showSearch = part === 'all' || part === 'search';
+  const showEvidence = part === 'all' || part === 'evidence';
+  const showNext = part === 'all';
   // The next-round box floats at the bottom right of the screen until the page reaches its own place, right after Data; there it is a section.
   const anchor = useRef<HTMLDivElement>(null);
   const [floating, setFloating] = useState(true);
@@ -85,15 +98,15 @@ export function SessionWaiting({ run, session, changes, onChange }: Props) {
   }
 
   return (
-    <div className="st-sess-a">
+    <div className={`st-sess-a${part === 'all' ? '' : ` st-lens st-lens-${part}`}`}>
       <div className="st-sess-main">
-        {notice && <p className="st-sess-banner warn">{notice}</p>}
-        {run.error && (
+        {showLeads && notice && <p className="st-sess-banner warn">{notice}</p>}
+        {showLeads && run.error && (
           <p className="st-sess-banner err">
             Round {next} failed: {run.error}. Your choices are kept, and so is everything earlier rounds found.
           </p>
         )}
-        {!may && (
+        {showLeads && !may && (
           <p className="st-sess-banner">
             Only {run.createdByName ?? 'the person who asked'} or an administrator can steer this session. You can read
             it.
@@ -103,228 +116,236 @@ export function SessionWaiting({ run, session, changes, onChange }: Props) {
         <details className="st-more st-data" open>
           <summary className="st-sub">Data</summary>
           <div className="st-sess-grid">
-            <div className="st-sess-left">
-              <details className="st-more st-leads" open>
-                <summary className="st-sub">
-                  Leads · {open.length} <span className="muted st-hint">what the agent saw but could not check</span>
-                </summary>
-                {open.length === 0 && (
-                  <p className="muted st-hint">Nothing to decide. Write the report now, or stop here.</p>
-                )}
-                {open.map((lead) => {
-                  const choice = choiceOf(session, lead.id);
-                  const sources = leadSources(session, lead);
-                  return (
-                    <div key={lead.id} className={`st-lead${choice === 'drop' ? ' dropped' : ''}`}>
-                      <p className="st-lead-text">{lead.text}</p>
-                      <p className="st-lead-from mono muted">
-                        {lead.manual ? 'added by you · ' : 'raised by the agent · '}
-                        {sources.length > 0 && 'from '}
-                        {sources.map((s, i) => (
-                          <span key={s.key}>
-                            {i > 0 && ' · '}[{s.key}] {s.label}
-                          </span>
-                        ))}
-                      </p>
-                      {(lead.matters || lead.howToCheck) && (
-                        <dl className="st-lead-notes">
-                          {lead.matters && (
-                            <>
-                              <dt>Why it matters</dt>
-                              <dd>{lead.matters}</dd>
-                            </>
-                          )}
-                          {lead.howToCheck && (
-                            <>
-                              <dt>How to check</dt>
-                              <dd>{lead.howToCheck}</dd>
-                            </>
-                          )}
-                        </dl>
-                      )}
-                      {canSteer && (
-                        <p className="st-hint">
-                          <button
-                            type="button"
-                            className="st-btn"
-                            onClick={() => setSeed({ text: lead.text.slice(0, 300), n: Date.now() })}
-                            title="Searches our items for this lead's text. You can then add what you find to the evidence, and to this lead."
-                          >
-                            Find items for this lead
-                          </button>
-                        </p>
-                      )}
-                      {canSteer && (
-                        <fieldset
-                          className="st-lead-choice seg"
-                          disabled={busy}
-                          aria-label={`What to do with this lead`}
-                        >
-                          {(['follow', 'drop'] as const).map((c) => (
-                            <label
-                              key={c}
-                              title={
-                                c === 'follow'
-                                  ? `Round ${next} will search this lead in our items and on the web.`
-                                  : 'Forget this lead. The agent will not raise it again.'
-                              }
-                            >
-                              <input
-                                type="radio"
-                                name={`lead-${lead.id}`}
-                                checked={choice === c}
-                                onChange={() => void choose(lead.id, c)}
-                              />{' '}
-                              {c === 'follow' ? 'Follow' : 'Drop'}
-                            </label>
+            {(showLeads || showSearch) && (
+              <div className="st-sess-left">
+                <details className="st-more st-leads" open>
+                  <summary className="st-sub">
+                    Leads · {open.length} <span className="muted st-hint">what the agent saw but could not check</span>
+                  </summary>
+                  {showLeads && open.length === 0 && (
+                    <p className="muted st-hint">Nothing to decide. Write the report now, or stop here.</p>
+                  )}
+                  {(showLeads ? open : []).map((lead) => {
+                    const choice = choiceOf(session, lead.id);
+                    const sources = leadSources(session, lead);
+                    return (
+                      <div key={lead.id} className={`st-lead${choice === 'drop' ? ' dropped' : ''}`}>
+                        <p className="st-lead-text">{lead.text}</p>
+                        <p className="st-lead-from mono muted">
+                          {lead.manual ? 'added by you · ' : 'raised by the agent · '}
+                          {sources.length > 0 && 'from '}
+                          {sources.map((s, i) => (
+                            <span key={s.key}>
+                              {i > 0 && ' · '}[{s.key}] {s.label}
+                            </span>
                           ))}
-                          {choice !== 'drop' && (
-                            <CheckButton
-                              checks={session.checks.filter((c) => c.lead === lead.id && c.decision !== 'discard')}
-                              blockedBy={undecided && undecided.lead !== lead.id ? undecided.lead : null}
-                              onCheck={() => void check(lead.id)}
-                            />
-                          )}
-                          {choice === 'drop' && (
-                            <span className="st-lead-outcome off">Dropped. The agent will not raise it again.</span>
-                          )}
-                        </fieldset>
-                      )}
-                      {canSteer && choice !== 'drop' && (
-                        <LeadCheck
-                          checks={session.checks.filter((c) => c.lead === lead.id && c.decision !== 'discard')}
-                          blockedBy={undecided && undecided.lead !== lead.id ? undecided.lead : null}
-                          busy={busy}
-                          next={next}
-                          onDecide={(id, d) => void decide(id, d)}
-                        />
-                      )}
-                    </div>
-                  );
-                })}
-                {canSteer && (
-                  <SearchByHand
-                    runId={run.id}
-                    days={run.days}
-                    seed={seed}
-                    have={new Set(session.evidence.items.map((i) => i.key))}
-                    busy={busy}
-                    changes={changes}
-                    onAddItem={async (ref) => {
-                      setBusy(true);
-                      try {
-                        const done = await changes.run(() => researchApi.addItems(run.id, [ref]));
-                        if (done === undefined) return false;
-                        onChange(await researchApi.run(run.id));
-                        return true;
-                      } finally {
-                        setBusy(false);
-                      }
-                    }}
-                  />
-                )}
-                {canSteer && (
-                  <AddLead
-                    busy={busy}
-                    next={next}
-                    onAdd={async (lead) => {
-                      setBusy(true);
-                      try {
-                        const done = await changes.run(() => researchApi.addLead(run.id, lead));
-                        if (done === undefined) return false;
-                        onChange(await researchApi.run(run.id));
-                        return true;
-                      } finally {
-                        setBusy(false);
-                      }
-                    }}
-                  />
-                )}
-                {!session.canContinue && open.length > 0 && (
-                  <p className="muted st-hint">
-                    This is the last round allowed (rounds or money are used up). The leads above are listed under the
-                    “What we do not know” in the report.
-                  </p>
-                )}
+                        </p>
+                        {(lead.matters || lead.howToCheck) && (
+                          <dl className="st-lead-notes">
+                            {lead.matters && (
+                              <>
+                                <dt>Why it matters</dt>
+                                <dd>{lead.matters}</dd>
+                              </>
+                            )}
+                            {lead.howToCheck && (
+                              <>
+                                <dt>How to check</dt>
+                                <dd>{lead.howToCheck}</dd>
+                              </>
+                            )}
+                          </dl>
+                        )}
+                        {canSteer && (
+                          <p className="st-hint">
+                            <button
+                              type="button"
+                              className="st-btn"
+                              onClick={() => setSeed({ text: lead.text.slice(0, 300), n: Date.now() })}
+                              title="Searches our items for this lead's text. You can then add what you find to the evidence, and to this lead."
+                            >
+                              Find items for this lead
+                            </button>
+                          </p>
+                        )}
+                        {canSteer && (
+                          <fieldset
+                            className="st-lead-choice seg"
+                            disabled={busy}
+                            aria-label={`What to do with this lead`}
+                          >
+                            {(['follow', 'drop'] as const).map((c) => (
+                              <label
+                                key={c}
+                                title={
+                                  c === 'follow'
+                                    ? `Round ${next} will search this lead in our items and on the web.`
+                                    : 'Forget this lead. The agent will not raise it again.'
+                                }
+                              >
+                                <input
+                                  type="radio"
+                                  name={`lead-${lead.id}`}
+                                  checked={choice === c}
+                                  onChange={() => void choose(lead.id, c)}
+                                />{' '}
+                                {c === 'follow' ? 'Follow' : 'Drop'}
+                              </label>
+                            ))}
+                            {choice !== 'drop' && (
+                              <CheckButton
+                                checks={session.checks.filter((c) => c.lead === lead.id && c.decision !== 'discard')}
+                                blockedBy={undecided && undecided.lead !== lead.id ? undecided.lead : null}
+                                onCheck={() => void check(lead.id)}
+                              />
+                            )}
+                            {choice === 'drop' && (
+                              <span className="st-lead-outcome off">Dropped. The agent will not raise it again.</span>
+                            )}
+                          </fieldset>
+                        )}
+                        {canSteer && choice !== 'drop' && (
+                          <LeadCheck
+                            checks={session.checks.filter((c) => c.lead === lead.id && c.decision !== 'discard')}
+                            blockedBy={undecided && undecided.lead !== lead.id ? undecided.lead : null}
+                            busy={busy}
+                            next={next}
+                            onDecide={(id, d) => void decide(id, d)}
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                  {canSteer && showSearch && (
+                    <SearchByHand
+                      runId={run.id}
+                      days={run.days}
+                      seed={seed}
+                      have={new Set(session.evidence.items.map((i) => i.key))}
+                      busy={busy}
+                      changes={changes}
+                      onAddItem={async (ref) => {
+                        setBusy(true);
+                        try {
+                          const done = await changes.run(() => researchApi.addItems(run.id, [ref]));
+                          if (done === undefined) return false;
+                          onChange(await researchApi.run(run.id));
+                          return true;
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                    />
+                  )}
+                  {canSteer && showLeads && (
+                    <AddLead
+                      busy={busy}
+                      next={next}
+                      onAdd={async (lead) => {
+                        setBusy(true);
+                        try {
+                          const done = await changes.run(() => researchApi.addLead(run.id, lead));
+                          if (done === undefined) return false;
+                          onChange(await researchApi.run(run.id));
+                          return true;
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                    />
+                  )}
+                  {showLeads && !session.canContinue && open.length > 0 && (
+                    <p className="muted st-hint">
+                      This is the last round allowed (rounds or money are used up). The leads above are listed under the
+                      “What we do not know” in the report.
+                    </p>
+                  )}
 
-                {earlier.length > 0 && (
-                  <details className="st-more st-leads-old">
-                    <summary className="st-sub">From earlier rounds · {earlier.length}</summary>
-                    {earlier.map((lead) => (
-                      <p key={lead.id} className="st-lead-old">
-                        {lead.text}{' '}
-                        <span className="muted">
-                          · round {lead.round}: {leadOutcome(session, lead)}
-                        </span>
-                      </p>
-                    ))}
-                  </details>
-                )}
-              </details>
-            </div>
-            <div className="st-sess-side">
-              <Evidence
-                session={session}
-                leads={canSteer ? open : []}
-                canStar={may}
-                onStar={async (key, starred) => {
-                  setBusy(true);
-                  try {
-                    const done = await changes.run(() => researchApi.star(run.id, key, starred));
-                    if (done !== undefined) onChange(await researchApi.run(run.id));
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
-                busy={busy}
-                onAttach={async (lead, key) => {
-                  setBusy(true);
-                  try {
-                    const done = await changes.run(() => researchApi.addLeadItems(run.id, lead, [key]));
-                    if (done !== undefined) onChange(await researchApi.run(run.id));
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
-              />
-            </div>
+                  {showLeads && earlier.length > 0 && (
+                    <details className="st-more st-leads-old">
+                      <summary className="st-sub">From earlier rounds · {earlier.length}</summary>
+                      {earlier.map((lead) => (
+                        <p key={lead.id} className="st-lead-old">
+                          {lead.text}{' '}
+                          <span className="muted">
+                            · round {lead.round}: {leadOutcome(session, lead)}
+                          </span>
+                        </p>
+                      ))}
+                    </details>
+                  )}
+                </details>
+              </div>
+            )}
+            {showEvidence && (
+              <div className="st-sess-side">
+                <Evidence
+                  session={session}
+                  leads={canSteer ? open : []}
+                  canStar={may}
+                  onStar={async (key, starred) => {
+                    setBusy(true);
+                    try {
+                      const done = await changes.run(() => researchApi.star(run.id, key, starred));
+                      if (done !== undefined) onChange(await researchApi.run(run.id));
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                  busy={busy}
+                  onAttach={async (lead, key) => {
+                    setBusy(true);
+                    try {
+                      const done = await changes.run(() => researchApi.addLeadItems(run.id, lead, [key]));
+                      if (done !== undefined) onChange(await researchApi.run(run.id));
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                />
+              </div>
+            )}
           </div>
         </details>
-        <div ref={anchor} className="st-nextanchor" />
-        <details className={`st-more st-nextbox${floating ? ' floating' : ''}`} open>
-          <summary className="st-sub">Next round · {session.canContinue ? `round ${next}` : 'the report'}</summary>
-          <div className="st-next" id="next-round">
-            <p className="st-next-sentence">
-              <span className="muted st-next-label">{session.canContinue ? `Round ${next}` : 'Report'}</span>{' '}
-              {session.canContinue
-                ? roundSentence(next, lines)
-                : 'No round is left. The report is written from what the agent has found.'}
-              {session.canContinue && lines.some((l) => l.by === 'agent') && (
-                <span className="muted st-hint"> Leads you leave alone are followed.</span>
-              )}
-            </p>
-            <div className="st-next-buttons">
-              <button
-                type="button"
-                className={session.canContinue && open.length > 0 ? 'st-btn outline' : 'st-btn blue'}
-                disabled={!may || busy}
-                onClick={() => void send({ kind: 'write_report' })}
-              >
-                Write the report now
-              </button>
-              {session.canContinue && (
-                <button
-                  type="button"
-                  className="st-btn dark"
-                  disabled={!may || busy}
-                  onClick={() => void send({ kind: 'continue' })}
-                >
-                  {run.error ? `Run round ${next} again` : `Start round ${next}`}
-                </button>
-              )}
-            </div>
-          </div>
-        </details>
+        {showNext && (
+          <>
+            <div ref={anchor} className="st-nextanchor" />
+            <details className={`st-more st-nextbox${floating ? ' floating' : ''}`} open>
+              <summary className="st-sub">Next round · {session.canContinue ? `round ${next}` : 'the report'}</summary>
+              <div className="st-next" id="next-round">
+                <p className="st-next-sentence">
+                  <span className="muted st-next-label">{session.canContinue ? `Round ${next}` : 'Report'}</span>{' '}
+                  {session.canContinue
+                    ? roundSentence(next, lines)
+                    : 'No round is left. The report is written from what the agent has found.'}
+                  {session.canContinue && lines.some((l) => l.by === 'agent') && (
+                    <span className="muted st-hint"> Leads you leave alone are followed.</span>
+                  )}
+                </p>
+                <div className="st-next-buttons">
+                  <button
+                    type="button"
+                    className={session.canContinue && open.length > 0 ? 'st-btn outline' : 'st-btn blue'}
+                    disabled={!may || busy}
+                    onClick={() => void send({ kind: 'write_report' })}
+                  >
+                    Write the report now
+                  </button>
+                  {session.canContinue && (
+                    <button
+                      type="button"
+                      className="st-btn dark"
+                      disabled={!may || busy}
+                      onClick={() => void send({ kind: 'continue' })}
+                    >
+                      {run.error ? `Run round ${next} again` : `Start round ${next}`}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </details>
+          </>
+        )}
       </div>
     </div>
   );
@@ -719,14 +740,12 @@ function SearchByHand({
       </button>
     );
   return (
-    <details
-      ref={box}
-      className="st-more st-addlead"
-      open={open}
-      onToggle={(e) => setOpen(e.currentTarget.open)}
-    >
+    <details ref={box} className="st-more st-addlead" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary className="st-sub">
-        Search <span className="muted st-hint">our items and the discussions, to add what you find to the evidence or to a lead</span>
+        Search{' '}
+        <span className="muted st-hint">
+          our items and the discussions, to add what you find to the evidence or to a lead
+        </span>
       </summary>
       <form
         className="st-addlead-form"

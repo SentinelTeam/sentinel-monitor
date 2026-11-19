@@ -324,3 +324,75 @@ export function closingNotice(closesAt: string | null, now: Date): string | null
     ? `This session closes ${when}. If nothing happens, Sentinel writes the report from what it has.`
     : 'This session is about to close. Sentinel writes the report from what it has.';
 }
+
+// ── the conversation of a run (ResearchWorkspace.tsx): drawn from what is already stored, not kept anywhere of its own ─────────────────────────
+
+export type ThreadMessage =
+  | { kind: 'question'; text: string }
+  | {
+      kind: 'round';
+      round: number;
+      running: boolean; // the agent is working on it now
+      plan: string | null; // what the main model said it would find out
+      searches: number;
+      calls: number; // tool calls of the searches
+      summary: string | null; // the report so far after this round, first paragraph, without the source marks
+      leads: ResearchLead[]; // what the agents could not check (not the ones the person added)
+      notes: string[];
+    }
+  | { kind: 'lead'; lead: ResearchLead } // a lead the person added: they said it
+  | { kind: 'report'; text: string }; // the final report is written
+
+// At most n characters, cut at a word.
+const clipText = (text: string, n: number): string => {
+  const t = text.replace(/\s+/g, ' ').trim();
+  if (t.length <= n) return t;
+  const cut = t.slice(0, n - 1);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > n * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:.\-–—]+$/, '')}…`;
+};
+// A paragraph as plain words: the source marks ([n12][w3]) and the **bold** marks taken out.
+export const plainText = (text: string): string =>
+  text
+    .replace(/\[[a-z]\d+\]/g, '')
+    .replace(/\*\*/g, '')
+    .replace(/ +([.,;:])/g, '$1');
+// The first paragraph after the heading of a report text ("## Answer so far", "## Answer").
+export function firstParagraph(text: string): string | null {
+  const body = text.replace(/^\s*#+\s*[^\n]*\n/, '');
+  const para = body
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .find((p) => p && !p.startsWith('#') && !p.startsWith('- '));
+  return para ? plainText(para) : null;
+}
+
+// The run as a conversation: the question, then per round what the agent set out to do, what it found and what it could not check, with the
+// leads the person added after it, and at the end the report.
+export function threadOf(run: Research): ThreadMessage[] {
+  const out: ThreadMessage[] = [{ kind: 'question', text: run.question }];
+  const rounds = traceRounds(run.steps);
+  const working = run.status === 'queued' || run.status === 'working';
+  for (const [i, r] of rounds.entries()) {
+    const interim = run.steps.find((s) => s.kind === 'interim' && s.round === r.round);
+    const summary = interim && interim.kind === 'interim' ? firstParagraph(interim.text) : null;
+    const leads = (run.session?.leads ?? []).filter((l) => l.round === r.round && !l.manual);
+    out.push({
+      kind: 'round',
+      round: r.round,
+      running: working && i === rounds.length - 1 && r.leads === null,
+      plan: r.plans[0] ? clipText(plainText(r.plans[0]), 320) : null,
+      searches: r.searches.length,
+      calls: r.searches.reduce((n, s) => n + s.tools.length, 0),
+      summary: summary ? clipText(summary, 420) : null,
+      leads,
+      notes: r.notes,
+    });
+    for (const l of run.session?.leads ?? []) if (l.round === r.round && l.manual) out.push({ kind: 'lead', lead: l });
+  }
+  if (run.report) {
+    const para = firstParagraph(run.report.text);
+    out.push({ kind: 'report', text: para ? clipText(para, 420) : 'The final report is written.' });
+  }
+  return out;
+}

@@ -10,10 +10,12 @@ import * as f from '../lib/format';
 import { ChangeNotice, useChanges } from '../lib/changes';
 import { citeNumbers, citeParts, isLookupLive, lookupBlocks } from './lookup';
 import { Found } from './LookupDetail';
-import { SessionWaiting } from './SessionWaiting';
+import { ResearchWorkspace, isLens, type Lens } from './ResearchWorkspace';
+import { SessionWaiting, type Seed } from './SessionWaiting';
 import {
   detailLines,
   foundText,
+  leadOutcome,
   modelLine,
   RESEARCH_STATUS_TEXT,
   spentSoFar,
@@ -31,6 +33,38 @@ type Used = { key: string; item?: ItemOf; page?: Web; talk?: Talk };
 export function ResearchDetail({ initial, title }: { initial: Research; title: ReactNode }) {
   const [run, setRun] = useState(initial);
   const [explain, setExplain] = useState(initial.status === 'waiting'); // the "what is what" panel
+  // The workspace (the views on the left, the conversation on the right) or the classic page; the view is in the address (?view=flow) so it can be sent.
+  const [classic, setClassic] = useState(false);
+  const [view, setView] = useState<Lens>('report');
+  const [seed, setSeed] = useState<Seed | null>(null);
+  useEffect(() => {
+    try {
+      const q = new URLSearchParams(window.location.search);
+      if (q.get('classic') === '1' || window.localStorage.getItem('research.classic') === '1') setClassic(true);
+      const v = q.get('view');
+      if (isLens(v)) setView(v);
+    } catch {
+      /* the address or the storage can not be read: the defaults do */
+    }
+  }, []);
+  function pickView(v: Lens) {
+    setView(v);
+    try {
+      const u = new URL(window.location.href);
+      u.searchParams.set('view', v);
+      window.history.replaceState(null, '', u);
+    } catch {
+      /* no address to keep it in */
+    }
+  }
+  function pickClassic(on: boolean) {
+    setClassic(on);
+    try {
+      window.localStorage.setItem('research.classic', on ? '1' : '0');
+    } catch {
+      /* not kept */
+    }
+  }
   const changes = useChanges();
   const { say } = changes;
   const latest = useRef(0);
@@ -95,6 +129,143 @@ export function ResearchDetail({ initial, title }: { initial: Research; title: R
   const otherWeb = report ? report.web.filter((w) => !w.cited) : [];
   const otherTalk = talk.filter((t) => !t.cited);
 
+  // The report's text and the sources behind it, apart: the classic page shows them one after the other, the workspace in two views.
+  const reportText = report ? (
+    <>
+      {run.partial && (
+        <p className="warn">
+          This report is partial: the run stopped at its limit before it had searched everything it planned, so it says
+          what is missing.
+        </p>
+      )}
+      <Answer text={report.text} items={report.items} web={report.web} talk={talk} />
+      {report.removed > 0 && (
+        <p className="muted st-hint">
+          {f.plural(report.removed, 'citation')} the model wrote for sources it never retrieved{' '}
+          {report.removed === 1 ? 'was' : 'were'} taken out.
+        </p>
+      )}
+
+      {!!report.misplaced && (
+        <p className="muted st-hint">
+          {f.plural(report.misplaced, 'mark')} for what people wrote stood outside the section for it and{' '}
+          {report.misplaced === 1 ? 'was' : 'were'} taken out: what people wrote is a claim, so it is not a source for
+          the answer.
+        </p>
+      )}
+    </>
+  ) : null;
+  const sources = report ? (
+    <>
+      {used.length > 0 && (
+        <>
+          <h3 className="st-sub">Used in the report</h3>
+          <Legend />
+          {used.map((u) =>
+            u.item ? (
+              <Found key={u.key} item={u.item} number={numbers.get(u.key)} />
+            ) : u.talk ? (
+              <TalkPost key={u.key} post={u.talk} number={numbers.get(u.key)} />
+            ) : (
+              <WebPage key={u.key} page={u.page!} number={numbers.get(u.key)} />
+            ),
+          )}
+        </>
+      )}
+      {(otherItems.length > 0 || otherWeb.length > 0 || otherTalk.length > 0) && (
+        <details className="st-more" open={used.length === 0}>
+          <summary className="st-sub">
+            Also shown to the model ({f.num(otherItems.length)} of our items, {f.num(otherWeb.length)} web pages,{' '}
+            {f.num(otherTalk.length)} discussion posts)
+          </summary>
+          <p className="muted st-hint">
+            The model read these and did not cite them. Look here if you think something is missing.
+          </p>
+          <Legend />
+          {otherItems.map((i) => (
+            <Found key={i.key} item={i} number={undefined} />
+          ))}
+          {otherWeb.map((w) => (
+            <WebPage key={w.key} page={w} number={undefined} />
+          ))}
+          {otherTalk.map((t) => (
+            <TalkPost key={t.key} post={t} number={undefined} />
+          ))}
+        </details>
+      )}
+    </>
+  ) : null;
+  const waitingSession = waiting && run.session ? run.session : null;
+  const none = (text: string) => <p className="muted st-hint">{text}</p>;
+  const lenses: Record<Lens, ReactNode> = {
+    report: waitingSession ? (
+      interim ? (
+        <>
+          <h3 className="st-sub">Report so far · after round {interim.round}</h3>
+          <Answer
+            bare
+            text={interim.text.replace(/^\s*#+\s*Answer so far\s*\n/i, '')}
+            items={waitingSession.evidence.items}
+            web={waitingSession.evidence.web}
+            talk={waitingSession.evidence.talk}
+          />
+        </>
+      ) : (
+        none('The first round has not finished.')
+      )
+    ) : report ? (
+      reportText
+    ) : (
+      none(live ? 'The report is written when the run finishes.' : 'There is no report.')
+    ),
+    evidence: waitingSession ? (
+      <SessionWaiting part="evidence" run={run} session={waitingSession} changes={changes} onChange={setRun} />
+    ) : report ? (
+      sources
+    ) : (
+      none('Nothing yet.')
+    ),
+    leads: waitingSession ? (
+      <SessionWaiting
+        part="leads"
+        run={run}
+        session={waitingSession}
+        changes={changes}
+        onChange={setRun}
+        seed={seed}
+        onSeed={setSeed}
+      />
+    ) : run.session && run.session.leads.length > 0 ? (
+      <>
+        <h3 className="st-sub">Leads · {run.session.leads.length}</h3>
+        {run.session.leads.map((l) => (
+          <p key={l.id} className="st-lead-old">
+            {l.text}{' '}
+            <span className="muted">
+              · round {l.round}: {leadOutcome(run.session!, l)}
+            </span>
+          </p>
+        ))}
+      </>
+    ) : (
+      none('No lead was raised.')
+    ),
+    search: waitingSession ? (
+      <SessionWaiting
+        part="search"
+        run={run}
+        session={waitingSession}
+        changes={changes}
+        onChange={setRun}
+        seed={seed}
+        onSeed={setSeed}
+      />
+    ) : (
+      none('The search is open while a session waits for you.')
+    ),
+    flow: <Trace steps={run.steps} open />,
+  };
+
   return (
     <>
       <div className="head">
@@ -126,156 +297,114 @@ export function ResearchDetail({ initial, title }: { initial: Research; title: R
             ) : (
               <p className="mono muted st-spent">${spent.toFixed(3)}</p>
             )}
+            <label className="st-ws-classic">
+              <input type="checkbox" checked={classic} onChange={(e) => pickClassic(e.target.checked)} /> Classic layout
+            </label>
           </div>
         </div>
       </div>
       <div className="page st-main st-run-page">
         <section className="st-ask-detail st-wide" aria-label={`Research ${run.id}`}>
           <ChangeNotice changes={changes} />
-          <div className="st-qrow">
-            <p className={run.mode === 'supervised' ? 'st-question' : undefined}>{run.question}</p>
-            {run.mode === 'supervised' && (
-              <button
-                type="button"
-                className="st-explain-btn"
-                aria-expanded={explain}
-                onClick={() => setExplain(!explain)}
-              >
-                {explain ? '▾' : '▸'} What is what on this page
-              </button>
-            )}
-          </div>
-          {run.mode === 'supervised' && explain && (
-            <div className="st-explain">
-              <dl>
-                <dt>Report so far</dt>
-                <dd>
-                  A short answer from what the agents have found up to now. It is not the final report, and it changes
-                  each round.
-                </dd>
-                <dt>Leads</dt>
-                <dd>
-                  Things the agents saw but could not check. <b>Follow</b> sends the next round after it, and{' '}
-                  <b>Drop</b> forgets it. A lead you leave alone is followed. <b>Check it now</b> runs one search for
-                  that lead without starting the round, and you decide whether to use what it found.
-                </dd>
-                <dt>Evidence</dt>
-                <dd>
-                  Everything the main model was shown. <i>Our items</i> went through our own review; <i>the web</i> are
-                  pages found by a search; <i>discussions</i> are posts and comments people wrote, claims and not facts,
-                  so the report cites them only as what people are saying.
-                </dd>
-                <dt>The box under the leads</dt>
-                <dd>Starts the next round, or writes the final report now.</dd>
-                <dt>Search flow</dt>
-                <dd>
-                  Every step so far: the main model, each search it asked for and why, and each tool call. Click a box
-                  to open it.
-                </dd>
-              </dl>
-            </div>
-          )}
-          {live && (
-            <div className="st-progress">
-              <span className="mono">{RESEARCH_STATUS_TEXT[run.status]}…</span>
-              <button type="button" className="link" onClick={cancel}>
-                cancel
-              </button>
-              {run.mode === 'supervised' && (
-                <span className="muted st-hint">The session stops after this round and waits for you.</span>
-              )}
-            </div>
-          )}
-          <Trace steps={run.steps} open={live} />
-          {waiting && run.session && (
+          {classic ? (
             <>
-              {interim && (
-                <details className="st-more st-interim" open>
-                  <summary className="st-sub">
-                    Report so far · after round {interim.round}{' '}
-                    <span className="muted st-hint">
-                      {f.plural(run.session.evidence.items.length, 'item')} of ours,{' '}
-                      {f.plural(run.session.evidence.web.length, 'web page')}
-                      {run.session.evidence.talk.length > 0 &&
-                        `, ${f.plural(run.session.evidence.talk.length, 'discussion post')}`}
-                    </span>
-                  </summary>
-                  <Answer
-                    bare
-                    text={interim.text.replace(/^\s*#+\s*Answer so far\s*\n/i, '')}
-                    items={run.session.evidence.items}
-                    web={run.session.evidence.web}
-                    talk={run.session.evidence.talk}
-                  />
-                </details>
+              <div className="st-qrow">
+                <p className={run.mode === 'supervised' ? 'st-question' : undefined}>{run.question}</p>
+                {run.mode === 'supervised' && (
+                  <button
+                    type="button"
+                    className="st-explain-btn"
+                    aria-expanded={explain}
+                    onClick={() => setExplain(!explain)}
+                  >
+                    {explain ? '▾' : '▸'} What is what on this page
+                  </button>
+                )}
+              </div>
+              {run.mode === 'supervised' && explain && (
+                <div className="st-explain">
+                  <dl>
+                    <dt>Report so far</dt>
+                    <dd>
+                      A short answer from what the agents have found up to now. It is not the final report, and it
+                      changes each round.
+                    </dd>
+                    <dt>Leads</dt>
+                    <dd>
+                      Things the agents saw but could not check. <b>Follow</b> sends the next round after it, and{' '}
+                      <b>Drop</b> forgets it. A lead you leave alone is followed. <b>Check it now</b> runs one search
+                      for that lead without starting the round, and you decide whether to use what it found.
+                    </dd>
+                    <dt>Evidence</dt>
+                    <dd>
+                      Everything the main model was shown. <i>Our items</i> went through our own review; <i>the web</i>{' '}
+                      are pages found by a search; <i>discussions</i> are posts and comments people wrote, claims and
+                      not facts, so the report cites them only as what people are saying.
+                    </dd>
+                    <dt>The box under the leads</dt>
+                    <dd>Starts the next round, or writes the final report now.</dd>
+                    <dt>Search flow</dt>
+                    <dd>
+                      Every step so far: the main model, each search it asked for and why, and each tool call. Click a
+                      box to open it.
+                    </dd>
+                  </dl>
+                </div>
               )}
-              <SessionWaiting run={run} session={run.session} changes={changes} onChange={setRun} />
-            </>
-          )}
-          {run.status === 'failed' && <p className="warn">It failed: {run.error ?? 'no reason was kept'}.</p>}
-          {run.status === 'cancelled' && <p className="muted">Cancelled. What was spent stays spent.</p>}
-
-          {report && (
-            <>
-              {run.partial && (
-                <p className="warn">
-                  This report is partial: the run stopped at its limit before it had searched everything it planned, so
-                  it says what is missing.
-                </p>
-              )}
-              <Answer text={report.text} items={report.items} web={report.web} talk={talk} />
-              {report.removed > 0 && (
-                <p className="muted st-hint">
-                  {f.plural(report.removed, 'citation')} the model wrote for sources it never retrieved{' '}
-                  {report.removed === 1 ? 'was' : 'were'} taken out.
-                </p>
-              )}
-
-              {!!report.misplaced && (
-                <p className="muted st-hint">
-                  {f.plural(report.misplaced, 'mark')} for what people wrote stood outside the section for it and{' '}
-                  {report.misplaced === 1 ? 'was' : 'were'} taken out: what people wrote is a claim, so it is not a
-                  source for the answer.
-                </p>
-              )}
-
-              {used.length > 0 && (
-                <>
-                  <h3 className="st-sub">Used in the report</h3>
-                  <Legend />
-                  {used.map((u) =>
-                    u.item ? (
-                      <Found key={u.key} item={u.item} number={numbers.get(u.key)} />
-                    ) : u.talk ? (
-                      <TalkPost key={u.key} post={u.talk} number={numbers.get(u.key)} />
-                    ) : (
-                      <WebPage key={u.key} page={u.page!} number={numbers.get(u.key)} />
-                    ),
+              {live && (
+                <div className="st-progress">
+                  <span className="mono">{RESEARCH_STATUS_TEXT[run.status]}…</span>
+                  <button type="button" className="link" onClick={cancel}>
+                    cancel
+                  </button>
+                  {run.mode === 'supervised' && (
+                    <span className="muted st-hint">The session stops after this round and waits for you.</span>
                   )}
+                </div>
+              )}
+              <Trace steps={run.steps} open={live} />
+              {waiting && run.session && (
+                <>
+                  {interim && (
+                    <details className="st-more st-interim" open>
+                      <summary className="st-sub">
+                        Report so far · after round {interim.round}{' '}
+                        <span className="muted st-hint">
+                          {f.plural(run.session.evidence.items.length, 'item')} of ours,{' '}
+                          {f.plural(run.session.evidence.web.length, 'web page')}
+                          {run.session.evidence.talk.length > 0 &&
+                            `, ${f.plural(run.session.evidence.talk.length, 'discussion post')}`}
+                        </span>
+                      </summary>
+                      <Answer
+                        bare
+                        text={interim.text.replace(/^\s*#+\s*Answer so far\s*\n/i, '')}
+                        items={run.session.evidence.items}
+                        web={run.session.evidence.web}
+                        talk={run.session.evidence.talk}
+                      />
+                    </details>
+                  )}
+                  <SessionWaiting run={run} session={run.session} changes={changes} onChange={setRun} />
                 </>
               )}
-              {(otherItems.length > 0 || otherWeb.length > 0 || otherTalk.length > 0) && (
-                <details className="st-more" open={used.length === 0}>
-                  <summary className="st-sub">
-                    Also shown to the model ({f.num(otherItems.length)} of our items, {f.num(otherWeb.length)} web
-                    pages, {f.num(otherTalk.length)} discussion posts)
-                  </summary>
-                  <p className="muted st-hint">
-                    The model read these and did not cite them. Look here if you think something is missing.
-                  </p>
-                  <Legend />
-                  {otherItems.map((i) => (
-                    <Found key={i.key} item={i} number={undefined} />
-                  ))}
-                  {otherWeb.map((w) => (
-                    <WebPage key={w.key} page={w} number={undefined} />
-                  ))}
-                  {otherTalk.map((t) => (
-                    <TalkPost key={t.key} post={t} number={undefined} />
-                  ))}
-                </details>
-              )}
+              {run.status === 'failed' && <p className="warn">It failed: {run.error ?? 'no reason was kept'}.</p>}
+              {run.status === 'cancelled' && <p className="muted">Cancelled. What was spent stays spent.</p>}
+
+              {reportText}
+              {sources}
             </>
+          ) : (
+            <ResearchWorkspace
+              run={run}
+              changes={changes}
+              onChange={setRun}
+              view={view}
+              onView={pickView}
+              onSeed={setSeed}
+              lenses={lenses}
+              onCancel={cancel}
+            />
           )}
         </section>
       </div>

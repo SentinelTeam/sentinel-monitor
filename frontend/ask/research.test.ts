@@ -1,6 +1,6 @@
 import { traceRounds } from './research';
 import { describe, expect, it } from 'vitest';
-import type { ResearchSession, ResearchStep } from '../../api/contract';
+import type { Research, ResearchLead, ResearchSession, ResearchStep } from '../../api/contract';
 import {
   type SearchView,
   TOOL_LABEL,
@@ -17,6 +17,8 @@ import {
   modelLine,
   seconds,
   spentSoFar,
+  threadOf,
+  firstParagraph,
   traceBlocks,
 } from './research';
 
@@ -389,5 +391,79 @@ describe('traceRounds', () => {
   it('treats a trace without round events as one round', () => {
     const steps = [{ ...at, kind: 'delegate', id: 1, question: 'a' }] as unknown as Parameters<typeof traceRounds>[0];
     expect(traceRounds(steps)).toHaveLength(1);
+  });
+});
+
+describe('the conversation of a run', () => {
+  const lead = (over: Partial<ResearchLead>): ResearchLead => ({
+    id: 'L1',
+    round: 1,
+    delegate: 1,
+    text: 'Whether the PDF lists indicators.',
+    keys: [],
+    suggestion: 'follow',
+    why: '',
+    ...over,
+  });
+  const round1: ResearchStep[] = [
+    { at, spent: 0, kind: 'start', question: 'q', days: 7, capUsd: null },
+    { at, spent: 0, kind: 'round', round: 1 },
+    { at, spent: 0, kind: 'plan', text: 'I will check the **timeline** [n1] and the attribution.' },
+    { at, spent: 0, kind: 'delegate', id: 1, question: 'When?' },
+    { at, spent: 0, kind: 'tool', delegate: 1, name: 'web_search', query: 'x', found: ['w1'] },
+    { at, spent: 0, kind: 'findings', delegate: 1, text: 'f' },
+    { at, spent: 0, kind: 'leads', round: 1, leads: [{ delegate: 1, text: 'a' }] } as unknown as ResearchStep,
+    {
+      at,
+      spent: 0,
+      kind: 'interim',
+      round: 1,
+      text: '## Answer so far\nAbout **700 sites** were hit [n26410941].\n\nSecond paragraph.',
+    },
+  ];
+  const run = (over: Partial<Research>): Research =>
+    ({
+      question: 'What happened?',
+      status: 'waiting',
+      steps: round1,
+      session: null,
+      report: null,
+      ...over,
+    }) as Research;
+
+  it('starts with the question, then a message per round with its plan, searches and the summary without source marks', () => {
+    const t = threadOf(run({}));
+    expect(t[0]).toEqual({ kind: 'question', text: 'What happened?' });
+    expect(t[1]).toMatchObject({
+      kind: 'round',
+      round: 1,
+      running: false,
+      plan: 'I will check the timeline and the attribution.',
+      searches: 1,
+      calls: 1,
+      summary: 'About 700 sites were hit.',
+    });
+  });
+
+  it('puts the leads the agents raised in the round, and the ones the person added after it as their own messages', () => {
+    const session = {
+      leads: [lead({}), lead({ id: 'L2', manual: true, text: 'Look at Belgium.' })],
+    } as unknown as ResearchSession;
+    const t = threadOf(run({ session }));
+    expect(t.map((m) => m.kind)).toEqual(['question', 'round', 'lead']);
+    expect((t[1] as { leads: ResearchLead[] }).leads.map((l) => l.id)).toEqual(['L1']);
+    expect(t[2]).toMatchObject({ kind: 'lead', lead: { id: 'L2' } });
+  });
+
+  it('says the last round is running while the agent works on it, and ends with the report when there is one', () => {
+    const working = run({ status: 'working', steps: round1.filter((s) => s.kind !== 'leads' && s.kind !== 'interim') });
+    expect((threadOf(working)[1] as { running: boolean }).running).toBe(true);
+    const done = run({ status: 'done', report: { text: '## Answer\n\nIt was **big** [w1].' } as Research['report'] });
+    expect(threadOf(done).at(-1)).toEqual({ kind: 'report', text: 'It was big.' });
+  });
+
+  it('finds the first paragraph after a heading, skipping lists', () => {
+    expect(firstParagraph('## Answer\n- a\n\nThe answer [n1].\n\nMore.')).toBe('The answer.');
+    expect(firstParagraph('## Answer\n')).toBeNull();
   });
 });
