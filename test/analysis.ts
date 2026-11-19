@@ -152,9 +152,10 @@ export async function seedForumThread(opts: {
   const commentQueueIds: number[] = [];
   let i = 0;
   for (const c of opts.comments) {
+    const external = `c${no}-${i++}`;
     const [r] = await sql<{ id: number }[]>`
       INSERT INTO forum_comments (external_id, url, author, body, published_at, collected_at, post_id, score)
-      VALUES (${`c${no}-${i++}`}, ${`https://forum.test/posts/post${no}?commentId=c${no}-${i}`}, 'someone', ${c.text},
+      VALUES (${external}, ${`https://forum.test/posts/post${no}?commentId=${external}`}, 'someone', ${c.text},
               now() - ${`${c.ageHours ?? 0} hours`}::interval, now() - ${opts.collectedAgo ?? '1 minute'}::interval, ${p!.id}, 3)
       RETURNING id::int`;
     commentIds.push(r!.id);

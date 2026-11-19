@@ -347,6 +347,7 @@ function StorylineBody({
       src.tweets && `${f.num(src.tweets)} ${src.tweets === 1 ? 'tweet' : 'tweets'}`,
       src.reddit && `${f.num(src.reddit)} Reddit`,
       src.chan && `${f.num(src.chan)} 4chan`,
+      src.forums && `${f.num(src.forums)} ${src.forums === 1 ? 'forum comment' : 'forum comments'}`,
     ]
       .filter(Boolean)
       .join(' · ');

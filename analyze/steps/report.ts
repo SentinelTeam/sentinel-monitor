@@ -97,7 +97,7 @@ export function itemLinks(
 // Without a window: every item that is 'ready'. With one (a report made for a past day): the items published in it that
 // passed stage 2, whether or not an earlier report already has them.
 async function readReady(limit: number, window?: { start: Date; end: Date }): Promise<(Ready & { state: string })[]> {
-  const published = sql`coalesce(n.published_at, p.published_at, c.published_at, t.published_at, ch.published_at)`;
+  const published = sql`coalesce(n.published_at, p.published_at, c.published_at, t.published_at, ch.published_at, fc.published_at)`;
   const rows = await sql<
     (Omit<Ready, 'publishedAt' | 'url' | 'discussionUrl'> & {
       published_at: string;
@@ -111,12 +111,13 @@ async function readReady(limit: number, window?: { start: Date; end: Date }): Pr
     SELECT * FROM (
       SELECT q.id::int AS id, q.kind, q.state, q.summary, q.importance, q.reason_2 AS reason, q.scopes,
              CASE q.kind WHEN 'news_article' THEN n.origin WHEN 'reddit_post' THEN 'r/' || ps.name
-                         WHEN 'reddit_comment' THEN 'r/' || cs.name WHEN 'chan_post' THEN '4chan/' || ch.board ELSE '@' || t.author END AS source,
-             -- a 4chan post, first or reply, is titled by its thread's subject: the thread is what a reader opens
+                         WHEN 'reddit_comment' THEN 'r/' || cs.name WHEN 'chan_post' THEN '4chan/' || ch.board
+                         WHEN 'forum_comment' THEN fp.origin ELSE '@' || t.author END AS source,
+             -- a 4chan post, first or reply, is titled by its thread's subject: the thread is what a reader opens; a forum comment, by its post's title
              CASE q.kind WHEN 'news_article' THEN n.title WHEN 'reddit_post' THEN p.title WHEN 'reddit_comment' THEN cp.title
-                         WHEN 'chan_post' THEN ch.thread_subject END AS title,
-             coalesce(n.url, p.url, c.url, t.url, ch.url) AS url, p.permalink, cp.url AS thread_url, CASE q.kind WHEN 'tweet' THEN t.body WHEN 'reddit_comment' THEN c.body WHEN 'reddit_post' THEN p.body END AS text_body,
-             coalesce(n.published_at, p.published_at, c.published_at, t.published_at, ch.published_at)::text AS published_at
+                         WHEN 'chan_post' THEN ch.thread_subject WHEN 'forum_comment' THEN fp.title END AS title,
+             coalesce(n.url, p.url, c.url, t.url, ch.url, fc.url) AS url, p.permalink, cp.url AS thread_url, CASE q.kind WHEN 'tweet' THEN t.body WHEN 'reddit_comment' THEN c.body WHEN 'reddit_post' THEN p.body END AS text_body,
+             coalesce(n.published_at, p.published_at, c.published_at, t.published_at, ch.published_at, fc.published_at)::text AS published_at
       FROM analyzable_items q
       LEFT JOIN news_articles n ON n.id = q.news_article_id
       LEFT JOIN reddit_posts p ON p.id = q.reddit_post_id LEFT JOIN reddit_subreddits ps ON ps.id = p.subreddit_id
@@ -124,6 +125,7 @@ async function readReady(limit: number, window?: { start: Date; end: Date }): Pr
         LEFT JOIN reddit_subreddits cs ON cs.id = cp.subreddit_id
       LEFT JOIN tweets t ON t.id = q.tweet_id
       LEFT JOIN chan_posts ch ON ch.id = q.chan_post_id
+      LEFT JOIN forum_comments fc ON fc.id = q.forum_comment_id LEFT JOIN news_articles fp ON fp.id = fc.post_id
       WHERE ${window ? sql`q.state IN ('ready', 'reported') AND ${published} >= ${window.start.toISOString()}::timestamptz AND ${published} < ${window.end.toISOString()}::timestamptz` : sql`q.state = 'ready'`}) ready
     ORDER BY importance DESC, published_at DESC
     LIMIT ${limit}`;

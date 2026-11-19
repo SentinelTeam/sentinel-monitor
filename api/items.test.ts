@@ -61,13 +61,16 @@ describe('GET /items', () => {
   });
 
   it('passes on the kinds, the source, the words, the times and the limit', async () => {
-    await get('?kind=tweet,news_article&source=%40Alice&q=oil&since=2026-10-10T00:00:00Z&before=2026-10-15&limit=20');
+    // Relative to now: the API refuses a start more than 30 days back, so a fixed date made this test fail once it was 30 days old.
+    const since = new Date(Date.now() - 5 * 86_400_000);
+    const before = new Date(Date.now() - 2 * 86_400_000);
+    await get(`?kind=tweet,news_article&source=%40Alice&q=oil&since=${since.toISOString()}&before=${before.toISOString()}&limit=20`);
     expect(asked[0]).toMatchObject({
       kinds: ['tweet', 'news_article'],
       source: '@Alice',
       q: 'oil',
-      since: new Date('2026-10-10T00:00:00Z'),
-      before: new Date('2026-10-15'),
+      since,
+      before,
       limit: 20,
     });
   });

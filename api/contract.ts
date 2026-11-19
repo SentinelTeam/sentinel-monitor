@@ -196,14 +196,14 @@ export const WeeklyDigest = z.strictObject({
   weekEnd: Day,
   createdAt: Time,
   report: WeeklyContent,
-  // sources: the distinct items behind the daily point, by kind (Reddit counts posts and comments; chan is 4chan posts).
+  // sources: the distinct items behind the daily point, by kind (Reddit counts posts and comments; chan is 4chan posts; forums is LessWrong and EA Forum comments).
   // items: those items, to link straight to each source (most important first).
   points: z.record(
     z.string(),
     z.strictObject({
       date: Day,
       headline: z.string(),
-      sources: z.strictObject({ news: Count, tweets: Count, reddit: Count, chan: Count }),
+      sources: z.strictObject({ news: Count, tweets: Count, reddit: Count, chan: Count, forums: Count.optional() }),
       items: z.array(
         z.strictObject({
           key: z.string(), // "<daily digest id>/<item key>": what a citation in the weekly refers to

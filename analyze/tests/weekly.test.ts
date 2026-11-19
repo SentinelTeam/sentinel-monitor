@@ -135,6 +135,17 @@ describe('factsOf', () => {
     expect(facts.sources).toMatchObject({ news: 1, tweets: 0, reddit: 1, chan: 2 });
     expect(facts.sources.names).toEqual(expect.arrayContaining(['4chan/g', '4chan/biz']));
   });
+  it('counts forum comments apart from Reddit and news', () => {
+    const facts = factsOf([
+      point([
+        item('1/1'),
+        item('1/2', { kind: 'forum_comment', source: 'lesswrong' }),
+        item('1/3', { kind: 'forum_comment', source: 'ea-forum' }),
+        item('1/4', { kind: 'reddit_comment', source: 'r/x' }),
+      ]),
+    ]);
+    expect(facts.sources).toMatchObject({ news: 1, tweets: 0, reddit: 1, chan: 0, forums: 2 });
+  });
   it('has no severity without items', () => expect(factsOf([point([])]).severity).toBeUndefined());
 });
 

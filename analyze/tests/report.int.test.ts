@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { client as sql } from '../../store/db';
 import { resetData } from '../../test/db';
-import { seedChanThread, seedQueue } from '../../test/analysis';
+import { seedChanThread, seedForumThread, seedQueue } from '../../test/analysis';
 import { fake, resetFake } from '../../test/fake-llm';
 import { LlmError } from '../lib/llm-error';
 import { takeLease } from '../lib/queue';
@@ -226,6 +226,27 @@ describe('report', () => {
       ].sort(),
     );
     expect(await states()).toEqual({ reported: 3 });
+  });
+
+  it('puts forum comments in the report, named by their forum, titled by their post, linked to the comment, and the report stays valid', async () => {
+    await ready(1, ['military']);
+    const t = await seedForumThread({
+      origin: 'ea-forum',
+      title: 'Does caution survive translation?',
+      comments: [{ text: 'The monitor was fooled in 4 of 5 trials, which I think matters.', state: 'ready' }],
+    });
+    await sql`UPDATE analyzable_items SET summary = 'A commenter says the monitor was fooled', importance = 7, scopes = ${['ai']}::text[] WHERE forum_comment_id IS NOT NULL`;
+    expect(await reportOnce('r1', { now: NOW })).toMatchObject({ status: 'done', items: 2 });
+    const content = ReportContent.parse((await digests())[0]!.content); // every item has a source, and every link goes somewhere
+    const [comment] = Object.values(content.items).filter((i) => i.kind === 'forum_comment');
+    expect(comment).toMatchObject({
+      source: 'ea-forum',
+      title: 'Does caution survive translation?',
+      url: `https://forum.test/posts/post1?commentId=c1-0`,
+    });
+    expect(comment!.publishedAt).toBeTruthy();
+    expect(t.commentIds).toHaveLength(1);
+    expect(await states()).toEqual({ reported: 2 });
   });
 
   it('is not due once the day has a report, and a second run has nothing to do', async () => {

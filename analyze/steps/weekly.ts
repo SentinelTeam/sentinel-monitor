@@ -150,7 +150,7 @@ export async function readDigests(ids: number[], log: (m: string) => void = () =
 export interface Facts {
   severity?: number;
   regions: string[];
-  sources: { news: number; tweets: number; reddit: number; chan: number; names: string[] };
+  sources: { news: number; tweets: number; reddit: number; chan: number; forums: number; names: string[] };
 }
 
 export function factsOf(points: { items: DailyItem[] }[]): Facts {
@@ -160,13 +160,14 @@ export function factsOf(points: { items: DailyItem[] }[]): Facts {
 
   const countries = new Map<string, number>();
   const names = new Map<string, number>();
-  const sources = { news: 0, tweets: 0, reddit: 0, chan: 0 };
+  const sources = { news: 0, tweets: 0, reddit: 0, chan: 0, forums: 0 };
   for (const it of all) {
     for (const s of new Set(it.scopes)) if (s.startsWith('country:')) countries.set(s, (countries.get(s) ?? 0) + 1);
     names.set(it.source, (names.get(it.source) ?? 0) + 1);
     if (it.kind === 'news_article') sources.news++;
     else if (it.kind === 'tweet') sources.tweets++;
     else if (it.kind === 'chan_post') sources.chan++;
+    else if (it.kind === 'forum_comment') sources.forums++;
     else sources.reddit++;
   }
   const top = (m: Map<string, number>, n: number) =>
@@ -298,6 +299,7 @@ const KIND_NAME: Record<string, string> = {
   reddit_post: 'reddit post',
   reddit_comment: 'reddit comment',
   chan_post: '4chan post',
+  forum_comment: 'forum comment',
 };
 
 // One source as the model reads it: "s3 · news · bbc · importance 8 · published 10-29 · Title — what it says" (the day only when it is known).

@@ -179,9 +179,10 @@ describe('pointSources', () => {
       mk('1/3', 'reddit_comment'),
       mk('1/4', 'reddit_post'),
       mk('1/5', 'chan_post'),
+      mk('1/6', 'forum_comment'),
       mk('1/1', 'news_article'),
     ]);
-    expect(sources).toEqual({ news: 1, tweets: 1, reddit: 2, chan: 1 });
+    expect(sources).toEqual({ news: 1, tweets: 1, reddit: 2, chan: 1, forums: 1 });
     const point = { date: '2026-10-07', headline: 'H', sources, items: [] };
     expect(WeeklyDigest.shape.points.parse({ '7/a': point })).toEqual({ '7/a': point });
   });
