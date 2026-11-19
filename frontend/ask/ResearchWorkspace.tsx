@@ -3,7 +3,7 @@
 // search, the search flow: each is a component the classic page has too), and on the right the conversation, drawn from what is stored
 // (threadOf in research.ts) with the box to tell the agent what to do next. The classic page stays one switch away.
 import Link from 'next/link';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import type { Research, ResearchLead } from '../../api/contract';
 import { researchApi } from '../lib/browserApi';
 import type { Changes } from '../lib/changes';
@@ -42,6 +42,15 @@ type Props = {
   onCancel: () => void;
 };
 
+// The two sides can be pulled apart or one can take the whole width: `split` (both, the handle between them is dragged), `views` or `chat`.
+// Kept in the browser, so the next run opens as it was left.
+type Mode = 'split' | 'views' | 'chat';
+const DEFAULT_CHAT = 460; // the conversation's width, in px
+const MIN_CHAT = 300;
+const MIN_VIEWS = 320;
+const STEP = 24; // px a key press moves the handle
+const KEPT = 'research.workspace';
+
 export function ResearchWorkspace({ run, changes, onChange, view, onView, onSeed, lenses, onCancel }: Props) {
   const session = run.session;
   const waiting = run.status === 'waiting' && !!session;
@@ -50,6 +59,49 @@ export function ResearchWorkspace({ run, changes, onChange, view, onView, onSeed
   const next = run.round + 1;
   const [busy, setBusy] = useState(false);
   const [text, setText] = useState('');
+  const [mode, setMode] = useState<Mode>('split');
+  const [chatPx, setChatPx] = useState(DEFAULT_CHAT);
+  const [dragging, setDragging] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const px = useRef(DEFAULT_CHAT); // the width now, for the handlers that run before a render
+  useEffect(() => {
+    try {
+      const kept = JSON.parse(window.localStorage.getItem(KEPT) ?? 'null') as { mode?: string; chatPx?: number } | null;
+      if (kept?.mode === 'split' || kept?.mode === 'views' || kept?.mode === 'chat') setMode(kept.mode);
+      if (typeof kept?.chatPx === 'number' && Number.isFinite(kept.chatPx)) {
+        px.current = Math.max(MIN_CHAT, Math.min(kept.chatPx, 2000));
+        setChatPx(px.current);
+      }
+    } catch {
+      /* nothing kept, or it can not be read: the defaults do */
+    }
+  }, []);
+  const keep = (m: Mode, width: number) => {
+    try {
+      window.localStorage.setItem(KEPT, JSON.stringify({ mode: m, chatPx: width }));
+    } catch {
+      /* not kept */
+    }
+  };
+  const changeMode = (m: Mode) => {
+    setMode(m);
+    keep(m, px.current);
+  };
+  // The width of the conversation, between its smallest and what leaves the views their smallest.
+  const setWidth = (width: number) => {
+    const total = box.current?.getBoundingClientRect().width ?? 1200;
+    px.current = Math.round(Math.max(MIN_CHAT, Math.min(width, Math.max(MIN_CHAT, total - MIN_VIEWS - 20))));
+    setChatPx(px.current);
+  };
+  const onHandleKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    // The handle is on the left of the conversation: left makes it wider, right narrower.
+    if (e.key === 'ArrowLeft') setWidth(px.current + STEP);
+    else if (e.key === 'ArrowRight') setWidth(px.current - STEP);
+    else if (e.key === 'Enter' || e.key === 'Home') setWidth(DEFAULT_CHAT);
+    else return;
+    e.preventDefault();
+    keep(mode, px.current);
+  };
   const thread = threadOf(run);
   const end = useRef<HTMLDivElement>(null);
   const lastCount = useRef(thread.length);
@@ -88,7 +140,11 @@ export function ResearchWorkspace({ run, changes, onChange, view, onView, onSeed
     : null;
 
   return (
-    <div className="st-ws">
+    <div
+      ref={box}
+      className={`st-ws st-ws-m-${mode}${dragging ? ' dragging' : ''}`}
+      style={{ '--chat-w': `${chatPx}px` } as CSSProperties}
+    >
       <div className="st-ws-lens">
         <div className="st-ws-seg" role="tablist" aria-label="Views of this run">
           {LENSES.map((l) => (
@@ -110,6 +166,14 @@ export function ResearchWorkspace({ run, changes, onChange, view, onView, onSeed
           <Link href="/research/tools" className="st-ws-seg-link">
             Tools ↗
           </Link>
+          <button
+            type="button"
+            className="st-ws-fit"
+            title={mode === 'views' ? 'Show the conversation again' : 'Give the views the whole width'}
+            onClick={() => changeMode(mode === 'views' ? 'split' : 'views')}
+          >
+            {mode === 'views' ? 'Show conversation' : 'Expand'}
+          </button>
         </div>
         {LENSES.map((l) => (
           <div
@@ -125,7 +189,49 @@ export function ResearchWorkspace({ run, changes, onChange, view, onView, onSeed
         ))}
       </div>
 
+      {mode === 'split' && (
+        <div
+          className="st-ws-handle"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize the views and the conversation. Arrow keys move it, Enter resets it."
+          aria-valuemin={MIN_CHAT}
+          aria-valuenow={chatPx}
+          tabIndex={0}
+          onPointerDown={(e) => {
+            e.preventDefault();
+            e.currentTarget.setPointerCapture(e.pointerId);
+            setDragging(true);
+          }}
+          onPointerMove={(e) => {
+            if (!dragging || !box.current) return;
+            setWidth(box.current.getBoundingClientRect().right - e.clientX - 10);
+          }}
+          onPointerUp={() => {
+            setDragging(false);
+            keep(mode, px.current);
+          }}
+          onPointerCancel={() => setDragging(false)}
+          onDoubleClick={() => {
+            setWidth(DEFAULT_CHAT);
+            keep(mode, DEFAULT_CHAT);
+          }}
+          onKeyDown={onHandleKey}
+        />
+      )}
+
       <section className="st-ws-chat" aria-label="Conversation">
+        <div className="st-ws-chat-head">
+          <span className="st-sub">Conversation</span>
+          <button
+            type="button"
+            className="st-ws-fit"
+            title={mode === 'chat' ? 'Show the views again' : 'Give the conversation the whole width'}
+            onClick={() => changeMode(mode === 'chat' ? 'split' : 'chat')}
+          >
+            {mode === 'chat' ? 'Show views' : 'Expand'}
+          </button>
+        </div>
         <div className="st-ws-thread">
           {thread.map((m, i) => (
             <Message
