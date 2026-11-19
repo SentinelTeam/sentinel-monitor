@@ -113,7 +113,7 @@ export function ResearchNew({ runs }: { runs: ResearchSummary[] }) {
             {runs.length === 0 ? (
               <p className="muted st-hint">Nothing has been researched yet. Ask the first question on the right.</p>
             ) : (
-              <RunList runs={runs} />
+              <RunList runs={runs} compact />
             )}
           </div>
           <div role="tabpanel" className="st-ws-panel st-ws-white" hidden={tab !== 'how'}>
