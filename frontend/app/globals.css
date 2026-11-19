@@ -976,3 +976,4 @@ details.st-nextbox > :nth-child(2) { margin-top: 10px; }
 }
 .st-ws-classic-home { text-align: right; margin: 0 0 8px; }
 .st-ws-composer select { font: 400 13px var(--sans); }
+.st-ws-composer:empty { display: none; }
