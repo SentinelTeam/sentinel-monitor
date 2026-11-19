@@ -8,12 +8,21 @@ import { RESEARCH_STATUS_TEXT } from './research';
 
 export function ResearchHome({ runs }: { runs: ResearchSummary[] }) {
   const changes = useChanges();
-  const waiting = runs.filter((r) => r.status === 'waiting');
-  const rest = runs.filter((r) => r.status !== 'waiting');
   return (
     <>
       <ChangeNotice changes={changes} />
       <ResearchForm changes={changes} />
+      <RunList runs={runs} />
+    </>
+  );
+}
+
+// The runs made before: the sessions waiting for a person first, then the rest.
+export function RunList({ runs }: { runs: ResearchSummary[] }) {
+  const waiting = runs.filter((r) => r.status === 'waiting');
+  const rest = runs.filter((r) => r.status !== 'waiting');
+  return (
+    <>
       {waiting.length > 0 && (
         <>
           <h3 className="st-sub">Waiting for a person · {waiting.length}</h3>

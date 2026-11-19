@@ -974,3 +974,5 @@ details.st-nextbox > :nth-child(2) { margin-top: 10px; }
   .st-ws.st-ws-m-split { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .st-ws-handle { display: none; }
 }
+.st-ws-classic-home { text-align: right; margin: 0 0 8px; }
+.st-ws-composer select { font: 400 13px var(--sans); }

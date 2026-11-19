@@ -12,7 +12,7 @@ import { reportLinks } from '../lib/urls';
 import { Header } from '../reader/Header';
 import { AskHome } from './AskHome';
 import { LookupHome } from './LookupHome';
-import { ResearchHome } from './ResearchHome';
+import { ResearchNew } from './ResearchNew';
 
 // The tabs (Research, Quick lookup, Tweet lists) are hidden for now (2026-11-16): the page is the research form and its runs. The other two are
 // still there at ?mode=lookup and ?mode=tweets, and the runs of each at their own addresses. Set this to true to show the tabs again.
@@ -60,7 +60,7 @@ export async function ResearchPage({ mode }: { mode?: string }) {
         ) : lookup ? (
           <LookupHome lookups={await getLookups()} />
         ) : (
-          <ResearchHome runs={await getResearchRuns()} />
+          <ResearchNew runs={await getResearchRuns()} />
         )}
       </div>
     </>
