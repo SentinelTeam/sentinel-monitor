@@ -13,8 +13,9 @@ import {
 } from 'react';
 
 export type Mode = 'split' | 'views' | 'chat';
-// The conversation takes a share of the row, so the proportion holds on a wide screen and a narrow one: 80% for it, 20% for the views.
-const DEFAULT_PCT = 80;
+// The conversation takes a share of the row, so the proportion holds on a wide screen and a narrow one: 75% for it, 25% for the views.
+const DEFAULT_PCT = 75;
+const OLD_DEFAULT_PCT = 80; // the default of the version before: kept in the browser by a click on Expand, it is not a choice, so it is not read
 const HANDLE = 20; // the handle's width, in px
 const MIN_CHAT = 300; // px: the least the conversation gets
 const MIN_VIEWS = 220; // px: the least the views get
@@ -40,7 +41,12 @@ export function usePanes(): {
       } | null;
       if (kept?.mode === 'split' || kept?.mode === 'views' || kept?.mode === 'chat') setMode(kept.mode);
       // (what an earlier version kept was a width in px, `chatPx`: it is not read, the default share applies)
-      if (typeof kept?.chatPct === 'number' && kept.chatPct >= 10 && kept.chatPct <= 95) {
+      if (
+        typeof kept?.chatPct === 'number' &&
+        kept.chatPct >= 10 &&
+        kept.chatPct <= 95 &&
+        kept.chatPct !== OLD_DEFAULT_PCT
+      ) {
         pct.current = kept.chatPct;
         setChatPct(kept.chatPct);
       }

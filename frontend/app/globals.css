@@ -955,7 +955,7 @@ details.st-nextbox > :nth-child(2) { margin-top: 10px; }
 .st-msg button.link, .st-ws-composer button.link { padding: 0; border: 0; background: none; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
 .st-msg.me .st-msg-tag { color: #fff; }
 /* the two sides: pulled apart by the handle, or one of them takes the whole width */
-.st-ws.st-ws-m-split { grid-template-columns: minmax(0, 1fr) 20px minmax(280px, min(calc((100% - 20px) * var(--chat-frac, 0.8)), calc(100% - 240px))); gap: 0; }
+.st-ws.st-ws-m-split { grid-template-columns: minmax(0, 1fr) 20px minmax(280px, min(calc((100% - 20px) * var(--chat-frac, 0.75)), calc(100% - 240px))); gap: 0; }
 .st-ws.st-ws-m-views, .st-ws.st-ws-m-chat { grid-template-columns: minmax(0, 1fr); }
 .st-ws-m-views .st-ws-chat { display: none; }
 .st-ws-m-chat .st-ws-lens { display: none; }
