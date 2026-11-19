@@ -13,10 +13,12 @@ import {
 } from 'react';
 
 export type Mode = 'split' | 'views' | 'chat';
-const DEFAULT_CHAT = 460; // the conversation's width, in px
-const MIN_CHAT = 300;
-const MIN_VIEWS = 320;
-const STEP = 24; // px a key press moves the handle
+// The conversation takes a share of the row, so the proportion holds on a wide screen and a narrow one: 80% for it, 20% for the views.
+const DEFAULT_PCT = 80;
+const HANDLE = 20; // the handle's width, in px
+const MIN_CHAT = 300; // px: the least the conversation gets
+const MIN_VIEWS = 220; // px: the least the views get
+const STEP = 2; // % a key press moves the handle
 const KEPT = 'research.workspace';
 
 export function usePanes(): {
@@ -26,47 +28,53 @@ export function usePanes(): {
   handle: ReactNode;
 } {
   const [mode, setMode] = useState<Mode>('split');
-  const [chatPx, setChatPx] = useState(DEFAULT_CHAT);
+  const [chatPct, setChatPct] = useState(DEFAULT_PCT);
   const [dragging, setDragging] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  const px = useRef(DEFAULT_CHAT); // the width now, for the handlers that run before a render
+  const pct = useRef(DEFAULT_PCT); // the share now, for the handlers that run before a render
   useEffect(() => {
     try {
-      const kept = JSON.parse(window.localStorage.getItem(KEPT) ?? 'null') as { mode?: string; chatPx?: number } | null;
+      const kept = JSON.parse(window.localStorage.getItem(KEPT) ?? 'null') as {
+        mode?: string;
+        chatPct?: number;
+      } | null;
       if (kept?.mode === 'split' || kept?.mode === 'views' || kept?.mode === 'chat') setMode(kept.mode);
-      if (typeof kept?.chatPx === 'number' && Number.isFinite(kept.chatPx)) {
-        px.current = Math.max(MIN_CHAT, Math.min(kept.chatPx, 2000));
-        setChatPx(px.current);
+      // (what an earlier version kept was a width in px, `chatPx`: it is not read, the default share applies)
+      if (typeof kept?.chatPct === 'number' && kept.chatPct >= 10 && kept.chatPct <= 95) {
+        pct.current = kept.chatPct;
+        setChatPct(kept.chatPct);
       }
     } catch {
       /* nothing kept, or it can not be read: the defaults do */
     }
   }, []);
-  const keep = (m: Mode, width: number) => {
+  const keep = (m: Mode, share: number) => {
     try {
-      window.localStorage.setItem(KEPT, JSON.stringify({ mode: m, chatPx: width }));
+      window.localStorage.setItem(KEPT, JSON.stringify({ mode: m, chatPct: share }));
     } catch {
       /* not kept */
     }
   };
   const changeMode = (m: Mode) => {
     setMode(m);
-    keep(m, px.current);
+    keep(m, pct.current);
   };
-  // The width of the conversation, between its smallest and what leaves the views their smallest.
-  const setWidth = (width: number) => {
-    const total = box.current?.getBoundingClientRect().width ?? 1200;
-    px.current = Math.round(Math.max(MIN_CHAT, Math.min(width, Math.max(MIN_CHAT, total - MIN_VIEWS - 20))));
-    setChatPx(px.current);
+  // The share of the row for the conversation, between its smallest and what leaves the views their smallest (the row less the handle).
+  const setShare = (share: number) => {
+    const total = Math.max(1, (box.current?.getBoundingClientRect().width ?? 1200) - HANDLE);
+    const lo = (MIN_CHAT / total) * 100;
+    const hi = Math.max(lo, 100 - (MIN_VIEWS / total) * 100);
+    pct.current = Math.round(Math.max(lo, Math.min(share, hi)) * 10) / 10;
+    setChatPct(pct.current);
   };
   const onHandleKey = (e: KeyboardEvent<HTMLDivElement>) => {
     // The handle is on the left of the conversation: left makes it wider, right narrower.
-    if (e.key === 'ArrowLeft') setWidth(px.current + STEP);
-    else if (e.key === 'ArrowRight') setWidth(px.current - STEP);
-    else if (e.key === 'Enter' || e.key === 'Home') setWidth(DEFAULT_CHAT);
+    if (e.key === 'ArrowLeft') setShare(pct.current + STEP);
+    else if (e.key === 'ArrowRight') setShare(pct.current - STEP);
+    else if (e.key === 'Enter' || e.key === 'Home') setShare(DEFAULT_PCT);
     else return;
     e.preventDefault();
-    keep(mode, px.current);
+    keep(mode, pct.current);
   };
 
   const handle =
@@ -76,8 +84,10 @@ export function usePanes(): {
         role="separator"
         aria-orientation="vertical"
         aria-label="Resize the views and the conversation. Arrow keys move it, Enter resets it."
-        aria-valuemin={MIN_CHAT}
-        aria-valuenow={chatPx}
+        aria-valuemin={10}
+        aria-valuemax={90}
+        aria-valuenow={Math.round(chatPct)}
+        aria-valuetext={`The conversation has ${Math.round(chatPct)}% of the width`}
         tabIndex={0}
         onPointerDown={(e) => {
           e.preventDefault();
@@ -86,16 +96,18 @@ export function usePanes(): {
         }}
         onPointerMove={(e) => {
           if (!dragging || !box.current) return;
-          setWidth(box.current.getBoundingClientRect().right - e.clientX - 10);
+          const r = box.current.getBoundingClientRect();
+          // The handle's middle is under the pointer: the conversation is what lies right of the handle.
+          setShare(((r.right - e.clientX - HANDLE / 2) / Math.max(1, r.width - HANDLE)) * 100);
         }}
         onPointerUp={() => {
           setDragging(false);
-          keep(mode, px.current);
+          keep(mode, pct.current);
         }}
         onPointerCancel={() => setDragging(false)}
         onDoubleClick={() => {
-          setWidth(DEFAULT_CHAT);
-          keep(mode, DEFAULT_CHAT);
+          setShare(DEFAULT_PCT);
+          keep(mode, DEFAULT_PCT);
         }}
         onKeyDown={onHandleKey}
       />
@@ -107,7 +119,7 @@ export function usePanes(): {
     rootProps: {
       ref: box,
       className: `st-ws st-ws-m-${mode}${dragging ? ' dragging' : ''}`,
-      style: { '--chat-w': `${chatPx}px` } as CSSProperties,
+      style: { '--chat-frac': chatPct / 100 } as CSSProperties,
     },
     handle,
   };

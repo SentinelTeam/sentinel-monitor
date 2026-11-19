@@ -926,7 +926,7 @@ details.st-nextbox > :nth-child(2) { margin-top: 10px; }
 .st-ws-buttons { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .st-ws-spacer { flex: 1; }
 .st-ws-classic { display: block; margin-top: 6px; font-size: 12px; color: var(--ink3); }
-.st-msg { max-width: 94%; padding: 10px 14px; font-size: 14px; line-height: 1.5; }
+.st-msg { max-width: min(94%, 720px); padding: 10px 14px; font-size: 14px; line-height: 1.5; }
 .st-msg p { margin: 0 0 6px; }
 .st-msg p:last-child { margin-bottom: 0; }
 .st-msg.me { align-self: flex-end; background: var(--ink); color: #fff; border-radius: 10px 10px 2px 10px; }
@@ -955,7 +955,7 @@ details.st-nextbox > :nth-child(2) { margin-top: 10px; }
 .st-msg button.link, .st-ws-composer button.link { padding: 0; border: 0; background: none; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
 .st-msg.me .st-msg-tag { color: #fff; }
 /* the two sides: pulled apart by the handle, or one of them takes the whole width */
-.st-ws.st-ws-m-split { grid-template-columns: minmax(0, 1fr) 20px minmax(280px, min(var(--chat-w), 75%)); gap: 0; }
+.st-ws.st-ws-m-split { grid-template-columns: minmax(0, 1fr) 20px minmax(280px, min(calc((100% - 20px) * var(--chat-frac, 0.8)), calc(100% - 240px))); gap: 0; }
 .st-ws.st-ws-m-views, .st-ws.st-ws-m-chat { grid-template-columns: minmax(0, 1fr); }
 .st-ws-m-views .st-ws-chat { display: none; }
 .st-ws-m-chat .st-ws-lens { display: none; }
