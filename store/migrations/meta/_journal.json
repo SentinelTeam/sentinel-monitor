@@ -176,6 +176,13 @@
       "when": 1794862793310,
       "tag": "0024_research_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1795051155306,
+      "tag": "0026_item_words",
+      "breakpoints": true
     }
   ]
 }

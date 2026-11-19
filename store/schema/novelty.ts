@@ -3,6 +3,7 @@ import {
   bigint,
   boolean,
   check,
+  customType,
   index,
   pgTable,
   primaryKey,
@@ -23,6 +24,8 @@ import { authUser } from './auth';
 // model's answer, made unit length again (text-embedding-3 is trained so that a prefix still works); another size needs another column.
 // `english` and `published_at` are kept here so that the search for the closest earlier item needs no join to the five source tables.
 export const NOVELTY_DIMENSIONS = 512;
+// Postgres's text-search type: the words of a text, ready to be matched (drizzle has no type of its own for it).
+const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' });
 export const EMBEDDING_POOLS = ['kept', 'unwatched', 'chan'] as const;
 export type EmbeddingPool = (typeof EMBEDDING_POOLS)[number];
 export const itemEmbeddings = pgTable(
@@ -40,9 +43,14 @@ export const itemEmbeddings = pgTable(
     pool: text('pool', { enum: EMBEDDING_POOLS }).notNull().default('kept'),
     publishedAt: timestamp('published_at', { withTimezone: true }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    // The words of a kept item's title and summary, for the search by words (analyze/lib/find-items.ts). Filled by a trigger when the row is
+    // saved, so no code has to remember to; null for the other pools. Without it that search built the words of every item of the last days
+    // on each call, 7 to 60 seconds (docs/designs/deep-research.md).
+    search: tsvector('search'),
   },
   (t) => [
     primaryKey({ columns: [t.itemId, t.model] }),
+    index('item_embeddings_words_idx').using('gin', t.search),
     // What the search reads: the English rows of a model, by date. No vector index yet: about 0.1 s an item at 24,000 rows (measured), so one is needed at about 100,000 (docs/designs/new-kind.md).
     index('item_embeddings_search_idx')
       .on(t.model, t.publishedAt)

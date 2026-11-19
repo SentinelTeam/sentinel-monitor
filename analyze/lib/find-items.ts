@@ -22,18 +22,15 @@ async function byMeaning(vector: number[], days: number): Promise<{ id: number; 
 async function byWords(terms: string[], days: number): Promise<number[]> {
   if (!terms.length) return [];
   const query = terms.join(' | ');
+  // `e.search` holds the words of the title and summary, made when the row was saved (migration 0026) and indexed: this used to build them
+  // for every item of the last days on each call (7 to 60 seconds).
   const rows = await sql<{ id: number }[]>`
     WITH q AS (SELECT to_tsquery('simple', ${query}) AS q)
-    SELECT a.id::int AS id
-    FROM item_embeddings e
-    JOIN analyzable_items a ON a.id = e.item_id
-    LEFT JOIN news_articles n ON n.id = a.news_article_id
-    LEFT JOIN reddit_posts p ON p.id = a.reddit_post_id
-    LEFT JOIN chan_posts ch ON ch.id = a.chan_post_id, q
+    SELECT e.item_id::int AS id
+    FROM item_embeddings e, q
     WHERE e.pool = 'kept' AND e.model = ${NOVELTY.model} AND e.published_at >= now() - make_interval(days => ${days})
-      AND a.summary IS NOT NULL
-      AND to_tsvector('simple', coalesce(n.title, p.title, ch.thread_subject, '') || ' ' || a.summary) @@ q.q
-    ORDER BY ts_rank(to_tsvector('simple', coalesce(n.title, p.title, ch.thread_subject, '') || ' ' || a.summary), q.q) DESC
+      AND e.search @@ q.q
+    ORDER BY ts_rank(e.search, q.q) DESC
     LIMIT ${LOOKUP.keywordTake}`;
   return rows.map((r) => r.id);
 }

@@ -64,4 +64,18 @@ describe('novelty tables', () => {
     await say(true);
     await expect(say(false)).rejects.toThrow(/item_novelty_feedback_key/);
   });
+
+  it('saves the words of a kept item (title and summary) when its vector is saved, and none for the other pools (migration 0026)', async () => {
+    const [a, b, c] = await seedQueue(3, 'ready', 'Binance wallets drained');
+    await sql`UPDATE analyzable_items SET summary = 'North Korea took the funds' WHERE id = ANY(${[a!, b!]}::bigint[])`;
+    await embed(a!, vec(1));
+    await sql`INSERT INTO item_embeddings (item_id, model, embedding, english, pool, published_at)
+      VALUES (${b!}, 'm1', ${vec(1)}::vector, true, 'chan', now())`;
+    await embed(c!, vec(1)); // no summary: nothing to search
+    const rows = await sql<{ id: number; search: string | null; hit: boolean | null }[]>`
+      SELECT item_id::int AS id, search, search @@ to_tsquery('simple', 'korea & binance') AS hit FROM item_embeddings ORDER BY item_id`;
+    expect(rows.find((r) => r.id === a)?.hit).toBe(true);
+    expect(rows.find((r) => r.id === b)?.search).toBeNull();
+    expect(rows.find((r) => r.id === c)?.search).toBeNull();
+  });
 });
