@@ -180,4 +180,13 @@ describe('findItems, told what each stage did', () => {
     expect(detail!.returned).toBe(0);
     expect(detail!.items).toEqual([]);
   });
+
+  it('finds an item by the words typed without accents, and the other way round (migration 0028)', async () => {
+    await kept('Santiago Peña visits Asunción', 'The Paraguayan president met bankers in Asunción about the Ueno collapse');
+    await kept('Bank reports quarterly earnings', 'A large bank beat profit forecasts this quarter');
+    for (const typed of ['pena asuncion', 'Peña Asunción', 'PEÑA asuncion']) {
+      const found = await findItems(typed, 3, 10, () => {}, undefined, 'words');
+      expect(found.map((i) => i.title)).toEqual(['Santiago Peña visits Asunción']);
+    }
+  });
 });

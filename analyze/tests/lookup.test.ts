@@ -42,6 +42,11 @@ describe('termsIn', () => {
   it('counts the terms found as a part of the text, ignoring case', () => {
     expect(termsIn(['missile', 'russia', 'iran'], 'Russia tested new Missiles')).toBe(2);
   });
+
+  it('does not tell an accent from a plain letter, either way round', () => {
+    expect(termsIn(['pena', 'asuncion'], 'Santiago Peña visited Asunción')).toBe(2);
+    expect(termsIn(['peña', 'perú'], 'Peru and Pena')).toBe(2);
+  });
 });
 
 const hit = (id: number, similarity: number | null, words = 0): Hit => ({ id, similarity, words });

@@ -27,10 +27,13 @@ export function searchTerms(description: string): string[] {
   return [...seen];
 }
 
-// How many of the terms are in the text (a plain substring, so "missile" is in "missiles").
+// The text in lower case without accents ("Peña" is "pena"), which is how the stored words of an item are compared.
+const plain = (text: string): string => text.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase();
+
+// How many of the terms are in the text (a plain substring, so "missile" is in "missiles"), whatever the accents.
 export function termsIn(terms: string[], text: string): number {
-  const t = text.toLowerCase();
-  return terms.filter((w) => t.includes(w)).length;
+  const t = plain(text);
+  return terms.filter((w) => t.includes(plain(w))).length;
 }
 
 export interface Hit {

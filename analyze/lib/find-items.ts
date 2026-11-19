@@ -23,9 +23,10 @@ async function byWords(terms: string[], days: number): Promise<number[]> {
   if (!terms.length) return [];
   const query = terms.join(' | ');
   // `e.search` holds the words of the title and summary, made when the row was saved (migration 0026) and indexed: this used to build them
-  // for every item of the last days on each call (7 to 60 seconds).
+  // for every item of the last days on each call (7 to 60 seconds). The words are stored without accents (migration 0028) and the query loses its
+  // own, so "pena" finds "Peña".
   const rows = await sql<{ id: number }[]>`
-    WITH q AS (SELECT to_tsquery('simple', ${query}) AS q)
+    WITH q AS (SELECT to_tsquery('simple', unaccent(${query})) AS q)
     SELECT e.item_id::int AS id
     FROM item_embeddings e, q
     WHERE e.pool = 'kept' AND e.model = ${NOVELTY.model} AND e.published_at >= now() - make_interval(days => ${days})

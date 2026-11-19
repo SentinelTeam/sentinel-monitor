@@ -197,6 +197,13 @@
       "when": 1795111479598,
       "tag": "0027_analysis_forum_comments",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1795112434033,
+      "tag": "0028_item_words_unaccent",
+      "breakpoints": true
     }
   ]
 }
