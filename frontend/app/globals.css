@@ -965,7 +965,7 @@ details.st-nextbox > :nth-child(2) { margin-top: 10px; }
 .st-ws-handle:hover::before, .st-ws-handle:focus-visible::before, .st-ws.dragging .st-ws-handle::before { width: 4px; background: var(--accent); }
 .st-ws-handle:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 3px; }
 .st-ws.dragging { user-select: none; cursor: col-resize; }
-.st-ws-chat-head { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px 6px 16px; border-bottom: 1px solid var(--rule2); }
+.st-ws-chat-head { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px 6px 16px; border-bottom: 1px solid var(--rule2); background: #fff; border-radius: 6px 6px 0 0; }
 .st-ws-chat-head .st-sub { margin: 0; }
 .st-ws-fit { font: 400 12px var(--sans); padding: 4px 10px; border: 0; background: none; color: var(--ink3); cursor: pointer; }
 .st-ws-chat-head .st-ws-fit { border-radius: 3px; }
