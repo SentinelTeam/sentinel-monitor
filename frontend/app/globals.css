@@ -438,6 +438,8 @@ a.wk-cite:hover { background: var(--kind, var(--rule)); color: var(--bg); }
 .st-btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .st-btn.primary:hover { color: var(--bg); background: var(--ink2); }
 .st-btn:disabled { opacity: 0.4; cursor: default; }
+.st-linkbtn { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+.st-linkbtn:disabled { opacity: 0.4; cursor: default; text-decoration: none; }
 .st-filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 26px; }
 .st-filters input { width: 200px; }
 .st-count { margin-left: auto; font-size: 12px; }

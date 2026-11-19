@@ -20,7 +20,7 @@ let full = false;
 let commandResult: Awaited<ReturnType<ResearchStore['command']>> = 'ok';
 let starResult: Awaited<ReturnType<ResearchStore['star']>> = 'ok';
 let attachResult: Awaited<ReturnType<ResearchStore['addLeadItems']>> = 'ok';
-let searchResult: Awaited<ReturnType<ResearchStore['search']>> = { items: [], talk: [] };
+let searchResult: Awaited<ReturnType<ResearchStore['search']>> = { days: 7, items: [], talk: [] };
 let addLeadResult: Awaited<ReturnType<ResearchStore['addLead']>> = 'ok';
 const summary = {
   id: 4,
@@ -155,7 +155,7 @@ beforeEach(() => {
   addLeadResult = 'ok';
   attachResult = 'ok';
   starResult = 'ok';
-  searchResult = { items: [], talk: [] };
+  searchResult = { days: 7, items: [], talk: [] };
   commandResult = 'ok';
 });
 
@@ -318,7 +318,7 @@ describe('research searches by hand', () => {
   it('searches and returns what the store found', async () => {
     const r = await send('POST', '/research/4/searches', { query: 'METR report', source: 'items' });
     expect(r.status).toBe(200);
-    expect(r.body).toEqual({ items: [], talk: [] });
+    expect(r.body).toEqual({ days: 7, items: [], talk: [] });
     expect(calls).toEqual([
       ['search', 4, 'analyst@example.org', { query: 'METR report', source: 'items', mode: 'both' }],
     ]);
@@ -366,6 +366,16 @@ describe('research searches by hand', () => {
       (await send('POST', '/research/4/searches', { query: 'METR report', source: 'items', mode: 'x' })).status,
     ).toBe(400);
     expect(calls.map((c) => (c[3] as { mode: string }).mode)).toEqual(['both', 'words']);
+  });
+
+  it('takes a wider window between 1 and 90 days, and leaves it out when the session\'s own is meant', async () => {
+    await send('POST', '/research/4/searches', { query: 'METR report', source: 'items', days: 30 });
+    await send('POST', '/research/4/searches', { query: 'METR report', source: 'items' });
+    expect(calls.map((c) => (c[3] as { days?: number }).days)).toEqual([30, undefined]);
+    for (const days of [0, 91, 7.5, '30'])
+      expect((await send('POST', '/research/4/searches', { query: 'METR report', source: 'items', days })).status).toBe(
+        400,
+      );
   });
 });
 

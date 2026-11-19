@@ -7,7 +7,7 @@
 //   POST   /research/:id/stars     star or unstar a source of the evidence: { key, starred }
 //   POST   /research/:id/items     bring results of the latest search by hand into the evidence: { refs }
 //   POST   /research/:id/leads/:lead/items  attach to a lead results of that search, or evidence by key: { refs }
-//   POST   /research/:id/searches  a search by hand over our items or the discussions: { query, source }
+//   POST   /research/:id/searches  a search by hand over our items or the discussions: { query, source, mode?, days? }
 //   DELETE /research/:id    cancel it (the worker stops at its next step; what was spent stays spent)
 // Who may do this is decided before a request gets here (api/auth/access.ts): analysts and administrators.
 import express, { Router, type Response } from 'express';
@@ -364,12 +364,14 @@ export const dbResearch: ResearchStore = {
     if (!row) return 'unknown';
     if (!mayAct(row, by)) return 'forbidden';
     if (row.mode !== 'supervised' || row.status !== 'waiting' || !row.state) return 'not_waiting';
-    // What a search costs (an embedding of the query, a fraction of a cent) is not added to the run.
+    // What a search costs (an embedding of the query, a fraction of a cent) is not added to the run. It looks back as far as the session does,
+    // unless the person asked for more.
+    const days = body.days ?? row.days;
     const items =
       body.source === 'items'
-        ? await findItems(body.query, row.days, RESEARCH.itemsPerSearch, () => undefined, undefined, body.mode)
+        ? await findItems(body.query, days, RESEARCH.itemsPerSearch, () => undefined, undefined, body.mode)
         : [];
-    const talk = body.source === 'discussions' ? await searchTalk(body.query, { days: row.days }) : [];
+    const talk = body.source === 'discussions' ? await searchTalk(body.query, { days }) : [];
     // The latest results replace the earlier ones; only while it still waits (the state may have changed during the search, so only `found` is set).
     const kept = { items, talk: talk.slice(0, RESEARCH.talkResults) };
     const [saved] = await sql<{ id: number }[]>`
@@ -378,6 +380,7 @@ export const dbResearch: ResearchStore = {
     if (!saved) return 'not_waiting';
     const have = row.state.evidence.talk;
     return {
+      days,
       items: items.map((i) => ({
         ...i,
         kind: i.kind as ResearchSearchResult['items'][number]['kind'],

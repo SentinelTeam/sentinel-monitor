@@ -31,6 +31,8 @@ type Props = {
 
 export function SessionWaiting({ run, session, changes, onChange }: Props) {
   const [busy, setBusy] = useState(false);
+  // "Find items for this lead" fills the search with the lead's text; `n` makes the same lead work twice.
+  const [seed, setSeed] = useState<{ text: string; n: number } | null>(null);
   // The next-round box floats at the bottom right of the screen until the page reaches its own place, right after Data; there it is a section.
   const anchor = useRef<HTMLDivElement>(null);
   const [floating, setFloating] = useState(true);
@@ -141,6 +143,18 @@ export function SessionWaiting({ run, session, changes, onChange }: Props) {
                         </dl>
                       )}
                       {canSteer && (
+                        <p className="st-hint">
+                          <button
+                            type="button"
+                            className="st-btn"
+                            onClick={() => setSeed({ text: lead.text.slice(0, 300), n: Date.now() })}
+                            title="Searches our items for this lead's text. You can then add what you find to the evidence, and to this lead."
+                          >
+                            Find items for this lead
+                          </button>
+                        </p>
+                      )}
+                      {canSteer && (
                         <fieldset
                           className="st-lead-choice seg"
                           disabled={busy}
@@ -191,6 +205,8 @@ export function SessionWaiting({ run, session, changes, onChange }: Props) {
                 {canSteer && (
                   <SearchByHand
                     runId={run.id}
+                    days={run.days}
+                    seed={seed}
                     have={new Set(session.evidence.items.map((i) => i.key))}
                     busy={busy}
                     changes={changes}
@@ -605,18 +621,23 @@ function Linked({ url, children }: { url: string | null; children: ReactNode }) 
 }
 
 type SearchMode = 'both' | 'words' | 'meaning';
-type SearchParams = { query: string; source: 'items' | 'discussions'; mode: SearchMode };
+type SearchParams = { query: string; source: 'items' | 'discussions'; mode: SearchMode; days?: number };
+const WIDER = [30, 90]; // how far back a search can be widened to, besides the session's own window
 
 // A search by hand over our own data. Our items are searched as the person types; a result can be brought into the evidence, and from the
 // evidence an item is attached to a lead (so a lead may rest on several items).
 function SearchByHand({
   runId,
+  days,
+  seed,
   have,
   busy,
   changes,
   onAddItem,
 }: {
   runId: number;
+  days: number; // how far back the session looks; a search looks as far unless it is widened
+  seed: { text: string; n: number } | null; // a text to search for, sent from a lead
   have: Set<string>; // the keys of the items the session already has
   busy: boolean;
   changes: Changes;
@@ -628,6 +649,9 @@ function SearchByHand({
   const [results, setResults] = useState<ResearchSearchResult | null>(null);
   const [searching, setSearching] = useState(false);
   const [added, setAdded] = useState<Set<string>>(new Set());
+  const [open, setOpen] = useState(true);
+  const [wide, setWide] = useState<number | null>(null); // a wider window the person asked for
+  const box = useRef<HTMLDetailsElement>(null);
   // One search at a time, in the order asked: a slow one must not overwrite what a later one found, or the server's copy of the latest results
   // (which an item is attached from) would not be the one on the screen.
   const running = useRef(false);
@@ -641,10 +665,14 @@ function SearchByHand({
       while (wanted.current) {
         const q = wanted.current;
         wanted.current = null;
-        const r = await changes.run(() => researchApi.search(runId, q.query, q.source, q.mode));
-        if (r !== undefined && !wanted.current) {
+        // Our items, searched while typing, in two steps: the words alone first (no vector to compute: results in about a second), then
+        // the words and the meaning together, which replace them. Each step is what the server keeps as the latest results.
+        const steps: SearchMode[] = q.source === 'items' && q.mode === 'both' ? ['words', 'both'] : [q.mode];
+        for (const [i, m] of steps.entries()) {
+          const r = await changes.run(() => researchApi.search(runId, q.query, q.source, m, q.days));
+          if (r === undefined || wanted.current) break;
           setResults(r);
-          setAdded(new Set());
+          if (i === 0) setAdded(new Set());
         }
       }
     } finally {
@@ -656,10 +684,23 @@ function SearchByHand({
   useEffect(() => {
     const q = query.trim();
     if (source !== 'items' || q.length < 3) return;
-    const t = setTimeout(() => void run({ query: q, source, mode }), 450);
+    const t = setTimeout(() => void run({ query: q, source, mode, days: wide ?? undefined }), 450);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, source, mode]);
+  // A lead sent its text: search for it, and bring the search into view.
+  useEffect(() => {
+    if (!seed) return;
+    setSource('items');
+    setQuery(seed.text);
+    setOpen(true);
+    box.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seed?.n]);
+  function widen(d: number) {
+    setWide(d);
+    if (query.trim().length >= 3) void run({ query: query.trim(), source, mode, days: d });
+  }
   const shown = results ? results.items.length + results.talk.length : 0;
   const add = (ref: string, already: boolean) =>
     already || added.has(ref) ? (
@@ -668,7 +709,7 @@ function SearchByHand({
       <button
         type="button"
         className="st-btn"
-        disabled={busy}
+        disabled={busy || searching}
         title="Adds it to the evidence below, and tells the agent about it in the next round. Then you can attach it to a lead."
         onClick={async () => {
           if (await onAddItem(ref)) setAdded((a) => new Set(a).add(ref));
@@ -678,13 +719,20 @@ function SearchByHand({
       </button>
     );
   return (
-    <details className="st-more st-addlead">
-      <summary className="st-sub">Search our data</summary>
+    <details
+      ref={box}
+      className="st-more st-addlead"
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+    >
+      <summary className="st-sub">
+        Search <span className="muted st-hint">our items and the discussions, to add what you find to the evidence or to a lead</span>
+      </summary>
       <form
         className="st-addlead-form"
         onSubmit={(e) => {
           e.preventDefault();
-          if (query.trim().length >= 3) void run({ query: query.trim(), source, mode });
+          if (query.trim().length >= 3) void run({ query: query.trim(), source, mode, days: wide ?? undefined });
         }}
       >
         <div className="st-hit-search">
@@ -692,7 +740,7 @@ function SearchByHand({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             maxLength={300}
-            placeholder="Names, places, numbers, or a sentence"
+            placeholder="Search: names, places, numbers, or a sentence"
             aria-label="What to search for"
           />
           <select
@@ -730,10 +778,24 @@ function SearchByHand({
       {results && (
         <p className="st-hit-head">
           Results · {shown}
-          {searching && <span className="muted st-hint"> searching…</span>}
+          <span className="muted st-hint">
+            {' '}
+            · the last {results.days} days
+            {WIDER.filter((d) => d > results.days).map((d) => (
+              <span key={d}>
+                {' · '}
+                <button type="button" className="st-linkbtn" disabled={searching} onClick={() => widen(d)}>
+                  search {d} days
+                </button>
+              </span>
+            ))}
+            {searching && ' · searching…'}
+          </span>
         </p>
       )}
-      {results && shown === 0 && <p className="muted st-hint">Nothing found.</p>}
+      {results && shown === 0 && !searching && (
+        <p className="muted st-hint">Nothing found in the last {results.days} days.</p>
+      )}
       {results?.items.map((i) => (
         <div key={i.key} className="st-hit">
           <p>

@@ -596,6 +596,7 @@ export const ResearchSearchBody = z.strictObject({
   query: z.string().trim().min(3).max(300),
   source: z.enum(['items', 'discussions']),
   mode: z.enum(['both', 'words', 'meaning']).default('both'), // items only: by meaning and words, by words only, by meaning only
+  days: z.number().int().min(1).max(90).optional(), // how far back to look; the session's own window when left out
 });
 export const ResearchFoundTalk = z.strictObject({
   ref: z.string(), // what to send back to attach it (reddit_post:12)
@@ -609,6 +610,7 @@ export const ResearchFoundTalk = z.strictObject({
   publishedAt: Time,
 });
 export const ResearchSearchResult = z.strictObject({
+  days: z.number().int(), // how far back it looked, so the page can say so (and offer a wider search)
   items: z.array(LookupItem), // `key` is the ref
   talk: z.array(ResearchFoundTalk),
 });
