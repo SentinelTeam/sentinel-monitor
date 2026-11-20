@@ -51,16 +51,10 @@ export const itemEmbeddings = pgTable(
   (t) => [
     primaryKey({ columns: [t.itemId, t.model] }),
     index('item_embeddings_words_idx').using('gin', t.search),
-    // What the novelty scorer reads: the English rows of a model, by date. No vector index yet: scoring an item takes about 0.1 s at 24,000 rows (measured),
-    // so one is needed at about 100,000 (docs/designs/new-kind.md).
+    // What the search reads: the English rows of a model, by date. No vector index yet: about 0.1 s an item at 24,000 rows (measured), so one is needed at about 100,000 (docs/designs/new-kind.md).
     index('item_embeddings_search_idx')
       .on(t.model, t.publishedAt)
       .where(sql`english`),
-    // What the meaning search of research and the lookup reads (byMeaning in analyze/lib/find-items.ts): the kept rows of a model, by date. The index above
-    // covers only the English rows, which that query does not ask for, so it could not use it.
-    index('item_embeddings_kept_idx')
-      .on(t.model, t.publishedAt)
-      .where(sql`pool = 'kept'`),
   ],
 );
 
