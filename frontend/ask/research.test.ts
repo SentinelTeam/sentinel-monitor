@@ -58,6 +58,8 @@ describe('foundText', () => {
   it('says what a call found, by tool', () => {
     expect(foundText('web_search', ['w1', 'w2'])).toBe('2 web results');
     expect(foundText('web_search', ['w1'])).toBe('1 web result');
+    expect(foundText('read_item', ['n1'])).toBe('1 text read');
+    expect(TOOL_LABEL.read_item).toBe('text of');
     expect(foundText('search_items', ['n1', 't2', 'p3'])).toBe('3 of our items');
     expect(foundText('search_items', [])).toBe('0 of our items');
   });

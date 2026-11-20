@@ -1,7 +1,7 @@
 // The research loop (docs/designs/deep-research.md). Two levels:
 //   the main model gets the question, writes a plan, and calls `delegate(sub_question, why)` for each thing to find out (several in one turn run
 //   at the same time); when it has enough it answers in words, and that answer is the report;
-//   a searcher is a short loop of its own: it calls search_items, web_search, search_discussions and read_thread, then writes what it found,
+//   a searcher is a short loop of its own: it calls search_items, web_search, search_discussions, read_thread and read_item, then writes what it found,
 //   with the keys to cite and the leads worth following.
 // The loop knows nothing of the network or the database: the model turn, the tools, the clock and the money are all passed in, so it is tested
 // with a scripted model. Its job is the rules: the money (searching stops before the cap, with a reserve kept for the report), the limits
@@ -334,7 +334,7 @@ export async function runResearch(input: RunInput, deps: LoopDeps): Promise<Outc
     try {
       const a = JSON.parse(call.arguments) as { query?: unknown; key?: unknown };
       if (typeof a.query === 'string') query = a.query;
-      else if (typeof a.key === 'string') query = `[${a.key}]`; // read_thread names the discussion it opens
+      else if (typeof a.key === 'string') query = `[${a.key}]`; // read_thread and read_item name what they open
     } catch {
       // the arguments were not JSON; the trace shows them as written
     }

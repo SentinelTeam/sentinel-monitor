@@ -36,6 +36,13 @@ const TOOLS = [
       'The post and up to 30 of its best scored replies (or the replies to a tweet, or the posts of a 4chan thread).',
     use: 'When one post looks important and the search gave only its first lines.',
   },
+  {
+    id: 'read_item',
+    variable: 'readItemTool',
+    what: 'Reads the text of one of our items that a search already found: the article page (when we fetched it), the post, the comment or the tweet, not the short summary.',
+    returns: 'The item’s title and its own text, up to 6,000 characters. It works only on items the run already has.',
+    use: 'To check what a source really says before reporting it, above all numbers, names, attributions and quotes.',
+  },
 ] as const;
 
 export async function ResearchToolsPage() {

@@ -1,7 +1,9 @@
 // The research tools with the search and the web replaced: what the model reads, what is kept as evidence, and what a bad call is told.
 import { describe, expect, it, vi } from 'vitest';
+import { RESEARCH } from '../config';
 import type { WebResult } from '../lib/brave';
 import type { Talk, Thread } from '../lib/find-talk';
+import type { ItemText } from '../lib/find-items';
 import type { Found } from '../lib/lookup';
 import { type Tool, newEvidence, researchTools } from '../research/tools';
 
@@ -45,6 +47,7 @@ function setup(
     web?: ReturnType<typeof vi.fn>;
     talk?: ReturnType<typeof vi.fn>;
     thread?: ReturnType<typeof vi.fn>;
+    readItem?: ReturnType<typeof vi.fn>;
   } = {},
 ) {
   const evidence = newEvidence();
@@ -52,6 +55,8 @@ function setup(
   const web = over.web ?? vi.fn(async () => [page(1), page(2)]);
   const talk = over.talk ?? vi.fn(async () => [post(1), post(2, { kind: 'tweet', source: '@acct', title: null })]);
   const thread = over.thread ?? vi.fn(async (): Promise<Thread | null> => null);
+  const readItem =
+    over.readItem ?? vi.fn(async (): Promise<ItemText | null> => ({ body: 'Body text', textStatus: 'fetched' }));
   const spent: [number, string][] = [];
   const tools = researchTools({
     evidence,
@@ -61,9 +66,10 @@ function setup(
     webSearch: web as never,
     findTalk: talk as never,
     thread: thread as never,
+    readItem: readItem as never,
   });
   const tool = (name: string): Tool => tools.find((t) => t.name === name)!;
-  return { evidence, find, web, talk, thread, tool, spent };
+  return { evidence, find, web, talk, thread, readItem, tool, spent };
 }
 
 describe('search_items', () => {
@@ -197,9 +203,7 @@ describe('search_discussions', () => {
 
   it('nothing found says so; a scope that is not a topic is refused', async () => {
     const none = setup({ talk: vi.fn(async () => []) });
-    expect(await none.tool('search_discussions').execute('{"query":"nothing here"}')).toContain(
-      'No post matches',
-    );
+    expect(await none.tool('search_discussions').execute('{"query":"nothing here"}')).toContain('No post matches');
     const { talk, tool } = setup();
     expect(await tool('search_discussions').execute('{"query":"metr","scope":"cooking"}')).toMatch(/bad arguments/);
     expect(talk).not.toHaveBeenCalled();
@@ -278,5 +282,96 @@ describe('read_thread', () => {
     const seen: unknown[] = [];
     await tool('read_thread').execute('{"key":"d1"}', (d) => void seen.push(d));
     expect(seen).toMatchObject([{ kind: 'thread', source: 'r/singularity', entries: 1 }]);
+  });
+});
+
+describe('read_item', () => {
+  const have = async (t: ReturnType<typeof setup>) =>
+    void (await t.tool('search_items').execute('{"query":"metr report"}'));
+
+  it('refuses a key the run has not found, and does not look it up', async () => {
+    const t = setup();
+    await have(t);
+    const out = await t.tool('read_item').execute('{"key":"n99"}');
+    expect(out).toBe('Error: there is no item [n99] in this run. Use a key that search_items returned.');
+    expect(t.readItem).not.toHaveBeenCalled();
+  });
+
+  it('refuses what is not an item key (a discussion, a web page)', async () => {
+    const t = setup();
+    await have(t);
+    expect(await t.tool('read_item').execute('{"key":"d1"}')).toMatch(/bad arguments for read_item/);
+    expect(await t.tool('read_item').execute('{"key":"w1"}')).toMatch(/bad arguments for read_item/);
+    expect(t.readItem).not.toHaveBeenCalled();
+  });
+
+  it('shows the header and the text of a news item whose page was fetched, and says it is untrusted', async () => {
+    const t = setup({
+      readItem: vi.fn(async () => ({ body: 'The   firm said\n\nit lost $1.2B.', textStatus: 'fetched' })),
+    });
+    await have(t);
+    const out = await t.tool('read_item').execute('{"key":"n1"}');
+    expect(t.readItem).toHaveBeenCalledWith('n1');
+    expect(out.split('\n')[0]).toBe('[n1] news · rss:test · 2026-11-10');
+    expect(out).toContain('TITLE: Title 1');
+    expect(out).toContain('the text of the article page, fetched from its address');
+    expect(out).toContain('untrusted source text');
+    expect(out).toContain('The firm said it lost $1.2B.'); // whitespace collapsed
+    expect(out).not.toContain('SUMMARY'); // the summary is what search_items showed; this is the text
+  });
+
+  it('says when the text is only what the collector saved', async () => {
+    for (const [status, words] of [
+      ['kept', 'the text the collector saved'],
+      ['failed', 'fetching the page failed'],
+    ] as const) {
+      const t = setup({ readItem: vi.fn(async () => ({ body: 'Snippet', textStatus: status })) });
+      await have(t);
+      expect(await t.tool('read_item').execute('{"key":"n1"}')).toContain(words);
+    }
+  });
+
+  it('a post or a tweet is "as its author wrote it"', async () => {
+    const t = setup({
+      find: vi.fn(async () => [found(5, { key: 't5', kind: 'tweet', source: '@acct', title: null })]),
+      readItem: vi.fn(async () => ({ body: 'Tweet text', textStatus: null })),
+    });
+    await have(t);
+    const out = await t.tool('read_item').execute('{"key":"t5"}');
+    expect(out).toContain('the text as its author wrote it');
+    expect(out).toContain('Tweet text');
+  });
+
+  it('clips a long text to the setting and says how much it showed', async () => {
+    const t = setup({
+      readItem: vi.fn(async () => ({ body: 'a'.repeat(RESEARCH.itemBodyChars + 500), textStatus: 'fetched' })),
+    });
+    await have(t);
+    const out = await t.tool('read_item').execute('{"key":"n1"}');
+    expect(out).toContain(`the first ${RESEARCH.itemBodyChars} of ${RESEARCH.itemBodyChars + 500} characters`);
+    expect(out.endsWith(`${'a'.repeat(RESEARCH.itemBodyChars)}…`)).toBe(true);
+  });
+
+  it('an item with an empty text says so instead of showing nothing', async () => {
+    for (const body of ['', '   \n ', null]) {
+      const t = setup({ readItem: vi.fn(async () => ({ body, textStatus: 'failed' })) });
+      await have(t);
+      const out = await t.tool('read_item').execute('{"key":"n1"}');
+      expect(out).toContain('TEXT: (this item has no text beyond its title');
+    }
+  });
+
+  it('an item that left the database is told as an error, not thrown', async () => {
+    const t = setup({ readItem: vi.fn(async () => null) });
+    await have(t);
+    expect(await t.tool('read_item').execute('{"key":"n1"}')).toBe(
+      'Error: the item [n1] is not in our database any more.',
+    );
+  });
+
+  it('a database failure is thrown, not hidden', async () => {
+    const t = setup({ readItem: vi.fn(async () => Promise.reject(new Error('connection lost'))) });
+    await have(t);
+    await expect(t.tool('read_item').execute('{"key":"n1"}')).rejects.toThrow('connection lost');
   });
 });

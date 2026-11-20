@@ -152,6 +152,7 @@ export function foundText(name: string, found: string[]): string {
   if (name === 'web_search') return `${n} web ${n === 1 ? 'result' : 'results'}`;
   if (name === 'search_discussions') return `${n} ${n === 1 ? 'post' : 'posts'}`;
   if (name === 'read_thread') return `${n} ${n === 1 ? 'post' : 'posts'} read`;
+  if (name === 'read_item') return `${n} ${n === 1 ? 'text' : 'texts'} read`;
   return `${n} of our ${n === 1 ? 'item' : 'items'}`;
 }
 
@@ -160,6 +161,7 @@ export const TOOL_LABEL: Record<string, string> = {
   web_search: 'the web',
   search_discussions: 'discussions',
   read_thread: 'thread',
+  read_item: 'text of',
 };
 
 // The money spent so far: the last event says it; a run that has not started has spent nothing.

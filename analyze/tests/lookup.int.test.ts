@@ -6,7 +6,7 @@ import { client as sql } from '../../store/db';
 import { resetData } from '../../test/db';
 import { calls, fake, last, resetFake } from '../../test/fake-llm';
 import { NOVELTY } from '../config';
-import { findItems, type SearchDetail } from '../lib/find-items';
+import { findItems, readItemText, type SearchDetail } from '../lib/find-items';
 import { LlmError } from '../lib/llm-error';
 import { lookupsOnce } from '../steps/lookup';
 
@@ -182,11 +182,42 @@ describe('findItems, told what each stage did', () => {
   });
 
   it('finds an item by the words typed without accents, and the other way round (migration 0028)', async () => {
-    await kept('Santiago Peña visits Asunción', 'The Paraguayan president met bankers in Asunción about the Ueno collapse');
+    await kept(
+      'Santiago Peña visits Asunción',
+      'The Paraguayan president met bankers in Asunción about the Ueno collapse',
+    );
     await kept('Bank reports quarterly earnings', 'A large bank beat profit forecasts this quarter');
     for (const typed of ['pena asuncion', 'Peña Asunción', 'PEÑA asuncion']) {
       const found = await findItems(typed, 3, 10, () => {}, undefined, 'words');
       expect(found.map((i) => i.title)).toEqual(['Santiago Peña visits Asunción']);
     }
+  });
+});
+
+describe('readItemText', () => {
+  it('gives the text and the text status of a news item, by its key', async () => {
+    const id = await kept('Title', 'Summary');
+    await sql`UPDATE news_articles SET body = 'The fetched page text.', text_status = 'fetched'
+              WHERE id = (SELECT news_article_id FROM analyzable_items WHERE id = ${id})`;
+    expect(await readItemText(`n${id}`)).toEqual({ body: 'The fetched page text.', textStatus: 'fetched' });
+  });
+
+  it('a post has its text and no text status', async () => {
+    const [sub] = await sql<
+      { id: number }[]
+    >`INSERT INTO reddit_subreddits (name, tier, scopes, status, discovered_via) VALUES ('osint', 1, '{}', 'active', 'test') RETURNING id::int`;
+    const [post] = await sql<{ id: number }[]>`
+      INSERT INTO reddit_posts (external_id, subreddit_id, title, body, permalink, content_hash, published_at)
+      VALUES ('p1', ${sub!.id}, 'A post', 'What the author wrote.', '/r/osint/p1', 'h1', now()) RETURNING id::int`;
+    const [item] = await sql<{ id: number }[]>`
+      INSERT INTO analyzable_items (kind, reddit_post_id, state, summary, importance)
+      VALUES ('reddit_post', ${post!.id}, 'ready', 'S', 7) RETURNING id::int`;
+    expect(await readItemText(`p${item!.id}`)).toEqual({ body: 'What the author wrote.', textStatus: null });
+  });
+
+  it('a key that names nothing, or is not a key, gives null', async () => {
+    expect(await readItemText('n999999')).toBeNull();
+    expect(await readItemText('d4')).toBeNull();
+    expect(await readItemText("n1'; select 1")).toBeNull();
   });
 });

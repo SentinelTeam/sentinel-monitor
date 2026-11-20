@@ -74,6 +74,28 @@ async function details(ids: number[], vector: number[] | null): Promise<Detail[]
     WHERE a.id = ANY(${ids}::bigint[]) AND a.summary IS NOT NULL`;
 }
 
+// The text of one item (its key is n12, p3, c9, t5 or x7: the letter and the analyzable_items id), for a model that wants to read what the source says
+// and not only the summary. For news the text is the page's, when the text service fetched it (news_articles.text_status says which it is).
+// Null when the key names nothing (the row is gone).
+export interface ItemText {
+  body: string | null;
+  textStatus: string | null; // news only: 'fetched', 'kept', 'failed' (or 'pending', which search never returns)
+}
+export async function readItemText(key: string): Promise<ItemText | null> {
+  const id = /^[ncptx](\d+)$/.exec(key)?.[1];
+  if (!id) return null;
+  const rows = await sql<{ body: string | null; text_status: string | null }[]>`
+    SELECT coalesce(n.body, p.body, c.body, t.body, ch.body) AS body, n.text_status
+    FROM analyzable_items a
+    LEFT JOIN news_articles n ON n.id = a.news_article_id
+    LEFT JOIN reddit_posts p ON p.id = a.reddit_post_id
+    LEFT JOIN reddit_comments c ON c.id = a.reddit_comment_id
+    LEFT JOIN tweets t ON t.id = a.tweet_id
+    LEFT JOIN chan_posts ch ON ch.id = a.chan_post_id
+    WHERE a.id = ${id}::bigint`;
+  return rows[0] ? { body: rows[0].body, textStatus: rows[0].text_status } : null;
+}
+
 const KEY: Record<string, string> = {
   news_article: 'n',
   reddit_post: 'p',
