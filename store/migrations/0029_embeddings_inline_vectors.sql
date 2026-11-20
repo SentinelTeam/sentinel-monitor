@@ -1,0 +1,13 @@
+-- Custom (Drizzle cannot express a table option). Keep the vectors of item_embeddings in the table itself, not in its toast table.
+-- A 512-number vector is 2,052 bytes, just over the roughly 2 KB a row may have before Postgres moves its big columns out of line, so every vector
+-- was stored in the toast table and every distance in a search first had to fetch it from there (measured on production 2026-11-20: about 6 pages
+-- touched per matching row, 350 to 720 ms a search; on a copy, with the vectors inline, the same search took about a third of the time).
+-- 8160 is the largest value Postgres allows (a page is 8,192 bytes).
+--
+-- This changes only the rows written from now on, and it is instant. The rows already in the table stay out of line until they are rewritten, which
+-- is a separate step, at a quiet hour (it is not in the migration because it locks or bloats the table):
+--   VACUUM FULL item_embeddings;
+-- (locks reads and writes while it runs), or, without a long lock, in batches:
+--   UPDATE item_embeddings SET embedding = embedding WHERE item_id BETWEEN <from> AND <to>;
+-- analyze/experiments/research/explain-search.sql prints the heap and toast sizes: the toast shrinks to about 0 when the rewrite is done.
+ALTER TABLE "item_embeddings" SET (toast_tuple_target = 8160);

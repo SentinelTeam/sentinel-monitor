@@ -35,6 +35,8 @@ export const itemEmbeddings = pgTable(
       .notNull()
       .references(() => analyzableItems.id, { onDelete: 'cascade' }),
     model: text('model').notNull(),
+    // Stored in the table, not out of line: migration 0029 sets the table option toast_tuple_target = 8160 (Drizzle cannot declare it), because a vector of
+    // this size is just over the default 2 KB limit.
     embedding: vector('embedding', { dimensions: NOVELTY_DIMENSIONS }).notNull(),
     english: boolean('english').notNull(),
     // Whose vector this is: 'kept' (a kept item's summary: the only rows the search of a kept item looks at), 'unwatched' (the raw text of a post
