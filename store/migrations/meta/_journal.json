@@ -204,6 +204,13 @@
       "when": 1795112434033,
       "tag": "0028_item_words_unaccent",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1795149389045,
+      "tag": "0029_item_embeddings_kept_idx",
+      "breakpoints": true
     }
   ]
 }
