@@ -152,6 +152,41 @@ describe('runResearch', () => {
     expect(s.spent.filter(([, w]) => w === 'embedding')).toHaveLength(2);
   });
 
+  it('tells the main model what each key in the findings is, once, before its next turn (which may be the report)', async () => {
+    const s = setup({
+      orchestrator: [
+        { content: 'Plan.', calls: [delegate('Who reported the METR result?')] },
+        { content: 'Plan again.', calls: [delegate('And the numbers?')] },
+        { content: 'Report [n1].' },
+      ],
+      searcher: [
+        { calls: [searchCall('metr result')] },
+        { content: 'Found one report [n1]. A commenter said so [n7].' },
+        { calls: [searchCall('metr numbers')] },
+        { content: 'Found numbers [n1][n2].' },
+      ],
+    });
+    const out = await runResearch(input, s.deps);
+    expect(out.status).toBe('done');
+    const turns = s.seen.filter((x) => x.role === 'orchestrator');
+    const lists = (i: number) =>
+      turns[i]!.messages.filter((m) => m.role === 'user' && String(m.content).startsWith('WHAT THE KEYS')).map((m) =>
+        String(m.content),
+      );
+    expect(lists(0)).toHaveLength(0); // nothing found yet
+    expect(lists(1)).toHaveLength(1);
+    expect(lists(1)[0]).toContain('[n1] news · rss:test · 2026-11-10 · About metr result');
+    expect(lists(1)[0]).toContain('[n7] NOT RETRIEVED in this run');
+    // the second round names n1 again: it is not listed twice, only n2 is new
+    expect(lists(2)).toHaveLength(2);
+    expect(lists(2)[1]).toContain('[n2] news');
+    expect(lists(2)[1]).not.toContain('[n1]');
+    // and the list came after the findings, so the turn that writes the report has it
+    const last = turns.at(-1)!.messages;
+    expect(String(last.at(-1)?.content)).toContain('[n2] news');
+    expect(last.at(-2)?.role).toBe('tool');
+  });
+
   it('puts every model turn in the trace: who, which search, which model, how long, the tokens, the cost and the tools it asked for', async () => {
     const s = setup({
       orchestrator: [
@@ -640,8 +675,9 @@ describe('a supervised run', () => {
     ]);
     expect(saved).toHaveLength(1); // saved at the end of the round, once
     expect(saved[0]).toEqual(out.state);
-    // the conversation was kept: the system prompt, the question, the plan, the findings
-    expect(out.state.messages.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'tool']);
+    // the conversation was kept: the system prompt, the question, the plan, the findings, and what the keys in them are
+    expect(out.state.messages.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'tool', 'user']);
+    expect(out.state.messages.at(-1)?.content).toMatch(/^WHAT THE KEYS IN THESE FINDINGS ARE/);
     expect(s.events.map((e) => e.kind).filter((k) => k === 'round' || k === 'interim' || k === 'leads')).toEqual([
       'round',
       'interim',

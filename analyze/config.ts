@@ -366,6 +366,7 @@ export const RESEARCH = {
   itemsPerSearch: 10, // kept items one search_items call returns to the model (best matches first, shown newest first)
   itemChars: 500, // what the model reads of each item's summary in a search result (the lookup reads LOOKUP.itemChars)
   itemBodyChars: 6_000, // what read_item shows of an item's own text (a fetched news page can be much longer); about 1,500 tokens
+  sourceListChars: 5_000, // the most the list of what each key in the findings is (analyze/research/sources.ts) takes of the main model's context, per message
   webResults: 6, // web results one web_search call returns
   snippetChars: 300, // what the model reads of a web result's description
   queryMaxChars: 300, // the longest search query a tool accepts

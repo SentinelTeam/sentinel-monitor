@@ -8,6 +8,7 @@ A question that needs several searches, answered with a sourced report: a main m
 |---|---|
 | `loop.ts` | The loop. It knows nothing of the network or the database: the model turn, the tools, the cancel check and the ledger are passed in. The rules live here: the money, the limits, bad tool calls, the trace |
 | `tools.ts` | The tools a model can call: a name, a description, a zod schema for the arguments, and a function that returns text. The searchers have five: `search_items`, `web_search`, `search_discussions`, `read_thread` and `read_item` (the text of an item a search already found: the fetched article, the post or tweet itself, not its summary). Also `Evidence`: everything a tool showed the model, by the key it must cite |
+| `sources.ts` | After each round, one line for each key the findings name (kind, source, date, title), so the main model can tell a news item from a discussion post. Pure; the loop adds it to the conversation |
 | `cite.ts` | Takes out citations of sources the run never retrieved |
 | `score.ts` | What can be said about a report without a model (share of sentences cited, invented citations, expected items found) |
 | `worker.ts` | Takes a queued run from `research_runs`, runs the loop with the real models, keeps the row up to date (trace, cost, lease), handles cancel and retries |

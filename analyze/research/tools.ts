@@ -85,7 +85,7 @@ export interface ToolDeps {
 const day = (iso: string) => iso.slice(0, 10);
 
 // Where a web result is from, for the trace: its host name.
-function hostOf(url: string): string {
+export function hostOf(url: string): string {
   try {
     return new URL(url).hostname.replace(/^www\./, '');
   } catch {
@@ -118,7 +118,7 @@ export function renderItem(i: Found): string {
   return lines.join('\n');
 }
 
-const TALK_KIND: Record<string, string> = {
+export const TALK_KIND: Record<string, string> = {
   reddit_post: 'Reddit post',
   reddit_comment: 'Reddit comment',
   tweet: 'tweet',

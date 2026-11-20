@@ -12,6 +12,7 @@ import { clip } from '../items';
 import { LlmError, isAnswerError } from '../lib/llm-error';
 import type { ChatMessage, ToolTurn, ToolTurnOptions } from '../lib/openrouter';
 import { type Report, cleanReport } from './cite';
+import { describeSources, keysListed, keysNamed } from './sources';
 import {
   type Evidence,
   type Tool,
@@ -603,6 +604,13 @@ export async function runResearch(input: RunInput, deps: LoopDeps): Promise<Outc
         return delegateTool.execute(c.arguments);
       });
       calls.forEach((c, i) => messages.push({ role: 'tool', tool_call_id: c.id, content: outputs[i]! }));
+      // What each key the findings name is (kind, source, date, title), for the keys it has not been told about: the next turn may be the report.
+      const told = keysListed(messages);
+      const sources = describeSources(
+        keysNamed(roundFindings.map((f) => f.text)).filter((k) => !told.has(k)),
+        evidence,
+      );
+      if (sources) messages.push({ role: 'user', content: sources });
 
       // The round is done. Save where we are; a supervised run stops here and waits for the person.
       roundsDone = round;
