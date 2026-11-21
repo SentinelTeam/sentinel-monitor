@@ -39,9 +39,12 @@ export interface KeySets {
   talk: ReadonlySet<string>;
 }
 
+// `talkAnywhere`: a [d..] may stand anywhere, not only under "What people are saying" (an answer to a question has no sections); a key the run never
+// retrieved is still taken out.
 export function checkCitations(
   text: string,
   have: KeySets,
+  options: { talkAnywhere?: boolean } = {},
 ): { text: string; cited: Set<string>; removed: number; misplaced: number } {
   const cited = new Set<string>();
   let removed = 0;
@@ -57,7 +60,7 @@ export function checkCitations(
           removed++;
           return '';
         }
-        if (at < from || at >= to) {
+        if (!options.talkAnywhere && (at < from || at >= to)) {
           misplaced++;
           return '';
         }

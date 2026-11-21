@@ -1,6 +1,6 @@
 // Checking a report's citations against what the run retrieved.
 import { describe, expect, it } from 'vitest';
-import { cleanReport, recheckReport } from '../research/cite';
+import { checkCitations, cleanReport, recheckReport } from '../research/cite';
 import { newEvidence } from '../research/tools';
 
 const evidence = () => {
@@ -128,5 +128,18 @@ describe('recheckReport (a person edited a finished report)', () => {
     const viaModel = cleanReport(text, evidence());
     const viaEdit = recheckReport(cleanReport('x', evidence()), text);
     expect(viaEdit).toEqual(viaModel);
+  });
+});
+
+describe('checkCitations with talkAnywhere (the answer to a question has no sections)', () => {
+  const have = { items: new Set(['n1']), web: new Set(['w1']), talk: new Set(['d1']) };
+  it('keeps a [d..] outside "What people are saying" when allowed, and takes a key never retrieved out as before', () => {
+    const text = 'A person wrote it [d1], a news item says so [n1], and a ghost [n9] [d9].';
+    const strict = checkCitations(text, have);
+    expect(strict).toMatchObject({ removed: 2, misplaced: 1 });
+    const loose = checkCitations(text, have, { talkAnywhere: true });
+    expect(loose.text).toBe('A person wrote it [d1], a news item says so [n1], and a ghost.');
+    expect(loose).toMatchObject({ removed: 2, misplaced: 0 });
+    expect([...loose.cited].sort()).toEqual(['d1', 'n1']);
   });
 });

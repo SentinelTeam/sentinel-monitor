@@ -65,6 +65,7 @@ export const PROMPTS = {
   earlySignals: 'early-signals.v1',
   researchOrchestrator: 'research-orchestrator.v1',
   researchSearcher: 'research-searcher.v1',
+  researchAnswer: 'research-answer.v1',
 };
 
 // Desks. Every relevant item is tagged with one or more of these; each desk groups its own stories.
@@ -366,6 +367,9 @@ export const RESEARCH = {
   itemsPerSearch: 10, // kept items one search_items call returns to the model (best matches first, shown newest first)
   itemChars: 500, // what the model reads of each item's summary in a search result (the lookup reads LOOKUP.itemChars)
   itemBodyChars: 6_000, // what read_item shows of an item's own text (a fetched news page can be much longer); about 1,500 tokens
+  answerContextChars: 24_000, // what an answer to a question about a run may read of the report and the sources (about 6,000 tokens); the cited sources come first
+  answerMaxQuestions: 20, // questions one run may be asked
+  answerMaxTokens: 1_200, // the longest answer
   sourceListChars: 5_000, // the most the list of what each key in the findings is (analyze/research/sources.ts) takes of the main model's context, per message
   webResults: 6, // web results one web_search call returns
   snippetChars: 300, // what the model reads of a web result's description
