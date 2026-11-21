@@ -194,7 +194,8 @@ export const researchChecks = pgTable(
     runId: bigint('run_id', { mode: 'number' })
       .notNull()
       .references(() => researchRuns.id, { onDelete: 'cascade' }),
-    leadId: text('lead_id').notNull(), // L1, L2, ...
+    leadId: text('lead_id'), // L1, L2, ...; null for an agent the person sent to find something out (then `question` says what)
+    question: text('question'), // what the person asked an agent to find out, in their own words (null for a check of a lead)
     baseRound: integer('base_round').notNull(), // the round the session was at: a check does not outlive the round it was asked in
     status: text('status').notNull().default('queued'), // queued | working | done | failed
     findings: text('findings'),
@@ -205,12 +206,17 @@ export const researchChecks = pgTable(
     costUsd: numeric('cost_usd', { precision: 8, scale: 6 }).notNull().default('0'),
     error: text('error'),
     decision: text('decision'), // null (undecided) | use | discard
+    usedAs: text('used_as'), // when used: agent (its findings go to the main model as a note) | leads (its open points become leads) | both
     createdBy: text('created_by').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     leaseOwner: text('lease_owner'),
     leaseExpiresAt: timestamp('lease_expires_at', { withTimezone: true }),
   },
-  (t) => [index('research_checks_run_idx').on(t.runId, t.id)],
+  (t) => [
+    index('research_checks_run_idx').on(t.runId, t.id),
+    check('research_checks_target', sql`${t.leadId} IS NOT NULL OR ${t.question} IS NOT NULL`),
+    check('research_checks_used_as', sql`${t.usedAs} IS NULL OR ${t.usedAs} IN ('agent','leads','both')`),
+  ],
 );
 
 // A question a person asked about a run, answered from what the run already holds (docs/designs/deep-research-log.md, entry 24): the report, the evidence the
