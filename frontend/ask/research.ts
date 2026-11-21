@@ -2,6 +2,7 @@
 // helpers of ask/lookup.ts (headings, lists, "[n12]" and "[w3]" marks).
 import type {
   Research,
+  ResearchCheck,
   ResearchLead,
   ResearchQuestion,
   ResearchSession,
@@ -352,6 +353,7 @@ export type ThreadMessage =
     }
   | { kind: 'lead'; lead: ResearchLead } // a lead the person added: they said it
   | { kind: 'report'; text: string } // the final report is written
+  | { kind: 'sent'; check: ResearchCheck } // an agent the person sent to find something out (a check with a question and no lead)
   | { kind: 'qa'; question: ResearchQuestion }; // a question the person asked about the run, and its answer when there is one
 
 // At most n characters, cut at a word.
@@ -405,6 +407,8 @@ export function threadOf(run: Research): ThreadMessage[] {
     const para = firstParagraph(run.report.text);
     out.push({ kind: 'report', text: para ? clipText(para, 420) : 'The final report is written.' });
   }
+  // The agents the person sent out (of the round the session is at) come after the rounds.
+  for (const check of run.session?.checks ?? []) if (check.lead === null) out.push({ kind: 'sent', check });
   // The questions come after, in the order they were asked (they are about what the run holds when they are asked, not about one round).
   for (const question of run.questions ?? []) out.push({ kind: 'qa', question });
   return out;

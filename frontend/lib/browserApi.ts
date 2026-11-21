@@ -91,8 +91,11 @@ export const researchApi = {
     call<unknown>('POST', `research/${id}/leads/${lead}/items`, { refs }),
   // "Check it now": one search for a lead; its findings wait to be used or discarded.
   check: (id: number, lead: string) => call<unknown>('POST', `research/${id}/checks`, { lead }),
-  decide: (id: number, check: number, decision: 'use' | 'discard') =>
-    call<unknown>('POST', `research/${id}/checks/${check}`, { decision }),
+  // An agent sent to find something out in the person's own words: the same job as a check, with a question instead of a lead.
+  dispatch: (id: number, question: string) => call<unknown>('POST', `research/${id}/checks`, { question }),
+  // Use a finished check (`as`: give it to the main agent, turn its open points into leads, or both) or discard it.
+  decide: (id: number, check: number, decision: 'use' | 'discard', as?: 'agent' | 'leads' | 'both') =>
+    call<unknown>('POST', `research/${id}/checks/${check}`, as ? { decision, as } : { decision }),
 };
 export const lookupApi = {
   lookup: (id: number) => call<Lookup>('GET', `lookups/${id}`),

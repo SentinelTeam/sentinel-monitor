@@ -5,10 +5,17 @@ import type { Research } from '../../api/contract';
 import { citeParts, lookupBlocks } from './lookup';
 
 // What a key is, to show on hover: the source and what it says; for a post, that a person wrote it.
-export function sourceTip(run: Research, key: string): string | undefined {
-  const items = run.report?.items ?? run.session?.evidence.items ?? [];
-  const web = run.report?.web ?? run.session?.evidence.web ?? [];
-  const talk = run.report?.talk ?? run.session?.evidence.talk ?? [];
+type Found = {
+  items: { key: string; source: string; title: string | null; summary: string }[];
+  web: { key: string; title: string; url: string }[];
+  talk: { key: string; source: string; title: string | null; text: string }[];
+};
+
+// `extra`: sources that are not in the run yet (what a check found and the person has not used).
+export function sourceTip(run: Research, key: string, extra?: Found): string | undefined {
+  const items = [...(run.report?.items ?? run.session?.evidence.items ?? []), ...(extra?.items ?? [])];
+  const web = [...(run.report?.web ?? run.session?.evidence.web ?? []), ...(extra?.web ?? [])];
+  const talk = [...(run.report?.talk ?? run.session?.evidence.talk ?? []), ...(extra?.talk ?? [])];
   const item = items.find((i) => i.key === key);
   if (item) return `${item.source}: ${(item.title ?? item.summary).slice(0, 160)}`;
   const page = web.find((w) => w.key === key);
@@ -17,7 +24,7 @@ export function sourceTip(run: Research, key: string): string | undefined {
   return post ? `What a person wrote, not a fact. ${post.source}: ${post.text.slice(0, 160)}` : undefined;
 }
 
-export function AnswerText({ text, run }: { text: string; run: Research }) {
+export function AnswerText({ text, run, extra }: { text: string; run: Research; extra?: Found }) {
   const cites = (line: string, from: number): ReactNode[] =>
     citeParts(line).map((p, i) =>
       'text' in p ? (
@@ -26,7 +33,7 @@ export function AnswerText({ text, run }: { text: string; run: Research }) {
         <span
           key={from + i}
           className={`st-cite${p.cite.startsWith('d') ? ' st-cite-talk' : ''}`}
-          title={sourceTip(run, p.cite)}
+          title={sourceTip(run, p.cite, extra)}
         >
           [{p.cite}]
         </span>

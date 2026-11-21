@@ -935,6 +935,7 @@ details.st-nextbox > :nth-child(2) { margin-top: 10px; }
 .st-msg.me { align-self: flex-end; background: var(--ink); color: #fff; border-radius: 10px 10px 2px 10px; }
 .st-msg.agent { align-self: flex-start; background: #fff; border: 1px solid var(--rule); border-radius: 10px 10px 10px 2px; }
 .st-cite-talk { color: var(--warn); } /* a post is a claim: the colour of the page's other warnings */
+.st-msg-calls { margin: 4px 0 0; padding-left: 18px; font-size: 12px; }
 .st-answer-list { margin: 0 0 6px; padding-left: 18px; }
 .st-msg-tag { font: 600 11px var(--sans); letter-spacing: 0.05em; text-transform: uppercase; opacity: 0.7; }
 .st-msg-head { font-size: 12px; }

@@ -13,12 +13,14 @@ import { usePanes } from './panes';
 import type { Seed } from './SessionWaiting';
 import {
   choiceOf,
+  foundText,
   leadOutcome,
   openLeads,
   plainText,
   roundList,
   roundSentence,
   threadOf,
+  TOOL_LABEL,
   type LeadChoice,
   type ThreadMessage,
 } from './research';
@@ -81,6 +83,13 @@ export function ResearchWorkspace({ run, changes, onChange, view, onView, onSeed
   const check = async (lead: string) => {
     if (await act(() => researchApi.check(run.id, lead))) onView('leads');
   };
+  // An agent sent to find something out, in the person's words: one searcher, the same as "Check now", whose findings wait for the person to decide.
+  const undecidedCheck = !!session?.checks.some((c) => c.decision === null && c.status !== 'failed');
+  async function dispatch() {
+    if (await act(() => researchApi.dispatch(run.id, text.trim()))) setText('');
+  }
+  const decide = (id: number, decision: 'use' | 'discard', as?: 'agent' | 'leads' | 'both') =>
+    act(() => researchApi.decide(run.id, id, decision, as));
   // A question about what the run holds: answered by the worker in a few seconds, without a new search.
   const asking = (run.questions ?? []).some((q) => q.status === 'queued' || q.status === 'working');
   async function ask() {
@@ -167,6 +176,7 @@ export function ResearchWorkspace({ run, changes, onChange, view, onView, onSeed
               onView={onView}
               onChoose={choose}
               onCheck={check}
+              onDecide={decide}
               onFind={(lead) => {
                 onSeed({ text: lead.text.slice(0, 300), n: Date.now() });
                 onView('search');
@@ -232,6 +242,19 @@ export function ResearchWorkspace({ run, changes, onChange, view, onView, onSeed
                   onClick={() => void ask()}
                 >
                   Ask a question
+                </button>
+                <button
+                  type="button"
+                  className="st-btn outline"
+                  disabled={busy || undecidedCheck || text.trim().length < 5}
+                  title={
+                    undecidedCheck
+                      ? 'Use or discard what the last agent found first.'
+                      : 'Send an agent to look into this now, without starting the round. You decide what to do with what it finds.'
+                  }
+                  onClick={() => void dispatch()}
+                >
+                  Send an agent
                 </button>
                 <span className="st-ws-spacer" />
                 <button
@@ -325,6 +348,7 @@ function Message({
   onView,
   onChoose,
   onCheck,
+  onDecide,
   onFind,
 }: {
   m: ThreadMessage;
@@ -334,6 +358,7 @@ function Message({
   onView: (v: Lens) => void;
   onChoose: (lead: string, choice: LeadChoice) => void;
   onCheck: (lead: string) => void;
+  onDecide: (check: number, decision: 'use' | 'discard', as?: 'agent' | 'leads' | 'both') => void;
   onFind: (lead: ResearchLead) => void;
 }) {
   const session = run.session;
@@ -350,6 +375,107 @@ function Message({
         <p>{plainText(m.lead.text)}</p>
       </div>
     );
+  if (m.kind === 'sent') {
+    const c = m.check;
+    const mayDecide = run.status === 'waiting' && !!session?.mayAct;
+    const open = c.status === 'done' && c.decision === null;
+    const hasPoints = !!c.findings && /worth following:/i.test(c.findings);
+    const fresh = c.found.items.length + c.found.web.length + c.found.talk.length;
+    return (
+      <>
+        <div className="st-msg me">
+          <p className="st-msg-tag">You sent an agent to find out</p>
+          <p>{c.question}</p>
+        </div>
+        <div className="st-msg agent">
+          {(c.status === 'queued' || c.status === 'working') && (
+            <>
+              <p className="mono muted">{c.status === 'queued' ? 'Waiting for the research worker…' : 'Looking…'}</p>
+              {c.calls.length > 0 && (
+                <ul className="st-msg-calls">
+                  {c.calls.map((call, i) => (
+                    <li key={i} className="mono">
+                      {TOOL_LABEL[call.name] ?? call.name}: “{call.query}”{' '}
+                      <span className="muted">
+                        →{' '}
+                        {foundText(
+                          call.name,
+                          Array.from({ length: call.found }, () => ''),
+                        )}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+          {c.status === 'failed' && (
+            <p className="muted">It could not find that out: {c.error ?? 'no reason was kept'}.</p>
+          )}
+          {c.status === 'done' && c.decision === 'discard' && <p className="muted">You discarded what it found.</p>}
+          {c.status === 'done' && c.decision !== 'discard' && c.findings && (
+            <>
+              <AnswerText text={c.findings} run={run} extra={c.found} />
+              {open && (
+                <p className="muted st-hint">
+                  {fresh > 0
+                    ? `${f.plural(fresh, 'new source')} found, held until you decide.`
+                    : 'It found no new source.'}{' '}
+                  Its findings are not in the report or in the next round unless you use them.
+                </p>
+              )}
+              {open && mayDecide && (
+                <div className="st-msg-chips">
+                  <button
+                    type="button"
+                    className="st-chip"
+                    disabled={busy}
+                    onClick={() => onDecide(c.id, 'use', 'agent')}
+                  >
+                    Give to the main agent
+                  </button>
+                  <button
+                    type="button"
+                    className="st-chip"
+                    disabled={busy || !hasPoints}
+                    title={
+                      hasPoints
+                        ? 'Each “Worth following” point becomes a lead for the next round'
+                        : 'It listed no open point to follow'
+                    }
+                    onClick={() => onDecide(c.id, 'use', 'leads')}
+                  >
+                    Turn its open points into leads
+                  </button>
+                  <button
+                    type="button"
+                    className="st-chip"
+                    disabled={busy || !hasPoints}
+                    onClick={() => onDecide(c.id, 'use', 'both')}
+                  >
+                    Both
+                  </button>
+                  <button type="button" className="st-chip" disabled={busy} onClick={() => onDecide(c.id, 'discard')}>
+                    Discard
+                  </button>
+                </div>
+              )}
+              {c.decision === 'use' && (
+                <p className="muted st-hint">
+                  ✓{' '}
+                  {c.usedAs === 'leads'
+                    ? `Its open points are leads for round ${run.round + 1}.`
+                    : c.usedAs === 'both'
+                      ? `Given to the main agent, and its open points are leads for round ${run.round + 1}.`
+                      : `Given to the main agent: round ${run.round + 1} knows what it found.`}
+                </p>
+              )}
+            </>
+          )}
+        </div>
+      </>
+    );
+  }
   if (m.kind === 'qa') {
     const q = m.question;
     return (

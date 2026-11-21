@@ -458,6 +458,19 @@ describe('the conversation of a run', () => {
     expect(t[2]).toMatchObject({ kind: 'lead', lead: { id: 'L2' } });
   });
 
+  it('shows the agents the person sent out (checks with a question and no lead) after the rounds and before the questions; a check of a lead is not one of them', () => {
+    const check = (id: number, lead: string | null) =>
+      ({ id, lead, question: lead ? null : `Find out ${id}`, status: 'done', decision: null, usedAs: null }) as never;
+    const t = threadOf(
+      run({
+        session: { leads: [], checks: [check(1, 'L1'), check(2, null), check(3, null)] } as unknown as ResearchSession,
+        questions: [{ id: 1, question: 'Why?', status: 'done', answer: 'Because.', removed: 0 } as never],
+      }),
+    );
+    expect(t.map((m) => m.kind)).toEqual(['question', 'round', 'sent', 'sent', 'qa']);
+    expect(t.filter((m) => m.kind === 'sent').map((m) => (m as { check: { id: number } }).check.id)).toEqual([2, 3]);
+  });
+
   it('puts the questions the person asked after the rest, in the order asked, with their answers; a run with no questions field still reads', () => {
     const q = (id: number, status: 'done' | 'queued') =>
       ({

@@ -78,6 +78,8 @@ export function SessionWaiting({ run, session, changes, onChange, part = 'all', 
   const choose = (lead: string, choice: LeadChoice) => send({ kind: 'lead_choice', lead, choice });
   // Checks: one at a time (the one not decided yet blocks the others), each held until the person uses or discards it.
   const undecided = session.checks.find((c) => c.decision === null && c.status !== 'failed');
+  // What the person must decide first, in words: a check of a lead, or an agent they sent out.
+  const blocking = undecided ? (undecided.lead ? `the check on ${undecided.lead}` : 'the agent you sent') : null;
   async function check(lead: string) {
     setBusy(true);
     try {
@@ -195,7 +197,7 @@ export function SessionWaiting({ run, session, changes, onChange, part = 'all', 
                             {choice !== 'drop' && (
                               <CheckButton
                                 checks={session.checks.filter((c) => c.lead === lead.id && c.decision !== 'discard')}
-                                blockedBy={undecided && undecided.lead !== lead.id ? undecided.lead : null}
+                                blockedBy={undecided && undecided.lead !== lead.id ? blocking : null}
                                 onCheck={() => void check(lead.id)}
                               />
                             )}
@@ -207,7 +209,7 @@ export function SessionWaiting({ run, session, changes, onChange, part = 'all', 
                         {canSteer && choice !== 'drop' && (
                           <LeadCheck
                             checks={session.checks.filter((c) => c.lead === lead.id && c.decision !== 'discard')}
-                            blockedBy={undecided && undecided.lead !== lead.id ? undecided.lead : null}
+                            blockedBy={undecided && undecided.lead !== lead.id ? blocking : null}
                             busy={busy}
                             next={next}
                             onDecide={(id, d) => void decide(id, d)}
@@ -371,7 +373,7 @@ function CheckButton({
       disabled={blockedBy !== null}
       title={
         blockedBy
-          ? `Use or discard the check on lead ${blockedBy} first`
+          ? `Use or discard ${blockedBy} first`
           : 'Run one search for this lead now, without starting the round. You decide whether to use what it finds.'
       }
       onClick={onCheck}
@@ -430,9 +432,7 @@ function LeadCheck({
   const pending = last && last.status === 'done' && last.decision === null;
   return (
     <div className="st-check">
-      {blockedBy && !running && !pending && (
-        <span className="muted st-hint"> Use or discard the check on {blockedBy} first.</span>
-      )}
+      {blockedBy && !running && !pending && <span className="muted st-hint"> Use or discard {blockedBy} first.</span>}
       {running && (
         <div className="st-check-live">
           <p>{last.status === 'queued' ? 'Waiting for the research worker to take it…' : 'Checking…'}</p>

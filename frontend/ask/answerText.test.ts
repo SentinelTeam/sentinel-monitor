@@ -22,6 +22,15 @@ describe('sourceTip', () => {
     expect(sourceTip(run, 'd1')).toBeUndefined();
   });
 
+  it('also knows the sources a check found that are not in the run yet', () => {
+    const run = { report: null, session: { evidence: { items: [], web: [], talk: [] } } } as unknown as Research;
+    const extra = { items: [item], web: [web], talk: [talk] };
+    expect(sourceTip(run, 'n1')).toBeUndefined();
+    expect(sourceTip(run, 'n1', extra)).toBe('Reuters: Binance loses money');
+    expect(sourceTip(run, 'w1', extra)).toBe('Statement (https://justice.gov/1)');
+    expect(sourceTip(run, 'd1', extra)).toContain('What a person wrote, not a fact');
+  });
+
   it('has nothing to say when the run has neither', () => {
     expect(sourceTip({ report: null, session: null } as unknown as Research, 'n1')).toBeUndefined();
   });
