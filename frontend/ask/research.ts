@@ -1,6 +1,7 @@
 // Showing a research run: its trace (what the model planned, each search and what it found) and its report. The report's text is read with the
 // helpers of ask/lookup.ts (headings, lists, "[n12]" and "[w3]" marks).
 import type { Research, ResearchLead, ResearchSession, ResearchStep, ResearchToolDetail } from '../../api/contract';
+import { citeNumbers } from './lookup';
 
 export const DAYS = [1, 3, 7, 14, 30];
 
@@ -397,4 +398,54 @@ export function threadOf(run: Research): ThreadMessage[] {
     out.push({ kind: 'report', text: para ? clipText(para, 420) : 'The final report is written.' });
   }
   return out;
+}
+
+// The finished report as markdown, to copy or save: the question, the report with its citations renumbered as the page shows them ([n12] becomes [1]),
+// then the sources it cites, one line each with where it is from and where to read it. Null when the run has no report.
+// A citation only says the model was given that source: the closing line says so, because the file travels without the page.
+export function reportMarkdown(run: Research): string | null {
+  const report = run.report;
+  if (!report) return null;
+  const day = (iso: string) => iso.slice(0, 10);
+  const oneLine = (text: string, n: number) => {
+    const t = text.replace(/\s+/g, ' ').trim();
+    return t.length > n ? `${t.slice(0, n).replace(/\s+\S*$/, '')}…` : t;
+  };
+  const numbers = citeNumbers(report.text);
+  const body = report.text
+    .replace(/\[([ncptxwd]\d+)\]/g, (m, key: string) => (numbers.has(key) ? `[${numbers.get(key)}]` : m))
+    .trim();
+  const lines: { n: number; text: string }[] = [];
+  for (const i of report.items.filter((x) => x.cited))
+    lines.push({
+      n: numbers.get(i.key) ?? 0,
+      text: `${oneLine(i.title ?? i.summary, 140)} — ${i.source}, ${day(i.publishedAt)}${(i.url ?? i.discussionUrl) ? ` — ${i.url ?? i.discussionUrl}` : ''}`,
+    });
+  for (const w of report.web.filter((x) => x.cited))
+    lines.push({
+      n: numbers.get(w.key) ?? 0,
+      text: `${oneLine(w.title, 140)} (a web page; only its description was read) — ${w.url}`,
+    });
+  for (const t of (report.talk ?? []).filter((x) => x.cited))
+    lines.push({
+      n: numbers.get(t.key) ?? 0,
+      text: `What a person wrote, not a fact: ${t.source}${t.author ? `, ${t.author}` : ''}, ${day(t.publishedAt)} — “${oneLine(t.text || (t.title ?? ''), 140)}”${t.url ? ` — ${t.url}` : ''}`,
+    });
+  lines.sort((a, b) => a.n - b.n);
+  const by = run.createdByName ? `, asked by ${run.createdByName}` : '';
+  return [
+    `# ${run.question.trim()}`,
+    '',
+    `*Research ${run.id}, ${day(run.createdAt)}${by}. Our items and the web of the last ${run.days} days.*`,
+    ...(run.partial
+      ? ['', '*This report is partial: the run stopped before it had searched everything it planned.*']
+      : []),
+    '',
+    body,
+    ...(lines.length ? ['', '## Sources', '', ...lines.map((l) => `${l.n}. ${l.text}`)] : []),
+    '',
+    '---',
+    '*Written by a model from the sources above. A number shows the model was given that source, not that the source says it: check what matters.*',
+    '',
+  ].join('\n');
 }

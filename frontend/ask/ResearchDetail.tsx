@@ -10,6 +10,7 @@ import * as f from '../lib/format';
 import { ChangeNotice, useChanges } from '../lib/changes';
 import { citeNumbers, citeParts, isLookupLive, lookupBlocks } from './lookup';
 import { Found } from './LookupDetail';
+import { ReportExport } from './ReportExport';
 import { ResearchWorkspace, isLens, type Lens } from './ResearchWorkspace';
 import { SessionWaiting, type Seed } from './SessionWaiting';
 import {
@@ -18,6 +19,7 @@ import {
   leadOutcome,
   modelLine,
   RESEARCH_STATUS_TEXT,
+  reportMarkdown,
   spentSoFar,
   TOOL_LABEL,
   traceRounds,
@@ -126,6 +128,7 @@ export function ResearchDetail({ initial, title }: { initial: Research; title: R
         ...talk.filter((t) => t.cited).map((t): Used => ({ key: t.key, talk: t })),
       ].sort((a, b) => (numbers.get(a.key) ?? 0) - (numbers.get(b.key) ?? 0))
     : [];
+  const markdown = reportMarkdown(run);
   const otherItems = report ? report.items.filter((i) => !i.cited) : [];
   const otherWeb = report ? report.web.filter((w) => !w.cited) : [];
   const otherTalk = talk.filter((t) => !t.cited);
@@ -140,6 +143,7 @@ export function ResearchDetail({ initial, title }: { initial: Research; title: R
         </p>
       )}
       <Answer text={report.text} items={report.items} web={report.web} talk={talk} />
+      {markdown && <ReportExport markdown={markdown} runId={run.id} />}
       {report.removed > 0 && (
         <p className="muted st-hint">
           {f.plural(report.removed, 'citation')} the model wrote for sources it never retrieved{' '}

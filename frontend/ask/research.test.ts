@@ -20,6 +20,7 @@ import {
   threadOf,
   firstParagraph,
   traceBlocks,
+  reportMarkdown,
 } from './research';
 
 const at = '2026-11-13T08:00:00.000Z';
@@ -467,5 +468,85 @@ describe('the conversation of a run', () => {
   it('finds the first paragraph after a heading, skipping lists', () => {
     expect(firstParagraph('## Answer\n- a\n\nThe answer [n1].\n\nMore.')).toBe('The answer.');
     expect(firstParagraph('## Answer\n')).toBeNull();
+  });
+});
+
+describe('reportMarkdown', () => {
+  const item = (key: string, over: Record<string, unknown> = {}) => ({
+    key,
+    kind: 'news_article',
+    source: 'Reuters',
+    title: `Title of ${key}`,
+    summary: 'A summary.',
+    url: `https://example.org/${key}`,
+    discussionUrl: null,
+    publishedAt: '2026-11-10T08:00:00.000Z',
+    lang: 'en',
+    similarity: null,
+    copies: 1,
+    cited: true,
+    ...over,
+  });
+  const done = (over: Record<string, unknown> = {}, report: Record<string, unknown> = {}) =>
+    ({
+      id: 7,
+      createdAt: '2026-11-12T09:00:00.000Z',
+      question: '  What happened to Binance?  ',
+      days: 7,
+      partial: false,
+      createdByName: 'Ana Ruiz',
+      report: {
+        text: '## Answer\nIt lost money [n12][w3]. A person said more [d4]. Again [n12].',
+        items: [item('n12'), item('n99', { cited: false })],
+        web: [{ key: 'w3', title: 'Statement', url: 'https://justice.gov/1', description: 'D', cited: true }],
+        talk: [
+          {
+            key: 'd4',
+            kind: 'reddit_post',
+            source: 'r/crypto',
+            author: 'someone',
+            title: null,
+            text: 'it was an inside job',
+            url: 'https://reddit.com/x',
+            publishedAt: '2026-11-09T08:00:00.000Z',
+            cited: true,
+          },
+        ],
+        removed: 0,
+        ...report,
+      },
+      ...over,
+    }) as unknown as Research;
+
+  it('has the question, the report with its citations renumbered as the page shows them, and the sources it cites in that order', () => {
+    const md = reportMarkdown(done())!;
+    expect(md.startsWith('# What happened to Binance?\n')).toBe(true);
+    expect(md).toContain('*Research 7, 2026-11-12, asked by Ana Ruiz.');
+    expect(md).toContain('It lost money [1][2]. A person said more [3]. Again [1].');
+    expect(md).not.toMatch(/\[[ncptxwd]\d+\]/);
+    const sources = md.slice(md.indexOf('## Sources'));
+    expect(sources).toContain('1. Title of n12 — Reuters, 2026-11-10 — https://example.org/n12');
+    expect(sources).toContain('2. Statement (a web page; only its description was read) — https://justice.gov/1');
+    expect(sources).toContain(
+      '3. What a person wrote, not a fact: r/crypto, someone, 2026-11-09 — “it was an inside job” — https://reddit.com/x',
+    );
+    expect(sources).not.toContain('n99'); // an item the report did not cite is not a source of it
+  });
+
+  it('says when the report is partial, leaves out the author of a run that has none, and always ends with the caution', () => {
+    const md = reportMarkdown(done({ partial: true, createdByName: null }))!;
+    expect(md).toContain('This report is partial');
+    expect(md).not.toContain('asked by');
+    expect(md.trimEnd().endsWith('check what matters.*')).toBe(true);
+  });
+
+  it('works on a run made before discussions existed, and on a report with no citations', () => {
+    const md = reportMarkdown(done({}, { text: '## Answer\nNothing found.', talk: undefined, items: [], web: [] }))!;
+    expect(md).toContain('Nothing found.');
+    expect(md).not.toContain('## Sources');
+  });
+
+  it('is null while there is no report', () => {
+    expect(reportMarkdown(done({ report: null }))).toBeNull();
   });
 });
