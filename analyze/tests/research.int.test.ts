@@ -413,6 +413,65 @@ describe('a supervised session in the worker', () => {
     expect(left!.decision).toBe('discard');
   });
 
+  it('an agent sent to find something out (a check with a question and no lead): the worker runs it as written, the findings are held, and the session is untouched', async () => {
+    const id = await makeSession();
+    await researchOnce(
+      'w1',
+      undefined,
+      scripted(
+        [{ calls: [delegate] }, { content: judged }, { content: '## Answer so far\nx' }],
+        [{ content: withLeads }],
+      ),
+    );
+    const [made] = await sql<{ id: number }[]>`
+      INSERT INTO research_checks (run_id, question, base_round, created_by)
+      VALUES (${id}, 'Who funds METR?', 1, 'ana@example.org') RETURNING id::int`;
+    const asked: string[] = [];
+    const m = scripted([], [{ content: 'It is funded by donors [n1].\nWorth following: a donor with ties to a lab.' }]);
+    const turn = m.turn!;
+    m.turn = async (role, o) => (asked.push(o.messages.map((x) => String(x.content)).join('\n')), turn(role, o));
+    expect(await researchOnce('w2', undefined, m)).toBe(1);
+    expect(asked.join('\n')).toContain('Find out, in our items and on the web: Who funds METR?');
+    const [c] = await sql<
+      {
+        status: string;
+        findings: string | null;
+        lead_id: string | null;
+        decision: string | null;
+        lease: string | null;
+      }[]
+    >`SELECT status, findings, lead_id, decision, lease_owner AS lease FROM research_checks WHERE id = ${made!.id}`;
+    expect(c).toMatchObject({
+      status: 'done',
+      findings: 'It is funded by donors [n1].\nWorth following: a donor with ties to a lab.',
+      lead_id: null,
+      decision: null,
+      lease: null,
+    });
+    expect((await sessionRow(id)).status).toBe('waiting'); // the session did not move
+    expect(await researchOnce('w2', undefined, scripted([]))).toBe(0); // nothing left to do
+  });
+
+  it('an agent sent out whose session has gone on fails with the reason, without calling the model', async () => {
+    const id = await makeSession();
+    await researchOnce(
+      'w1',
+      undefined,
+      scripted(
+        [{ calls: [delegate] }, { content: judged }, { content: '## Answer so far\nx' }],
+        [{ content: withLeads }],
+      ),
+    );
+    const [made] = await sql<{ id: number }[]>`
+      INSERT INTO research_checks (run_id, question, base_round, created_by) VALUES (${id}, 'Who funds METR?', 1, 'ana@example.org') RETURNING id::int`;
+    await sql`UPDATE research_runs SET status = 'cancelled' WHERE id = ${id}`;
+    expect(await researchOnce('w2', undefined, scripted([]))).toBe(1);
+    const [c] = await sql<
+      { status: string; error: string | null }[]
+    >`SELECT status, error FROM research_checks WHERE id = ${made!.id}`;
+    expect(c).toEqual({ status: 'failed', error: 'The session is no longer waiting.' });
+  });
+
   it('a session nobody touches for a week is closed: the report is written from what it has', async () => {
     const id = await makeSession();
     await researchOnce(

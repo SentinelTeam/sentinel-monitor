@@ -248,7 +248,8 @@ async function work(run: Run, owner: string, overrides: Overrides): Promise<void
 interface CheckRow {
   id: number;
   run_id: number;
-  lead_id: string;
+  lead_id: string | null; // a check of a lead, or
+  question: string | null; // an agent the person sent to find something out in their own words
 }
 
 // The oldest check nobody holds, that nobody has decided on: queued, or one whose worker's lease ran out.
@@ -260,7 +261,7 @@ async function claimCheck(owner: string): Promise<CheckRow | null> {
       SELECT id FROM research_checks
       WHERE decision IS NULL AND (status = 'queued' OR (status = 'working' AND lease_expires_at < now()))
       ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED)
-    RETURNING id::int, run_id::int, lead_id`;
+    RETURNING id::int, run_id::int, lead_id, question`;
   return row ?? null;
 }
 
@@ -269,9 +270,10 @@ async function claimCheck(owner: string): Promise<CheckRow | null> {
 async function workCheck(check: CheckRow, owner: string, overrides: Overrides): Promise<void> {
   const [run] = await sql<{ days: number; status: string; state: SessionState | null }[]>`
     SELECT days::int, status, state FROM research_runs WHERE id = ${check.run_id}`;
-  const lead = run?.state?.leads.find((l) => l.id === check.lead_id);
-  if (!run || run.status !== 'waiting' || !run.state || !lead) {
-    await sql`UPDATE research_checks SET status = 'failed', error = 'The session is no longer waiting on this lead.', lease_owner = NULL WHERE id = ${check.id}`;
+  const lead = check.lead_id ? run?.state?.leads.find((l) => l.id === check.lead_id) : undefined;
+  if (!run || run.status !== 'waiting' || !run.state || (check.lead_id && !lead)) {
+    const why = check.lead_id ? 'The session is no longer waiting on this lead.' : 'The session is no longer waiting.';
+    await sql`UPDATE research_checks SET status = 'failed', error = ${why}, lease_owner = NULL WHERE id = ${check.id}`;
     return;
   }
   let spent = 0;
@@ -297,11 +299,14 @@ async function workCheck(check: CheckRow, owner: string, overrides: Overrides): 
       return !r || r.decision !== null || r.run_status !== 'waiting';
     },
   };
-  const question = `Check this lead, in our items and on the web${lead.keys.some((k) => k.startsWith('d')) ? ' (it came from a discussion post: a claim by one person)' : ''}: ${lead.text}`;
+  // A lead is checked; a question the person wrote is looked into as they wrote it. What the person wrote is untrusted text like the rest.
+  const question = lead
+    ? `Check this lead, in our items and on the web${lead.keys.some((k) => k.startsWith('d')) ? ' (it came from a discussion post: a claim by one person)' : ''}: ${lead.text}`
+    : `Find out, in our items and on the web: ${check.question}`;
   try {
     const outcome = await runResearch(
       {
-        question: run.state.leads.length ? lead.text : question,
+        question: lead ? lead.text : (check.question ?? question),
         days: run.days,
         capUsd: null,
         check: { question },
