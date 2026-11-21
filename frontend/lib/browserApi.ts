@@ -69,6 +69,9 @@ export const researchApi = {
   // A person's edit of a finished report (the citations are checked again; the answer says what was taken out), and the model's text put back.
   editReport: (id: number, text: string) => call<ResearchReportSaved>('PUT', `research/${id}/report`, { text }),
   restoreReport: (id: number) => call<ResearchReportSaved>('POST', `research/${id}/report/restore`),
+  // A question about the run, answered by the worker from what the run holds (no new search); the answer arrives in the run's `questions`.
+  ask: (id: number, question: string) =>
+    call<{ id: number; questionId: number }>('POST', `research/${id}/questions`, { question }),
   // A person steering a supervised session (api/research.ts): change a lead's choice, start the next round, or write the report now.
   command: (id: number, body: ResearchCommandBody) => call<unknown>('POST', `research/${id}/commands`, body),
   // A lead the person adds by hand (what to look into, why it matters, how to check it).

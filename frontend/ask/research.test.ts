@@ -458,6 +458,23 @@ describe('the conversation of a run', () => {
     expect(t[2]).toMatchObject({ kind: 'lead', lead: { id: 'L2' } });
   });
 
+  it('puts the questions the person asked after the rest, in the order asked, with their answers; a run with no questions field still reads', () => {
+    const q = (id: number, status: 'done' | 'queued') =>
+      ({
+        id,
+        question: `Question ${id}?`,
+        status,
+        answer: status === 'done' ? 'An answer [n1].' : null,
+        removed: 0,
+      }) as never;
+    const t = threadOf(
+      run({ status: 'done', report: { text: 'It was big.' } as never, questions: [q(1, 'done'), q(2, 'queued')] }),
+    );
+    expect(t.map((m) => m.kind)).toEqual(['question', 'round', 'report', 'qa', 'qa']);
+    expect(t.slice(3).map((m) => (m as { question: { id: number } }).question.id)).toEqual([1, 2]);
+    expect(threadOf(run({})).some((m) => m.kind === 'qa')).toBe(false); // (no `questions` on this fixture)
+  });
+
   it('says the last round is running while the agent works on it, and ends with the report when there is one', () => {
     const working = run({ status: 'working', steps: round1.filter((s) => s.kind !== 'leads' && s.kind !== 'interim') });
     expect((threadOf(working)[1] as { running: boolean }).running).toBe(true);

@@ -8,6 +8,7 @@ import type { Research, ResearchLead } from '../../api/contract';
 import { researchApi } from '../lib/browserApi';
 import type { Changes } from '../lib/changes';
 import * as f from '../lib/format';
+import { AnswerText } from './AnswerText';
 import { usePanes } from './panes';
 import type { Seed } from './SessionWaiting';
 import {
@@ -80,6 +81,11 @@ export function ResearchWorkspace({ run, changes, onChange, view, onView, onSeed
   const check = async (lead: string) => {
     if (await act(() => researchApi.check(run.id, lead))) onView('leads');
   };
+  // A question about what the run holds: answered by the worker in a few seconds, without a new search.
+  const asking = (run.questions ?? []).some((q) => q.status === 'queued' || q.status === 'working');
+  async function ask() {
+    if (await act(() => researchApi.ask(run.id, text.trim()))) setText('');
+  }
   async function addLead() {
     if (await act(() => researchApi.addLead(run.id, { text: text.trim() }))) setText('');
   }
@@ -218,6 +224,15 @@ export function ResearchWorkspace({ run, changes, onChange, view, onView, onSeed
                 >
                   Add as a lead
                 </button>
+                <button
+                  type="button"
+                  className="st-btn outline"
+                  disabled={busy || asking || text.trim().length < 5}
+                  title="Ask about what this run has found so far. Nothing is searched again."
+                  onClick={() => void ask()}
+                >
+                  Ask a question
+                </button>
                 <span className="st-ws-spacer" />
                 <button
                   type="button"
@@ -260,9 +275,39 @@ export function ResearchWorkspace({ run, changes, onChange, view, onView, onSeed
               read it.
             </p>
           )}
+          {run.status === 'done' && run.mayEdit && (
+            <>
+              <label htmlFor="ws-ask" className="muted st-hint">
+                Ask about what this run found. It answers from the report and the sources, without searching again.
+              </label>
+              <textarea
+                id="ws-ask"
+                rows={2}
+                value={text}
+                maxLength={500}
+                disabled={busy}
+                placeholder="For example: which of these claims rests on a single source?"
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && text.trim().length >= 5 && !asking) void ask();
+                }}
+              />
+              <div className="st-ws-buttons">
+                <button
+                  type="button"
+                  className="st-btn"
+                  disabled={busy || asking || text.trim().length < 5}
+                  onClick={() => void ask()}
+                >
+                  Ask a question
+                </button>
+              </div>
+            </>
+          )}
           {!waiting && !live && (
             <p className="muted st-hint">
               This run is finished. <Link href="/research">Ask a new question</Link>
+              {run.status === 'done' && run.mayEdit ? ' to search again.' : ''}
             </p>
           )}
         </div>
@@ -305,6 +350,37 @@ function Message({
         <p>{plainText(m.lead.text)}</p>
       </div>
     );
+  if (m.kind === 'qa') {
+    const q = m.question;
+    return (
+      <>
+        <div className="st-msg me">
+          <p className="st-msg-tag">
+            Your question{q.askedBy && run.createdByName !== q.askedBy ? ` · ${q.askedBy}` : ''}
+          </p>
+          <p>{q.question}</p>
+        </div>
+        <div className="st-msg agent">
+          {q.status === 'done' && q.answer ? (
+            <>
+              <AnswerText text={q.answer} run={run} />
+              {q.removed > 0 && (
+                <p className="muted st-hint">
+                  {f.plural(q.removed, 'citation')} of sources this run never found {q.removed === 1 ? 'was' : 'were'}{' '}
+                  taken out of this answer.
+                </p>
+              )}
+              <p className="muted st-hint">Answered from what this run found: nothing was searched again.</p>
+            </>
+          ) : q.status === 'failed' ? (
+            <p className="muted">I could not answer that: {q.error ?? 'something went wrong'}. You can ask again.</p>
+          ) : (
+            <p className="mono muted">Answering…</p>
+          )}
+        </div>
+      </>
+    );
+  }
   if (m.kind === 'report')
     return (
       <div className="st-msg agent">

@@ -76,7 +76,8 @@ export function ResearchDetail({ initial, title }: { initial: Research; title: R
   const live = isLookupLive(run.status);
   const waiting = run.status === 'waiting';
   const checking = !!run.session?.checks.some((c) => c.status === 'queued' || c.status === 'working'); // a check is running: read faster
-  const poll = live || waiting; // a waiting session is read again too, slowly: someone else may act on it, and the worker takes it when told to go on
+  const asking = (run.questions ?? []).some((q) => q.status === 'queued' || q.status === 'working'); // a question is being answered: read faster
+  const poll = live || waiting || asking; // a waiting session is read again too, slowly: someone else may act on it, and the worker takes it when told to go on
 
   useEffect(() => {
     if (!poll) return;
@@ -88,7 +89,11 @@ export function ResearchDetail({ initial, title }: { initial: Research; title: R
         const got = await researchApi.run(initial.id);
         if (stop || mine !== latest.current) return;
         setRun(got);
-        if (isLookupLive(got.status)) timer = setTimeout(tick, 2000);
+        if (
+          isLookupLive(got.status) ||
+          (got.questions ?? []).some((q) => q.status === 'queued' || q.status === 'working')
+        )
+          timer = setTimeout(tick, 2000);
         else if (got.status === 'waiting')
           timer = setTimeout(
             tick,
@@ -101,12 +106,12 @@ export function ResearchDetail({ initial, title }: { initial: Research; title: R
         }
       }
     }
-    timer = setTimeout(tick, waiting && !checking ? 8000 : 2000);
+    timer = setTimeout(tick, waiting && !checking && !asking ? 8000 : 2000);
     return () => {
       stop = true;
       clearTimeout(timer);
     };
-  }, [initial.id, poll, waiting, checking, say]);
+  }, [initial.id, poll, waiting, checking, asking, say]);
 
   async function restoreReport() {
     const done = await changes.run(() => researchApi.restoreReport(run.id));

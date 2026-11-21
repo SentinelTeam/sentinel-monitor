@@ -1,6 +1,13 @@
 // Showing a research run: its trace (what the model planned, each search and what it found) and its report. The report's text is read with the
 // helpers of ask/lookup.ts (headings, lists, "[n12]" and "[w3]" marks).
-import type { Research, ResearchLead, ResearchSession, ResearchStep, ResearchToolDetail } from '../../api/contract';
+import type {
+  Research,
+  ResearchLead,
+  ResearchQuestion,
+  ResearchSession,
+  ResearchStep,
+  ResearchToolDetail,
+} from '../../api/contract';
 import { citeNumbers } from './lookup';
 
 export const DAYS = [1, 3, 7, 14, 30];
@@ -344,7 +351,8 @@ export type ThreadMessage =
       notes: string[];
     }
   | { kind: 'lead'; lead: ResearchLead } // a lead the person added: they said it
-  | { kind: 'report'; text: string }; // the final report is written
+  | { kind: 'report'; text: string } // the final report is written
+  | { kind: 'qa'; question: ResearchQuestion }; // a question the person asked about the run, and its answer when there is one
 
 // At most n characters, cut at a word.
 const clipText = (text: string, n: number): string => {
@@ -397,6 +405,8 @@ export function threadOf(run: Research): ThreadMessage[] {
     const para = firstParagraph(run.report.text);
     out.push({ kind: 'report', text: para ? clipText(para, 420) : 'The final report is written.' });
   }
+  // The questions come after, in the order they were asked (they are about what the run holds when they are asked, not about one round).
+  for (const question of run.questions ?? []) out.push({ kind: 'qa', question });
   return out;
 }
 
