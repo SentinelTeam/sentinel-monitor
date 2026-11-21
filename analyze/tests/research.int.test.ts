@@ -472,6 +472,99 @@ describe('a supervised session in the worker', () => {
     expect(c).toEqual({ status: 'failed', error: 'The session is no longer waiting.' });
   });
 
+  // A session that waits, with a finished check that has a question, no lead, and two open points in its findings.
+  const sentOut = async (findings: string) => {
+    const id = await makeSession();
+    await researchOnce(
+      'w1',
+      undefined,
+      scripted(
+        [{ calls: [delegate] }, { content: judged }, { content: '## Answer so far\nx' }],
+        [{ content: withLeads }],
+      ),
+    );
+    expect(await dbResearch.check(id, ana, { question: 'Who funds METR?' })).toBe('ok');
+    expect(await dbResearch.check(id, ana, 'L1')).toBe('busy'); // the same one-at-a-time rule
+    await researchOnce('w2', undefined, scripted([], [{ content: findings }]));
+    const got = (await dbResearch.get(id, ana))!.session!;
+    return { id, check: got.checks[0]! };
+  };
+  const found =
+    'It is funded by donors [n1].\nWorth following: a donor has ties to a lab [n1].\nWorth following: METR funders and their ties to labs.';
+  const stateOf = async (id: number) =>
+    (await sessionRow(id)).state as unknown as {
+      leads: { id: string; text: string; keys: string[]; round: number }[];
+      leadSeq: number;
+      messages: { content: string }[];
+    };
+
+  it('an agent sent out is read back with its question and no lead; given to the main agent, it adds a note naming the question, and no leads', async () => {
+    const { id, check } = await sentOut(found);
+    expect(check).toMatchObject({
+      lead: null,
+      question: 'Who funds METR?',
+      status: 'done',
+      decision: null,
+      usedAs: null,
+    });
+    expect(await dbResearch.decide(id, ana, check.id, 'use')).toBe('ok');
+    const st = await stateOf(id);
+    expect(st.messages.at(-1)!.content).toContain('an agent sent to find out: "Who funds METR?"');
+    expect(st.messages.at(-1)!.content).toContain('It is funded by donors [n1].');
+    expect(st.leads.map((l) => l.id)).toEqual(['L1', 'L2']); // none added
+    expect((await dbResearch.get(id, ana))!.session!.checks[0]).toMatchObject({ decision: 'use', usedAs: 'agent' });
+  });
+
+  it('turned into leads, its open points become leads of the round (one already there is not added twice), its sources join, and the main agent gets no note', async () => {
+    const { id, check } = await sentOut(found);
+    const before = await stateOf(id);
+    expect(await dbResearch.decide(id, ana, check.id, 'use', 'leads')).toBe('ok');
+    const st = await stateOf(id);
+    // "METR funders and their ties to labs." is lead L2 already: only the donor point is new
+    expect(st.leads.slice(2)).toEqual([
+      expect.objectContaining({ id: 'L3', text: 'a donor has ties to a lab.', keys: ['n1'], round: 1 }),
+    ]);
+    expect(st.leadSeq).toBeGreaterThanOrEqual(3);
+    expect(st.messages).toHaveLength(before.messages.length); // no note
+    expect((await dbResearch.get(id, ana))!.session!.checks[0]).toMatchObject({ usedAs: 'leads' });
+  });
+
+  it('both: the note and the leads', async () => {
+    const { id, check } = await sentOut(found);
+    const before = await stateOf(id);
+    expect(await dbResearch.decide(id, ana, check.id, 'use', 'both')).toBe('ok');
+    const st = await stateOf(id);
+    expect(st.messages).toHaveLength(before.messages.length + 1);
+    expect(st.leads.map((l) => l.id)).toEqual(['L1', 'L2', 'L3']);
+  });
+
+  it('turning into leads a check that has no open point says so, and leaves the check undecided so it can still be given to the main agent', async () => {
+    const { id, check } = await sentOut('It is funded by donors [n1]. Nothing else to follow.');
+    expect(await dbResearch.decide(id, ana, check.id, 'use', 'leads')).toBe('no_leads');
+    expect((await dbResearch.get(id, ana))!.session!.checks[0]).toMatchObject({ decision: null });
+    expect(await dbResearch.decide(id, ana, check.id, 'use', 'agent')).toBe('ok');
+  });
+
+  it('a lead check still works as before (it names the lead in the note)', async () => {
+    const id = await makeSession();
+    await researchOnce(
+      'w1',
+      undefined,
+      scripted(
+        [{ calls: [delegate] }, { content: judged }, { content: '## Answer so far\nx' }],
+        [{ content: withLeads }],
+      ),
+    );
+    expect(await dbResearch.check(id, ana, 'L1')).toBe('ok');
+    await researchOnce('w2', undefined, scripted([], [{ content: 'Confirmed [n1].' }]));
+    const c = (await dbResearch.get(id, ana))!.session!.checks[0]!;
+    expect(c).toMatchObject({ lead: 'L1', question: null });
+    await dbResearch.decide(id, ana, c.id, 'use');
+    expect((await stateOf(id)).messages.at(-1)!.content).toContain(
+      'one lead checked: "a commenter says the eval changed quietly.',
+    );
+  });
+
   it('a session nobody touches for a week is closed: the report is written from what it has', async () => {
     const id = await makeSession();
     await researchOnce(

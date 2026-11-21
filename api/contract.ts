@@ -564,9 +564,11 @@ export const ResearchCommand = z.strictObject({
 // A check the person asked for on one lead: one small search, run on its own, whose findings wait for the person to use or discard them.
 export const ResearchCheck = z.strictObject({
   id: z.number().int(),
-  lead: z.string(), // the lead's id
+  lead: z.string().nullable(), // the lead's id; null for an agent the person sent to find something out
+  question: z.string().nullable(), // what the person asked that agent to find out, in their words (null for a check of a lead)
   status: z.enum(['queued', 'working', 'done', 'failed']),
   decision: z.enum(['use', 'discard']).nullable(), // null: not decided yet
+  usedAs: z.enum(['agent', 'leads', 'both']).nullable(), // when used: given to the main agent, turned into leads, or both
   findings: z.string().nullable(), // what the searcher wrote, with the keys
   found: z.strictObject({ items: z.array(LookupItem), web: z.array(ResearchWeb), talk: z.array(ResearchTalk) }), // what it retrieved that the session did not have
   calls: z.array(z.strictObject({ name: z.string(), query: z.string(), found: z.number().int() })), // the tool calls it made so far
@@ -662,8 +664,17 @@ export const ResearchSearchResult = z.strictObject({
 // Star or unstar one source of the evidence: the main model is told to weigh it and the report to account for it.
 export const ResearchStarBody = z.strictObject({ key: z.string().min(1).max(40), starred: z.boolean() });
 export const ResearchRefsBody = z.strictObject({ refs: z.array(z.string().min(1).max(60)).min(1).max(10) });
-export const ResearchCheckBody = z.strictObject({ lead: z.string().min(1).max(20) });
-export const ResearchCheckDecision = z.strictObject({ decision: z.enum(['use', 'discard']) });
+// A check of a lead, or an agent sent to find something out in the person's own words.
+export const ResearchCheckBody = z.union([
+  z.strictObject({ lead: z.string().min(1).max(20) }),
+  z.strictObject({ question: z.string().trim().min(5).max(500) }),
+]);
+// Using a finished check: `as` says how. 'agent' (the default): its sources join the evidence and the main model is told what it found. 'leads': its sources join
+// the evidence and each "Worth following:" line of its findings becomes a lead. 'both'.
+export const ResearchCheckDecision = z.strictObject({
+  decision: z.enum(['use', 'discard']),
+  as: z.enum(['agent', 'leads', 'both']).optional(),
+});
 export const ResearchList = z.strictObject({ runs: z.array(ResearchSummary) });
 export const ResearchCreated = z.strictObject({ id: z.number().int() });
 
@@ -678,6 +689,8 @@ export type ResearchStarBody = z.infer<typeof ResearchStarBody>;
 export type ResearchSearchBody = z.infer<typeof ResearchSearchBody>;
 export type ResearchSearchResult = z.infer<typeof ResearchSearchResult>;
 export type ResearchCheck = z.infer<typeof ResearchCheck>;
+export type ResearchCheckBody = z.infer<typeof ResearchCheckBody>;
+export type ResearchCheckDecision = z.infer<typeof ResearchCheckDecision>;
 export type ResearchSession = z.infer<typeof ResearchSession>;
 export type ResearchCommandBody = z.infer<typeof ResearchCommandBody>;
 export type ResearchStep = z.infer<typeof ResearchStep>;

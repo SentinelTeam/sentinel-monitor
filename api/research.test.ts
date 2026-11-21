@@ -23,6 +23,8 @@ let attachResult: Awaited<ReturnType<ResearchStore['addLeadItems']>> = 'ok';
 let searchResult: Awaited<ReturnType<ResearchStore['search']>> = { days: 7, items: [], talk: [] };
 let addLeadResult: Awaited<ReturnType<ResearchStore['addLead']>> = 'ok';
 let askResult: Awaited<ReturnType<ResearchStore['askQuestion']>> = { questionId: 9 };
+let checkResult: Awaited<ReturnType<ResearchStore['check']>> = 'ok';
+let decideResult: Awaited<ReturnType<ResearchStore['decide']>> = 'ok';
 let reportResult: Awaited<ReturnType<ResearchStore['editReport']>> = { removed: 0, misplaced: 0 };
 const summary = {
   id: 4,
@@ -62,6 +64,11 @@ const store: ResearchStore = {
   addLead: async (id, by, lead) => (calls.push(['addLead', id, by.email, lead]), addLeadResult),
   editReport: async (id, by, text) => (calls.push(['editReport', id, by.email, text]), reportResult),
   restoreReport: async (id, by) => (calls.push(['restoreReport', id, by.email]), reportResult),
+  check: async (id, by, target) => (calls.push(['check', id, by.email, target]), checkResult),
+  decide: async (id, by, checkId, decision, as) => (
+    calls.push(['decide', id, by.email, checkId, decision, as]),
+    decideResult
+  ),
   askQuestion: async (id, by, question) => (calls.push(['askQuestion', id, by.email, question]), askResult),
   command: async (id, by, body) => (calls.push(['command', id, by.email, by.admin, body]), commandResult),
   list: async () => [summary],
@@ -162,6 +169,8 @@ beforeEach(() => {
   addLeadResult = 'ok';
   reportResult = { removed: 0, misplaced: 0 };
   askResult = { questionId: 9 };
+  checkResult = 'ok';
+  decideResult = 'ok';
   attachResult = 'ok';
   starResult = 'ok';
   searchResult = { days: 7, items: [], talk: [] };
@@ -477,5 +486,46 @@ describe('research questions about a run', () => {
       askResult = r;
       expect((await send('POST', '/research/4/questions', { question })).status).toBe(status);
     }
+  });
+});
+
+describe('research checks and agents sent out', () => {
+  it('checks a lead, or sends an agent with a question written by the person', async () => {
+    expect((await send('POST', '/research/4/checks', { lead: 'L2' })).status).toBe(201);
+    expect((await send('POST', '/research/4/checks', { question: 'Who funds METR?' })).status).toBe(201);
+    expect(calls).toEqual([
+      ['check', 4, 'analyst@example.org', 'L2'],
+      ['check', 4, 'analyst@example.org', { question: 'Who funds METR?' }],
+    ]);
+  });
+
+  it('refuses a body with both, neither, a question that is too short or too long, and a reader', async () => {
+    expect((await send('POST', '/research/4/checks', { lead: 'L2', question: 'Who funds METR?' })).status).toBe(400);
+    expect((await send('POST', '/research/4/checks', {})).status).toBe(400);
+    expect((await send('POST', '/research/4/checks', { question: 'why' })).status).toBe(400);
+    expect((await send('POST', '/research/4/checks', { question: 'x'.repeat(501) })).status).toBe(400);
+    expect((await send('POST', '/research/4/checks', { question: 'Who funds METR?' }, 'reader')).status).toBe(403);
+    expect(calls).toEqual([]);
+  });
+
+  it('uses a check the way the person says, and defaults to giving it to the main agent', async () => {
+    expect((await send('POST', '/research/4/checks/7', { decision: 'use' })).status).toBe(201);
+    expect((await send('POST', '/research/4/checks/7', { decision: 'use', as: 'leads' })).status).toBe(201);
+    expect((await send('POST', '/research/4/checks/7', { decision: 'use', as: 'both' })).status).toBe(201);
+    expect((await send('POST', '/research/4/checks/7', { decision: 'discard' })).status).toBe(201);
+    expect(calls).toEqual([
+      ['decide', 4, 'analyst@example.org', 7, 'use', undefined],
+      ['decide', 4, 'analyst@example.org', 7, 'use', 'leads'],
+      ['decide', 4, 'analyst@example.org', 7, 'use', 'both'],
+      ['decide', 4, 'analyst@example.org', 7, 'discard', undefined],
+    ]);
+    expect((await send('POST', '/research/4/checks/7', { decision: 'use', as: 'nothing' })).status).toBe(400);
+  });
+
+  it('says plainly when a check has no open point to turn into a lead', async () => {
+    decideResult = 'no_leads';
+    const r = await send('POST', '/research/4/checks/7', { decision: 'use', as: 'leads' });
+    expect(r.status).toBe(409);
+    expect(r.body.error).toMatch(/no open point/);
   });
 });
