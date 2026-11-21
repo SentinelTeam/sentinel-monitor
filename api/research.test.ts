@@ -138,6 +138,7 @@ const store: ResearchStore = {
             removed: 0,
           },
           session: null,
+          mayEdit: true,
         }
       : null,
   cancel: async (id) => (calls.push(['cancel', id]), cancelled),

@@ -9,6 +9,7 @@ import type {
   Lookup,
   Research,
   ResearchCommandBody,
+  ResearchReportSaved,
   ResearchSearchResult,
   TwitterAsk,
   TwitterAskSummary,
@@ -65,6 +66,9 @@ export const researchApi = {
   start: (question: string, days: number, mode: 'auto' | 'supervised' = 'auto') =>
     call<{ id: number }>('POST', 'research', { question, days, mode }),
   cancel: (id: number) => call<unknown>('DELETE', `research/${id}`),
+  // A person's edit of a finished report (the citations are checked again; the answer says what was taken out), and the model's text put back.
+  editReport: (id: number, text: string) => call<ResearchReportSaved>('PUT', `research/${id}/report`, { text }),
+  restoreReport: (id: number) => call<ResearchReportSaved>('POST', `research/${id}/report/restore`),
   // A person steering a supervised session (api/research.ts): change a lead's choice, start the next round, or write the report now.
   command: (id: number, body: ResearchCommandBody) => call<unknown>('POST', `research/${id}/commands`, body),
   // A lead the person adds by hand (what to look into, why it matters, how to check it).

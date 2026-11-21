@@ -295,6 +295,7 @@ export const dbResearch: ResearchStore = {
       steps: row.steps ?? [],
       report: row.report ?? null,
       session: toSession(row, commands, by, checks),
+      mayEdit: mayAct(row, by),
     };
   },
   async editReport(id, by, text) {

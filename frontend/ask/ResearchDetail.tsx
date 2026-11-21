@@ -10,6 +10,7 @@ import * as f from '../lib/format';
 import { ChangeNotice, useChanges } from '../lib/changes';
 import { citeNumbers, citeParts, isLookupLive, lookupBlocks } from './lookup';
 import { Found } from './LookupDetail';
+import { ReportEditor } from './ReportEditor';
 import { ReportExport } from './ReportExport';
 import { ResearchWorkspace, isLens, type Lens } from './ResearchWorkspace';
 import { SessionWaiting, type Seed } from './SessionWaiting';
@@ -39,6 +40,7 @@ export function ResearchDetail({ initial, title }: { initial: Research; title: R
   const [classic, setClassic] = useState(false);
   const [view, setView] = useState<Lens>('report');
   const [seed, setSeed] = useState<Seed | null>(null);
+  const [editing, setEditing] = useState(false); // a person is editing the finished report
   useEffect(() => {
     try {
       const q = new URLSearchParams(window.location.search);
@@ -106,6 +108,14 @@ export function ResearchDetail({ initial, title }: { initial: Research; title: R
     };
   }, [initial.id, poll, waiting, checking, say]);
 
+  async function restoreReport() {
+    const done = await changes.run(() => researchApi.restoreReport(run.id));
+    if (done) {
+      setRun(await researchApi.run(run.id));
+      say('The model’s text is back.');
+    }
+  }
+
   async function cancel() {
     const done = await changes.run(() => researchApi.cancel(run.id));
     if (done !== undefined) {
@@ -142,8 +152,45 @@ export function ResearchDetail({ initial, title }: { initial: Research; title: R
           what is missing.
         </p>
       )}
-      <Answer text={report.text} items={report.items} web={report.web} talk={talk} />
-      {markdown && <ReportExport markdown={markdown} runId={run.id} />}
+      {editing ? (
+        <ReportEditor
+          runId={run.id}
+          report={report}
+          changes={changes}
+          onCancel={() => setEditing(false)}
+          onSaved={async (message) => {
+            setRun(await researchApi.run(run.id));
+            setEditing(false);
+            say(message);
+          }}
+        />
+      ) : (
+        <>
+          <Answer text={report.text} items={report.items} web={report.web} talk={talk} />
+          {report.edited && (
+            <p className="muted st-hint">
+              Edited by {report.edited.by}, {report.edited.at.slice(0, 10)}. The model wrote the first version; its text
+              is kept.
+              {run.mayEdit && (
+                <>
+                  {' '}
+                  <button type="button" className="link" onClick={restoreReport}>
+                    Restore the model’s text
+                  </button>
+                </>
+              )}
+            </p>
+          )}
+          {markdown && <ReportExport markdown={markdown} runId={run.id} />}
+          {run.mayEdit && run.status === 'done' && (
+            <p className="muted st-hint">
+              <button type="button" className="link" onClick={() => setEditing(true)}>
+                Edit the report
+              </button>
+            </p>
+          )}
+        </>
+      )}
       {report.removed > 0 && (
         <p className="muted st-hint">
           {f.plural(report.removed, 'citation')} the model wrote for sources it never retrieved{' '}

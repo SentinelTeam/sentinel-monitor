@@ -436,7 +436,7 @@ export function reportMarkdown(run: Research): string | null {
   return [
     `# ${run.question.trim()}`,
     '',
-    `*Research ${run.id}, ${day(run.createdAt)}${by}. Our items and the web of the last ${run.days} days.*`,
+    `*Research ${run.id}, ${day(run.createdAt)}${by}. Our items and the web of the last ${run.days} days.${report.edited ? ` Edited by ${report.edited.by} on ${day(report.edited.at)}.` : ''}*`,
     ...(run.partial
       ? ['', '*This report is partial: the run stopped before it had searched everything it planned.*']
       : []),

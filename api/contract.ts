@@ -581,6 +581,7 @@ export const Research = z.strictObject({
   steps: z.array(ResearchStep),
   report: ResearchReport.nullable(),
   session: ResearchSession.nullable(), // null for an automatic run
+  mayEdit: z.boolean(), // the person reading may edit the report: who asked, or an administrator
 });
 
 // A command from the page: change the choice for a lead, start the next round, or write the report now.

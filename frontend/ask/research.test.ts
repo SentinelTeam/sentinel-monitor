@@ -546,6 +546,11 @@ describe('reportMarkdown', () => {
     expect(md).not.toContain('## Sources');
   });
 
+  it('says when a person edited the report', () => {
+    const md = reportMarkdown(done({}, { edited: { at: '2026-11-21T10:00:00.000Z', by: 'Ana Ruiz' } }))!;
+    expect(md).toContain('Edited by Ana Ruiz on 2026-11-21.*');
+  });
+
   it('is null while there is no report', () => {
     expect(reportMarkdown(done({ report: null }))).toBeNull();
   });
