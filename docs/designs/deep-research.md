@@ -1,6 +1,6 @@
 # Deep research (the Research page)
 
-Written 2026-11-13. Status: **built 2026-11-13 and extended since (discussions, supervised sessions, the workspace, `read_item`: see the log, entries 14 to 22); the code is committed on local `main`, and what is deployed is in docs/status.md. Not reviewed by a second person.** The decisions listed below were made with the user on 2026-11-13; the section "Proposed design" is still a proposal.
+Written 2026-11-13. Status: **built 2026-11-13 and extended since (discussions, supervised sessions, the workspace, `read_item`: see the log, entries 14 to 23); the code is committed on local `main`, and what is deployed is in docs/status.md. Not reviewed by a second person.** The decisions listed below were made with the user on 2026-11-13; the section "Proposed design" is still a proposal.
 
 ## Goal
 
@@ -102,4 +102,5 @@ By what: the main model $0.019, the searchers $0.004, **Brave $0.045 (66%)**, th
 
 Built in 12 commits (the log has one entry each): this design; one request path in `openrouter.ts`; `callTools`; `research_runs`; the item search shared with lookup; the tools; the loop and the citation check; the worker, the prompts and the first real run; scoring and the gold runner; `/research`; the Ask → Research page.
 Built since (the log has the details): the discussions tools (14), supervised sessions (16, [research-session.md](research-session.md)), no money limit on new runs (18), `read_item` (19), the list of what each key is (20), the speed work (21), and the workspace page (22).
-Not built: `fetch_page` (web claims rest on a result's short description), report editing and export, questions inside the conversation answered from the evidence (a person can add a lead for the next round), fact-checking a whole document, plan approval, a limit per person, more than one gold question (an analyst has to write them). Not measured: the quality of the reports over many questions, and what `read_item` and the key list change in cost and quality (they have been tested with fakes, not in a real run).
+Also built: export of a finished report as markdown, and editing it with the citations checked again (entry 23).
+Not built: `fetch_page` (web claims rest on a result's short description), questions inside the conversation answered from the evidence (a person can add a lead for the next round), fact-checking a whole document, plan approval, a limit per person, more than one gold question (an analyst has to write them). Not measured: the quality of the reports over many questions, and what `read_item` and the key list change in cost and quality (they have been tested with fakes, not in a real run).
