@@ -22,6 +22,7 @@ let starResult: Awaited<ReturnType<ResearchStore['star']>> = 'ok';
 let attachResult: Awaited<ReturnType<ResearchStore['addLeadItems']>> = 'ok';
 let searchResult: Awaited<ReturnType<ResearchStore['search']>> = { days: 7, items: [], talk: [] };
 let addLeadResult: Awaited<ReturnType<ResearchStore['addLead']>> = 'ok';
+let askResult: Awaited<ReturnType<ResearchStore['askQuestion']>> = { questionId: 9 };
 let reportResult: Awaited<ReturnType<ResearchStore['editReport']>> = { removed: 0, misplaced: 0 };
 const summary = {
   id: 4,
@@ -61,6 +62,7 @@ const store: ResearchStore = {
   addLead: async (id, by, lead) => (calls.push(['addLead', id, by.email, lead]), addLeadResult),
   editReport: async (id, by, text) => (calls.push(['editReport', id, by.email, text]), reportResult),
   restoreReport: async (id, by) => (calls.push(['restoreReport', id, by.email]), reportResult),
+  askQuestion: async (id, by, question) => (calls.push(['askQuestion', id, by.email, question]), askResult),
   command: async (id, by, body) => (calls.push(['command', id, by.email, by.admin, body]), commandResult),
   list: async () => [summary],
   get: async (id) =>
@@ -139,6 +141,7 @@ const store: ResearchStore = {
           },
           session: null,
           mayEdit: true,
+          questions: [],
         }
       : null,
   cancel: async (id) => (calls.push(['cancel', id]), cancelled),
@@ -158,6 +161,7 @@ beforeEach(() => {
   full = false;
   addLeadResult = 'ok';
   reportResult = { removed: 0, misplaced: 0 };
+  askResult = { questionId: 9 };
   attachResult = 'ok';
   starResult = 'ok';
   searchResult = { days: 7, items: [], talk: [] };
@@ -439,6 +443,39 @@ describe('research report edited by a person', () => {
     for (const [r, status] of answers) {
       reportResult = r;
       expect((await send('PUT', '/research/4/report', { text })).status).toBe(status);
+    }
+  });
+});
+
+describe('research questions about a run', () => {
+  const question = 'Which of these claims has only one source?';
+
+  it('passes the question on with who asked it, and answers with the question’s id', async () => {
+    const r = await send('POST', '/research/4/questions', { question });
+    expect(r).toEqual({ status: 201, body: { id: 4, questionId: 9 } });
+    expect(calls).toEqual([['askQuestion', 4, 'analyst@example.org', question]]);
+  });
+
+  it('refuses a question that is too short or too long, a field it does not know, a bad id and a reader, without asking the store', async () => {
+    expect((await send('POST', '/research/4/questions', { question: 'why' })).status).toBe(400);
+    expect((await send('POST', '/research/4/questions', { question: 'x'.repeat(501) })).status).toBe(400);
+    expect((await send('POST', '/research/4/questions', { question, extra: 1 })).status).toBe(400);
+    expect((await send('POST', '/research/abc/questions', { question })).status).toBe(400);
+    expect((await send('POST', '/research/4/questions', { question }, 'reader')).status).toBe(403);
+    expect(calls).toEqual([]);
+  });
+
+  it('turns what the store says into a status', async () => {
+    const answers: [Awaited<ReturnType<ResearchStore['askQuestion']>>, number][] = [
+      ['unknown', 404],
+      ['forbidden', 403],
+      ['not_askable', 409],
+      ['too_many', 409],
+      ['busy', 409],
+    ];
+    for (const [r, status] of answers) {
+      askResult = r;
+      expect((await send('POST', '/research/4/questions', { question })).status).toBe(status);
     }
   });
 });

@@ -18,7 +18,14 @@ export const Tag = z.strictObject({ id: z.string(), label: z.string() });
 // A tag on a story, with how relevant the story is to it (1–10).
 export const TagScore = z.strictObject({ ...Tag.shape, relevance: z.number().int().min(1).max(10) });
 
-export const ItemKind = z.enum(['news_article', 'reddit_post', 'reddit_comment', 'tweet', 'chan_post', 'forum_comment']);
+export const ItemKind = z.enum([
+  'news_article',
+  'reddit_post',
+  'reddit_comment',
+  'tweet',
+  'chan_post',
+  'forum_comment',
+]);
 // news = a news feed; social = a subreddit or an X account.
 export const SourceType = z.enum(['news', 'social']);
 
@@ -450,7 +457,13 @@ export const ResearchStep = z.discriminatedUnion('kind', [
     capUsd: z.number().nullable(),
   }),
   z.strictObject({ ...Step, kind: z.literal('plan'), text: z.string() }), // what the main model says it will find out
-  z.strictObject({ ...Step, kind: z.literal('delegate'), id: z.number().int(), question: z.string(), why: z.string().optional() }), // a search is handed out
+  z.strictObject({
+    ...Step,
+    kind: z.literal('delegate'),
+    id: z.number().int(),
+    question: z.string(),
+    why: z.string().optional(),
+  }), // a search is handed out
   z.strictObject({
     ...Step,
     kind: z.literal('tool'), // a search called a tool: search_items, web_search, search_discussions or read_thread
@@ -576,12 +589,29 @@ export const ResearchSession = z.strictObject({
   mayAct: z.boolean(), // the person reading may steer it: who asked, or an administrator
 });
 
+// A question a person asked about a run, and the answer from what the run holds (analyze/research/answer.ts); no new search.
+export const ResearchQuestion = z.strictObject({
+  id: z.number().int(),
+  question: z.string(),
+  status: z.enum(['queued', 'working', 'done', 'failed']),
+  answer: z.string().nullable(), // "[n12]" marks a source of the run, "[d4]" what a person wrote
+  removed: z.number().int(), // citations of the answer taken out because the run never retrieved them
+  costUsd: z.number(),
+  error: z.string().nullable(),
+  askedBy: z.string().nullable(),
+  createdAt: Time,
+  answeredAt: Time.nullable(),
+});
+export const ResearchQuestionBody = z.strictObject({ question: z.string().trim().min(5).max(500) });
+export const ResearchQuestionAsked = z.strictObject({ id: z.number().int(), questionId: z.number().int() });
+
 export const Research = z.strictObject({
   ...ResearchSummary.shape,
   steps: z.array(ResearchStep),
   report: ResearchReport.nullable(),
   session: ResearchSession.nullable(), // null for an automatic run
   mayEdit: z.boolean(), // the person reading may edit the report: who asked, or an administrator
+  questions: z.array(ResearchQuestion), // the questions asked about the run, oldest first
 });
 
 // A command from the page: change the choice for a lead, start the next round, or write the report now.
@@ -640,6 +670,8 @@ export const ResearchCreated = z.strictObject({ id: z.number().int() });
 export type ResearchSummary = z.infer<typeof ResearchSummary>;
 export type ResearchLead = z.infer<typeof ResearchLead>;
 export type ResearchLeadBody = z.infer<typeof ResearchLeadBody>;
+export type ResearchQuestion = z.infer<typeof ResearchQuestion>;
+export type ResearchQuestionBody = z.infer<typeof ResearchQuestionBody>;
 export type ResearchReportBody = z.infer<typeof ResearchReportBody>;
 export type ResearchReportSaved = z.infer<typeof ResearchReportSaved>;
 export type ResearchStarBody = z.infer<typeof ResearchStarBody>;

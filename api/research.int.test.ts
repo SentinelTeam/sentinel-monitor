@@ -236,3 +236,52 @@ describe('a person edits a finished report', () => {
     });
   });
 });
+
+describe('questions asked about a run', () => {
+  it('queues a question on a finished run, reads it back with the run, and takes one at a time', async () => {
+    const id = await finishedRun();
+    const first = await dbResearch.askQuestion(id, ana, 'Which claims have only one source?');
+    expect(first).toEqual({ questionId: 1 });
+    const run = (await dbResearch.get(id, ana))!;
+    expect(run.questions).toMatchObject([
+      {
+        id: 1,
+        question: 'Which claims have only one source?',
+        status: 'queued',
+        answer: null,
+        askedBy: 'Ana Ruiz',
+        removed: 0,
+        costUsd: 0,
+      },
+    ]);
+    expect(await dbResearch.askQuestion(id, ana, 'And a second one while the first waits?')).toBe('busy');
+    await sql`UPDATE research_questions SET status = 'done', answer = 'None.' WHERE id = 1`;
+    expect(await dbResearch.askQuestion(id, ana, 'And a second one after the first?')).toEqual({ questionId: 2 });
+  });
+
+  it('refuses someone else, an unknown run, and a run with nothing to answer from; an administrator may ask', async () => {
+    const id = await finishedRun();
+    expect(await dbResearch.askQuestion(id, bob, 'Who else could ask this?')).toBe('forbidden');
+    expect(await dbResearch.askQuestion(99, ana, 'Is there such a run?')).toBe('unknown');
+    const queued = (await dbResearch.create('Still queued?', 7, 'auto', ana))!.id;
+    expect(await dbResearch.askQuestion(queued, ana, 'Can I ask before it is done?')).toBe('not_askable');
+    expect(await dbResearch.askQuestion(id, root, 'An administrator asks this one.')).toEqual({ questionId: 1 });
+  });
+
+  it('a session that waits can be asked, and the questions stop at RESEARCH.answerMaxQuestions', async () => {
+    const id = await waitingSession();
+    expect(await dbResearch.askQuestion(id, ana, 'Where does lead one come from?')).toEqual({ questionId: 1 });
+    await sql`UPDATE research_questions SET status = 'done', answer = 'x' WHERE run_id = ${id}`;
+    for (let i = 1; i < RESEARCH.answerMaxQuestions; i++) {
+      await sql`INSERT INTO research_questions (run_id, question, status, answer, created_by) VALUES (${id}, ${`q${i}`}, 'done', 'x', 'ana@example.org')`;
+    }
+    expect(await dbResearch.askQuestion(id, ana, 'One more than allowed?')).toBe('too_many');
+  });
+
+  it('the questions go with the run (deleting the run deletes them)', async () => {
+    const id = await finishedRun();
+    await dbResearch.askQuestion(id, ana, 'Will this be deleted with the run?');
+    await sql`DELETE FROM research_runs WHERE id = ${id}`;
+    expect((await sql`SELECT 1 FROM research_questions WHERE run_id = ${id}`).length).toBe(0);
+  });
+});

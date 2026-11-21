@@ -10,6 +10,7 @@
 //   POST   /research/:id/searches  a search by hand over our items or the discussions: { query, source, mode?, days? }
 //   PUT    /research/:id/report         a person's edit of a finished report: { text }; the citations are checked again; the model's text is kept
 //   POST   /research/:id/report/restore put the model's text back
+//   POST   /research/:id/questions  a question about the run, answered from what it holds (no new search): { question }; the worker answers it
 //   DELETE /research/:id    cancel it (the worker stops at its next step; what was spent stays spent)
 // Who may do this is decided before a request gets here (api/auth/access.ts): analysts and administrators.
 import express, { Router, type Response } from 'express';
@@ -26,6 +27,9 @@ import {
   type ResearchSummary,
   ResearchCheckBody,
   ResearchLeadBody,
+  ResearchQuestionAsked,
+  ResearchQuestionBody,
+  type ResearchQuestion,
   ResearchReportBody,
   ResearchReportSaved,
   ResearchSearchBody,
@@ -47,6 +51,9 @@ export type Asker = Pick<Me, 'email' | 'name'> & { admin: boolean };
 export type CommandResult = 'ok' | 'unknown' | 'forbidden' | 'not_waiting' | 'bad_lead' | 'cannot_continue';
 // What came of an edit of the report: the counts of what the check took out of the saved text, or why it was refused.
 // 'not_done': the run has no finished report; 'unchanged': the text is what is already saved; 'no_original': there is no edit to undo; 'busy': changed at the same moment.
+// What came of asking a question: its id, or why not. 'not_askable': the run has no report and is not waiting; 'too_many': RESEARCH.answerMaxQuestions asked
+// already; 'busy': an earlier question has not been answered yet.
+export type AskResult = { questionId: number } | 'unknown' | 'forbidden' | 'not_askable' | 'too_many' | 'busy';
 export type ReportResult =
   { removed: number; misplaced: number } | 'unknown' | 'forbidden' | 'not_done' | 'unchanged' | 'no_original' | 'busy';
 
@@ -63,6 +70,8 @@ export interface ResearchStore {
   editReport(id: number, by: Asker, text: string): Promise<ReportResult>;
   // Put the model's text back.
   restoreReport(id: number, by: Asker): Promise<ReportResult>;
+  // A question about the run, answered by the worker from what the run holds. Only the one who asked the run, or an administrator, may ask.
+  askQuestion(id: number, by: Asker, question: string): Promise<AskResult>;
   // Add a lead by hand to the round the session is at; it is followed unless the person drops it. 'busy': another lead was added at the same moment.
   addLead(id: number, by: Asker, lead: ResearchLeadBody): Promise<CommandResult | 'busy'>;
   // A search by hand over our items or the discussions; the results are kept as the latest, so that they can be brought into the evidence.
@@ -216,6 +225,38 @@ async function saveReport(id: number, old: unknown, next: unknown): Promise<bool
   return done.length > 0;
 }
 
+// The questions asked about a run, oldest first.
+async function questionsOf(runId: number): Promise<ResearchQuestion[]> {
+  const rows = await sql<
+    {
+      id: number;
+      question: string;
+      status: ResearchQuestion['status'];
+      answer: string | null;
+      removed: number;
+      cost_usd: string;
+      error: string | null;
+      created_by_name: string | null;
+      created_by: string;
+      created_at: string;
+      answered_at: string | null;
+    }[]
+  >`SELECT id::int, question, status, answer, removed::int, cost_usd::text, error, created_by_name, created_by, created_at::text, answered_at::text
+    FROM research_questions WHERE run_id = ${runId} ORDER BY id`;
+  return rows.map((r) => ({
+    id: r.id,
+    question: r.question,
+    status: r.status,
+    answer: r.answer,
+    removed: r.removed,
+    costUsd: Number(r.cost_usd),
+    error: r.error,
+    askedBy: r.created_by_name ?? r.created_by,
+    createdAt: new Date(r.created_at).toISOString(),
+    answeredAt: r.answered_at ? new Date(r.answered_at).toISOString() : null,
+  }));
+}
+
 async function saveIfUnchanged(id: number, old: SessionState, next: SessionState): Promise<'ok' | 'busy'> {
   const [made] = await sql<{ id: number }[]>`
     UPDATE research_runs SET state = ${JSON.stringify(next)}::jsonb
@@ -296,6 +337,7 @@ export const dbResearch: ResearchStore = {
       report: row.report ?? null,
       session: toSession(row, commands, by, checks),
       mayEdit: mayAct(row, by),
+      questions: await questionsOf(id),
     };
   },
   async editReport(id, by, text) {
@@ -329,6 +371,22 @@ export const dbResearch: ResearchStore = {
     const { original: _o, edited: _e, ...kept } = old;
     const next = { ...kept, text: checked.text, items: checked.items, web: checked.web, talk: checked.talk };
     return (await saveReport(id, old, next)) ? { removed: 0, misplaced: 0 } : 'busy';
+  },
+  async askQuestion(id, by, question) {
+    const [row] = await sql<Row[]>`SELECT ${COLUMNS}, report, state, created_by FROM research_runs WHERE id = ${id}`;
+    if (!row) return 'unknown';
+    if (!mayAct(row, by)) return 'forbidden';
+    if (!((row.status === 'done' && row.report) || (row.status === 'waiting' && row.state))) return 'not_askable';
+    // One statement: fewer than the most, and none waiting for its answer.
+    const [made] = await sql<{ id: number }[]>`
+      INSERT INTO research_questions (run_id, question, created_by, created_by_name)
+      SELECT ${id}, ${question}, ${by.email}, ${by.name ?? null}
+      WHERE (SELECT count(*) FROM research_questions WHERE run_id = ${id}) < ${RESEARCH.answerMaxQuestions}
+        AND NOT EXISTS (SELECT 1 FROM research_questions WHERE run_id = ${id} AND status IN ('queued', 'working'))
+      RETURNING id::int`;
+    if (made) return { questionId: made.id };
+    const [n] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM research_questions WHERE run_id = ${id}`;
+    return n!.n >= RESEARCH.answerMaxQuestions ? 'too_many' : 'busy';
   },
   async cancel(id) {
     const done = await sql`
@@ -534,6 +592,7 @@ export const noResearch: ResearchStore = {
   command: async () => 'unknown',
   editReport: async () => 'unknown',
   restoreReport: async () => 'unknown',
+  askQuestion: async () => 'unknown',
   addLead: async () => 'unknown',
   addLeadItems: async () => 'unknown',
   addItems: async () => 'unknown',
@@ -712,6 +771,33 @@ export function researchRouter(store: ResearchStore): Router {
     const id = Number(req.params.id);
     if (!Number.isSafeInteger(id) || id <= 0) return bad(res, `bad research id "${req.params.id}"`);
     reportAnswer(res, id, await store.restoreReport(id, asker(res)));
+  });
+
+  router.post('/:id/questions', async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) return bad(res, `bad research id "${req.params.id}"`);
+    const body = ResearchQuestionBody.safeParse(req.body);
+    if (!body.success) return bad(res, z.prettifyError(body.error));
+    const r = await store.askQuestion(id, asker(res), body.data.question);
+    if (r === 'unknown') return void res.status(404).json({ error: `no research run ${id}` });
+    if (r === 'forbidden')
+      return void res
+        .status(403)
+        .json({ error: 'only the person who asked, or an administrator, can ask questions of this run' });
+    if (r === 'not_askable')
+      return void res
+        .status(409)
+        .json({
+          error: `research run ${id} has no report yet and is not waiting for you: there is nothing to answer from`,
+        });
+    if (r === 'too_many')
+      return void res
+        .status(409)
+        .json({
+          error: `${RESEARCH.answerMaxQuestions} questions were asked of this run already: start a new research`,
+        });
+    if (r === 'busy') return void res.status(409).json({ error: 'the last question has not been answered yet' });
+    res.status(201).json(ResearchQuestionAsked.parse({ id, questionId: r.questionId }));
   });
 
   router.delete('/:id', async (req, res) => {

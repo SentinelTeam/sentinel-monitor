@@ -8,6 +8,7 @@ import { loadPrompt } from '../items';
 import { isAnswerError } from '../lib/llm-error';
 import { callTools } from '../lib/openrouter';
 import { overBudget, recordSpend } from '../lib/spend';
+import { type AnswerDeps, type AnswerInput, answerQuestion } from './answer';
 import { type LoopDeps, type SessionState, type TraceEvent, runResearch } from './loop';
 import { type CommandRow, toChoices } from './session';
 import { researchTools } from './tools';
@@ -52,7 +53,10 @@ const release = (id: number, owner: string) =>
   sql`UPDATE research_runs SET lease_owner = NULL, lease_expires_at = NULL WHERE id = ${id} AND lease_owner = ${owner}`;
 
 // What a run may use in place of the real model turn, tools and prompts (tests and the trial script pass their own).
-export type Overrides = Partial<Pick<LoopDeps, 'turn' | 'makeTools' | 'prompts'>>;
+export type Overrides = Partial<Pick<LoopDeps, 'turn' | 'makeTools' | 'prompts'>> & {
+  answerTurn?: AnswerDeps['turn']; // the model turn that answers a question about a run
+  answerPrompt?: string;
+};
 
 // The real model turn: the main model and the searcher have their own model and effort.
 export const realTurn: LoopDeps['turn'] = (role, o) =>
@@ -87,6 +91,12 @@ const ledgerModel = (what: string) =>
 export async function researchOnce(owner: string, dailyCapUsd?: number, overrides: Overrides = {}): Promise<number> {
   if (await overBudget(dailyCapUsd)) return 0;
   await closeIdleSessions();
+  // A person waiting for an answer to a question goes first: it is one short model turn.
+  const question = await claimQuestion(owner);
+  if (question) {
+    await workQuestion(question, owner, overrides);
+    return 1;
+  }
   // A check somebody is waiting for goes first: it is one small search.
   const check = await claimCheck(owner);
   if (check) {
@@ -316,5 +326,134 @@ async function workCheck(check: CheckRow, owner: string, overrides: Overrides): 
     await sql`UPDATE research_checks SET status = 'failed', error = ${(e as Error).message.slice(0, 500)}, lease_owner = NULL WHERE id = ${check.id}`;
   } finally {
     await sql`UPDATE research_runs SET cost_usd = cost_usd + ${spent.toFixed(6)} WHERE id = ${check.run_id}`;
+  }
+}
+
+type AnswerInputSources = AnswerInput['sources'];
+
+interface QuestionRow {
+  id: number;
+  run_id: number;
+  question: string;
+}
+
+// The oldest question nobody holds: queued, or one whose worker's lease ran out.
+async function claimQuestion(owner: string): Promise<QuestionRow | null> {
+  const [row] = await sql<QuestionRow[]>`
+    UPDATE research_questions SET status = 'working', lease_owner = ${owner},
+      lease_expires_at = now() + make_interval(secs => ${RESEARCH.leaseSeconds})
+    WHERE id = (
+      SELECT id FROM research_questions
+      WHERE status = 'queued' OR (status = 'working' AND lease_expires_at < now())
+      ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED)
+    RETURNING id::int, run_id::int, question`;
+  return row ?? null;
+}
+
+// The real model turn for an answer: the main model, no tools.
+const realAnswerTurn =
+  (onUsage: (u: { costUsd: number; inputTokens: number; outputTokens: number }) => Promise<void>): AnswerDeps['turn'] =>
+  async (messages) =>
+    (
+      await callTools({
+        model: MODELS.research,
+        effort: EFFORT.research,
+        messages,
+        tools: [],
+        toolChoice: 'none',
+        maxTokens: RESEARCH.answerMaxTokens,
+        answerTries: 2,
+        onUsage,
+      })
+    ).content;
+
+// One question about a run (api/research.ts: POST /research/:id/questions), answered from what the run holds: the report and every source the model was shown
+// for a finished run; the report so far and the session's evidence for one that waits. The answer is kept on the question row; the run's cost goes up by what it cost.
+async function workQuestion(q: QuestionRow, owner: string, overrides: Overrides): Promise<void> {
+  const fail = (message: string) =>
+    sql`UPDATE research_questions SET status = 'failed', error = ${message.slice(0, 500)}, lease_owner = NULL, lease_expires_at = NULL WHERE id = ${q.id}`;
+  const [run] = await sql<
+    {
+      question: string;
+      days: number;
+      status: string;
+      report: { text: string; items: { cited: boolean }[]; web: unknown[]; talk?: unknown[] } | null;
+      state: SessionState | null;
+      steps: TraceEvent[] | null;
+    }[]
+  >`SELECT question, days::int, status, report, state, steps FROM research_runs WHERE id = ${q.run_id}`;
+  if (!run || (!(run.status === 'done' && run.report) && !(run.status === 'waiting' && run.state))) {
+    await fail('The run has no report and is not waiting: there is nothing to answer from.');
+    return;
+  }
+  const interim = [...(run.steps ?? [])].reverse().find((e) => e.kind === 'interim');
+  const sources =
+    run.status === 'done' && run.report
+      ? {
+          items: run.report.items as AnswerInputSources['items'],
+          web: run.report.web as AnswerInputSources['web'],
+          talk: (run.report.talk ?? []) as AnswerInputSources['talk'],
+        }
+      : {
+          items: run.state!.evidence.items.map((i) => ({ ...i, cited: false })),
+          web: run.state!.evidence.web.map((w) => ({
+            key: w.key,
+            title: w.title,
+            url: w.url,
+            description: w.description,
+            cited: false,
+          })),
+          talk: run.state!.evidence.talk.map((t) => ({
+            key: t.key,
+            kind: t.kind,
+            source: t.source,
+            author: t.author,
+            title: t.title,
+            text: t.text,
+            url: t.url,
+            publishedAt: t.publishedAt,
+            cited: false,
+          })),
+        };
+  const earlier = (
+    await sql<{ question: string; answer: string }[]>`
+      SELECT question, answer FROM research_questions
+      WHERE run_id = ${q.run_id} AND status = 'done' AND answer IS NOT NULL AND id < ${q.id} ORDER BY id DESC LIMIT 6`
+  ).reverse();
+  let spent = 0;
+  const onUsage = async (u: { costUsd: number; inputTokens: number; outputTokens: number }) => {
+    spent += u.costUsd;
+    await recordSpend('research', MODELS.research)(u);
+  };
+  try {
+    const { answer, removed } = await answerQuestion(
+      {
+        question: q.question,
+        runQuestion: run.question,
+        days: run.days,
+        today: new Date().toISOString().slice(0, 10),
+        text:
+          run.status === 'done' && run.report ? run.report.text : interim && 'text' in interim ? interim.text : null,
+        sources,
+        earlier,
+      },
+      {
+        prompt: overrides.answerPrompt ?? loadPrompt(PROMPTS.researchAnswer),
+        turn: overrides.answerTurn ?? realAnswerTurn(onUsage),
+      },
+    );
+    await sql`
+      UPDATE research_questions SET status = 'done', answer = ${answer}, removed = ${removed}, cost_usd = ${spent.toFixed(6)},
+        answered_at = now(), lease_owner = NULL, lease_expires_at = NULL
+      WHERE id = ${q.id}`;
+  } catch (e) {
+    if (!isAnswerError(e)) {
+      // The provider, the database: give the question back; the next tick takes it again.
+      await sql`UPDATE research_questions SET status = 'queued', lease_owner = NULL, lease_expires_at = NULL WHERE id = ${q.id}`;
+      throw e;
+    }
+    await fail((e as Error).message);
+  } finally {
+    await sql`UPDATE research_runs SET cost_usd = cost_usd + ${spent.toFixed(6)} WHERE id = ${q.run_id}`;
   }
 }

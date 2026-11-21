@@ -66,7 +66,10 @@ function scripted(main: (Step | Error)[], searcher: (Step | Error)[] = [], cost 
   };
 }
 
-const delegate = { name: 'delegate', arguments: { sub_question: 'Something specific to look up', why: 'Nothing is known about it yet' } };
+const delegate = {
+  name: 'delegate',
+  arguments: { sub_question: 'Something specific to look up', why: 'Nothing is known about it yet' },
+};
 const makeRun = async (cap: number | null = 0.25) => {
   const [r] = await sql<{ id: number }[]>`
     INSERT INTO research_runs (question, days, cap_usd) VALUES ('What happened with the METR report?', 7, ${cap}) RETURNING id::int`;
@@ -230,7 +233,10 @@ const sessionRow = async (id: number) =>
       {
         status: string;
         round: number;
-        state: { leads: { id: string; suggestion: string; matters?: string; howToCheck?: string }[]; round: number } | null;
+        state: {
+          leads: { id: string; suggestion: string; matters?: string; howToCheck?: string }[];
+          round: number;
+        } | null;
         error: string | null;
         waiting_since: string | null;
         lease_owner: string | null;
@@ -451,5 +457,165 @@ describe('a supervised session in the worker', () => {
     expect(r.status).toBe('done');
     expect(r.steps.filter((s) => s.kind === 'start')).toHaveLength(1); // the trace of the first worker was kept
     expect(r.steps.filter((s) => s.kind === 'delegate')).toHaveLength(1); // and the search was not done again
+  });
+});
+
+// ── questions about a run: answered from what the run holds, by one model turn without tools ─────────────────────────────────────────────
+describe('a question about a run, in the worker', () => {
+  beforeEach(resetData);
+
+  const finished = async () => {
+    const evidence = {
+      items: [
+        {
+          key: 'n1',
+          kind: 'news_article',
+          source: 'Reuters',
+          title: 'Binance loses money',
+          summary: 'It lost $6.3B.',
+          url: null,
+          discussionUrl: null,
+          publishedAt: '2026-11-10T00:00:00.000Z',
+          lang: 'en',
+          similarity: 0.6,
+          copies: 1,
+          cited: true,
+        },
+      ],
+      web: [],
+      talk: [],
+      removed: 0,
+    };
+    const [r] = await sql<{ id: number }[]>`
+      INSERT INTO research_runs (question, days, status, mode, created_by, created_by_name, report)
+      VALUES ('What happened to Binance?', 7, 'done', 'auto', 'ana@example.org', 'Ana Ruiz',
+              ${JSON.stringify({ text: '## Answer\nIt lost $6.3B [n1].', ...evidence })}::jsonb) RETURNING id::int`;
+    return r!.id;
+  };
+  const answering = (content: string | null | Error, seen: { role: string; content: string }[][] = []): Overrides => ({
+    answerPrompt: 'ANSWER PROMPT',
+    answerTurn: async (messages) => {
+      seen.push(messages);
+      if (content instanceof Error) throw content;
+      return content;
+    },
+  });
+  const row = async (id: number) =>
+    (
+      await sql<
+        {
+          status: string;
+          answer: string | null;
+          removed: number;
+          error: string | null;
+          cost: string;
+          lease: string | null;
+        }[]
+      >`SELECT status, answer, removed::int, error, cost_usd::text AS cost, lease_owner AS lease FROM research_questions WHERE id = ${id}`
+    )[0]!;
+
+  it('answers a queued question from the report and the sources, takes out a citation of something never retrieved, and frees the lease', async () => {
+    const id = await finished();
+    await dbResearch.askQuestion(id, ana, 'How much did it lose?');
+    const seen: { role: string; content: string }[][] = [];
+    expect(await researchOnce('w1', undefined, answering('It lost $6.3B [n1], some say more [n9].', seen))).toBe(1);
+    expect(await row(1)).toMatchObject({
+      status: 'done',
+      answer: 'It lost $6.3B [n1], some say more.',
+      removed: 1,
+      error: null,
+      lease: null,
+    });
+    expect(seen[0]![0]).toEqual({ role: 'system', content: 'ANSWER PROMPT' });
+    expect(seen[0]![1]!.content).toContain('THE REPORT:\n## Answer\nIt lost $6.3B [n1].');
+    expect(seen[0]![1]!.content).toContain('[n1] news · Reuters · 2026-11-10');
+    expect(seen[0]![1]!.content).toContain('THE QUESTION NOW: How much did it lose?');
+    expect(await researchOnce('w1', undefined, answering('never used'))).toBe(0); // nothing left to do
+  });
+
+  it('carries the earlier answers into the next question', async () => {
+    const id = await finished();
+    await dbResearch.askQuestion(id, ana, 'How much did it lose?');
+    await researchOnce('w1', undefined, answering('Six billion [n1].'));
+    await dbResearch.askQuestion(id, ana, 'And who says so?');
+    const seen: { role: string; content: string }[][] = [];
+    await researchOnce('w1', undefined, answering('Reuters [n1].', seen));
+    expect(seen[0]![1]!.content).toContain(
+      'EARLIER QUESTIONS AND ANSWERS:\nQ: How much did it lose?\nA: Six billion [n1].',
+    );
+  });
+
+  it('a question about a session that waits is answered from the report so far and the session’s evidence', async () => {
+    const id = await makeSession();
+    await sql`UPDATE research_runs SET status = 'waiting', round = 1,
+      steps = ${JSON.stringify([{ at: '2026-11-10T00:00:00.000Z', spent: 0, kind: 'interim', round: 1, text: '## Answer so far\nIt is discussed.' }])}::jsonb,
+      state = ${JSON.stringify({
+        version: 1,
+        round: 1,
+        delegations: 1,
+        leadSeq: 0,
+        messages: [],
+        leads: [],
+        starred: [],
+        starTold: [],
+        evidence: {
+          items: [
+            {
+              key: 'n1',
+              kind: 'news_article',
+              source: 'rss:test',
+              title: 'A title',
+              summary: 'S',
+              url: null,
+              discussionUrl: null,
+              publishedAt: '2026-11-10T00:00:00.000Z',
+              lang: 'en',
+              similarity: 0.7,
+              copies: 1,
+            },
+          ],
+          web: [],
+          talk: [],
+        },
+      })}::jsonb
+      WHERE id = ${id}`;
+    await dbResearch.askQuestion(id, ana, 'What do we have so far?');
+    const seen: { role: string; content: string }[][] = [];
+    await researchOnce('w1', undefined, answering('A little [n1].', seen));
+    expect(seen[0]![1]!.content).toContain('THE REPORT:\n## Answer so far\nIt is discussed.');
+    expect(seen[0]![1]!.content).toContain('[n1] news · rss:test');
+    expect(await row(1)).toMatchObject({ status: 'done', answer: 'A little [n1].' });
+    expect((await sessionRow(id)).status).toBe('waiting'); // the session is untouched
+  });
+
+  it('a bad answer fails the question with the reason; the provider failing gives it back to be tried again', async () => {
+    const id = await finished();
+    await dbResearch.askQuestion(id, ana, 'How much did it lose?');
+    await researchOnce('w1', undefined, answering(new LlmError('the model gave no answer', 'answer')));
+    expect(await row(1)).toMatchObject({ status: 'failed', error: 'the model gave no answer', lease: null });
+    await sql`UPDATE research_questions SET status = 'done' WHERE id = 1`; // so the next one may be asked
+    await dbResearch.askQuestion(id, ana, 'Try again please?');
+    await expect(researchOnce('w1', undefined, answering(new LlmError('OpenRouter 503', 'provider')))).rejects.toThrow(
+      'OpenRouter 503',
+    );
+    expect(await row(2)).toMatchObject({ status: 'queued', lease: null });
+    await researchOnce('w1', undefined, answering('Now it works [n1].'));
+    expect(await row(2)).toMatchObject({ status: 'done', answer: 'Now it works [n1].' });
+  });
+
+  it('a run that is no longer there to answer from fails the question without calling the model', async () => {
+    const id = await finished();
+    await dbResearch.askQuestion(id, ana, 'How much did it lose?');
+    await sql`UPDATE research_runs SET status = 'cancelled', report = NULL WHERE id = ${id}`;
+    await researchOnce('w1', undefined, answering(new Error('the model must not be called')));
+    expect(await row(1)).toMatchObject({ status: 'failed' });
+  });
+
+  it('nothing is answered when the day’s budget is spent', async () => {
+    const id = await finished();
+    await dbResearch.askQuestion(id, ana, 'How much did it lose?');
+    await sql`INSERT INTO llm_spend (stage, model, cost_usd, input_tokens, output_tokens) VALUES ('stage1', 'm', 5, 1, 1)`;
+    expect(await researchOnce('w1', 5, answering('x'))).toBe(0);
+    expect(await row(1)).toMatchObject({ status: 'queued' });
   });
 });
