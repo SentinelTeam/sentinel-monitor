@@ -1,6 +1,6 @@
 # Deep research (the Research page)
 
-Written 2026-11-13. Status: **built 2026-11-13, local commits, not pushed or deployed, not reviewed** (see docs/status.md). The decisions listed below were made with the user on 2026-11-13; the section "Proposed design" is still a proposal.
+Written 2026-11-13. Status: **built 2026-11-13 and extended since (discussions, supervised sessions, the workspace, `read_item`: see the log, entries 14 to 22); the code is committed on local `main`, and what is deployed is in docs/status.md. Not reviewed by a second person.** The decisions listed below were made with the user on 2026-11-13; the section "Proposed design" is still a proposal.
 
 ## Goal
 
@@ -70,10 +70,12 @@ A separate package was considered and left for later: it would need the ledger a
 
 | Tool | What it does | Exists today |
 |---|---|---|
-| `search_items` | vector + word search over kept items, with day window, source, place filters | yes (`analyze/lib/lookup.ts`, `mergeHits`, `collapseCopies`) |
-| `get_item` | the full stage 2 summary and metadata of one item | partly (API reads) |
-| `web_search` | Brave search, titles and snippets | key exists (`originals.ts`) |
-| `fetch_page` | text of one URL | article text service (built 2026-10-08, undeployed) |
+| `search_items` | vector + word search over kept items, with a day window | yes (`analyze/lib/find-items.ts`, `lookup.ts`: `mergeHits`, `collapseCopies`); the word search uses a stored, indexed column (migrations 0026, 0028) |
+| `web_search` | Brave search: titles, addresses and short descriptions, not the page | yes (`analyze/lib/brave.ts`) |
+| `search_discussions` | raw Reddit posts, tweets and the opening posts of 4chan threads, by words; a claim, never a fact | yes (2026-11-16, log entry 14) |
+| `read_thread` | the thread under a discussion post | yes (2026-11-16) |
+| `read_item` | the text of one of our items a search already found (the fetched article page, or the post or tweet itself), clipped to 6,000 characters; it refuses a key the run does not have | yes (2026-11-20, log entry 19). It replaces the idea of a `get_item` |
+| `fetch_page` | the text of any web address | **not built.** A web claim still rests on a result's short description. (The article text service stores the page text of our own news items, which is what `read_item` reads.) |
 
 ### Rows and trace
 
@@ -99,4 +101,5 @@ By what: the main model $0.019, the searchers $0.004, **Brave $0.045 (66%)**, th
 ## Built, and not
 
 Built in 12 commits (the log has one entry each): this design; one request path in `openrouter.ts`; `callTools`; `research_runs`; the item search shared with lookup; the tools; the loop and the citation check; the worker, the prompts and the first real run; scoring and the gold runner; `/research`; the Ask → Research page.
-Not built: `fetch_page` (web claims rest on a result's short description), follow-up questions on a run, plan approval, a limit per person, more than one gold question (an analyst has to write them). Not done: a deploy, a review, a real run of the worker, a look at the page with a real run.
+Built since (the log has the details): the discussions tools (14), supervised sessions (16, [research-session.md](research-session.md)), no money limit on new runs (18), `read_item` (19), the list of what each key is (20), the speed work (21), and the workspace page (22).
+Not built: `fetch_page` (web claims rest on a result's short description), report editing and export, questions inside the conversation answered from the evidence (a person can add a lead for the next round), fact-checking a whole document, plan approval, a limit per person, more than one gold question (an analyst has to write them). Not measured: the quality of the reports over many questions, and what `read_item` and the key list change in cost and quality (they have been tested with fakes, not in a real run).
