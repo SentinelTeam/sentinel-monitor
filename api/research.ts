@@ -8,6 +8,8 @@
 //   POST   /research/:id/items     bring results of the latest search by hand into the evidence: { refs }
 //   POST   /research/:id/leads/:lead/items  attach to a lead results of that search, or evidence by key: { refs }
 //   POST   /research/:id/searches  a search by hand over our items or the discussions: { query, source, mode?, days? }
+//   PUT    /research/:id/report         a person's edit of a finished report: { text }; the citations are checked again; the model's text is kept
+//   POST   /research/:id/report/restore put the model's text back
 //   DELETE /research/:id    cancel it (the worker stops at its next step; what was spent stays spent)
 // Who may do this is decided before a request gets here (api/auth/access.ts): analysts and administrators.
 import express, { Router, type Response } from 'express';
@@ -24,6 +26,8 @@ import {
   type ResearchSummary,
   ResearchCheckBody,
   ResearchLeadBody,
+  ResearchReportBody,
+  ResearchReportSaved,
   ResearchSearchBody,
   ResearchRefsBody,
   ResearchStarBody,
@@ -32,6 +36,7 @@ import {
   type ResearchCheck,
 } from './contract';
 import type { Me } from './auth/access';
+import { recheckReport } from '../analyze/research/cite';
 import { canStartRound, type Lead, type SessionState } from '../analyze/research/loop';
 import { attach, type CommandRow, currentChoices, openLeads } from '../analyze/research/session';
 import { findItems } from '../analyze/lib/find-items';
@@ -40,6 +45,10 @@ import { searchTalk } from '../analyze/lib/find-talk';
 // Who is asking, for what only the person who started a session may do. With the login off (development) there is one person.
 export type Asker = Pick<Me, 'email' | 'name'> & { admin: boolean };
 export type CommandResult = 'ok' | 'unknown' | 'forbidden' | 'not_waiting' | 'bad_lead' | 'cannot_continue';
+// What came of an edit of the report: the counts of what the check took out of the saved text, or why it was refused.
+// 'not_done': the run has no finished report; 'unchanged': the text is what is already saved; 'no_original': there is no edit to undo; 'busy': changed at the same moment.
+export type ReportResult =
+  { removed: number; misplaced: number } | 'unknown' | 'forbidden' | 'not_done' | 'unchanged' | 'no_original' | 'busy';
 
 export interface ResearchStore {
   // null: too many runs are queued or working (RESEARCH.maxActive); each one costs money.
@@ -49,6 +58,11 @@ export interface ResearchStore {
   // 'finished' = it was already done, failed or cancelled.
   cancel(id: number): Promise<'cancelled' | 'unknown' | 'finished'>;
   command(id: number, by: Asker, body: ResearchCommandBody): Promise<CommandResult>;
+  // A person's edit of a finished report (only the one who asked, or an administrator): the text is checked again by the rules of the model's report, the
+  // model's own text is kept (once, the first time) so that the edit can be undone, and who and when is kept.
+  editReport(id: number, by: Asker, text: string): Promise<ReportResult>;
+  // Put the model's text back.
+  restoreReport(id: number, by: Asker): Promise<ReportResult>;
   // Add a lead by hand to the round the session is at; it is followed unless the person drops it. 'busy': another lead was added at the same moment.
   addLead(id: number, by: Asker, lead: ResearchLeadBody): Promise<CommandResult | 'busy'>;
   // A search by hand over our items or the discussions; the results are kept as the latest, so that they can be brought into the evidence.
@@ -194,6 +208,14 @@ function toSession(row: Row, commands: CommandRow[], by: Asker, checks: Research
 }
 
 // Save a state an action of the page produced, only if nobody changed it meanwhile and the session still waits ('busy': try again).
+// Save a finished run's report only if nobody changed it since it was read (the same compare-and-set as the session's state).
+async function saveReport(id: number, old: unknown, next: unknown): Promise<boolean> {
+  const done = await sql`
+    UPDATE research_runs SET report = ${JSON.stringify(next)}::jsonb
+    WHERE id = ${id} AND status = 'done' AND report = ${JSON.stringify(old)}::jsonb RETURNING id`;
+  return done.length > 0;
+}
+
 async function saveIfUnchanged(id: number, old: SessionState, next: SessionState): Promise<'ok' | 'busy'> {
   const [made] = await sql<{ id: number }[]>`
     UPDATE research_runs SET state = ${JSON.stringify(next)}::jsonb
@@ -274,6 +296,38 @@ export const dbResearch: ResearchStore = {
       report: row.report ?? null,
       session: toSession(row, commands, by, checks),
     };
+  },
+  async editReport(id, by, text) {
+    const [row] = await sql<Row[]>`SELECT ${COLUMNS}, report, created_by FROM research_runs WHERE id = ${id}`;
+    if (!row) return 'unknown';
+    if (!mayAct(row, by)) return 'forbidden';
+    if (row.status !== 'done' || !row.report) return 'not_done';
+    const old = row.report;
+    if (text === old.text) return 'unchanged';
+    const checked = recheckReport({ items: old.items, web: old.web, talk: old.talk ?? [] }, text);
+    // `removed` and `misplaced` stay what the model's text had taken out; this check's own counts go back to the person.
+    const next = {
+      ...old,
+      text: checked.text,
+      items: checked.items,
+      web: checked.web,
+      talk: checked.talk,
+      original: old.original ?? old.text,
+      edited: { at: new Date().toISOString(), by: by.name ?? by.email },
+    };
+    return (await saveReport(id, old, next)) ? { removed: checked.removed, misplaced: checked.misplaced } : 'busy';
+  },
+  async restoreReport(id, by) {
+    const [row] = await sql<Row[]>`SELECT ${COLUMNS}, report, created_by FROM research_runs WHERE id = ${id}`;
+    if (!row) return 'unknown';
+    if (!mayAct(row, by)) return 'forbidden';
+    if (row.status !== 'done' || !row.report) return 'not_done';
+    const old = row.report;
+    if (old.original === undefined) return 'no_original';
+    const checked = recheckReport({ items: old.items, web: old.web, talk: old.talk ?? [] }, old.original);
+    const { original: _o, edited: _e, ...kept } = old;
+    const next = { ...kept, text: checked.text, items: checked.items, web: checked.web, talk: checked.talk };
+    return (await saveReport(id, old, next)) ? { removed: 0, misplaced: 0 } : 'busy';
   },
   async cancel(id) {
     const done = await sql`
@@ -477,6 +531,8 @@ export const noResearch: ResearchStore = {
   get: async () => null,
   cancel: async () => 'unknown',
   command: async () => 'unknown',
+  editReport: async () => 'unknown',
+  restoreReport: async () => 'unknown',
   addLead: async () => 'unknown',
   addLeadItems: async () => 'unknown',
   addItems: async () => 'unknown',
@@ -502,7 +558,7 @@ const asker = (res: Response): Asker => {
 
 export function researchRouter(store: ResearchStore): Router {
   const router = Router();
-  router.use(express.json({ limit: '16kb' }));
+  router.use(express.json({ limit: '64kb' })); // a report is up to about 6 KB; an edit may add to it
 
   router.get('/', async (_req, res) => {
     res.json(ResearchList.parse({ runs: await store.list(50) }));
@@ -628,6 +684,35 @@ export function researchRouter(store: ResearchStore): Router {
     res.status(201).json(ResearchCreated.parse(made));
   });
 
+  // What the store said about an edit of the report, as a status.
+  const reportAnswer = (res: Response, id: number, r: ReportResult) => {
+    if (r === 'unknown') return void res.status(404).json({ error: `no research run ${id}` });
+    if (r === 'forbidden')
+      return void res
+        .status(403)
+        .json({ error: 'only the person who asked, or an administrator, can edit this report' });
+    if (r === 'not_done')
+      return void res.status(409).json({ error: `research run ${id} has no finished report to edit` });
+    if (r === 'unchanged') return void res.status(409).json({ error: 'the text is the same as the saved report' });
+    if (r === 'no_original')
+      return void res.status(409).json({ error: 'this report has not been edited: there is nothing to restore' });
+    if (r === 'busy')
+      return void res.status(409).json({ error: 'the report changed at the same moment: reload it and try again' });
+    res.json(ResearchReportSaved.parse({ id, ...r }));
+  };
+  router.put('/:id/report', async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) return bad(res, `bad research id "${req.params.id}"`);
+    const body = ResearchReportBody.safeParse(req.body);
+    if (!body.success) return bad(res, z.prettifyError(body.error));
+    reportAnswer(res, id, await store.editReport(id, asker(res), body.data.text));
+  });
+  router.post('/:id/report/restore', async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) return bad(res, `bad research id "${req.params.id}"`);
+    reportAnswer(res, id, await store.restoreReport(id, asker(res)));
+  });
+
   router.delete('/:id', async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isSafeInteger(id) || id <= 0) return bad(res, `bad research id "${req.params.id}"`);
@@ -640,7 +725,7 @@ export function researchRouter(store: ResearchStore): Router {
   // A body that is not JSON: say so, instead of the default HTML page.
   router.use(((err, _req, res, next) => {
     if (err && typeof err === 'object' && 'type' in err && String(err.type).startsWith('entity.'))
-      return bad(res, 'the body must be JSON, up to 16 KB');
+      return bad(res, 'the body must be JSON, up to 64 KB');
     next(err);
   }) as express.ErrorRequestHandler);
 

@@ -515,6 +515,10 @@ export const ResearchReport = z.strictObject({
   talk: z.array(ResearchTalk).optional(), // discussions the model was shown (runs made before discussions existed have none)
   removed: z.number().int(), // citations of things the run never retrieved, taken out
   misplaced: z.number().int().optional(), // (absent in older runs) [d..] marks taken out because they stood outside the section for what people say
+  // A person edited the text (PUT /research/:id/report). `original` is what the model wrote, kept so the edit can be undone; `edited` is who and when.
+  // `removed` and `misplaced` above stay what the model's own text had taken out.
+  original: z.string().optional(),
+  edited: z.strictObject({ at: Time, by: z.string() }).optional(),
 });
 
 // Something a searcher saw and could not check, and what the main model would do about it if the person leaves it to it.
@@ -585,6 +589,15 @@ export const ResearchCommandBody = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('continue') }),
   z.strictObject({ kind: z.literal('write_report') }),
 ]);
+// The text of a finished report as a person edited it. Its citations are checked again (analyze/research/cite.ts: recheckReport).
+export const ResearchReportBody = z.strictObject({ text: z.string().trim().min(20).max(20_000) });
+// What the check took out of the saved text: keys the run never retrieved, and [d..] marks outside the section for what people say.
+export const ResearchReportSaved = z.strictObject({
+  id: z.number().int(),
+  removed: z.number().int(),
+  misplaced: z.number().int(),
+});
+
 // A lead the analyst adds by hand, with the same notes an agent's lead has.
 export const ResearchLeadBody = z.strictObject({
   text: z.string().trim().min(5).max(500),
@@ -626,6 +639,8 @@ export const ResearchCreated = z.strictObject({ id: z.number().int() });
 export type ResearchSummary = z.infer<typeof ResearchSummary>;
 export type ResearchLead = z.infer<typeof ResearchLead>;
 export type ResearchLeadBody = z.infer<typeof ResearchLeadBody>;
+export type ResearchReportBody = z.infer<typeof ResearchReportBody>;
+export type ResearchReportSaved = z.infer<typeof ResearchReportSaved>;
 export type ResearchStarBody = z.infer<typeof ResearchStarBody>;
 export type ResearchSearchBody = z.infer<typeof ResearchSearchBody>;
 export type ResearchSearchResult = z.infer<typeof ResearchSearchResult>;

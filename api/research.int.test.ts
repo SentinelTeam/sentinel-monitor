@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { RESEARCH } from '../analyze/config';
 import { client as sql } from '../store/db';
 import { resetData } from '../test/db';
+import { cleanReport } from '../analyze/research/cite';
+import { newEvidence } from '../analyze/research/tools';
 import { dbResearch, type Asker } from './research';
 
 beforeEach(resetData);
@@ -138,5 +140,99 @@ describe('a supervised session', () => {
     const id = await waitingSession();
     expect(await dbResearch.cancel(id)).toBe('cancelled');
     expect(await dbResearch.get(id, ana)).toMatchObject({ status: 'cancelled' });
+  });
+});
+
+// A finished run with a report the model wrote: one item, one web page and one discussion post were shown; the report cites the item.
+async function finishedRun(): Promise<number> {
+  const made = await dbResearch.create('What happened at Binance?', 7, 'auto', ana);
+  const e = newEvidence();
+  e.items.set('n1', {
+    key: 'n1',
+    kind: 'news_article',
+    source: 'rss:test',
+    title: 'T',
+    summary: 'S',
+    url: null,
+    discussionUrl: null,
+    publishedAt: '2026-11-10T00:00:00.000Z',
+    lang: 'en',
+    similarity: 0.6,
+    copies: 1,
+  });
+  e.web.set('w1', { key: 'w1', title: 'Page', url: 'https://web.example/1', description: 'D' });
+  e.talk.set('d1', {
+    key: 'd1',
+    id: 'reddit_post:1',
+    thread: { type: 'reddit', postId: 1 },
+    kind: 'reddit_post',
+    source: 'r/crypto',
+    author: 'someone',
+    title: 'T',
+    text: 'what someone wrote',
+    url: null,
+    publishedAt: '2026-11-10T00:00:00.000Z',
+    score: null,
+  });
+  const report = cleanReport(
+    '## Answer\nIt happened [n1] [n9].\n\n## What people are saying\nA person said so [d1].',
+    e,
+  );
+  await sql`UPDATE research_runs SET status = 'done', report = ${JSON.stringify(report)}::jsonb WHERE id = ${made!.id}`;
+  return made!.id;
+}
+
+describe('a person edits a finished report', () => {
+  it('saves the checked text, keeps the model’s text once, who and when, and works out again what is cited', async () => {
+    const id = await finishedRun();
+    const before = (await dbResearch.get(id, ana))!.report!;
+    expect(before).toMatchObject({ removed: 1 }); // the model's [n9]
+    const saved = await dbResearch.editReport(id, ana, '## Answer\nA page says so [w1] and a ghost [n77] [d1].');
+    expect(saved).toEqual({ removed: 1, misplaced: 1 });
+    const after = (await dbResearch.get(id, ana))!.report!;
+    expect(after.text).toBe('## Answer\nA page says so [w1] and a ghost.');
+    expect(after.original).toBe(before.text);
+    expect(after.edited).toMatchObject({ by: 'Ana Ruiz' });
+    expect(after.removed).toBe(1); // still what the model's own text had taken out
+    expect(after.web.map((w) => [w.key, w.cited])).toEqual([['w1', true]]);
+    expect(after.items.map((i) => [i.key, i.cited])).toEqual([['n1', false]]);
+    // a second edit keeps the first original, not the first edit
+    await dbResearch.editReport(id, ana, '## Answer\nSecond version, no citations at all.');
+    expect((await dbResearch.get(id, ana))!.report!.original).toBe(before.text);
+  });
+
+  it('puts the model’s text back, with its citations, and forgets the edit', async () => {
+    const id = await finishedRun();
+    const before = (await dbResearch.get(id, ana))!.report!;
+    await dbResearch.editReport(id, ana, '## Answer\nSomething entirely different here.');
+    expect(await dbResearch.restoreReport(id, ana)).toEqual({ removed: 0, misplaced: 0 });
+    const after = (await dbResearch.get(id, ana))!.report!;
+    expect(after).toEqual(before);
+    expect(after.original).toBeUndefined();
+    expect(await dbResearch.restoreReport(id, ana)).toBe('no_original'); // nothing left to undo
+  });
+
+  it('refuses someone else, says when the text is the same, and when the run has no finished report', async () => {
+    const id = await finishedRun();
+    const text = (await dbResearch.get(id, ana))!.report!.text;
+    expect(await dbResearch.editReport(id, bob, 'A text of more than twenty characters.')).toBe('forbidden');
+    expect(await dbResearch.editReport(id, root, 'An administrator may edit it as well.')).toEqual({
+      removed: 0,
+      misplaced: 0,
+    });
+    expect(await dbResearch.editReport(id, ana, (await dbResearch.get(id, ana))!.report!.text)).toBe('unchanged');
+    expect(await dbResearch.editReport(99, ana, text)).toBe('unknown');
+    const queued = (await dbResearch.create('Still queued?', 7, 'auto', ana))!.id;
+    expect(await dbResearch.editReport(queued, ana, 'A text of more than twenty characters.')).toBe('not_done');
+  });
+
+  it('a run made before this existed (no recorded asker) can only be edited by an administrator', async () => {
+    const id = await finishedRun();
+    await sql`UPDATE research_runs SET created_by = NULL WHERE id = ${id}`;
+    expect(await dbResearch.editReport(id, ana, 'A text of more than twenty characters.')).toBe('forbidden');
+    expect(await dbResearch.editReport(id, root, 'A text of more than twenty characters.')).toEqual({
+      removed: 0,
+      misplaced: 0,
+    });
   });
 });

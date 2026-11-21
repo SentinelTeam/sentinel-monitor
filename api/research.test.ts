@@ -22,6 +22,7 @@ let starResult: Awaited<ReturnType<ResearchStore['star']>> = 'ok';
 let attachResult: Awaited<ReturnType<ResearchStore['addLeadItems']>> = 'ok';
 let searchResult: Awaited<ReturnType<ResearchStore['search']>> = { days: 7, items: [], talk: [] };
 let addLeadResult: Awaited<ReturnType<ResearchStore['addLead']>> = 'ok';
+let reportResult: Awaited<ReturnType<ResearchStore['editReport']>> = { removed: 0, misplaced: 0 };
 const summary = {
   id: 4,
   createdAt: '2026-11-13T08:00:00.000Z',
@@ -58,6 +59,8 @@ const store: ResearchStore = {
   addLeadItems: async (id, by, lead, refs) => (calls.push(['addLeadItems', id, by.email, lead, refs]), attachResult),
   search: async (id, by, body) => (calls.push(['search', id, by.email, body]), searchResult),
   addLead: async (id, by, lead) => (calls.push(['addLead', id, by.email, lead]), addLeadResult),
+  editReport: async (id, by, text) => (calls.push(['editReport', id, by.email, text]), reportResult),
+  restoreReport: async (id, by) => (calls.push(['restoreReport', id, by.email]), reportResult),
   command: async (id, by, body) => (calls.push(['command', id, by.email, by.admin, body]), commandResult),
   list: async () => [summary],
   get: async (id) =>
@@ -153,6 +156,7 @@ beforeEach(() => {
   cancelled = 'cancelled';
   full = false;
   addLeadResult = 'ok';
+  reportResult = { removed: 0, misplaced: 0 };
   attachResult = 'ok';
   starResult = 'ok';
   searchResult = { days: 7, items: [], talk: [] };
@@ -368,7 +372,7 @@ describe('research searches by hand', () => {
     expect(calls.map((c) => (c[3] as { mode: string }).mode)).toEqual(['both', 'words']);
   });
 
-  it('takes a wider window between 1 and 90 days, and leaves it out when the session\'s own is meant', async () => {
+  it("takes a wider window between 1 and 90 days, and leaves it out when the session's own is meant", async () => {
     await send('POST', '/research/4/searches', { query: 'METR report', source: 'items', days: 30 });
     await send('POST', '/research/4/searches', { query: 'METR report', source: 'items' });
     expect(calls.map((c) => (c[3] as { days?: number }).days)).toEqual([30, undefined]);
@@ -395,5 +399,45 @@ describe('research stars', () => {
     expect((await send('POST', '/research/4/stars', { key: 'n2' })).status).toBe(400);
     expect((await send('POST', '/research/4/stars', { key: 'n2', starred: 'yes' })).status).toBe(400);
     expect((await send('POST', '/research/4/stars', { key: 'n2', starred: true }, 'reader')).status).toBe(403);
+  });
+});
+
+describe('research report edited by a person', () => {
+  const text = '## Answer\nIt happened [n1]. This is my edit of the report.';
+
+  it('passes the text on with who sent it, and answers with what the check took out', async () => {
+    reportResult = { removed: 2, misplaced: 1 };
+    const r = await send('PUT', '/research/4/report', { text });
+    expect(r).toEqual({ status: 200, body: { id: 4, removed: 2, misplaced: 1 } });
+    expect(calls).toEqual([['editReport', 4, 'analyst@example.org', text]]);
+  });
+
+  it('restores the model’s text', async () => {
+    expect((await send('POST', '/research/4/report/restore')).status).toBe(200);
+    expect(calls).toEqual([['restoreReport', 4, 'analyst@example.org']]);
+  });
+
+  it('refuses a text that is too short or too long, a field it does not know, a bad id and a reader, without asking the store', async () => {
+    expect((await send('PUT', '/research/4/report', { text: 'too short' })).status).toBe(400);
+    expect((await send('PUT', '/research/4/report', { text: 'x'.repeat(20_001) })).status).toBe(400);
+    expect((await send('PUT', '/research/4/report', { text, extra: 1 })).status).toBe(400);
+    expect((await send('PUT', '/research/abc/report', { text })).status).toBe(400);
+    expect((await send('PUT', '/research/4/report', { text }, 'reader')).status).toBe(403);
+    expect(calls).toEqual([]);
+  });
+
+  it('turns what the store says into a status', async () => {
+    const answers: [Awaited<ReturnType<ResearchStore['editReport']>>, number][] = [
+      ['unknown', 404],
+      ['forbidden', 403],
+      ['not_done', 409],
+      ['unchanged', 409],
+      ['no_original', 409],
+      ['busy', 409],
+    ];
+    for (const [r, status] of answers) {
+      reportResult = r;
+      expect((await send('PUT', '/research/4/report', { text })).status).toBe(status);
+    }
   });
 });
