@@ -1,6 +1,6 @@
 # Deep research: what to read, in what order
 
-For understanding every part well enough to write about it, change it, and explain it to the team. Line numbers are as of 2026-11-14 and drift as the code changes; the names to search for are in the "Look at" column. Tick a row when you can answer its question without looking.
+For understanding every part well enough to write about it, change it, and explain it to the team. Line numbers are as of 2026-11-14 (the rows added on 2026-11-20 are as of that day) and drift as the code changes; the names to search for are in the "Look at" column. Tick a row when you can answer its question without looking.
 
 The whole thing in one paragraph (to say out loud): an analyst asks a question; the API writes a row in `research_runs`; the research worker takes it, and runs a loop where a main model plans and hands sub-questions to searchers; the searchers call two tools (our kept items, the web) and write findings; the main model writes the report; the code checks every citation against what was really retrieved; the page shows the plan, the searches, the money and the report as they happen. The loop is about 250 lines of plain TypeScript, there is no agent framework, and the dollar cap is checked in the code between model calls.
 
@@ -16,7 +16,7 @@ The whole thing in one paragraph (to say out loud): an analyst asks a question; 
 | ☐ | File | Look at | You can answer |
 |---|---|---|---|
 | ☐ | [analyze/prompts/research-orchestrator.v1.md](../../analyze/prompts/research-orchestrator.v1.md) (36) | The numbered steps, the report headings, the rules | What does the main model do, in what order? Why "do not use what you remember"? Why must every sentence end with keys? |
-| ☐ | [analyze/prompts/research-searcher.v1.md](../../analyze/prompts/research-searcher.v1.md) (16) | The two tools, "Not found:" | What does a searcher return, and what is it forbidden to claim from a web result? |
+| ☐ | [analyze/prompts/research-searcher.v1.md](../../analyze/prompts/research-searcher.v1.md) (16) | The five tools (`search_items`, `web_search`, `search_discussions`, `read_thread`, `read_item`), "Not found:" | What does a searcher return, and what is it forbidden to claim from a web result? |
 
 ## 3. The heart (45 min)
 
@@ -25,6 +25,7 @@ The whole thing in one paragraph (to say out loud): an analyst asks a question; 
 | ☐ | [analyze/research/loop.ts](../../analyze/research/loop.ts) (308) | `runResearch` (line 87); `reserve` and `canSearch` (106); `modelTurn` (113, the trace entry of every model turn); `runToolCall` (146); `search` (176); `delegateTool` (211); the `for (let round…)` loop (253) | How is the dollar cap enforced, and why is a reserve kept? What stops a run: the cap, the round limit, a cancel? What happens when one searcher's model gives bad answers? Why do searches run at the same time, and what stops them when the run ends? |
 | ☐ | [analyze/research/tools.ts](../../analyze/research/tools.ts) (353) | `defineTool` (43); `Evidence` (19); `ToolDetail` (27, what a tool tells the trace); `researchTools` (137), with its five tools: `search_items` (142), `web_search` (176), `search_discussions` (227), `read_thread` (284), `read_item` (320) | What is a tool here? What does the model see when it sends bad arguments? What is `Evidence` for? Why is a web search failure told to the model but a database error thrown? |
 | ☐ | [analyze/research/cite.ts](../../analyze/research/cite.ts) (92) | `cleanReport` (35) | What exactly is checked, and what is not (it checks that a key was retrieved, not that the source says what the sentence says)? Why may a `[d4]` stand only in the section for what people say? |
+| ☐ | [analyze/research/sources.ts](../../analyze/research/sources.ts) (73) | `describeKey` (27), `describeSources` (41), `keysListed` (63) | After each round the main model gets one line per key the findings name (kind, source, date, title). Why? (A searcher can put `[n12]` after something that came from a discussion `[d4]`, and the main model never sees the evidence.) What does it not catch? (A wrong news key on a claim.) Why does `keysListed` read the saved conversation? |
 | ☐ | [analyze/research/score.ts](../../analyze/research/score.ts) (59) | `scoreRun` (37) | What can be measured without a person, and what cannot? |
 
 ## 4. Talking to the model (20 min)
@@ -47,10 +48,13 @@ The whole thing in one paragraph (to say out loud): an analyst asks a question; 
 
 | ☐ | File | Look at | You can answer |
 |---|---|---|---|
-| ☐ | [api/research.ts](../../api/research.ts) (142) | `dbResearch.create`; the router | Why is the cap chosen from a list? Why a limit of three runs at once, in one SQL statement? How does cancelling work? |
+| ☐ | [api/research.ts](../../api/research.ts) (142) | `dbResearch.create`; the router | Why a limit of three runs at once, in one SQL statement? (New runs have no money limit since 2026-11-16: what still limits a run?) How does cancelling work? |
 | ☐ | [api/contract.ts](../../api/contract.ts) | The "research" section from line 369 | Why is the trace a typed union? |
 | ☐ | [frontend/ask/research.ts](../../frontend/ask/research.ts) (145) | `traceBlocks` (49); `modelLine` (106); `detailLines` (119) | How are events from searches that run at the same time put back under their search? How does the page tell the vector search from the word search? |
 | ☐ | [frontend/ask/ResearchDetail.tsx](../../frontend/ask/ResearchDetail.tsx) (332) | The polling `useEffect`; `Trace` (178) and its "Show internals" switch; `ToolInternals` (237); `Answer`; the `used` list | How does the page stay live? How are sources numbered, and why are items and web pages one list? |
+| ☐ | [frontend/ask/ResearchWorkspace.tsx](../../frontend/ask/ResearchWorkspace.tsx) (381) | `LENSES` (26, the views on the left); `ResearchWorkspace` (46); `Message` (275, one item of the conversation) | What is on each side? Where does the conversation come from? (Not stored: `threadOf` in `research.ts` draws it from the trace, the leads and the commands.) Why is the view in the address (`?view=`)? |
+| ☐ | [frontend/ask/panes.tsx](../../frontend/ask/panes.tsx) (133) | `usePanes` (25) | What are the three modes, what is kept in the browser, and why is the saved layout read after the first render (and not while rendering)? |
+| ☐ | [frontend/ask/ResearchNew.tsx](../../frontend/ask/ResearchNew.tsx) (258) | `ResearchNew` (22); `HowItWorks` (224) | How does a question go from `/research` to `/research/<id>`? Where is the old page, and how is it reached (`?classic=1`)? |
 | ☐ | [frontend/ask/ResearchForm.tsx](../../frontend/ask/ResearchForm.tsx), [ResearchHome.tsx](../../frontend/ask/ResearchHome.tsx), [ResearchOnePage.tsx](../../frontend/ask/ResearchOnePage.tsx) | | How does a run go from the form to its own page? |
 
 ## 7. Tests are the specification (30 min)
