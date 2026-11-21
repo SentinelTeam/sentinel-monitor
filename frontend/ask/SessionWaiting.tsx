@@ -219,7 +219,6 @@ export function SessionWaiting({ run, session, changes, onChange, part = 'all', 
                   {canSteer && showSearch && (
                     <SearchByHand
                       runId={run.id}
-                      days={run.days}
                       seed={seed}
                       have={new Set(session.evidence.items.map((i) => i.key))}
                       busy={busy}
@@ -649,7 +648,6 @@ const WIDER = [30, 90]; // how far back a search can be widened to, besides the 
 // evidence an item is attached to a lead (so a lead may rest on several items).
 function SearchByHand({
   runId,
-  days,
   seed,
   have,
   busy,
@@ -657,7 +655,6 @@ function SearchByHand({
   onAddItem,
 }: {
   runId: number;
-  days: number; // how far back the session looks; a search looks as far unless it is widened
   seed: { text: string; n: number } | null; // a text to search for, sent from a lead
   have: Set<string>; // the keys of the items the session already has
   busy: boolean;
@@ -712,6 +709,7 @@ function SearchByHand({
   // A lead sent its text: search for it, and bring the search into view.
   useEffect(() => {
     if (!seed) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a lead sent a text to search for: the box is filled when it arrives (a new `seed.n` each time)
     setSource('items');
     setQuery(seed.text);
     setOpen(true);

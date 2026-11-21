@@ -40,6 +40,7 @@ export function ResearchDetail({ initial, title }: { initial: Research; title: R
   useEffect(() => {
     try {
       const q = new URLSearchParams(window.location.search);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the browser's storage after the first render on purpose: the server cannot know it, and reading it while rendering would not match what the server sent
       if (q.get('classic') === '1' || window.localStorage.getItem('research.classic') === '1') setClassic(true);
       const v = q.get('view');
       if (isLens(v)) setView(v);

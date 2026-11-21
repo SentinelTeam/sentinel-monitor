@@ -39,6 +39,7 @@ export function usePanes(): {
         mode?: string;
         chatPct?: number;
       } | null;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the browser's storage after the first render on purpose: the server cannot know it, and reading it while rendering would not match what the server sent
       if (kept?.mode === 'split' || kept?.mode === 'views' || kept?.mode === 'chat') setMode(kept.mode);
       // (what an earlier version kept was a width in px, `chatPx`: it is not read, the default share applies)
       if (
