@@ -438,9 +438,6 @@ function Fan({ n, up }: { n: number; up?: boolean }) {
 // What the run did, as one picture (the sketch): per round the main model (its model and what it wrote), an arrow per search labelled with what it
 // asked for, the searcher, the tools it called each with its own reason, and the way back to the main model. Each box opens for the detail that
 // does not fit: the model turns with time, tokens and cost, and each tool call stage by stage (the vector search, the word search, the merge).
-// The design of the research feature, in the repository (it only opens once the branch with the doc is pushed).
-const HOW_IT_WORKS = 'https://github.com/jcambrac/sentinel-monitor/blob/main/docs/designs/deep-research.md';
-
 function Trace({ steps, open }: { steps: ResearchStep[]; open: boolean }) {
   const rounds = traceRounds(steps);
   if (!rounds.length) return null;
@@ -449,12 +446,6 @@ function Trace({ steps, open }: { steps: ResearchStep[]; open: boolean }) {
     <details className="st-more st-trace" open={open}>
       <summary className="st-sub">Search flow</summary>
       <div className="st-trace-links">
-        <p className="muted st-hint">
-          Want to know how this works in more detail?{' '}
-          <a href={HOW_IT_WORKS} target="_blank" rel="noreferrer" className="st-trace-link">
-            Read the design ↗
-          </a>
-        </p>
         <p className="muted st-hint">
           Want a quick look at the tools the agents have?{' '}
           <Link href="/research/tools" className="st-trace-link">
