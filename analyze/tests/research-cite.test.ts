@@ -1,6 +1,6 @@
 // Checking a report's citations against what the run retrieved.
 import { describe, expect, it } from 'vitest';
-import { cleanReport } from '../research/cite';
+import { cleanReport, recheckReport } from '../research/cite';
 import { newEvidence } from '../research/tools';
 
 const evidence = () => {
@@ -84,5 +84,49 @@ describe('cleanReport', () => {
     const r = cleanReport('## What people are saying\nConfirmed by a report [n1], said a user [d1].', evidence());
     expect(r.misplaced).toBe(0);
     expect(r.text).toContain('[n1]');
+  });
+});
+
+describe('recheckReport (a person edited a finished report)', () => {
+  // The report as the worker stored it: the lists hold everything the model was shown, the cited ones marked.
+  const stored = () =>
+    cleanReport('## Answer\nIt happened [n1].\n\n## What people are saying\nA person said so [d1].', evidence());
+
+  it('runs the same rules on the new text: what the run retrieved stays, an invented key and a misplaced discussion mark are taken out', () => {
+    const r = recheckReport(
+      stored(),
+      '## Answer\nIt happened [n1][n99] and a person said so [d1].\n\n## What people are saying\nAgain [d1] and [d77].',
+    );
+    expect(r.text).toBe(
+      '## Answer\nIt happened [n1] and a person said so.\n\n## What people are saying\nAgain [d1] and.',
+    );
+    expect(r.removed).toBe(2); // [n99] and [d77]
+    expect(r.misplaced).toBe(1); // [d1] in the answer
+  });
+
+  it('works out which sources are cited again from the new text, and keeps the lists', () => {
+    const before = stored();
+    expect(before.items.filter((i) => i.cited).map((i) => i.key)).toEqual(['n1']);
+    const r = recheckReport(before, '## Answer\nA tweet said it [t2] and a page [w1].');
+    expect(r.items.map((i) => [i.key, i.cited])).toEqual([
+      ['n1', false],
+      ['t2', true],
+    ]);
+    expect(r.web.map((w) => [w.key, w.cited])).toEqual([['w1', true]]);
+    expect(r.talk.map((t) => [t.key, t.cited])).toEqual([['d1', false]]);
+    expect(r.removed).toBe(0);
+  });
+
+  it('a text with no citations at all is allowed: nothing is cited', () => {
+    const r = recheckReport(stored(), '## Answer\nNothing certain.');
+    expect(r.text).toBe('## Answer\nNothing certain.');
+    expect([...r.items, ...r.web, ...r.talk].some((x) => x.cited)).toBe(false);
+  });
+
+  it('gives the same result as the model path for the same text and the same evidence', () => {
+    const text = '## Answer\nOne [n1][n9]. Two [w1].\n\n## What people are saying\nThree [d1][d5].';
+    const viaModel = cleanReport(text, evidence());
+    const viaEdit = recheckReport(cleanReport('x', evidence()), text);
+    expect(viaEdit).toEqual(viaModel);
   });
 });

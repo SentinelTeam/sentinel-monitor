@@ -32,7 +32,17 @@ export interface Report {
   misplaced: number; // [d..] marks taken out because they stood outside the section for what people say
 }
 
-export function cleanReport(text: string, evidence: Evidence): Report {
+// The citation check on its own: which keys the text may cite (those the run retrieved), and what it came to. `have` is the keys of what was shown.
+export interface KeySets {
+  items: ReadonlySet<string>;
+  web: ReadonlySet<string>;
+  talk: ReadonlySet<string>;
+}
+
+export function checkCitations(
+  text: string,
+  have: KeySets,
+): { text: string; cited: Set<string>; removed: number; misplaced: number } {
   const cited = new Set<string>();
   let removed = 0;
   let misplaced = 0;
@@ -43,7 +53,7 @@ export function cleanReport(text: string, evidence: Evidence): Report {
   const clean = text
     .replace(CITE, (whole, key: string, at: number) => {
       if (key.startsWith('d')) {
-        if (!evidence.talk.has(key)) {
+        if (!have.talk.has(key)) {
           removed++;
           return '';
         }
@@ -54,7 +64,7 @@ export function cleanReport(text: string, evidence: Evidence): Report {
         cited.add(key);
         return whole;
       }
-      if (evidence.items.has(key) || evidence.web.has(key)) {
+      if (have.items.has(key) || have.web.has(key)) {
         cited.add(key);
         return whole;
       }
@@ -65,6 +75,20 @@ export function cleanReport(text: string, evidence: Evidence): Report {
     .replace(/[ \t]+([.,;:!?])/g, '$1') // and a space before the punctuation
     .replace(/[ \t]{2,}/g, ' ')
     .trim();
+  return { text: clean, cited, removed, misplaced };
+}
+
+export function cleanReport(text: string, evidence: Evidence): Report {
+  const {
+    text: clean,
+    cited,
+    removed,
+    misplaced,
+  } = checkCitations(text, {
+    items: new Set(evidence.items.keys()),
+    web: new Set(evidence.web.keys()),
+    talk: new Set(evidence.talk.keys()),
+  });
   return {
     text: clean,
     items: [...evidence.items.values()].map((i) => ({ ...i, cited: cited.has(i.key) })),
@@ -86,6 +110,30 @@ export function cleanReport(text: string, evidence: Evidence): Report {
       publishedAt: t.publishedAt,
       cited: cited.has(t.key),
     })),
+    removed,
+    misplaced,
+  };
+}
+
+// A person's edit of a finished report, checked by the same rules as the model's text: what the run retrieved is the report's own lists (every item,
+// page and post the model was shown), so a key outside them is taken out, and a [d..] outside the section for what people say too.
+// The lists stay, with `cited` worked out again; `removed` and `misplaced` are what this check took out.
+export function recheckReport(report: Pick<Report, 'items' | 'web' | 'talk'>, text: string): Report {
+  const {
+    text: clean,
+    cited,
+    removed,
+    misplaced,
+  } = checkCitations(text, {
+    items: new Set(report.items.map((i) => i.key)),
+    web: new Set(report.web.map((w) => w.key)),
+    talk: new Set(report.talk.map((t) => t.key)),
+  });
+  return {
+    text: clean,
+    items: report.items.map((i) => ({ ...i, cited: cited.has(i.key) })),
+    web: report.web.map((w) => ({ ...w, cited: cited.has(w.key) })),
+    talk: report.talk.map((t) => ({ ...t, cited: cited.has(t.key) })),
     removed,
     misplaced,
   };
