@@ -212,3 +212,32 @@ export const researchChecks = pgTable(
   },
   (t) => [index('research_checks_run_idx').on(t.runId, t.id)],
 );
+
+// A question a person asked about a run, answered from what the run already holds (docs/designs/deep-research-log.md, entry 24): the report, the evidence the
+// model was shown, the earlier questions. No new search. The worker answers it with one model turn, so it is a queued job like a check, and its cost goes to
+// the ledger. `removed` is the citations of the answer that were taken out because the run never retrieved them.
+export const researchQuestions = pgTable(
+  'research_questions',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    runId: bigint('run_id', { mode: 'number' })
+      .notNull()
+      .references(() => researchRuns.id, { onDelete: 'cascade' }),
+    question: text('question').notNull(),
+    status: text('status').notNull().default('queued'), // queued | working | done | failed
+    answer: text('answer'),
+    removed: integer('removed').notNull().default(0),
+    costUsd: numeric('cost_usd', { precision: 8, scale: 6 }).notNull().default('0'),
+    error: text('error'),
+    createdBy: text('created_by').notNull(),
+    createdByName: text('created_by_name'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    answeredAt: timestamp('answered_at', { withTimezone: true }),
+    leaseOwner: text('lease_owner'),
+    leaseExpiresAt: timestamp('lease_expires_at', { withTimezone: true }),
+  },
+  (t) => [
+    check('research_questions_state', sql`${t.status} IN ('queued','working','done','failed')`),
+    index('research_questions_run_idx').on(t.runId, t.id),
+  ],
+);
