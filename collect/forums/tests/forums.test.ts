@@ -104,13 +104,21 @@ function fakes(forumPosts: ForumPost[], forumComments: ForumComment[], onlyPost?
   const store: Store = {
     savePosts: async (rows) => {
       let n = 0;
-      for (const r of rows) if (!posts.has(r.externalId)) (posts.set(r.externalId, posts.size + 1), n++);
+      for (const r of rows) {
+        if (posts.has(r.externalId)) continue;
+        posts.set(r.externalId, posts.size + 1);
+        n++;
+      }
       return n;
     },
     postIds: async (_o, ids) => new Map(ids.filter((i) => posts.has(i)).map((i) => [i, posts.get(i)!])),
     saveComments: async (rows) => {
       let n = 0;
-      for (const r of rows) if (!comments.has(r.externalId)) (comments.add(r.externalId), n++);
+      for (const r of rows) {
+        if (comments.has(r.externalId)) continue;
+        comments.add(r.externalId);
+        n++;
+      }
       return n;
     },
   };
