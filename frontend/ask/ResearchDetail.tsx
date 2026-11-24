@@ -290,7 +290,10 @@ export function ResearchDetail({ initial, title }: { initial: Research; title: R
         changes={changes}
         onChange={setRun}
         seed={seed}
-        onSeed={setSeed}
+        onSeed={(s) => {
+          setSeed(s);
+          pickView('search');
+        }}
       />
     ) : run.session && run.session.leads.length > 0 ? (
       <>
