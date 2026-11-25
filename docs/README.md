@@ -42,8 +42,6 @@ Hand-drawn diagrams of the design, each as an **image** (shows on GitHub and in 
 | [map-places.md](designs/map-places.md) | Places on the map: how places are extracted from items, and the decisions D1 to D7 |
 | [early-signals.md](designs/early-signals.md) | What people in a country talk about that the report does not have yet: the first test run, the Countries page and the daily job (2026-10-30) |
 | [event-groups.md](designs/event-groups.md) | Attaching items to stories by embeddings: design only, on hold |
-| [self-hosted-models.md](designs/self-hosted-models.md) | Self-hosted or lean models for the analysis: what is open (2026-10-26, nothing decided) |
-| [open-source-sol-replacement.md](designs/open-source-sol-replacement.md) | An open-weight model in place of sol: the research, and the routing built to try it (2026-10-27) |
 | [deploy-runbook.md](deploy-runbook.md) | What is waiting to be deployed, in order, each step with its check and its undo (written 2026-10-27) |
 | [postmortem-2026-10-openrouter-credit.md](postmortem-2026-10-openrouter-credit.md) | Postmortem: the analysis stopped when the OpenRouter credit ran out |
 

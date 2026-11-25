@@ -2,8 +2,8 @@
 // in different countries and precisions, and some do not support strict JSON schema, which every call here sends. Left alone, OpenRouter
 // spreads the calls over them by price. A model listed here is pinned to the hosts named, tried in the order given, and only to hosts that
 // support every parameter of the call (require_parameters). A model not listed (the OpenAI ones) is sent as before, with no preference.
-// The hosts below were read from OpenRouter's endpoints list on 2026-10-27 (uptime, volume, JSON schema, price): see
-// docs/designs/open-source-sol-replacement.md. Hosts are the part of a tag before the "/": "deepinfra/fp8" is "deepinfra".
+// The hosts below were read from OpenRouter's endpoints list on 2026-10-27 (uptime, volume, JSON schema, price).
+// Hosts are the part of a tag before the "/": "deepinfra/fp8" is "deepinfra".
 //   PROVIDER_ROUTES          a JSON object {"model": ["host", ...]} that adds to or replaces the list below; [] for a model removes its pin
 //   PROVIDER_DATA_COLLECTION "deny" keeps calls away from hosts that keep or train on prompts (OpenRouter's setting). Off by default: no host
 //                            list was checked against it, and a model left with no host answers every call with an error.
