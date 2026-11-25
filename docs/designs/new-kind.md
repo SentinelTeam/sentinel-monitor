@@ -74,7 +74,7 @@ The first run is the backfill: the whole kept history, about $0.06.
 
 - **The flag may not mean much.** It was not marked, and with the answers switched off nothing collects marks: the page is an experiment that people read, and judging it takes a person marking some of what it shows.
 - **Novel text is not a new kind of event.** A routine advisory, a weekly report or a name never seen before all look new. The closest earlier item beside each flag is there so a reader can see why.
-- **Language.** Version 1 is blind to the other 10%, and an English item can look new only because its earlier report was in Hindi or Russian. The benchmark in the plan ([event-groups.md](event-groups.md), translate or multilingual) is the next step for that.
+- **Language.** Version 1 is blind to the other 10%, and an English item can look new only because its earlier report was in Hindi or Russian. The next step for that is a benchmark: translate first, or use a multilingual embedding model.
 - **History is three weeks.** "New" means "not in three weeks". A yearly event looks new every year.
 - **A new source looks new** on its first days.
 - **The English filter is a heuristic**, not audited.
