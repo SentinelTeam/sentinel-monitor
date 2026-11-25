@@ -33,7 +33,7 @@ Collectors, the pipeline and the API are `pnpm collect:*`, `pnpm analyze` and `p
 ## Architecture.
 
 
-![](img/pipeline-overview.png)
+![](docs/img/pipeline-overview.png)
 
 Principles.
 
