@@ -4,7 +4,7 @@ import { defineConfig } from 'vitest/config';
 export const TEST_DATABASE_URL =
   process.env.TEST_DATABASE_URL ?? 'postgres://postgres:test@127.0.0.1:5433/sentinel_test';
 
-const dirs = '{api,collect,analyze,frontend,store,test}';
+const dirs = '{api,collect,analyze,frontend,store,test,tui}';
 
 export default defineConfig({
   test: {

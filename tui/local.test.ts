@@ -1,0 +1,70 @@
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expect, test } from 'vitest';
+import {
+  exportFolder,
+  isoWeek,
+  loadFormat,
+  loadKept,
+  loadMarks,
+  prune,
+  saveFormat,
+  saveKept,
+  saveMarks,
+  saveToMinutes,
+  writeExport,
+} from './local';
+
+test('isoWeek names the week as ISO 8601 does, across the turn of a year', () => {
+  expect(isoWeek(new Date(2026, 10, 25))).toBe('2026-48');
+  expect(isoWeek(new Date(2027, 0, 1))).toBe('2026-53'); // a Friday: still the last week of 2026
+  expect(isoWeek(new Date(2024, 11, 30))).toBe('2025-01'); // a Monday: already the first week of 2025
+});
+
+test('the marks are written and read back, and a file that is not ours reads as no marks', () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'tui-')), 'deep', 'read.json');
+  expect(loadMarks(file).size).toBe(0);
+  const today = new Date().toISOString().slice(0, 10);
+  saveMarks(new Map([['i101', today]]), file);
+  expect([...loadMarks(file)]).toEqual([['i101', today]]);
+});
+
+test('a mark older than 90 days is dropped', () => {
+  const marks = new Map([
+    ['old', '2026-08-01'],
+    ['recent', '2026-11-01'],
+  ]);
+  expect([...prune(marks, '2026-11-25').keys()]).toEqual(['recent']);
+});
+
+test("Save appends to the week's file of the minutes folder, and says so when no folder is set", () => {
+  const folder = mkdtempSync(join(tmpdir(), 'minutes-'));
+  const entry = 'A title\nWhat happened.\nhttps://example.org/1\n';
+  const file = saveToMinutes(entry, folder, new Date(2026, 10, 25));
+  saveToMinutes('A second one', folder, new Date(2026, 10, 25));
+  expect(file).toBe(join(folder, '2026-48', 'own.md'));
+  expect(readFileSync(file, 'utf8')).toBe('\nA title\nWhat happened.\nhttps://example.org/1\n\nA second one\n');
+  expect(() => saveToMinutes(entry, '')).toThrow('MINUTES_FOLDER is not set');
+});
+
+test('what is marked and the format are written and read back; with no file, nothing is marked and the format is plain', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tui-'));
+  expect(loadKept(join(dir, 'marked.json'))).toEqual([]);
+  expect(loadFormat(join(dir, 'format'))).toBe('plain');
+  const one = { id: 'day:2026-11-24:ai.1', headline: 'A', desk: 'AI', texts: { plain: 'p', markdown: 'm' } };
+  saveKept([one], join(dir, 'deep', 'marked.json'));
+  saveFormat('markdown', join(dir, 'format'));
+  expect(loadKept(join(dir, 'deep', 'marked.json'))).toEqual([one]);
+  expect(loadFormat(join(dir, 'format'))).toBe('markdown');
+});
+
+test('a file of the export goes to EXPORT_FOLDER, else Downloads, else home; a name with a folder in it is refused', () => {
+  const home = mkdtempSync(join(tmpdir(), 'home-'));
+  expect(exportFolder({ EXPORT_FOLDER: '/somewhere' }, home)).toBe('/somewhere');
+  expect(exportFolder({}, home)).toBe(home);
+  const file = writeExport('a-headline.md', 'text\n', join(home, 'Downloads'));
+  expect(exportFolder({}, home)).toBe(join(home, 'Downloads'));
+  expect(readFileSync(file, 'utf8')).toBe('text\n');
+  expect(() => writeExport('../a.md', 'x', home)).toThrow('is not a file name');
+});
