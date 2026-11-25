@@ -1,4 +1,4 @@
-// The reading pages: Daily, Weekly and the story page. Design: docs/designs/reader-design.html
+// The root layout of the reading pages.
 import type { Metadata } from 'next';
 import { IBM_Plex_Mono, IBM_Plex_Sans, Source_Serif_4 } from 'next/font/google';
 import './globals.css';
