@@ -225,6 +225,13 @@
       "when": 1795232534747,
       "tag": "0031_research_dispatch",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1795637989290,
+      "tag": "0032_auth_device_code",
+      "breakpoints": true
     }
   ]
 }

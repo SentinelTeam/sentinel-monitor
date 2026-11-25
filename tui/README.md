@@ -3,9 +3,30 @@
 The reading API's lists in a terminal, with the keys of eye-of-sauron's client. It only reads the API (`api/app.ts`): it has no access to the database.
 
 ```
-pnpm api:dev    # the API, in another terminal
+pnpm tui login https://<the site>    # once: sign this terminal in
 pnpm tui
 ```
+
+On a developer's machine, with the API running there (`pnpm api:dev`), `pnpm tui` alone is enough.
+
+## Signing in
+
+`pnpm tui login https://<the site>` prints a code and opens a page of the site. Sign in there if you are not, check that the page shows the same code, and approve. The terminal is then signed in as you, with your role, and `pnpm tui` reads from the site.
+
+```
+To sign in, open this page in a browser where you are signed in to the site:
+  https://<the site>/device?user_code=UMCAH444
+and approve it if it shows this code:  UMCA-H444
+Waiting for you to approve it (Ctrl+C gives up)…
+Signed in to https://<the site> as ana@example.org (analyst). pnpm tui now reads from there.
+```
+
+- The sign-in is kept in `~/.local/state/sentinel-monitor/tui-login.json`, readable by you only. It is a session like the browser's: it ends after a week without use, when an administrator bans you, or with `pnpm tui logout`.
+- Approve a code only if you asked for it yourself: whoever holds the terminal that asked reads what you can read.
+- The site must be `https` (plain `http` only on your own machine).
+
+How it works: the API's side is in `api/auth/auth.ts` and `deploy/README.md` ("Login").
+
 
 ```
  1 Daily  2 Weekly  3 Countries  4 Possibly new
@@ -86,6 +107,7 @@ The API stores nothing about a person, so all of this is files on this machine, 
 | `tui-read.json` | what is read. An item has the same mark on Daily, Countries and Possibly new. A mark is dropped after 90 days. |
 | `tui-marked.json` | what is marked for the export, each with its text as it was when marked, so the export works whatever is on screen. The site keeps its own marks in the browser: the two lists do not meet. |
 | `tui-format` | plain or markdown |
+| `tui-login.json` | the sign-in: the site, the session's token, who it is. Readable by you only. |
 
 What it writes elsewhere:
 
@@ -99,8 +121,8 @@ Read from the environment, or from the repo's `.env`.
 
 | Variable | Meaning |
 |---|---|
-| `SENTINEL_API` | where the API is. Default `http://127.0.0.1:3006`. The public site forwards to it under `/api`, so `https://<the site>/api` works too. |
-| `SENTINEL_COOKIE` | the `Cookie` header of a signed-in browser, should a screen answer 401. What the TUI shows is open to anyone, so it is normally not needed. |
+| `SENTINEL_API` | an API to read from directly, instead of the site signed in to: this machine's (`http://127.0.0.1:3006`, also the default when not signed in) or the server's through an ssh tunnel. |
+| `SENTINEL_COOKIE` | with `SENTINEL_API` only: the `Cookie` header of a signed-in browser, should a screen answer 401. |
 | `MINUTES_FOLDER` | where `s` saves. |
 | `EXPORT_FOLDER` | where `w` and `Shift+W` write. Default `~/Downloads`. |
 
@@ -110,7 +132,8 @@ Read from the environment, or from the repo's `.env`.
 |---|---|
 | `main.tsx` | draws the state with [Ink](https://github.com/vadimdemedes/ink) and loads what it asks for |
 | `state.ts` | what is on screen, and what each key does to it |
-| `views.ts` | asks the API for a screen |
+| `views.ts` | asks the API for a screen, directly or through the site signed in to |
+| `login.ts` | `pnpm tui login` and `logout` |
 | `rows.ts` | turns the API's answers into rows and pages; the text of the export comes from `frontend/reader/` |
 | `local.ts` | the files of this machine, the minutes file, the export, the clipboard, the browser |
 | `fixtures.ts` | small answers of the API, checked against `api/contract.ts`, for the tests |

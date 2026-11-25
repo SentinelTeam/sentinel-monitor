@@ -1,7 +1,7 @@
 // What the TUI keeps on this machine, and what it does outside the terminal: the read marks, the minutes file, the browser.
 // The API stores nothing about what a person has read, so the marks are a file of this machine.
 import { spawn, spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { parseMarked, type Marked } from '../frontend/reader/marked';
@@ -139,4 +139,35 @@ export function openInBrowser(url: string): void {
   const child = spawn(cmd, args, { detached: true, stdio: 'ignore' });
   child.on('error', () => {}); // no browser opener on this machine: the link is on the page to copy
   child.unref();
+}
+
+// The sign-in of this terminal (pnpm tui login): the site, the session's token, and who it is. The token is a credential, so the file is
+// the person's only (0600), like an ssh key.
+export interface StoredLogin {
+  site: string;
+  token: string;
+  email: string;
+  role: string;
+}
+
+export function loadLogin(file = stateFile('tui-login.json')): StoredLogin | null {
+  try {
+    const stored = JSON.parse(readFileSync(file, 'utf8')) as Partial<StoredLogin>;
+    const { site, token, email, role } = stored;
+    return typeof site === 'string' && typeof token === 'string' && site && token
+      ? { site, token, email: typeof email === 'string' ? email : '', role: typeof role === 'string' ? role : '' }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveLogin(login: StoredLogin, file = stateFile('tui-login.json')): void {
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify(login), { mode: 0o600 });
+  chmodSync(file, 0o600); // a file that was already there keeps its old mode otherwise
+}
+
+export function forgetLogin(file = stateFile('tui-login.json')): void {
+  rmSync(file, { force: true });
 }

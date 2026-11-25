@@ -1,7 +1,9 @@
 // Loads a screen: asks the reading API (api/app.ts) and turns the answer into rows (rows.ts).
-//   SENTINEL_API      where the API is. Default http://127.0.0.1:3006 (pnpm api:dev). The public site forwards to it under /api,
-//                     so https://<the site>/api works too.
-//   SENTINEL_COOKIE   the Cookie header of a signed-in browser, should a screen answer 401: what the TUI shows is open to anyone today.
+// Where the API is (whereFrom):
+//   SENTINEL_API      set: that address, as it is. On a developer's machine http://127.0.0.1:3006 (pnpm api:dev), on the server through an
+//                     ssh tunnel. SENTINEL_COOKIE, the Cookie header of a signed-in browser, goes with it when a screen needs a person.
+//   signed in         (pnpm tui login <site>, tui/login.ts): the site's /api, with the session of the terminal as a bearer token.
+//   neither           http://127.0.0.1:3006.
 import type {
   Digest,
   DigestSummary,
@@ -26,25 +28,48 @@ import {
 
 export type Get = <T>(path: string) => Promise<T>;
 
-export function apiGet(env: Record<string, string | undefined> = process.env): Get {
-  const base = (env.SENTINEL_API ?? 'http://127.0.0.1:3006').replace(/\/+$/, '');
-  const cookie = env.SENTINEL_COOKIE;
+// Where the requests go, and what says who is asking.
+export interface Where {
+  base: string; // what a path like /digests is added to
+  cookie?: string;
+  token?: string; // the session of a terminal that signed in
+  site?: string; // the site signed in to, for the message when the session has run out
+}
+
+export function whereFrom(
+  env: Record<string, string | undefined>,
+  login: { site: string; token: string } | null,
+): Where {
+  if (env.SENTINEL_API) return { base: env.SENTINEL_API.replace(/\/+$/, ''), cookie: env.SENTINEL_COOKIE || undefined };
+  if (login) return { base: `${login.site}/api`, token: login.token, site: login.site };
+  return { base: 'http://127.0.0.1:3006', cookie: env.SENTINEL_COOKIE || undefined };
+}
+
+export function apiGet(where: Where, doFetch: typeof fetch = fetch): Get {
+  const { base, cookie, token } = where;
   return async <T>(path: string): Promise<T> => {
     let res: Response;
     try {
-      res = await fetch(base + path, {
-        headers: cookie ? { cookie } : {},
+      res = await doFetch(base + path, {
+        headers: { ...(cookie && { cookie }), ...(token && { authorization: `Bearer ${token}` }) },
         signal: AbortSignal.timeout(60_000),
       });
     } catch (err) {
       const why = err instanceof Error && err.name === 'TimeoutError' ? 'no answer in 60 s' : 'cannot connect';
-      throw new Error(`${why}: ${base} (start the API with pnpm api:dev, or set SENTINEL_API)`, { cause: err });
+      const hint = where.site
+        ? 'is the site up?'
+        : 'start the API with pnpm api:dev, set SENTINEL_API, or pnpm tui login <site>';
+      throw new Error(`${why}: ${base} (${hint})`, { cause: err });
     }
     const body: unknown = await res.json().catch(() => null);
     if (!res.ok) {
       const said = (body as { error?: unknown } | null)?.error;
       const hint =
-        res.status === 401 || res.status === 403 ? ' (set SENTINEL_COOKIE to the cookie of a signed-in browser)' : '';
+        res.status === 401
+          ? where.site
+            ? ` (the sign-in has run out or was ended: pnpm tui login ${where.site})`
+            : ' (this needs a person: pnpm tui login <site>, or SENTINEL_COOKIE with the cookie of a signed-in browser)'
+          : '';
       throw new Error(`${res.status}: ${typeof said === 'string' ? said : res.statusText}${hint}`);
     }
     return body as T;
