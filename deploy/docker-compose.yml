@@ -15,7 +15,7 @@ x-app: &app
     options: { max-size: 10m, max-file: '5' }
 
 services:
-  # Reddit collector: always on (docs/designs/reddit-collector.md). Stops cleanly: finishes jobs in progress.
+  # Reddit collector: always on (collect/reddit/README.md). Stops cleanly: finishes jobs in progress.
   reddit:
     <<: *app
     command: ['pnpm', '-s', 'collect:reddit', '--', '--workers', '12']

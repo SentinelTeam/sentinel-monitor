@@ -175,7 +175,7 @@ code { font-family: var(--mono); font-size: 0.86em; }
       'posts / comments interval',
       'consecutive_errors · last_error'
     ], { fill: '--f-registry', tag: 'QUEUE' });
-    text(40, 262, '1,146 active · 271,164 candidates', 't-hand', 15);
+    text(40, 262, 'one row per subreddit, two jobs each', 't-hand', 15);
     text(40, 282, 'picked by tier first, then oldest due', 't-hand t-muted', 15);
 
     text(520, 44, 'workers', 't-hand t-muted', 18);
@@ -194,7 +194,7 @@ code { font-family: var(--mono); font-size: 0.86em; }
         add(rc.rectangle(1040, y + 15, 120, 16, S({ stroke: muted, strokeWidth: 1, roughness: 0.8 })));
         add(rc.rectangle(1041, y + 16, 118 * fill, 14, S({ stroke: 'none', fill: C('--f-key'), fillStyle: 'solid', roughness: 0.6 })));
       } else {
-        text(1040, y + 29, 'add REDDIT_3_*', 't-mono t-muted', 12);
+        text(1040, y + 29, 'add REDDIT_<n>_*', 't-mono t-muted', 12);
       }
     });
     text(930, 304, 'each request takes the key that', 't-hand t-muted', 15);
@@ -209,7 +209,7 @@ code { font-family: var(--mono); font-size: 0.86em; }
     // ① claim
     arrow('M362,100 C430,100 450,88 516,88', [518, 88], [450, 88], { color: accent, w: 1.8 });
     text(372, 78, '① claim a due sub', 't-hand t-accent', 15);
-    text(372, 96, '   (2-minute lease)', 't-hand t-accent', 13);
+    text(372, 96, '   (5-minute lease)', 't-hand t-accent', 13);
     // ④ reschedule
     arrow('M518,262 C450,262 430,215 364,215', [362, 215], [430, 215], { color: accent, w: 1.8 });
     text(372, 322, '④ reschedule:', 't-hand t-accent', 15);
@@ -230,17 +230,11 @@ code { font-family: var(--mono); font-size: 0.86em; }
 
     note(40, 560, 420, 140, [
       { t: 'budget', c: 't-hand t-muted', size: 15 },
-      { t: '2 keys × 1,000 requests / 10 min', size: 17 },
-      { t: '= 12,000 requests / hour', size: 17 },
-      { t: 'a third key just adds REDDIT_3_*', c: 't-hand t-muted', size: 14 }
+      { t: 'each key: 1,000 requests / 10 min', size: 17 },
+      { t: '= 6,000 requests / hour', size: 17 },
+      { t: 'a key is REDDIT_<n>_* in .env', c: 't-hand t-muted', size: 14 }
     ]);
-    note(500, 560, 420, 140, [
-      { t: 'load with today\'s registry', c: 't-hand t-muted', size: 15 },
-      { t: '1,146 subs × 2 jobs, mostly every ~30 min', size: 17 },
-      { t: '≈ 76 jobs/min ≈ 100–150 req/min of 200', size: 17 },
-      { t: 'adaptive intervals spread it further', c: 't-hand t-muted', size: 14 }
-    ]);
-    note(960, 560, 480, 140, [
+    note(500, 560, 480, 140, [
       { t: 'if a key dies', c: 't-hand t-muted', size: 15 },
       { t: 'the pool stops lending it; the other keys', size: 17 },
       { t: 'take every job. Collection slows, never stops.', size: 17 },
@@ -289,7 +283,7 @@ code { font-family: var(--mono); font-size: 0.86em; }
       add(rc.line(sx(m), 70, sx(m), axisY - 8, S({ stroke: muted, strokeWidth: 0.6, roughness: 0.5, strokeLineDash: [3, 7] })));
       text(sx(m), axisY + 24, l, 't-mono', 12, 'middle');
     });
-    const tiers = [[0, 2, 10, 'tier 0', '8 subs'], [1, 10, 60, 'tier 1', '1,138 subs'], [2, 60, 360, 'tier 2', '—'], [3, 360, 1440, 'tier 3', 'candidates, later']];
+    const tiers = [[0, 2, 10, 'tier 0', 'critical'], [1, 10, 60, 'tier 1', 'core watch list'], [2, 60, 360, 'tier 2', 'wide coverage'], [3, 360, 1440, 'tier 3', 'long tail']];
     tiers.forEach(([t, a, b, label, n], i) => {
       const y = 80 + i * 58;
       text(40, y + 24, label, 't-hand', 17);
@@ -316,7 +310,7 @@ code { font-family: var(--mono); font-size: 0.86em; }
       ['429 · 5xx', 'client waits and retries', 't-good'],
       ['any other error', 'retry after interval × 2^errors', 't-muted'],
       ['', '(capped at 24 h)', 't-muted'],
-      ['worker crashes', 'lease expires in 2 min,', 't-good'],
+      ['worker crashes', 'lease expires in 5 min,', 't-good'],
       ['', 'another worker takes it', 't-good'],
       ['key stops working', 'pool drops it, others carry on', 't-good']
     ];

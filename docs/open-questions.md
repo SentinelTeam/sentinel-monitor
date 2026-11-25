@@ -10,3 +10,14 @@ See [analysis-pipeline.md](designs/analysis-pipeline.md).
 2. **Stage 2 models and batch size.** One item per call, or about 5? Which model?
 3. **Report size.** How many items at most go into one report call, and what the desk sections do when a desk has hundreds.
 4. **Late news.** Whether a report may be re-generated for a day (a second `digests` row for the same date).
+
+## Reddit collector
+
+See [collect/reddit/README.md](../collect/reddit/README.md).
+
+1. **Score refresh.** Posts under 72 hours old could be re-read (`/api/info`, 100 per request) so `reddit_post_snapshots` shows a score over time. Not built: a post gets a snapshot only when a poll sees it.
+2. **Subreddit info.** Subscribers, activity and private or banned status from `/r/{sub}/about`, once a day. Not built.
+3. **Discovery.** Finding new subreddits (search, popular, new, sidebar links) and classifying them with a model or a person. Not built: the registry is the seed list.
+4. **Tier ranges.** The four ranges are starting values. Tune them from how many polls come back empty and how many hit the page limit.
+5. **Throughput.** Database round trips per job limit it before the keys do.
+

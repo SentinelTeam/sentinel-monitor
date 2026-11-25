@@ -27,7 +27,7 @@ export const redditSubredditStatus = pgEnum('reddit_subreddit_status', [
   'banned', // Reddit returns 404 or "banned"
 ]);
 
-// Every subreddit we know about, and when it is next polled. See docs/designs/reddit-collector.md.
+// Every subreddit we know about, and when it is next polled. See collect/reddit/README.md.
 export const redditSubreddits = pgTable(
   'reddit_subreddits',
   {
