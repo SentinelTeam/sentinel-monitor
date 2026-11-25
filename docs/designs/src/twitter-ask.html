@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Twitter Ask Plan</title>
+<title>Ask over a list</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Assistant:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
@@ -78,15 +78,15 @@ ul, ol { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; max-width: 64c
 <body>
 <div class="wrap">
   <header>
-    <h1>Twitter ask plan</h1>
-    <p class="sub">The old tool could take a list, a question to filter its last seven days of tweets by and a question to summarize what passed, and answer a few minutes later. This plan brings that back as a job with two tables and one worker, and measures what it costs on today's data.</p>
-    <p class="review"><b>Needs further review.</b> Built on 2026-10-16 with the suggested defaults for all five decisions below, taken without a decision because the owner was away. Its prompts have not been run against the real model, and the cost figures are estimates. See the Ask row in <code>docs/status.md</code>.</p>
+    <h1>Ask over a list</h1>
+    <p class="sub">Two questions put to the tweets of a list: which tweets count, and what the answer should say. A job with two tables and one worker.</p>
+
   </header>
 
   <figure>
     <div class="board"><svg id="fig1" viewBox="0 0 1200 640" role="img"
       aria-label="A page or CLI posts an ask to the API, which counts the tweets in scope and inserts a row in ask_jobs. A worker claims the ask with a lease, judges the tweets 25 at a time with a cheap model writing one ask_items row per tweet, then summarizes the passed tweets with a stronger model and saves the result in ask_jobs. The page polls the ask by id. Every call is recorded in llm_spend."></svg></div>
-    <figcaption><b>1. One ask, from question to answer.</b> The two new tables are <code>ask_jobs</code> (the question, the scope, the progress, the answer) and <code>ask_items</code> (one row per judged tweet). The page never waits on the model: it creates the ask, then reads <code>ask_jobs</code> every two seconds. Everything the worker needs to resume is in those two tables.</figcaption>
+    <figcaption><b>1. One ask, from question to answer.</b> The two tables are <code>ask_jobs</code> (the question, the scope, the progress, the answer) and <code>ask_items</code> (one row per tweet of the ask, judged or not yet). The page never waits on the model: it creates the ask, then reads <code>ask_jobs</code> every two seconds. Everything the worker needs to resume is in those two tables.</figcaption>
   </figure>
 
   <figure>
@@ -95,45 +95,6 @@ ul, ol { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; max-width: 64c
     <figcaption><b>2. The states of an ask.</b> Progress is the rows in <code>ask_items</code>, not a counter held by the worker, so a crash loses at most the batch in flight and a restart never pays for a tweet twice.</figcaption>
   </figure>
 
-  <figure>
-    <div class="board"><svg id="fig3" viewBox="0 0 1200 500" role="img"
-      aria-label="Bars show how many distinct tweets each list produced in the last seven days: ai-more-dakka 7,876, russia-ukraine-nato 5,546, mainstream-us-media 5,533, econ 5,108, nuno-following 4,813, us-politics-commentators 3,941, ca_users 3,261, venezuela 2,863, signal 864. Each costs between 17 cents and 61 cents. A cap at 10,000 tweets costs about 74 cents. All accounts together, about 42,000 tweets, are over the cap."></svg></div>
-    <figcaption><b>3. What an ask costs, from the data we have.</b> Distinct tweets in the last seven days per list (a tweet retweeted by ten accounts counts once), read from the production tweets table on 2026-10-16. A call to the cheap model judges a batch of 25 tweets and cost $0.00155 on average over 89,046 stage 1 calls in the last three days. The summary call is estimated from the cost of the daily report's calls, since no summary of this size has run.</figcaption>
-  </figure>
-
-  <div class="notes">
-    <section>
-      <h2>What it reuses</h2>
-      <ul>
-        <li><code>callJson</code> and <code>recordSpend</code> (analyze/lib): the model call with a checked JSON answer, and one <code>llm_spend</code> row per call. The ledger gets a new stage name, <code>ask</code>.</li>
-        <li>The lease pattern of <code>analyze/lib/queue.ts</code>: an owner and an expiry on the row, so a dead worker's ask can be taken over.</li>
-        <li>The retweet rule of the daily pipeline: a tweet retweeted by several accounts is judged once, as its original.</li>
-        <li>The citation approach of <code>weekly-cite</code>, for the <code>[t123]</code> markers that link a sentence of the summary to its tweet.</li>
-        <li>The login, and the pages' proxy to the API: an Ask page of its own.</li>
-      </ul>
-    </section>
-    <section>
-      <h2>What is new</h2>
-      <ul>
-        <li><b>Migration 0007</b>: <code>ask_jobs</code> and <code>ask_items</code>, as drawn in figure 1.</li>
-        <li><b>Routes</b>: <code>POST /twitter/asks</code> (needs the token, since it spends money), <code>GET /twitter/asks</code>, <code>GET /twitter/asks/:id</code> and <code>DELETE /twitter/asks/:id</code> to cancel.</li>
-        <li><b>Worker</b> <code>analyze/asks.ts</code>, a new compose service like the stage workers.</li>
-        <li><b>Prompts</b> for the filter and for the summary, versioned like the others in <code>analyze/prompts</code>.</li>
-        <li><b>Ask view</b> in the page: two question boxes, a list or accounts, a window, a progress line while it runs, then the summary with its cited tweets and the reason each passed.</li>
-      </ul>
-    </section>
-    <section>
-      <h2>Taken by default, to review</h2>
-      <ol>
-        <li class="ask"><b>The cap.</b> I suggest 10,000 distinct tweets per ask, about 75 cents at most. Above it the API answers 400 with the count and says to narrow the list or the window, and the ask never starts.</li>
-        <li class="ask"><b>The budget.</b> I suggest asks count toward the same daily cap as the pipeline. When it is used up an ask waits in <code>queued</code>, and nothing can overspend.</li>
-        <li class="ask"><b>The summary size.</b> One summary call reads at most the newest 400 passed tweets. If more passed, the answer says so. A second pass over groups of tweets can come later.</li>
-        <li class="ask"><b>The window.</b> Default seven days, like the old tool. We only hold data since 2026-10-01.</li>
-        <li class="ask"><b>Keeping asks.</b> Keep every ask and its answer, listed in the page. The saved weekly briefs per list (the old econ, freight, venezuela ones) are then just asks started on a schedule.</li>
-      </ol>
-      <p class="sub" style="margin-top:10px"><b>Not used:</b> the stage 1 scores. They measure relevance to global risks, so filtering by them would bias any other question. There are also no embeddings on tweets (0 of 96,282), so a similarity pre-filter would first need all of them embedded. At these prices neither is needed.</p>
-    </section>
-  </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/roughjs@4.6.6/bundled/rough.js"></script>
@@ -207,18 +168,18 @@ ul, ol { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; max-width: 64c
   // ── figure 1: the flow of one ask ──────────────────────────────────────
   function fig1(svg) {
     const { text, stage, table, arrow, note } = kit(svg);
-    stage(24, 40, 200, 170, 'Page or CLI', [
-      '• filter question', '• summary question', '• a list, or accounts', '• window: last 7 days', '• signed in'], '--f-client');
+    stage(24, 40, 200, 170, 'The Ask page', [
+      '• filter question', '• summary question', '• a list, or accounts', '• window: last 7 days', '• an analyst, signed in'], '--f-client');
     stage(284, 40, 280, 190, 'api/twitter.ts', [
-      '1 needs a person signed in', '2 counts the tweets in scope:', '  distinct, last 7 days', '3 over 10,000: answers 400,', '  "narrow the list or window"', '4 inserts the ask, queued', '  → { id, tweets, estimate }'], '--f-api', 'POST /twitter/asks');
+      '1 needs a person signed in', '2 counts the tweets in scope:', '  distinct, last 7 days', '3 over 10,000: answers 400,', '  "narrow the list or window"', '4 inserts the ask and its tweets', '  → { id, tweets, estimate }'], '--f-api', 'POST /twitter/asks');
     arrow('M224,92 L284,92', [284, 92], [224, 92]);
     text(254, 80, 'POST', 't-s', 11, 'middle');
     arrow('M284,176 L224,176', [224, 176], [284, 176], { dash: [6, 5] });
     text(254, 166, 'id', 't-s', 11, 'middle');
 
-    table(284, 290, 280, 'ask_items', ['ask_id, tweet_id', 'pass    true | false', 'reason  up to 15 words'], { tag: 'new' });
+    table(284, 290, 280, 'ask_items', ['ask_id, tweet_id', 'pass    empty | true | false', 'reason  up to 15 words'], {});
     table(284, 410, 280, 'ask_jobs', [
-      'status   queued … done', 'questions  filter, summary', 'scope   list | accounts, window', 'total, processed, passed', 'cost_usd', 'result   summary + citations', 'lease_owner, lease_expires_at', 'error'], { tag: 'new' });
+      'status   queued … done', 'questions  filter, summary', 'scope   list | accounts, window', 'total, processed, passed', 'cost_usd', 'result   summary + citations', 'lease_owner, lease_expires_at', 'error'], {});
     // the insert goes down the left side, past ask_items, into ask_jobs
     arrow('M284,216 C246,216 246,446 284,446', [284, 446], [258, 442]);
     text(228, 330, 'insert', 't-s', 11, 'end');
@@ -228,14 +189,14 @@ ul, ol { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; max-width: 64c
 
     note(680, 40, 300, 118, [
       { t: 'What an ask costs', size: 17 },
-      { t: '≈ $0.44 for a week of econ' },
+      { t: '≈ $0.0016 per call of 25 tweets' },
       { t: '≈ $0.74 at the 10,000 cap' },
-      { t: 'measured in figure 3', c: 't-hand t-muted', size: 14 }]);
+      { t: 'estimates, not measured', c: 't-hand t-muted', size: 14 }]);
 
-    stage(680, 178, 300, 52, 'worker · analyze/asks.ts', [], '--f-worker', 'new service');
+    stage(680, 178, 300, 52, 'worker · analyze/steps/ask.ts', [], '--f-worker');
     stage(680, 246, 300, 82, '1  claim an ask', ['oldest queued, or lease over', 'waits while the budget is used'], '--f-worker');
     stage(680, 352, 300, 130, '2  filter, 25 tweets a time', [
-      'tweets with no row in ask_items', '→ cheap model + filter question', '← { id, pass, reason } each', 'writes rows, counts progress'], '--f-worker', 'repeats');
+      'tweets whose pass is still empty', '→ cheap model + filter question', '← { id, pass, reason } each', 'fills pass, counts progress'], '--f-worker', 'repeats');
     stage(680, 506, 300, 106, '3  summarize, then done', [
       'the passed tweets, newest 400', '→ strong model + summary question', '← text citing tweets as [t123]', 'saves result, status = done'], '--f-worker');
     arrow('M830,328 L830,352', [830, 352], [830, 336]);
@@ -252,7 +213,7 @@ ul, ol { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; max-width: 64c
       { t: 'cheap model', c: 't-mono t-muted' }, '25 tweets', '≈ $0.0016', '', { t: 'strong model', c: 't-mono t-muted' }, 'one summary', '≈ $0.12'], '--f-llm');
     arrow('M980,408 L1020,408', [1020, 408], [980, 408]);
     arrow('M980,560 L1020,500', [1020, 500], [980, 560]);
-    table(1010, 40, 180, 'llm_spend', ["stage = 'ask'", 'cost_usd'], { tag: 'existing' });
+    table(1010, 40, 180, 'llm_spend', ["stage = 'ask'", 'cost_usd'], {});
     arrow('M1105,350 L1105,122', [1105, 122], [1105, 340]);
     text(1114, 240, 'each call', 't-s', 11);
     text(1010, 146, 'counts toward the', 't-hand', 15);
@@ -290,46 +251,9 @@ ul, ol { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; max-width: 64c
     text(1075, 212, 'user cancels, from', 't-s', 11, 'middle'); text(1075, 229, 'any state before done', 't-s', 11, 'middle');
   }
 
-  // ── figure 3: the cost, to scale ───────────────────────────────────────
-  function fig3(svg) {
-    const { rc, S, add, C, ink, muted, accent, text, arrow } = kit(svg);
-    const X0 = 250, X1 = 990, MAX = 10000, px = n => X0 + (n / MAX) * (X1 - X0);
-    const FILTER = 0.00155, BATCH = 25, SUMMARY = 0.12;
-    const cost = n => Math.ceil(n / BATCH) * FILTER + SUMMARY;
-    const rows = [['ai-more-dakka', 7876], ['russia-ukraine-nato', 5546], ['mainstream-us-media', 5533], ['econ', 5108], ['nuno-following', 4813],
-      ['us-politics-commentators', 3941], ['ca_users', 3261], ['venezuela', 2863], ['signal', 864]];
-    const fmt = n => n.toLocaleString('en-US');
-    text(24, 34, 'distinct tweets in the ask, last 7 days', 't-hand t-muted', 15);
-    rows.forEach(([name, n], i) => {
-      const y = 62 + i * 36;
-      text(236, y + 15, name, 't-mono', 13, 'end');
-      add(rc.rectangle(X0, y, px(n) - X0, 22, S({ stroke: ink, strokeWidth: 1.3, fill: C('--f-llm'), fillStyle: 'hachure', hachureGap: 5, fillWeight: 1.2, roughness: 1.2 })));
-      text(px(n) + 10, y + 16, fmt(n) + '  ·  $' + cost(n).toFixed(2), 't-mono', 12);
-    });
-    // every account: a bar that runs past the cap
-    const y = 62 + rows.length * 36 + 6;
-    text(236, y + 15, 'all accounts', 't-mono', 13, 'end');
-    add(rc.rectangle(X0, y, X1 - X0 - 16, 22, S({ stroke: ink, strokeWidth: 1.3, fill: C('--f-bad'), fillStyle: 'hachure', hachureGap: 5, fillWeight: 1.2, roughness: 1.2 })));
-    add(rc.line(X1 - 22, y - 3, X1 - 12, y + 25, S({ stroke: ink, strokeWidth: 1.4, roughness: 1 })));
-    add(rc.line(X1 - 14, y - 3, X1 - 4, y + 25, S({ stroke: ink, strokeWidth: 1.4, roughness: 1 })));
-    text(X1 + 14, y + 16, '≈ 42,000 · over the cap', 't-mono t-bad', 12);
-    // the cap
-    add(rc.line(X1, 46, X1, y + 40, S({ stroke: accent, strokeWidth: 1.6, roughness: 1, strokeLineDash: [8, 6] })));
-    text(X1, 38, 'cap: 10,000 tweets · ≈ $' + cost(MAX).toFixed(2), 't-hand t-accent', 16, 'end');
-    // axis
-    const ay = y + 56;
-    add(rc.line(X0, ay, X1, ay, S({ stroke: muted, strokeWidth: 1, roughness: 0.8 })));
-    [0, 2500, 5000, 7500, 10000].forEach(v => {
-      add(rc.line(px(v), ay - 4, px(v), ay + 4, S({ stroke: muted, strokeWidth: 1, roughness: 0.6 })));
-      text(px(v), ay + 22, fmt(v), 't-mono t-muted', 12, 'middle');
-    });
-    text(24, ay + 56, 'cost = calls of 25 tweets × $0.00155 + one summary ≈ $0.12.  6 calls run at once, so an ask takes minutes (not measured yet).', 't-hand', 15);
-  }
-
   function draw() {
     fig1(document.getElementById('fig1'));
     fig2(document.getElementById('fig2'));
-    fig3(document.getElementById('fig3'));
   }
   draw();
   // redraw when the theme changes, so the hand-drawn fills follow it

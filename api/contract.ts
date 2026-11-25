@@ -270,7 +270,7 @@ export type TwitterList = z.infer<typeof TwitterList>;
 export type TwitterAddResult = z.infer<typeof TwitterAddResult>;
 export type TwitterReplaceResult = z.infer<typeof TwitterReplaceResult>;
 
-// ── asks: a question put to the tweets of a list (analyze/steps/ask.ts, docs/designs/twitter-ask.html) ──
+// ── asks: a question put to the tweets of a list (analyze/steps/ask.ts, docs/designs/twitter-ask.md) ──
 
 export const AskStatus = z.enum(['queued', 'filtering', 'summarizing', 'done', 'failed', 'cancelled']);
 

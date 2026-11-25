@@ -128,7 +128,7 @@ services:
     command: ['pnpm', '-s', 'analyze']
     stop_grace_period: 5m
 
-  # Asks over a list of Twitter accounts (docs/designs/twitter-ask.html): works on the asks made through the API. Always on, idle
+  # Asks over a list of Twitter accounts (docs/designs/twitter-ask.md): works on the asks made through the API. Always on, idle
   # when there are none. It calls the LLM, so it costs money, counted toward the same daily cap as `analyze` (ANALYSIS_DAILY_CAP_USD).
   # Needs migration 0007 (db:migrate). Built without review: see docs/status.md.
   asks:

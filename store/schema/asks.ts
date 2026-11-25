@@ -15,7 +15,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { tweets } from './sources';
 
-// ── asks: a question put to the tweets of a list (docs/designs/twitter-ask.html) ──────────────────────
+// ── asks: a question put to the tweets of a list (docs/designs/twitter-ask.md) ──────────────────────
 
 export const ASK_STATES = ['queued', 'filtering', 'summarizing', 'done', 'failed', 'cancelled'] as const;
 export type AskState = (typeof ASK_STATES)[number];

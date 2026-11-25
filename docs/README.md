@@ -20,6 +20,7 @@ Hand-drawn diagrams of the design, each as an **image** (shows on GitHub and in 
 | [deep-research.md](designs/deep-research.md) · [log](designs/deep-research-log.md) · [reading guide](designs/deep-research-reading-guide.md) | Deep research (Ask → Research), built, not deployed: the goal, the decisions (store plus web, a live trace, a dollar cap per run, no agent framework), the loop, the tools, the first real run's cost; the log is a running notebook of what was decided, measured and got wrong |
 | [research-session.md](designs/research-session.md) | Research session (proposal, nothing built): a person steering a run, following or dropping leads, running a search, pinning results; why a session on shared state and no framework |
 | [analysis-pipeline.md](designs/analysis-pipeline.md) | Item-by-item analysis (built, live): stage 1, stage 2, the daily report, and the weekly report made from the daily ones |
+| [twitter-ask.md](designs/twitter-ask.md) | Ask over a list: two questions put to the tweets of a list, a filter and one cited summary; two diagrams. Not yet run against a real model |
 | [open-questions.md](open-questions.md) | What is not decided yet, by design |
 | [../analyze/README.md](../analyze/README.md) | Analysis: how to run it, the settings, the commands for reports by hand (`analyze:report`, `analyze:weekly`, `analyze:cite`, `analyze:status`) |
 | [../store/README.md](../store/README.md) | The database: tables, migrations, how to set up a new one |

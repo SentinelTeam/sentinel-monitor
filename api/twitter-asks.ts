@@ -1,4 +1,4 @@
-// Asks over the tweets of a list or of some accounts (analyze/steps/ask.ts does the work, docs/designs/twitter-ask.html is the design).
+// Asks over the tweets of a list or of some accounts (analyze/steps/ask.ts does the work, docs/designs/twitter-ask.md is the design).
 // Making an ask picks its tweets at once, into ask_items: one per distinct tweet (a retweet counts as its original), so the total is
 // known and fixed from the start, and the worker's progress is the rows it has judged.
 import { client as sql } from '../store/db';

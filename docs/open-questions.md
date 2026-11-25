@@ -31,3 +31,14 @@ See [collect/twitter/README.md](../collect/twitter/README.md).
 4. **Quota.** How fresh the timelines are is set by the API plan: on a small plan the adaptive intervals stretch toward once a day for most accounts.
 5. **Tier ranges.** Starting values, to be tuned from real polls.
 
+## Ask over a list
+
+See [twitter-ask.md](designs/twitter-ask.md).
+
+1. **Run it for real.** No ask of real size has run against a real model. The filter and summary prompts are first drafts, and the costs ($0.00155 per filter call of 25 tweets, $0.12 per summary) are estimates.
+2. **The limit.** 10,000 distinct tweets per ask, about 75 cents at most. Above it the API refuses the ask and says to narrow the list or the window.
+3. **The budget.** Asks count toward the same daily cap as the pipeline; when it is used up, an ask waits in `queued`.
+4. **The summary size.** One summary call reads the newest 400 passed tweets. A summary of more (a second pass over groups of tweets) is not designed.
+5. **Keeping asks.** Every ask and its answer is kept. Deleting old ones, and asks saved to run every week for a list, are not designed.
+6. **Other sources.** An ask reads tweets only.
+

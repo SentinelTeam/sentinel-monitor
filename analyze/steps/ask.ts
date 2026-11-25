@@ -1,4 +1,4 @@
-// Asks: a question put to the tweets of a list (docs/designs/twitter-ask.html). One call does one slice of the oldest ask that a worker
+// Asks: a question put to the tweets of a list (docs/designs/twitter-ask.md). One call does one slice of the oldest ask that a worker
 // does not hold: a few batches of the filter, or the summary. The ask row is the state (status, lease) and ask_items are the progress, so
 // a worker that dies loses at most the slice it was in, and the next one goes on from the rows that are judged.
 import { client as sql } from '../../store/db';

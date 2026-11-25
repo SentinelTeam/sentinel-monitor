@@ -9,7 +9,7 @@ export const MODELS = {
   // The item-by-item pipeline (docs/designs/analysis-pipeline.md): stage 1 uses `triage`.
   review: process.env.MODEL_REVIEW ?? 'openai/gpt-6-sol', // stage 2: reads the full text
   report: process.env.MODEL_REPORT ?? 'openai/gpt-6-sol', // writes the daily report
-  // Asks over a list of accounts (docs/designs/twitter-ask.html): a yes or no per tweet, then one summary.
+  // Asks over a list of accounts (docs/designs/twitter-ask.md): a yes or no per tweet, then one summary.
   askFilter: process.env.MODEL_ASK_FILTER ?? 'deepseek/deepseek-v4-flash',
   askSummary: process.env.MODEL_ASK_SUMMARY ?? 'openai/gpt-6-sol',
   // The places an item names below country level (docs/designs/map-places.md): a list from a title and a summary, so the cheap model.
@@ -250,7 +250,7 @@ export const PIPELINE = {
   weeklyListedPerDesk: 30, // storylines of a desk (the highest severity) shown to the call that writes the top
 };
 
-// Asks (docs/designs/twitter-ask.html). Built on 2026-10-16 with the design's suggested defaults, not reviewed: each number is open.
+// Asks (docs/designs/twitter-ask.md). Built on 2026-10-16 with the design's suggested defaults, not reviewed: each number is open.
 export const ASK = {
   maxTweets: 10_000, // distinct tweets in one ask; more is refused when it is made (about $0.74 at the limit)
   batch: 25, // tweets per filter call

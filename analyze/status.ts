@@ -62,7 +62,7 @@ try {
   >`SELECT left(last_error, 80) AS error, count(*)::int AS n FROM analyzable_items WHERE state = 'failed' GROUP BY 1 ORDER BY 2 DESC LIMIT 3`;
   if (failed.length) console.log('FAILED  ' + failed.map((f) => `${n(f.n)} × ${f.error ?? '(no error)'}`).join(' | '));
 
-  // Asks (docs/designs/twitter-ask.html). The tables come with migration 0007: before it is applied, say so instead of failing.
+  // Asks (docs/designs/twitter-ask.md). The tables come with migration 0007: before it is applied, say so instead of failing.
   try {
     const byStatus = await sql<
       { status: string; n: number }[]
