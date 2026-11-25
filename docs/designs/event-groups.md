@@ -2,7 +2,7 @@
 
 **Design only, 2026-10-22; corrected 2026-10-23. Nothing is built, no decision is taken, and the plan is on hold** (see "Where this stands"). The decisions are marked D1 to D7, each with the default this plan assumes. The file is still called `event-groups.md`, from the first version.
 
-> **Correction (2026-10-23).** The first version of this plan proposed new tables, `event_groups` and `event_group_items`, for "the items, from any source, that report the same real-world happening". That layer **already exists in the schema as `stories`**: a development tracked across days and sources, with a `centroid` vector, `first_seen`, `last_seen`, an open or closed status and `merged_into`, and `story_items` for the items in it. It was built, and stopped running on 2026-10-08 when the item-by-item pipeline replaced it ([analysis-stories.md](analysis-stories.md), [analysis-pipeline.md](analysis-pipeline.md)). What this plan changes is only **how an item is attached to a story**: by an embedding and a distance, instead of an LLM that reads each desk's open stories. The new tables are cut down to what is really new.
+> **Correction (2026-10-23).** The first version of this plan proposed new tables, `event_groups` and `event_group_items`, for "the items, from any source, that report the same real-world happening". That layer **already exists in the schema as `stories`**: a development tracked across days and sources, with a `centroid` vector, `first_seen`, `last_seen`, an open or closed status and `merged_into`, and `story_items` for the items in it. It was built, and stopped running on 2026-10-08 when the item-by-item pipeline replaced it ([analysis-pipeline.md](analysis-pipeline.md)). What this plan changes is only **how an item is attached to a story**: by an embedding and a distance, instead of an LLM that reads each desk's open stories. The new tables are cut down to what is really new.
 
 ## What already exists
 
@@ -17,7 +17,7 @@
 | People, organizations and places | `entities`, `entity_mentions` | Tables only |
 | An embedding per item | the `embedding` column on each source table, `vector(1536)`, with an HNSW index | Empty |
 
-Stories were grouped by an LLM, one desk at a time, with embeddings "not used in v1" ([analysis-stories.md](analysis-stories.md), decisions table). Not in the schema yet: a record of the pairs a grouper decided, a version to replay with, a history-wide measure of how novel an item is, and recurrence.
+Stories were grouped by an LLM, one desk at a time, with embeddings "not used in v1". Not in the schema yet: a record of the pairs a grouper decided, a version to replay with, a history-wide measure of how novel an item is, and recurrence.
 
 ## Why embeddings for the attach step, when the stories design chose an LLM
 
