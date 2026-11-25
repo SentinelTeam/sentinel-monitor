@@ -1,4 +1,4 @@
-import { boolean, index, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
+import { boolean, index, integer, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 
 // ── login: the tables of Better Auth (frontend/lib/auth.ts) ─────────────────────────────────────────
 // Better Auth reads and writes these itself, with its own column names (camelCase, quoted); this file only tells drizzle-kit that they
@@ -74,3 +74,19 @@ export const authVerification = pgTable(
   },
   (t) => [index('auth_verification_identifier_idx').on(t.identifier)],
 );
+
+// The login of a terminal (pnpm tui login): Better Auth's device-authorization plugin keeps here the code a terminal was given and whether
+// a signed-in person has approved it (RFC 8628). A row lives for the few minutes a code is good for; an approved one is traded once for a
+// session, which is a row of auth_session like any other. The fields are the plugin's (better-auth/plugins/device-authorization, schema).
+export const authDeviceCode = pgTable('auth_device_code', {
+  id: text('id').primaryKey(),
+  deviceCode: text('deviceCode').notNull().unique(), // the terminal's secret: what it trades for the session
+  userCode: text('userCode').notNull().unique(), // the short code the person sees and approves
+  userId: text('userId').references(() => authUser.id, { onDelete: 'cascade' }), // who opened the code's page, then who approved it
+  expiresAt: timestamp('expiresAt', { withTimezone: true }).notNull(),
+  status: text('status').notNull(), // pending, approved or denied
+  lastPolledAt: timestamp('lastPolledAt', { withTimezone: true }),
+  pollingInterval: integer('pollingInterval'), // milliseconds the terminal must leave between two asks
+  clientId: text('clientId'),
+  scope: text('scope'),
+});

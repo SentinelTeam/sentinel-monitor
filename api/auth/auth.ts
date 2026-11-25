@@ -9,9 +9,13 @@
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError } from 'better-auth/api';
+import { bearer, deviceAuthorization } from 'better-auth/plugins';
 import { eq } from 'drizzle-orm';
 import { db } from '../../store/db';
-import { authAccount, authSession, authUser, authVerification } from '../../store/schema';
+import { authAccount, authDeviceCode, authSession, authUser, authVerification } from '../../store/schema';
+
+// The one program that may ask for a code: the terminal reader (tui/login.ts sends the same name).
+export const TUI_CLIENT_ID = 'sentinel-tui';
 
 export function createAuth(env: Record<string, string | undefined> = process.env) {
   return betterAuth({
@@ -20,7 +24,13 @@ export function createAuth(env: Record<string, string | undefined> = process.env
     // Our tables are the ones in store/schema/auth.ts (prefixed auth_); the adapter finds them by these names.
     database: drizzleAdapter(db, {
       provider: 'pg',
-      schema: { user: authUser, session: authSession, account: authAccount, verification: authVerification },
+      schema: {
+        user: authUser,
+        session: authSession,
+        account: authAccount,
+        verification: authVerification,
+        deviceCode: authDeviceCode,
+      },
     }),
     // The tokens Google hands over are not needed after the sign-in, but Better Auth keeps them: keep them encrypted.
     account: { encryptOAuthTokens: true },
@@ -32,6 +42,19 @@ export function createAuth(env: Record<string, string | undefined> = process.env
         banReason: { type: 'string', required: false, input: false },
       },
     },
+    // The login of a terminal (docs: tui/README.md "Signing in"). The terminal asks for a code (POST /api/auth/device/code), the person opens
+    // <BETTER_AUTH_URL>/device in a browser where they are signed in and approves it, and the terminal trades its code for a session
+    // (POST /api/auth/device/token), which it then sends as `Authorization: Bearer <token>`: `bearer` reads that as the session cookie. The
+    // session is the person's own, so their role and a ban hold for it as for the browser's.
+    plugins: [
+      bearer(),
+      deviceAuthorization({
+        verificationUri: '/device', // a page of the site (frontend/app/device)
+        expiresIn: '10m',
+        interval: '5s',
+        validateClient: (clientId) => clientId === TUI_CLIENT_ID,
+      }),
+    ],
     socialProviders: {
       google: {
         clientId: env.GOOGLE_CLIENT_ID ?? '',
