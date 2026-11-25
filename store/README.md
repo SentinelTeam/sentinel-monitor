@@ -4,12 +4,7 @@
 
 ## Design
 
-- [Store sketch](../docs/img/store-sketch.png) (drawn early on):
-    - One typed table per source.
-    - Cross-source view.
-    - Story layer (built, no longer run; see below).
-- [Store example](../docs/img/store-example.png): two stories followed through every table.
-- The live pipeline works item by item, on `analyzable_items`: [analysis-pipeline.md](../docs/designs/analysis-pipeline.md).
+The live pipeline works item by item, on `analyzable_items`: [analysis-pipeline.md](../docs/designs/analysis-pipeline.md).
 
 ## Content
 
