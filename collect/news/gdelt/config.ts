@@ -14,7 +14,7 @@ export const GDELT_CONFIG = {
   retryMinutes: 5,
 
   // A file holds thousands of articles, so we keep only the ones that mention mass casualties.
-  // This is the one place a collector drops items for relevance: see docs/designs/news-parity.md.
+  // This is the one place a collector drops items for relevance.
   minKilled: 100,
   minWounded: 1000,
 

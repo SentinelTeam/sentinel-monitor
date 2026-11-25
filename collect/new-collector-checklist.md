@@ -26,7 +26,7 @@ A working checklist for adding a source. Go through it in order. It is meant to 
 
 - [ ] A compose service, if it needs one, and a row in the services table of [../deploy/README.md](../deploy/README.md).
 - [ ] Any new keys in `.env.example`.
-- [ ] A row in the table in [README.md](README.md), and the status in [../docs/designs/sources.md](../docs/designs/sources.md).
+- [ ] A row in the table in [README.md](README.md).
 - [ ] On the server: check the logs, and after a couple of cycles run `SELECT max(collected_at) FROM news_articles WHERE origin = '<origin>'`.
 
 ## Open questions

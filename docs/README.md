@@ -32,9 +32,7 @@ Hand-drawn diagrams of the design, each as an **image** (shows on GitHub and in 
 | [../collect/twitter/README.md](../collect/twitter/README.md) | Twitter collector: how it works and how to run it |
 | [../collect/README.md](../collect/README.md) | The collect layer: what a collector is, and the layout of `collect/` |
 | [../collect/new-collector-checklist.md](../collect/new-collector-checklist.md) | Checklist for adding a collector |
-| [sources.md](designs/sources.md) | Every source usul and eye-of-sauron pull or planned to pull, and whether we have it (update the Status column as sources are added) |
 | [comment-prefilter.md](designs/comment-prefilter.md) | A filter in front of stage 1, for Reddit comments (2026-10-29): the post's verdict says most of it (74% of comments sit under rejected posts), the length baseline, the Custos model, what was decided and the plan |
-| [news-parity.md](designs/news-parity.md) | News collection compared with usul and eye-of-sauron, source by source (as of 2026-10-06) |
 | [analysis-chan.md](designs/analysis-chan.md) | Analysis of 4chan posts (built 2026-10-16, off by default: `ANALYSIS_CHAN=on`; the prompts were never run against the real model) |
 | [chan-new.md](designs/chan-new.md) | "Possibly new" on 4chan with no model judging (built 2026-10-27, off) |
 | [new-kind.md](designs/new-kind.md) | "Possibly new": flagging kept items that nothing earlier resembles, by embeddings (built, with the decisions D1 to D10) |

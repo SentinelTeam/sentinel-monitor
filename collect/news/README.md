@@ -39,11 +39,11 @@ news/
 | `arxiv` | cs.AI, cs.LG, cs.CL, cs.CV, stat.ML | usul only. **Built** |
 | `rss` | 35 feeds besides the Google Alerts (53 in all): labs, government, tech/AI, India, Russia, China | usul only. **Built** |
 | `cnn` | CNN RSS | **dropped** 2026-10-03: all six feeds were dead (the newest item more than 2 years old) |
-| `xai` | xAI announcements | **not here**: the `@xAI` and `@elonmusk` accounts are in the Twitter collector ([sources.md](../../docs/designs/sources.md)) |
+| `xai` | xAI announcements | **not here**: the `@xAI` and `@elonmusk` accounts are in the Twitter collector |
 
 ## Changes from the originals
 
-- **The GDELT casualty threshold stays.** One GKG file holds thousands of articles every 15 minutes, so `gdelt/` keeps only those with more than 100 killed or more than 1,000 wounded, as usul and eye-of-sauron did. This is the one exception to "Save what you fetch" in the [collector guide](../README.md#adding-a-collector), chosen in [docs/designs/news-parity.md](../../docs/designs/news-parity.md). GDELT often parses a year or a road number as a count (11 of 26 hits in one real file had "killed" between 1900 and 2030), so `analyze/` has to cope with false hits.
+- **The GDELT casualty threshold stays.** One GKG file holds thousands of articles every 15 minutes, so `gdelt/` keeps only those with more than 100 killed or more than 1,000 wounded, as usul and eye-of-sauron did. This is the one exception to "Save what you fetch" in the [collector guide](../README.md#adding-a-collector). GDELT often parses a year or a road number as a count (11 of 26 hits in one real file had "killed" between 1900 and 2030), so `analyze/` has to cope with false hits.
 - **There is no LLM step before saving.** eye-of-sauron summarized each item and checked its importance, then saved only the items that passed. Here everything is saved, and relevance is decided in `analyze/`.
 - usul's `twitter`, `reddit`, and `4chan` copiers are not part of this folder. Those sources have their own collectors.
 - Old systemd units (`User=gabriel`, `User=sentinel`) and per-collector makefiles are dropped. Scheduling is done by compose in `deploy/`.
