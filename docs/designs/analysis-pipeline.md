@@ -86,16 +86,6 @@ All in `PIPELINE` in `analyze/config.ts`, first guesses to be replaced by measur
 - A post's comments do not always travel in one stage 1 call: batches are claimed by kind, and a comment whose post is not in the batch gets the post's title as context.
 - Stage 1 and 2 count a model that skips an item as a bad answer for that item.
 
-## Open questions
-
-1. **Thresholds.** Whether 5 and 6 are right. Pick from a measured sample of real items, not by guess.
-2. **Stage 2 models and batch size.** One item per call, or about 5? Which model?
-3. **Backlog order.** Newest first today.
-4. **A `failed` item.** Stays `failed` until someone resets it, or retries after a day.
-5. **Report size.** How many items at most go into one report call, and what the desk sections do when a desk has hundreds.
-6. **Items of several desks.** Listed in each desk's section, or once in the first.
-7. **Late news.** Whether a report may be re-generated for a day (a second `digests` row for the same date).
-
 ## Needs
 
 - `OPENROUTER_API_KEY` in `.env`.
