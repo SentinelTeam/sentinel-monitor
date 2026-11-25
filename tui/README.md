@@ -99,7 +99,7 @@ Read from the environment, or from the repo's `.env`.
 
 | Variable | Meaning |
 |---|---|
-| `SENTINEL_API` | where the API is. Default `http://127.0.0.1:3006`. The public site forwards to it under `/api`, so `https://<the site>/api` works too. |
+| `SENTINEL_API` | where the API is. Default `http://127.0.0.1:3006`. It has to be the API itself: the site's `/api` passes on only the calls its pages make from the browser (`frontend/lib/forward.ts`), not the digests, the map or possibly new. |
 | `SENTINEL_COOKIE` | the `Cookie` header of a signed-in browser, should a screen answer 401. What the TUI shows is open to anyone, so it is normally not needed. |
 | `MINUTES_FOLDER` | where `s` saves. |
 | `EXPORT_FOLDER` | where `w` and `Shift+W` write. Default `~/Downloads`. |

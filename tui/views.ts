@@ -1,6 +1,6 @@
 // Loads a screen: asks the reading API (api/app.ts) and turns the answer into rows (rows.ts).
-//   SENTINEL_API      where the API is. Default http://127.0.0.1:3006 (pnpm api:dev). The public site forwards to it under /api,
-//                     so https://<the site>/api works too.
+//   SENTINEL_API      where the API is. Default http://127.0.0.1:3006 (pnpm api:dev). It has to be the API itself: the site's /api passes
+//                     on only the calls its pages make from the browser (frontend/lib/forward.ts), not the reads the TUI makes.
 //   SENTINEL_COOKIE   the Cookie header of a signed-in browser, should a screen answer 401: what the TUI shows is open to anyone today.
 import type {
   Digest,
