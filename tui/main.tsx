@@ -7,19 +7,23 @@ import { useEffect, useRef, useState } from 'react';
 import { WEEKLY_TOPICS } from '../analyze/config';
 import {
   copyToClipboard,
+  forgetLogin,
   loadFormat,
   loadKept,
+  loadLogin,
   loadMarks,
   openInBrowser,
   saveFormat,
   saveKept,
+  saveLogin,
   saveMarks,
   saveToMinutes,
   writeExport,
 } from './local';
 import type { Row, Tone, View } from './rows';
 import { derive, formatName, initialState, press, requestKey, TABS, tabOf, type Effects, type State } from './state';
-import { apiGet, load } from './views';
+import { signIn, signOut } from './login';
+import { apiGet, load, whereFrom, type Get } from './views';
 
 const TONE: Record<Tone, { color?: string; bold?: boolean }> = {
   title: { bold: true },
@@ -28,9 +32,7 @@ const TONE: Record<Tone, { color?: string; bold?: boolean }> = {
   warm: { color: '#ffaf5f' },
 };
 
-const get = apiGet();
-
-function App() {
+function App({ get }: { get: Get }) {
   const { exit } = useApp();
   const size = useWindowSize();
   // Several keys can arrive before a redraw (a held arrow, a paste), and each must see what the one before did: the handlers read and
@@ -65,7 +67,7 @@ function App() {
       (err: unknown) =>
         set({ ...live.current, result: { key, error: err instanceof Error ? err.message : String(err) } }),
     );
-  }, [key]);
+  }, [key, get]);
 
   const d = derive(state, size);
   const { mode, prompt } = state;
@@ -184,8 +186,56 @@ function ListRow({
   );
 }
 
+// pnpm tui login <site> and pnpm tui logout: the sign-in of this terminal (login.ts). They print and end; anything else is the reader.
+async function command(name: string, arg: string | undefined): Promise<number> {
+  const say = (line: string) => console.log(line);
+  if (name === 'login') {
+    const session = await signIn(arg, {
+      fetch,
+      sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      say,
+      open: (url) => {
+        try {
+          openInBrowser(url);
+        } catch {
+          // no browser to open here: the address is printed
+        }
+      },
+    });
+    saveLogin(session);
+    say(`Signed in to ${session.site} as ${session.email} (${session.role}). pnpm tui now reads from there.`);
+    return 0;
+  }
+  if (name === 'logout') {
+    const login = loadLogin();
+    if (!login) return (say('This terminal is not signed in.'), 0);
+    const ended = await signOut(login, { fetch });
+    forgetLogin();
+    say(
+      ended
+        ? `Signed out of ${login.site}.`
+        : `The sign-in is forgotten here, but ${login.site} could not be told to end it: it ends by itself after a week without use.`,
+    );
+    return 0;
+  }
+  say(
+    'Usage: pnpm tui            the reader\n       pnpm tui login <site>   sign this terminal in to the site\n       pnpm tui logout',
+  );
+  return 1;
+}
+
+const [name, arg] = process.argv.slice(2);
+if (name) {
+  try {
+    process.exit(await command(name, arg));
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : String(err));
+    process.exit(1);
+  }
+}
+
 if (!process.stdin.isTTY || !process.stdout.isTTY) {
   console.error('The TUI needs a terminal: run `pnpm tui` in one.');
   process.exit(1);
 }
-await render(<App />, { alternateScreen: true }).waitUntilExit();
+await render(<App get={apiGet(whereFrom(process.env, loadLogin()))} />, { alternateScreen: true }).waitUntilExit();

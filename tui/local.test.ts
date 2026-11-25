@@ -1,16 +1,19 @@
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import {
   exportFolder,
+  forgetLogin,
   isoWeek,
   loadFormat,
   loadKept,
+  loadLogin,
   loadMarks,
   prune,
   saveFormat,
   saveKept,
+  saveLogin,
   saveMarks,
   saveToMinutes,
   writeExport,
@@ -67,4 +70,23 @@ test('a file of the export goes to EXPORT_FOLDER, else Downloads, else home; a n
   expect(exportFolder({}, home)).toBe(join(home, 'Downloads'));
   expect(readFileSync(file, 'utf8')).toBe('text\n');
   expect(() => writeExport('../a.md', 'x', home)).toThrow('is not a file name');
+});
+
+test('the sign-in is kept in a file only its owner can read, read back, and forgotten on sign-out', () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'tui-')), 'deep', 'login.json');
+  expect(loadLogin(file)).toBeNull();
+  const login = { site: 'https://m.example.org', token: 'the-token', email: 'ana@example.org', role: 'analyst' };
+  saveLogin(login, file);
+  expect(loadLogin(file)).toEqual(login);
+  expect(statSync(file).mode & 0o777).toBe(0o600);
+  // A file that was there with wider rights is narrowed.
+  writeFileSync(file, '{}', { mode: 0o644 });
+  saveLogin(login, file);
+  expect(statSync(file).mode & 0o777).toBe(0o600);
+  expect(loadLogin(file)).toEqual(login);
+  forgetLogin(file);
+  expect(loadLogin(file)).toBeNull();
+  forgetLogin(file); // nothing to forget: no error
+  writeFileSync(file, '{"site":"https://m.example.org"}');
+  expect(loadLogin(file)).toBeNull(); // no token: not a sign-in
 });

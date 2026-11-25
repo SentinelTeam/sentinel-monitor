@@ -8,8 +8,9 @@ import { signedToken } from '../../test/auth';
 import { resetData } from '../../test/db';
 import { createApp } from '../app';
 import { mockSource } from '../mock/source';
-import { createAuth, TUI_CLIENT_ID } from './auth';
+import { createAuth } from './auth';
 import { betterAuthenticate } from './better';
+import { TUI_CLIENT_ID } from './tui-client';
 
 const SECRET = 'a-secret-for-the-tests-only-0123456789abcdef';
 const ORIGIN = 'http://localhost:3105';

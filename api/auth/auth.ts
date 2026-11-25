@@ -12,10 +12,8 @@ import { APIError } from 'better-auth/api';
 import { bearer, deviceAuthorization } from 'better-auth/plugins';
 import { eq } from 'drizzle-orm';
 import { db } from '../../store/db';
+import { TUI_CLIENT_ID } from './tui-client';
 import { authAccount, authDeviceCode, authSession, authUser, authVerification } from '../../store/schema';
-
-// The one program that may ask for a code: the terminal reader (tui/login.ts sends the same name).
-export const TUI_CLIENT_ID = 'sentinel-tui';
 
 export function createAuth(env: Record<string, string | undefined> = process.env) {
   return betterAuth({
