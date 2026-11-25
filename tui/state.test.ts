@@ -1,0 +1,359 @@
+import { expect, test } from 'vitest';
+import type { Row } from './rows';
+import { derive, initialState, press, requestKey, type Effects, type State } from './state';
+import type { Loaded } from './views';
+
+const size = { columns: 100, rows: 9 }; // five rows to a page
+
+const row = (n: number, more: Partial<Row> = {}): Row => ({
+  id: `i${n}`,
+  tag: 'military.1',
+  color: 'yellow',
+  score: 5,
+  title: n % 2 ? `Strike ${n}` : `Speech ${n}`,
+  source: 'rss:feed',
+  date: '2026-11-24',
+  url: `https://example.org/${n}`,
+  discussionUrl: null,
+  summary: `Summary ${n}`,
+  detail: Array.from({ length: 12 }, (_, i) => ({ text: `line ${i} of ${n}` })),
+  ...more,
+});
+
+function setup(rows: Row[] = Array.from({ length: 12 }, (_, i) => row(i + 1)), more: Partial<Loaded> = {}) {
+  const done: string[] = [];
+  const fx: Effects = {
+    open: (url) => {
+      if (!url.startsWith('http')) throw new Error('not a web link');
+      done.push(`open ${url}`);
+    },
+    save: (text) => (done.push(`save ${text.split('\n')[0]}`), '/minutes/2026-48/own.md'),
+    copy: (text) => (done.push(`copy ${text.split('\n')[0]}`), 'xclip'),
+    write: (name, text) => (done.push(`write ${name}: ${text.split('\n')[0]}`), `/downloads/${name}`),
+    storeMarks: (marks) => void done.push(`marks ${[...marks.keys()].join(',')}`),
+    storeKept: (kept) => void done.push(`kept ${kept.map((m) => m.id).join(',')}`),
+    storeFormat: (format) => void done.push(`format ${format}`),
+    quit: () => void done.push('quit'),
+    today: () => '2026-11-25',
+    topics: ['ai'],
+  };
+  const start = initialState(new Map());
+  const data: Loaded = {
+    heading: 'Daily',
+    rows,
+    brief: { lines: [{ text: 'In brief.' }], cites: [] },
+    older: null,
+    newer: null,
+    ...more,
+  };
+  let state: State = { ...start, result: { key: requestKey(start), data } };
+  // Several keys with no redraw between them: each sees the state the one before left.
+  const keys = (...pressed: (string | Parameters<typeof press>[2])[]) => {
+    for (const p of pressed)
+      state = typeof p === 'string' ? press(state, p, {}, size, fx) : press(state, '', p, size, fx);
+    return state;
+  };
+  // What the API answers to the screen now asked for.
+  const answer = (rows: Row[]) => (state = { ...state, result: { key: requestKey(state), data: { ...data, rows } } });
+  return { keys, answer, done, view: () => derive(state, size) };
+}
+
+const down = { downArrow: true };
+
+test('keys that arrive together each act on what the one before did', () => {
+  const { keys, view, done } = setup();
+  const state = keys(down, down, 'x');
+  expect([...state.marks.keys()]).toEqual(['i3']);
+  expect(view().at).toBe(3); // the cursor moved on, as in eye-of-sauron
+  expect(done).toEqual(['marks i3']);
+});
+
+test('x on a marked item takes the mark away', () => {
+  const { keys } = setup();
+  expect(keys('x', { upArrow: true }, 'x').marks.size).toBe(0);
+});
+
+test('the arrows move within the list and by page; X marks the page and goes to the next', () => {
+  const { keys, view } = setup();
+  keys({ rightArrow: true });
+  expect(view()).toMatchObject({ at: 5, page: 1, pages: 3 });
+  keys({ rightArrow: true }, { rightArrow: true }, down, down, down);
+  expect(view()).toMatchObject({ at: 11, page: 2 }); // the last row: no further
+  const state = keys({ leftArrow: true }, 'X');
+  expect([...state.marks.keys()]).toEqual(['i6', 'i7', 'i8', 'i9', 'i10']);
+  expect(view().at).toBe(10);
+});
+
+test('R hides what is marked, and then a mark brings the next row to the cursor', () => {
+  const { keys, view } = setup();
+  keys('x', 'r');
+  expect(
+    view()
+      .list.map((r) => r.id)
+      .slice(0, 2),
+  ).toEqual(['i2', 'i3']);
+  keys('x');
+  expect(view()).toMatchObject({ at: 0, row: { id: 'i3' }, read: 2 });
+});
+
+test('F marks and hides the items whose title matches, and refuses what is not a regular expression', () => {
+  const { keys, view } = setup();
+  let state = keys('f', 's', 'p', 'e', 'e', 'x', { backspace: true }, 'c', 'h', { return: true });
+  expect(state.prompt).toBeNull();
+  expect(state.marks.size).toBe(6);
+  expect(view().list.every((r) => r.title.startsWith('Strike'))).toBe(true);
+  expect(state.status).toBe('6 items read and hidden (R shows them again)');
+  state = keys('f', '(', { return: true });
+  expect(state.status).toBe('"(" is not a regular expression');
+});
+
+test('while a prompt is open the keys are text, and Escape leaves it', () => {
+  const { keys } = setup();
+  expect(keys('f', 'q', 'x', '1').prompt).toEqual({ kind: 'filter', text: 'qx1' });
+  const state = keys({ escape: true });
+  expect(state).toMatchObject({ prompt: null, mode: 'list' });
+  expect(state.marks.size).toBe(0);
+});
+
+test('Enter opens the page of an item; there the arrows scroll and change item, x marks it read without moving, Escape goes back', () => {
+  const { keys, view } = setup();
+  expect(keys(down, { return: true }).mode).toBe('detail');
+  expect(view().lines).toHaveLength(12);
+  keys(down, down);
+  expect(view().scroll).toBe(2);
+  keys(...Array.from({ length: 20 }, () => down));
+  expect(view().scroll).toBe(7); // twelve lines, five to a page
+  keys({ rightArrow: true });
+  expect(view()).toMatchObject({ at: 2, scroll: 0 });
+  expect([...keys('x').marks.keys()]).toEqual(['i3']);
+  expect(view().at).toBe(2);
+  expect(keys({ escape: true }).mode).toBe('list');
+  expect(view().at).toBe(2);
+});
+
+test('o opens the link, or the discussion when there is no other; s saves; a link that is not one is refused', () => {
+  const { keys, done } = setup([
+    row(1),
+    row(2, { url: null, discussionUrl: 'https://reddit.com/2' }),
+    row(3, { url: null }),
+    row(4, { url: 'javascript:alert(1)' }),
+  ]);
+  keys('o', down, 'o', 's');
+  expect(done).toEqual(['open https://example.org/1', 'open https://reddit.com/2', 'save Speech 2']);
+  expect(keys(down, 'o').status).toBe('Nothing to open: it has no link');
+  expect(keys(down, 'o').status).toBe('not a web link');
+});
+
+test('Enter on a country opens its items, Backspace comes back, and a country cannot be marked', () => {
+  const { keys, answer, view } = setup([row(1, { id: '', open: { tab: 'country', code: 'IRN', days: 7 } })]);
+  expect(keys('x').marks.size).toBe(0);
+  let state = keys({ return: true });
+  expect(state.stack.at(-1)).toEqual({ tab: 'country', code: 'IRN', days: 7 });
+  expect(view().loading).toBe(true);
+  answer([row(7)]);
+  expect(view().row?.id).toBe('i7');
+  state = keys({ backspace: true });
+  expect(state.stack).toHaveLength(1);
+});
+
+test('the digits and Tab change screen, and T the topic of the weekly', () => {
+  const { keys } = setup();
+  expect(keys('3').stack).toEqual([{ tab: 'countries', days: 7 }]);
+  expect(keys({ tab: true }).stack).toEqual([{ tab: 'new', days: 7 }]);
+  expect(keys({ tab: true, shift: true }, { tab: true, shift: true }).stack).toEqual([
+    { tab: 'weekly', date: 'latest' },
+  ]);
+  expect(keys('t').stack).toEqual([{ tab: 'weekly', date: 'latest', topic: 'ai' }]);
+  expect(keys('t').stack).toEqual([{ tab: 'weekly', date: 'latest' }]);
+  expect(keys('5').stack).toEqual([{ tab: 'weekly', date: 'latest' }]); // there is no fifth screen
+});
+
+test(', and . go to the day before and after, when there is one', () => {
+  const { keys } = setup(undefined, { older: { tab: 'daily', date: '2026-11-23' } });
+  expect(keys('.').status).toBe('Nothing after this');
+  expect(keys(',').stack).toEqual([{ tab: 'daily', date: '2026-11-23' }]);
+});
+
+test('q asks before quitting, and only y quits', () => {
+  const { keys, done } = setup();
+  expect(keys('q').mode).toBe('quit');
+  expect(keys('n').mode).toBe('list');
+  expect(done).toEqual([]);
+  keys('q', 'y');
+  expect(done).toEqual(['quit']);
+});
+
+test('Ctrl+R asks for the same screen again; b opens the brief and h the help', () => {
+  const { keys, view } = setup();
+  const before = requestKey(keys());
+  expect(requestKey(press(keys(), 'r', { ctrl: true }, size, {} as Effects))).not.toBe(before);
+  expect(keys('b').mode).toBe('brief');
+  expect(view().lines.map((l) => l.text)).toEqual(['In brief.']);
+  expect(keys({ return: true }, 'h').mode).toBe('help');
+  expect(view().lines[0]!.text).toBe('Keys');
+});
+
+test('C marks every item of the point under the cursor, wherever in it the cursor is, and goes to the next point', () => {
+  const points = ['a.1', 'a.1', 'a.2', 'a.2', 'a.2', 'b.1', 'b.1'];
+  const { keys, view, done } = setup(points.map((cluster, i) => row(i + 1, { cluster, tag: cluster })));
+  let state = keys(down, down, down, 'c');
+  expect([...state.marks.keys()]).toEqual(['i3', 'i4', 'i5']);
+  expect(view().row?.id).toBe('i6');
+  expect(done).toEqual(['marks i3,i4,i5']); // one write for the cluster
+  expect(state.status).toBe('3 items of a.2 read (C on them again takes that back)');
+  state = keys('c');
+  expect(state.marks.size).toBe(5); // b.1
+  expect(view().row?.id).toBe('i7'); // the last row: nowhere further
+});
+
+test('with the marked hidden, C leaves the cursor on the next point; where rows are not in points it says so', () => {
+  const points = ['a.1', 'a.1', 'a.2', 'b.1'];
+  const { keys, view } = setup(points.map((cluster, i) => row(i + 1, { cluster })));
+  keys('r', 'c');
+  expect(view()).toMatchObject({ at: 0, row: { id: 'i3' } });
+  const plain = setup();
+  const state = plain.keys('c');
+  expect(state.marks.size).toBe(0);
+  expect(state.status).toBe('C is for the items of a point: only on Daily');
+});
+
+const kept = (n: number, desk = 'Military', id = `day:2026-11-24:p${n}`) => ({
+  id,
+  headline: `Point ${n}`,
+  desk,
+  texts: { plain: `Point ${n}\nplain`, markdown: `### Point ${n}\nmarkdown` },
+});
+// Daily rows: two items of point 1 (Military), one of point 2 (Military), one of point 3 (AI).
+const pointRows = () => [
+  row(1, { keep: kept(1), section: 'Military', fileName: 'point-1.md' }),
+  row(2, { keep: kept(1), section: 'Military', fileName: 'point-1.md' }),
+  row(3, { keep: kept(2), section: 'Military', fileName: 'point-2.md' }),
+  row(4, { keep: kept(3, 'AI'), section: 'AI', fileName: 'point-3.md' }),
+];
+
+test('m marks the point of an item for the export, without marking it read; again takes the mark away', () => {
+  const { keys, view, done } = setup(pointRows());
+  let state = keys('m');
+  expect(state.kept.map((m) => m.id)).toEqual(['day:2026-11-24:p1']);
+  expect(state.marks.size).toBe(0);
+  expect(state.status).toBe('Marked: Point 1 (1 marked)');
+  expect(view().at).toBe(0);
+  state = keys(down, 'm'); // the other item of the same point: the point was marked, so this takes the mark away
+  expect(state.kept).toEqual([]);
+  expect(state.status).toBe('No longer marked: Point 1 (0 marked)');
+  expect(done).toEqual(['kept day:2026-11-24:p1', 'kept ']);
+});
+
+test('y copies and w writes the point under the cursor, in the format chosen; Shift+F changes the format', () => {
+  const { keys, done } = setup(pointRows());
+  expect(keys('y').status).toBe('Copied as plain text (by xclip): Point 1');
+  expect(keys('F').status).toBe('Copies and files are now markdown');
+  expect(keys('w').status).toBe('Written to /downloads/point-1.md');
+  keys({ return: true }, 'y'); // on the page of the item too
+  expect(done).toEqual(['copy Point 1', 'format markdown', 'write point-1.md: ### Point 1', 'copy ### Point 1']);
+});
+
+test('Shift+W writes all the marked as one file, grouped by threat, and Shift+Y copies it; with nothing marked they say so', () => {
+  const { keys, done } = setup(pointRows());
+  expect(keys('W').status).toBe('Nothing is marked: M marks a point (Daily) or a storyline (Weekly)');
+  expect(keys('Y').status).toBe('Nothing is marked: M marks a point (Daily) or a storyline (Weekly)');
+  keys(down, down, down, 'm', { upArrow: true }, 'm'); // the AI point, then a Military one
+  expect(keys('W').status).toBe('2 marked written to /downloads/sentinel-marked-2026-11-25.md');
+  expect(keys('Y').status).toBe('2 marked copied as plain text (by xclip)');
+  expect(done.slice(2)).toEqual(['write sentinel-marked-2026-11-25.md: # Marked items', 'copy # Marked items']);
+});
+
+test('Shift+M lists the marked by threat; there w and d write the weekly or the daily ones only, and x clears after asking', () => {
+  const weeklyOne = kept(9, 'Nuclear', '/digest/week/2026-11-24:nuclear.1');
+  const { keys, view, done } = setup([...pointRows(), row(5, { keep: weeklyOne })]);
+  keys('m', down, down, down, 'm', down, 'm');
+  expect(keys('M').mode).toBe('marked');
+  expect(view().lines.map((l) => l.text)).toEqual([
+    'Marked: 3 (1 weekly · 2 daily) · written as plain text',
+    '',
+    'AI',
+    '  Point 3',
+    '',
+    'Military',
+    '  Point 1',
+    '',
+    'Nuclear',
+    '  Point 9',
+  ]);
+  expect(keys('w').status).toBe('1 marked written to /downloads/sentinel-marked-weekly-2026-11-25.md');
+  expect(keys('d').status).toBe('2 marked written to /downloads/sentinel-marked-daily-2026-11-25.md');
+  expect(keys('a').status).toBe('3 marked written to /downloads/sentinel-marked-2026-11-25.md');
+  expect(keys('x').mode).toBe('clear');
+  expect(keys('n').kept).toHaveLength(3);
+  const state = keys('x', 'y');
+  expect(state).toMatchObject({ kept: [], mode: 'marked', status: 'Nothing is marked any more' });
+  expect(done.at(-1)).toBe('kept ');
+});
+
+test('a row that is not a point or a storyline cannot be marked for the export, copied or written', () => {
+  const { keys, done } = setup();
+  const state = keys('m', 'y', 'w');
+  expect(state.kept).toEqual([]);
+  expect(state.status).toBe('Only a point (Daily) or a storyline (Weekly) can be marked, copied or written');
+  expect(done).toEqual([]);
+});
+
+test('] and [ go to the first row of the next and of the previous section, and say where they are', () => {
+  const { keys, view } = setup(pointRows());
+  expect(keys(down, ']').status).toBe('AI');
+  expect(view().at).toBe(3);
+  expect(keys(']').status).toBe('This is the last section');
+  expect(keys('[').status).toBe('Military');
+  expect(view().at).toBe(0);
+  expect(keys('[').status).toBe('This is the first section');
+  expect(setup().keys(']').status).toBe('This list has no sections');
+});
+
+test('s appends the point as plain text to the minutes, whatever the format chosen', () => {
+  const { keys, done } = setup(pointRows());
+  keys('F', 's');
+  expect(done).toEqual(['format markdown', 'save Point 1']);
+});
+
+test('on a page the digits open the source a numbered marker stands for, and say when there is none', () => {
+  const { keys, done } = setup([row(1, { cites: ['https://example.org/a', ''] })]);
+  keys({ return: true }, '1');
+  expect(keys('2').status).toBe('Nothing to open: it has no link');
+  expect(keys('3').status).toBe('There is no source 3 on this page');
+  expect(done).toEqual(['open https://example.org/a']);
+  // On the list the digits change screen, as before.
+  expect(keys({ escape: true }, '2').stack).toEqual([{ tab: 'weekly', date: 'latest' }]);
+});
+
+test('C on a point that is all read takes the marks away, and so does X on a page that is all read', () => {
+  const points = ['a.1', 'a.1', 'a.2', 'a.2', 'a.2', 'b.1', 'b.1'];
+  const { keys, view } = setup(points.map((cluster, i) => row(i + 1, { cluster })));
+  keys(down, down, 'c'); // a.2 read, the cursor on b.1
+  let state = keys({ upArrow: true }, 'c'); // back on a.2
+  expect(state.marks.size).toBe(0);
+  expect(state.status).toBe('3 items of a.2 not read any more');
+  expect(view().row?.id).toBe('i5'); // the cursor stays
+  keys('x'); // one of a.2 read: C reads the rest, it does not take that one away
+  expect([...keys({ upArrow: true }, 'c').marks.keys()].sort()).toEqual(['i3', 'i4', 'i5']);
+  state = keys({ home: true }, 'X');
+  expect(state.marks.size).toBe(5); // the first page: five rows
+  state = keys({ home: true }, 'X');
+  expect(state.marks.size).toBe(0);
+  expect(state.status).toBe('This page is not read any more');
+});
+
+test('C takes one part of a point at a time: its main items, then on a + row the rest', () => {
+  const parts = ['main', 'main', 'main', 'more', 'more', 'main'] as const;
+  const { keys, view } = setup(parts.map((part, i) => row(i + 1, { cluster: i < 5 ? 'a.1' : 'a.2', part })));
+  let state = keys(down, 'c');
+  expect([...state.marks.keys()]).toEqual(['i1', 'i2', 'i3']);
+  expect(state.status).toBe('3 main items of a.1 read (C on them again takes that back)');
+  expect(view().row?.id).toBe('i4'); // the first of the rest
+  state = keys('c');
+  expect(state.marks.size).toBe(5);
+  expect(state.status).toBe('2 more items of a.1 read (C on them again takes that back)');
+  expect(view().row?.id).toBe('i6'); // the next point
+  state = keys({ upArrow: true }, 'c'); // back on the rest: only that part is taken back
+  expect([...state.marks.keys()]).toEqual(['i1', 'i2', 'i3']);
+  expect(state.status).toBe('2 more items of a.1 not read any more');
+});
