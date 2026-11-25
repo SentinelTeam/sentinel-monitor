@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { forward, upstream } from './forward';
+import { bearerOf, forward, upstream } from './forward';
 
 const API = 'http://api:3006';
 
@@ -21,8 +21,18 @@ describe('upstream', () => {
       'http://api:3006/analysis-settings/models/triage',
     );
   });
+  it('passes on what the terminal reader reads', () => {
+    expect(upstream(API, ['digests', 'latest'], '')).toBe('http://api:3006/digests/latest');
+    expect(upstream(API, ['weekly-digests', '2026-11-20'], '?topic=ai')).toBe(
+      'http://api:3006/weekly-digests/2026-11-20?topic=ai',
+    );
+    expect(upstream(API, ['map', 'IRN'], '?days=7')).toBe('http://api:3006/map/IRN?days=7');
+    expect(upstream(API, ['possibly-new'], '?days=7')).toBe('http://api:3006/possibly-new?days=7');
+    expect(upstream(API, ['me'], '')).toBe('http://api:3006/me');
+    expect(upstream(API, ['auth', 'device', 'code'], '')).toBe('http://api:3006/api/auth/device/code');
+  });
   it('knows nothing else', () => {
-    for (const p of [['digests'], ['me'], ['health'], ['admin'], ['..', 'etc'], []])
+    for (const p of [['reports'], ['possibly-new-chan'], ['country-leads'], ['health'], ['admin'], ['..', 'etc'], []])
       expect(upstream(API, p, '')).toBeNull();
   });
 });
@@ -40,6 +50,34 @@ const asked = (method: string, url: string, headers: Record<string, string> = {}
   new Request(url, { method, headers, body });
 
 describe('forward', () => {
+  it('passes on the bearer token of a terminal, and no other kind of authorization', async () => {
+    expect(bearerOf('Bearer abc.DEF-123_~+/%3D=')).toBe('Bearer abc.DEF-123_~+/%3D=');
+    for (const other of [
+      null,
+      '',
+      'Basic dXNlcjpwYXNz',
+      'bearer abc',
+      'Bearer ',
+      'Bearer a b',
+      'Bearer a\nx-user: boss',
+    ])
+      expect(bearerOf(other)).toBeNull();
+    const api = fakeApi(() => Response.json({ ok: 1 }));
+    await forward(
+      asked('GET', 'https://m.example.org/api/digests/latest', { authorization: 'Bearer the-token' }),
+      ['digests', 'latest'],
+      API,
+      api.doFetch,
+    );
+    await forward(
+      asked('GET', 'https://m.example.org/api/digests/latest', { authorization: 'Basic dXNlcjpwYXNz' }),
+      ['digests', 'latest'],
+      API,
+      api.doFetch,
+    );
+    expect(api.seen.map((s) => s.init.headers)).toEqual([{ authorization: 'Bearer the-token' }, {}]);
+  });
+
   it('passes on the cookie, the origin and the type of the body, and the body, and nothing else a person could add', async () => {
     const api = fakeApi(() => Response.json({ ok: 1 }));
     await forward(
@@ -50,7 +88,7 @@ describe('forward', () => {
           cookie: 'better-auth.session_token=abc',
           origin: 'https://m.example.org',
           'content-type': 'application/json',
-          authorization: 'Bearer sneaky',
+          authorization: 'Basic c25lYWt5OnNuZWFreQ==',
           'x-user-email': 'boss@x',
           'x-test-user': 'admin',
         },
@@ -115,7 +153,7 @@ describe('forward', () => {
   it('refuses a path it does not know without asking the API, and says 502 when the API cannot be reached', async () => {
     const api = fakeApi(() => Response.json({}));
     expect(
-      (await forward(asked('GET', 'https://m.example.org/api/digests'), ['digests'], API, api.doFetch)).status,
+      (await forward(asked('GET', 'https://m.example.org/api/reports'), ['reports'], API, api.doFetch)).status,
     ).toBe(404);
     expect(api.seen).toEqual([]);
     const down = (async () => {
