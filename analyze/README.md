@@ -1,6 +1,6 @@
 # Analysis
 
-Collected items → a daily report. The design is in [docs/designs/analysis-pipeline.md](../docs/designs/analysis-pipeline.md); the picture in [analysis-pipeline.html](../docs/designs/analysis-pipeline.html).
+Collected items → a daily report. The design is in [docs/designs/analysis-pipeline.md](../docs/designs/analysis-pipeline.md), with its diagram.
 
 ```
 items → enqueue → stage 1 → stage 2 → report

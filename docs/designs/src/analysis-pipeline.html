@@ -73,12 +73,11 @@ code { font-family: var(--mono); font-size: 0.86em; }
 <div class="wrap">
   <header>
     <h1>Analysis pipeline: items to a daily report</h1>
-    <p class="sub">Redesign, 2026-10-08. The <em>item</em> is the unit of work, not a window of time. Each item carries its own state in one table; workers claim items by lease; a failure leaves the item where it was. No stories in this step: they slot in later between stage 2 and the report. <strong>Proposed.</strong> Thresholds and models are still open.</p>
   </header>
 
   <h2>1 &middot; The shape</h2>
   <figure>
-    <div class="board"><svg id="fig1" viewBox="0 0 1500 680" role="img"
+    <div class="board"><svg id="fig1" viewBox="0 0 1500 580" role="img"
       aria-label="Collected items from news, reddit posts, reddit comments and tweets are enqueued with rules into the analyzable_items table. Stage 1 with a cheap model, stage 2 with a stronger model and the full text, then one daily report that is stored in digests. Every stage claims items from analyzable_items and writes its result back to it."></svg></div>
     <figcaption>Every stage reads from and writes to <code>analyzable_items</code>; none of them hands items to the next. That table is what makes a crash harmless: the item simply stays in its state. The text of an item is not copied into the table; it is read from the source table when a batch is claimed.</figcaption>
   </figure>
@@ -99,9 +98,16 @@ code { font-family: var(--mono); font-size: 0.86em; }
 
   <h2>4 &middot; The daily report</h2>
   <figure>
-    <div class="board"><svg id="fig4" viewBox="0 0 1500 640" role="img"
+    <div class="board"><svg id="fig4" viewBox="0 0 1500 540" role="img"
       aria-label="One report job behind one lease takes every ready item, splits them by desk, an LLM writes each desk's section in a map step, a reduce step writes the headline and orders the sections, every link is checked against the items that were sent, and in one transaction the report is stored in digests and the items are marked reported."></svg></div>
-    <figcaption>The report takes every item that is <code>ready</code> when it starts, not the items of a time window. An item that becomes ready later goes into the next report, so nothing is missed and nothing appears twice.</figcaption>
+    <figcaption>The report takes the <code>ready</code> items published in the day's window and marks them <code>reported</code> in the same transaction that stores it. <code>ready</code> items of other days wait for their own day's report, so nothing is missed and nothing appears twice.</figcaption>
+  </figure>
+
+  <h2>5 &middot; The weekly report</h2>
+  <figure>
+    <div class="board"><svg id="fig5" viewBox="0 0 1500 350" role="img"
+      aria-label="Once a week one job reads the seven daily reports, the model groups each desk's points into storylines, code works out severity, regions and sources, the model writes the top and the week in brief, every sentence gets its sources, and the result is stored in weekly_digests"></svg></div>
+    <figcaption>The weekly report reads no items: a storyline refers to daily points, and those refer to items.</figcaption>
   </figure>
 </div>
 
@@ -226,7 +232,7 @@ code { font-family: var(--mono); font-size: 0.86em; }
       'stage 2: summary · importance · reason',
       'model + prompt version, per stage',
       'report_id → digests',
-      'attempts · last_error · lease_owner · lease_expires_at'], { fill: '--f-worker', tag: 'TABLE (was a view)' });
+      'attempts · last_error · lease_owner · lease_expires_at'], { fill: '--f-worker', tag: 'TABLE' });
     arrow('M400,252 C400,330 440,430 516,440', [518, 440], [450, 430]);
     text(410, 318, 'adds rows', 't-hand t-accent', 16);
     // each stage: one arrow up (claims items in its state), one down (writes the result and the new state)
@@ -241,9 +247,6 @@ code { font-family: var(--mono); font-size: 0.86em; }
     text(1180, 380, 'takes every', 't-hand t-accent', 15);
     text(1180, 400, 'ready item', 't-hand t-accent', 15);
 
-    note(40, 300, 330, 130, [{ t: 'no stories in this step', size: 16 }, { t: 'they slot in later, between ② and ③:', size: 14 }, { t: 'ready items get attached to stories,', size: 14 }, { t: 'and the report reads the stories', size: 14 }]);
-    note(40, 460, 320, 130, [{ t: 'the text is not copied here', size: 16 }, { t: 'it stays in the source tables and is', size: 14 }, { t: 'read by a join when a batch is claimed:', size: 14 }, { t: 'no second copy to go stale', size: 14 }]);
-    note(1060, 520, 420, 100, [{ t: 'rejected items keep their label', size: 15 }, { t: 'a better prompt can judge them again', size: 14 }, { t: 'a failure never moves the item on', size: 14 }]);
   }
 
   function fig2(svg) {
@@ -285,8 +288,7 @@ code { font-family: var(--mono); font-size: 0.86em; }
     state(890, 305, 190, 'failed', 'last_error kept', null, true);
     arrow('M985,468 L985,420', [985, 418], [985, 450], { dash: [6, 5], color: accent, w: 1.6 });
     note(830, 470, 330, 110, [{ t: 'any pending_* state → failed', size: 16 }, { t: 'after 3 bad answers (schema mismatch).', size: 14 }, { t: 'The provider failing does not count:', size: 14 }, { t: 'the item waits and is tried again.', size: 14 }]);
-    note(1130, 305, 330, 110, [{ t: 'a failed item stays failed', size: 16 }, { t: 'until someone resets it', size: 14 }, { t: '(or retries after a day: open question)', c: 't-hand t-muted', size: 14 }]);
-    note(40, 470, 440, 90, [{ t: 'T1, T2 and the models are open questions:', size: 15 }, { t: 'choose them from a measured sample of real items', size: 14 }]);
+    note(40, 470, 440, 90, [{ t: 'T1 = 5 and T2 = 6 are first guesses:', size: 15 }, { t: 'to be set from a measured sample of real items', size: 14 }]);
   }
 
   function fig3(svg) {
@@ -376,15 +378,34 @@ code { font-family: var(--mono); font-size: 0.86em; }
     arrow('M1148,400 L760,400', [758, 400], [1000, 400], { color: accent, w: 1.8 });
     text(800, 384, 'then, in the same transaction:', 't-hand t-accent', 15);
     table(480, 352, 280, 'analyzable_items', ["state: ready → reported", 'report_id = the new row'], { fill: '--f-worker' });
-    note(60, 352, 380, 120, [{ t: 'it takes every ready item', size: 16 }, { t: 'when it starts, not a time window', size: 14 }, { t: 'an item ready later goes in the', size: 14 }, { t: 'next report: none missed, none twice', size: 14 }]);
 
-    note(40, 530, 700, 90, [{ t: 'one report a day to start; per desk later if analysts ask', size: 15 }, { t: 'cost: one call per desk plus one, over only the items that passed both stages', size: 14 }]);
-    note(780, 530, 690, 90, [{ t: 'the reading pages are built on stories and need a new view', size: 15 }, { t: 'for a report of items (api/contract.ts). Separate piece of work.', size: 14 }]);
+  }
+
+  function fig5(svg) {
+    const { rc, S, add, C, ink, muted, accent, text, box, table, arrow, note } = kit(svg);
+    const stage = (x, y, w, h, lines, o) => {
+      box(x, y, w, h, o || {});
+      lines.forEach((l, i) => text(x + 14, y + 28 + i * 21, l.t, l.c || 't-hand', l.size || 15));
+    };
+    text(40, 44, 'once a week, Friday 23:00 UTC \u00b7 one job behind one lease', 't-hand t-muted', 18);
+    table(40, 60, 230, 'digests', ['the 7 daily reports', 'ending on Friday', 'each with its points,', 'and the items behind them'], { fill: '--f-worker' });
+    arrow('M272,135 L306,135', [308, 135], [272, 135]);
+    stage(310, 60, 200, 150, [{ t: '\u2460 group (map)', size: 18 }, { t: 'per desk, the model', size: 14 }, { t: 'groups the points of', size: 14 }, { t: 'the 7 days into', size: 14 }, { t: 'storylines', size: 14 }], { fill: '--f-story' });
+    arrow('M512,135 L546,135', [548, 135], [512, 135]);
+    stage(550, 60, 200, 150, [{ t: '\u2461 facts', size: 18 }, { t: 'plain code, no model', c: 't-hand t-muted', size: 14 }, { t: 'per storyline, from the', size: 14 }, { t: 'items behind it:', size: 14 }, { t: 'severity, regions,', size: 14 }, { t: 'mix of sources', size: 14 }]);
+    arrow('M752,135 L786,135', [788, 135], [752, 135]);
+    stage(790, 60, 200, 150, [{ t: '\u2462 reduce', size: 18 }, { t: 'the model writes the', size: 14 }, { t: 'top storylines and', size: 14 }, { t: 'the week in brief', size: 14 }], { fill: '--f-story' });
+    arrow('M992,135 L1016,135', [1018, 135], [992, 135]);
+    stage(1020, 60, 190, 150, [{ t: '\u2463 cite', size: 18 }, { t: 'each sentence gets', size: 14 }, { t: 'its sources; the code', size: 14 }, { t: 'checks each was offered', size: 14 }], { fill: '--f-api' });
+    arrow('M1212,135 L1246,135', [1248, 135], [1212, 135]);
+    table(1250, 60, 220, 'weekly_digests', ['one row a week', 'content (jsonb)', 'points at daily points', 'keeps no items'], { fill: '--f-worker' });
+    note(40, 250, 640, 70, [{ t: 'a topic weekly is the same job over the points', size: 15 }, { t: "that carry a topic's tag (ai), under its own subcategories", size: 14 }]);
+    note(720, 250, 750, 70, [{ t: 'if anything fails before the insert, nothing is saved', size: 15 }, { t: 'the job is tried again later', size: 14 }]);
   }
 
   function draw() {
-    ['fig1', 'fig2', 'fig3', 'fig4'].forEach((id, i) => {
-      try { [fig1, fig2, fig3, fig4][i](document.getElementById(id)); } catch (e) { console.error(id, e); }
+    ['fig1', 'fig2', 'fig3', 'fig4', 'fig5'].forEach((id, i) => {
+      try { [fig1, fig2, fig3, fig4, fig5][i](document.getElementById(id)); } catch (e) { console.error(id, e); }
     });
   }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
