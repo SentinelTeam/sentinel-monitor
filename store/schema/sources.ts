@@ -139,7 +139,7 @@ export const twitterAccountStatus = pgEnum('twitter_account_status', [
   'not_found', // the API returns nothing for the username: renamed, suspended or deleted
 ]);
 
-// Every account we follow, and when it is next polled. See docs/designs/twitter-collector.html.
+// Every account we follow, and when it is next polled. See collect/twitter/README.md.
 export const twitterAccounts = pgTable(
   'twitter_accounts',
   {

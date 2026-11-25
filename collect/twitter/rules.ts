@@ -3,7 +3,7 @@
 // frontend/settings/twitter.ts keeps a copy of listNameOf (the page names a list in the address of a request);
 // collect/twitter/tests/rules.test.ts fails if the two drift apart.
 
-// Tiers come from the lists (docs/designs/twitter-collector.html, figure 2). An account takes its highest tier.
+// Tiers come from the lists (collect/twitter/README.md). An account takes its highest tier.
 const TIER_0 = new Set(['signal', 'whitehouse', 'osint']);
 const TIER_1 = new Set([
   'russia-ukraine-nato',

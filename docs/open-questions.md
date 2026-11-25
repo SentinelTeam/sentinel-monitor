@@ -21,3 +21,13 @@ See [collect/reddit/README.md](../collect/reddit/README.md).
 4. **Tier ranges.** The four ranges are starting values. Tune them from how many polls come back empty and how many hit the page limit.
 5. **Throughput.** Database round trips per job limit it before the keys do.
 
+## Twitter collector
+
+See [collect/twitter/README.md](../collect/twitter/README.md).
+
+1. **Engagement over time.** Likes and views are not stored; a tweet is read once.
+2. **Finding accounts.** Accounts are added by hand, in Settings. Nothing suggests new ones.
+3. **Renamed and missing accounts.** A renamed account is not found again by itself, and a `not_found` account is never retried automatically. A monthly re-check by `user_id` would do it.
+4. **Quota.** How fresh the timelines are is set by the API plan: on a small plan the adaptive intervals stretch toward once a day for most accounts.
+5. **Tier ranges.** Starting values, to be tuned from real polls.
+

@@ -1,5 +1,5 @@
 // RapidAPI twitter-api45 client: one key, one request at a time.
-// Spaces requests so the plan's quota lasts until it resets. See docs/designs/twitter-collector.html.
+// Spaces requests so the plan's quota lasts until it resets. See collect/twitter/README.md.
 import 'dotenv/config';
 import type { Timeline } from './timeline';
 

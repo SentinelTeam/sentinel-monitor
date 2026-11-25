@@ -74,53 +74,24 @@ ul, ol { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; max-width: 64c
 <body>
 <div class="wrap">
   <header>
-    <h1>Twitter collector plan</h1>
-    <p class="sub">Replaces the Go worker that fetches all 2,807 accounts every 30 minutes. It follows the Reddit collector's design: the account registry is the queue, interchangeable workers claim accounts, and each account's polling interval adapts to how much it posts. It starts fresh: the old <code>tweets0x001</code> history is not copied. Steps 1 to 3 are built and tested (2026-10-04); see <code>collect/twitter/README.md</code>.</p>
+    <h1>Twitter collector</h1>
+    <p class="sub">The account registry is the queue: interchangeable workers claim accounts, and each account's polling interval adapts to how much it posts.</p>
   </header>
 
   <h2>1 · How it runs</h2>
   <figure>
-    <div class="board"><svg id="fig1" viewBox="0 0 1500 580" role="img"
-      aria-label="The legacy tweet_accounts and tweet_lists tables are exported once to a committed seed file, which seed.ts loads into twitter_accounts. twitter_accounts is the queue: workers claim the most urgent due account with a lease, fetch its timeline through RapidAPI twitter-api45, insert new tweets into tweets, and reschedule the account. tweets is already part of analyzable_items, which the analysis pipeline reads. The old Go worker keeps running for a week so coverage can be compared."></svg></div>
+    <div class="board"><svg id="fig1" viewBox="0 0 1500 540" role="img"
+      aria-label="Accounts come from the settings page or the seed list into twitter_accounts, which is the queue. Workers claim the most urgent account with a 5-minute lease, ask the API for its timeline, insert the new tweets and reschedule the account. Each tweet gets a row in analyzable_items and goes through the analysis pipeline"></svg></div>
     <figcaption>The same pattern as <code>collect/reddit</code>: all scheduling state lives in <code>twitter_accounts</code>, so a restart loses nothing and any worker can take any account. The <code>tweets</code> table and its place in <code>analyzable_items</code> already exist.</figcaption>
   </figure>
 
-  <h2>2 · Where the requests go</h2>
+  <h2>2 · One poll becomes rows</h2>
   <figure>
-    <div class="board"><svg id="fig2" viewBox="0 0 1500 540" role="img"
-      aria-label="Requests per day by account activity. Today every account is polled every 30 minutes: about 134,700 requests a day, of which 50,700 go to 1,056 accounts that posted nothing in the last week. With adaptive intervals the estimate is about 5,900 requests a day. Tiers come from the lists: tier 0 has 46 accounts, tier 1 has 241 and tier 2 has 2,520."></svg></div>
-    <figcaption>Account activity is from the last 7 days of <code>tweets0x001</code> (2026-10-04). The adaptive numbers are an estimate: they assume about 10 new tweets per poll, clamped to each tier's range. The probe will give the real page size.</figcaption>
-  </figure>
-
-  <h2>3 · One poll, old rows vs new rows</h2>
-  <figure>
-    <div class="board"><svg id="fig3" viewBox="0 0 1500 500" role="img"
-      aria-label="One poll of the WhiteHouse timeline returns a retweet of ENERGY and an own tweet. The old worker stores both under username WhiteHouse, with no time zone, no URL and no retweet flag. The new collector stores the retweet with author ENERGY, timeline_username WhiteHouse and is_retweet true, plus a URL and a timestamp with time zone."></svg></div>
+    <div class="board"><svg id="fig2" viewBox="0 0 1500 440" role="img"
+      aria-label="One poll of the WhiteHouse timeline returns a retweet of ENERGY and an own tweet. Each becomes one row in tweets: author is who wrote it, timeline_username is whose timeline it came from"></svg></div>
     <figcaption>Every timeline entry becomes one row. <code>author</code> is who wrote the tweet, <code>timeline_username</code> is whose timeline we read it on, so "WhiteHouse amplified ENERGY" stays visible to analysis.</figcaption>
   </figure>
 
-  <div class="notes">
-    <section>
-      <h3>Plan</h3>
-      <ol>
-        <li><b>Probe the API</b> (done): 20 tweets per page, paging with <code>cursor</code>, retweets carry the full original in <code>retweeted_tweet</code>, a stable user id, expanded links, and a monthly quota in the response headers. A missing account comes back as 200 with an empty body.</li>
-        <li><b>Registry and seed</b> (done): <code>twitter_accounts</code> in <code>store/schema/sources.ts</code>. Export <code>tweet_accounts</code> and <code>tweet_lists</code> once to <code>collect/twitter/seed/legacy-accounts.csv.gz</code>, then <code>pnpm collect:twitter:seed</code>. Lists become scopes and set the tier; test lists are dropped.</li>
-        <li><b>Collector</b> (done): <code>client.ts</code>, <code>scheduler.ts</code>, <code>jobs/timeline.ts</code>, <code>main.ts</code>, run with <code>pnpm collect:twitter</code>. Queue and lease logic copied from reddit first, moved to <code>collect/lib</code> once both work. One more service in <code>infra/docker-compose.yml</code>. Tweets older than 7 days are not stored.</li>
-        <li><b>Side by side for a week</b> with the Go worker: compare tweets per account against <code>tweets0x001</code>, then ask Nuño to stop it.</li>
-        <li><b>Later:</b> engagement over time (likes, views) like <code>reddit_post_snapshots</code>; refreshing account info (renamed, suspended, protected); discovering new accounts.</li>
-      </ol>
-    </section>
-    <section>
-      <h3>Still open</h3>
-      <ul>
-        <li><b>API quota:</b> the key's plan allows 1,500,000 requests per period; about 675,000 were left on 2026-10-04 with 17.7 days to the reset, because the old worker uses the same key (~134,000 requests/day). Decided: the new collector gets its own key. The estimate above is about 6,000 requests a day.</li>
-        <li><b>Retweets:</b> built as one row per timeline entry (figure 3). <code>retweeted_external_id</code> lets analysis treat retweets of the same original as one item if that turns out to be needed.</li>
-        <li><b>Which big lists stay:</b> <code>ai-more-dakka</code> (1,707), <code>CA_Users</code> (326), <code>antigavin</code>, <code>ai-safety-xavi</code> and <code>nuno-following</code> make up 90% of the accounts. Who owns the lists from now on?</li>
-        <li><b>Renamed accounts:</b> the API's user id is stored on the first poll. An account that answers empty twice is set to <code>not_found</code>; a later job could look it up again by id.</li><li><b>Analysis:</b> tweets go through the analysis pipeline since 2026-10-04 (commit <code>95c2c11</code>); copies of the same retweeted original are triaged once.</li>
-        <li><b>Tier ranges</b> are starting values, tuned from real polls the way reddit's are.</li>
-      </ul>
-    </section>
-  </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/roughjs@4.6.6/bundled/rough.js"></script>
@@ -217,26 +188,20 @@ ul, ol { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; max-width: 64c
       lines.forEach((l, i) => text(x + 14, y + 28 + i * 21, l.t, l.c || 't-hand', l.size || 15));
     };
 
-    // legacy → seed
-    text(40, 44, 'legacy · prospector DB', 't-hand t-muted', 18);
-    table(40, 60, 250, 'tweet_accounts · tweet_lists', ['2,807 accounts', '27 lists, comma-separated'], { fill: '--f-legacy' });
-    arrow('M165,136 L165,194', [165, 196], [165, 136]);
-    text(177, 170, 'export once', 't-hand', 14);
-    table(40, 200, 250, 'legacy-accounts.csv.gz', ['committed, no DB login', 'lists → scopes and tier'], { fill: '--f-legacy', tag: 'SEED' });
-    arrow('M292,225 L366,225', [368, 225], [292, 225]);
-    text(300, 215, 'seed.ts', 't-mono', 12);
-
-    // old worker, still running
-    text(40, 330, 'today · still running', 't-hand t-muted', 18);
-    table(40, 346, 250, 'Go worker (old)', ['every account, every 30 min', 'page 1 only · 4 fields', 'writes tweets0x001'], { fill: '--f-legacy', dashed: true });
-    note(40, 470, 330, 74, [{ t: 'runs side by side for a week:' }, { t: 'compare per account, then stop it' }]);
+    // where accounts come from, and what sets their tier
+    text(40, 44, 'who is followed', 't-hand t-muted', 18);
+    table(40, 60, 250, 'accounts come from', ['Settings → Twitter', 'the seed list, loaded once'], { fill: '--f-registry' });
+    arrow('M292,100 L366,100', [368, 100], [292, 100]);
+    table(40, 200, 250, 'tiers come from the lists', ['tier 0 · 5–30 min', 'tier 1 · 15 min–6 h', 'tier 2 · 30 min–24 h'], { fill: '--f-registry' });
+    text(40, 316, 'an account in several lists', 't-hand t-muted', 14);
+    text(40, 334, 'takes its highest tier', 't-hand t-muted', 14);
 
     // registry = queue
-    text(372, 44, 'new · sentinel-monitor', 't-hand t-muted', 18);
+    text(372, 44, 'the queue', 't-hand t-muted', 18);
     table(372, 60, 300, 'twitter_accounts', [
       'username  UNIQUE',
-      { t: 'user_id?  (survives renames)', c: 't-muted' },
-      'scopes text[]  (from the lists)',
+      'user_id  (survives renames)',
+      'lists',
       'tier 0–2 · status',
       'interval · next_poll_at',
       'claimed_until  (lease)',
@@ -261,7 +226,7 @@ ul, ol { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; max-width: 64c
     stage(770, 290, 300, 120, [
       { t: 'RapidAPI · twitter-api45', size: 17 },
       { t: 'timeline.php?screenname=…', c: 't-mono', size: 12 },
-      { t: 'shared key pool · even spacing', size: 14 },
+      { t: 'one key · requests spaced evenly', size: 14 },
       { t: '429 → wait · 5xx → retry', size: 14 }
     ], { fill: '--f-api' });
     text(770, 436, 'first poll: one page (baseline)', 't-hand t-muted', 14);
@@ -273,75 +238,24 @@ ul, ol { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; max-width: 64c
       'external_id  UNIQUE  (tweet id)',
       'author  (who wrote it)',
       'timeline_username',
-      'is_retweet',
+      'is_retweet · retweeted_external_id',
       'body · url',
       'published_at · collected_at',
-      { t: 'lang · quote / reply ids  ?', c: 't-muted' }
-    ], { fill: '--f-twitter', tag: 'EXISTS' });
+      'lang · in_reply_to_external_id'
+    ], { fill: '--f-twitter' });
     arrow('M1072,320 C1110,320 1100,150 1136,150', [1138, 150], [1100, 150]);
     text(1018, 262, 'insert new', 't-hand', 14);
     arrow('M1300,226 L1300,286', [1300, 288], [1300, 226]);
-    table(1140, 290, 320, 'analyzable_items', ["kind = 'tweet'", 'already wired in'], { dashed: true, tag: 'VIEW' });
+    table(1140, 290, 320, 'analyzable_items', ["kind = 'tweet'", 'one row per tweet'], { fill: '--f-worker' });
     arrow('M1300,366 L1300,406', [1300, 408], [1300, 366]);
     stage(1140, 410, 320, 90, [
       { t: 'analysis pipeline', size: 17 },
-      { t: 'triage · attach to stories', size: 14 },
-      { t: 'retweet copies triaged once', c: 't-hand t-muted', size: 14 }
+      { t: 'stage 1 · stage 2 · reports', size: 14 },
+      { t: 'copies of one retweet judged once', c: 't-hand t-muted', size: 14 }
     ], { fill: '--f-story' });
-    text(1140, 540, '? = decided after the probe', 't-hand t-muted', 13);
   }
 
   function fig2(svg) {
-    const { rc, S, add, C, ink, muted, text, box } = kit(svg);
-    const rows = [
-      ['silent last 7 days', 1056, 50688, 1879],
-      ['under 1 tweet/day', 721, 34608, 988],
-      ['1–10 tweets/day', 831, 39888, 1665],
-      ['10–50 tweets/day', 173, 8304, 1149],
-      ['50+ tweets/day', 26, 1248, 266],
-      ['all accounts', 2807, 134736, 5948],
-    ];
-    const x0 = 250, maxW = 640;
-    const w = n => Math.max(6, Math.sqrt(n / 134736) * maxW);
-    text(40, 40, 'requests per day, square-root scale', 't-hand t-muted', 16);
-    add(rc.rectangle(520, 28, 26, 14, S({ stroke: ink, strokeWidth: 1, fill: C('--f-legacy'), fillStyle: 'hachure', hachureGap: 4, roughness: 1 })));
-    text(554, 40, 'today: every 30 min', 't-hand', 15);
-    add(rc.rectangle(720, 28, 26, 14, S({ stroke: ink, strokeWidth: 1, fill: C('--f-twitter'), fillStyle: 'hachure', hachureGap: 4, roughness: 1 })));
-    text(754, 40, 'adaptive (estimate)', 't-hand', 15);
-
-    rows.forEach(([label, accounts, before, after], i) => {
-      const total = i === rows.length - 1;
-      const y = 64 + i * 64 + (total ? 14 : 0);
-      if (total) add(rc.line(40, y - 8, 940, y - 8, S({ stroke: muted, strokeWidth: 1, roughness: 0.8 })));
-      text(40, y + 20, label, 't-hand', 17);
-      text(40, y + 40, `${accounts.toLocaleString('en-US')} accounts`, 't-mono t-muted', 12);
-      add(rc.rectangle(x0, y + 2, w(before), 22, S({ stroke: ink, strokeWidth: 1.1, fill: C('--f-legacy'), fillStyle: 'hachure', hachureGap: 5, roughness: 1.2 })));
-      text(x0 + w(before) + 10, y + 18, before.toLocaleString('en-US'), 't-mono', 12);
-      add(rc.rectangle(x0, y + 28, w(after), 22, S({ stroke: ink, strokeWidth: 1.1, fill: C('--f-twitter'), fillStyle: 'hachure', hachureGap: 5, roughness: 1.2 })));
-      text(x0 + w(after) + 10, y + 44, after.toLocaleString('en-US'), 't-mono', 12);
-    });
-    text(40, 492, "≈ 4% of today's requests: the rest can buy freshness (tier 0 every 5 min) or more accounts", 't-hand t-accent', 16);
-    text(40, 516, "estimate from last week's activity, assuming ~10 new tweets per poll", 't-hand t-muted', 14);
-
-    // tiers
-    text(1010, 40, 'tiers come from the lists', 't-hand t-muted', 16);
-    const tiers = [
-      ['tier 0 · 46 accounts', ['signal · whitehouse · osint', ''], 'every 5–30 min · ~2,200 req/day'],
-      ['tier 1 · 241 accounts', ['topic lists: russia-ukraine-nato, biorisk,', 'econ, cyber, venezuela, forecasting…'], 'every 15 min–6 h · ~1,050 req/day'],
-      ['tier 2 · 2,520 accounts', ['ai-more-dakka (1,707) · CA_Users · antigavin', 'ai-safety-xavi · nuno-following · no list'], 'every 30 min–24 h · ~2,700 req/day'],
-    ];
-    tiers.forEach(([title, lines, req], i) => {
-      const y = 60 + i * 128;
-      box(1010, y, 450, 112, {});
-      add(rc.rectangle(1012, y + 2, 446, 32, S({ stroke: 'none', fill: C('--f-registry'), fillStyle: 'hachure', hachureGap: 5, roughness: 1.4 })));
-      text(1024, y + 25, title, 't-hand', 17);
-      lines.forEach((l, j) => text(1024, y + 56 + j * 20, l, 't-hand t-muted', 14));
-      text(1024, y + 100, req, 't-mono', 12);
-    });
-    text(1010, 452, 'an account in several lists takes its highest tier', 't-hand t-muted', 14);
-  }
-
-  function fig3(svg) {
     const { rc, S, add, C, muted, text, box, grid, arrow } = kit(svg);
     text(40, 44, 'one poll of @WhiteHouse', 't-hand t-muted', 18);
     box(40, 60, 460, 330, {});
@@ -360,32 +274,19 @@ ul, ol { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; max-width: 64c
     });
     text(40, 418, 'real tweets from the live table, ids shortened', 't-hand t-muted', 13);
 
-    arrow('M502,118 C550,118 552,110 594,110', [596, 110], [552, 110], { dash: [5, 5] });
-    text(520, 98, 'old', 't-hand t-muted', 15);
-    arrow('M502,218 C556,218 552,330 594,330', [596, 330], [552, 330]);
-    text(520, 300, 'new', 't-hand', 15);
-
-    grid(600, 60, 'tweets0x001 · old worker', [['tweet_id', 130], ['username', 120], ['tweet_text', 390], ['created_at', 220]], [
-      ['…2106841621', 'WhiteHouse', 'RT @ENERGY: California’s Diablo Canyon N…', '2026-10-04 20:19:20'],
-      ['…2106846738', 'WhiteHouse', 'Hardworking Americans across the country…', '2026-10-04 20:39:40'],
-    ], { fill: '--f-legacy' });
-    text(610, 206, '✗ the retweet is credited to WhiteHouse, not ENERGY', 't-hand t-bad', 15);
-    text(610, 228, '✗ no time zone · no URL · no retweet flag', 't-hand t-bad', 15);
-    text(610, 250, '✗ quiet accounts re-fetched every 30 min, the same tweets each time', 't-hand t-bad', 15);
-
-    grid(600, 280, 'tweets · new collector', [['external_id', 120], ['author', 100], ['timeline_username', 150], ['is_retweet', 100], ['body', 240], ['published_at', 150]], [
+    arrow('M502,168 C556,168 552,150 594,150', [596, 150], [552, 150]);
+    grid(600, 100, 'tweets', [['external_id', 120], ['author', 100], ['timeline_username', 150], ['is_retweet', 100], ['body', 240], ['published_at', 150]], [
       ['…2106841621', 'ENERGY', 'WhiteHouse', 'true', 'California’s Diablo Cany…', '20:19:20+00'],
       ['…2106846738', 'WhiteHouse', 'WhiteHouse', 'false', 'Hardworking Americans a…', '20:39:40+00'],
     ], { fill: '--f-twitter' });
-    text(610, 426, '✓ who wrote it, and whose timeline it came from', 't-hand t-good', 15);
-    text(610, 448, '✓ url → x.com/ENERGY/status/…, timestamps in UTC with time zone', 't-hand t-good', 15);
-    text(610, 470, '✓ quiet accounts polled about once a day, busy ones more often', 't-hand t-good', 15);
+    text(610, 250, '✓ who wrote it, and whose timeline it came from', 't-hand t-good', 15);
+    text(610, 272, '✓ a retweet keeps the full text of the original, and points at it', 't-hand t-good', 15);
+    text(610, 294, '✓ url → x.com/ENERGY/status/…, timestamps in UTC with time zone', 't-hand t-good', 15);
   }
 
   function draw() {
     try { fig1(document.getElementById('fig1')); } catch (e) { console.error(e); }
     try { fig2(document.getElementById('fig2')); } catch (e) { console.error(e); }
-    try { fig3(document.getElementById('fig3')); } catch (e) { console.error(e); }
   }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
   draw();

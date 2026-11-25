@@ -8,7 +8,6 @@ Hand-drawn diagrams of the design, each as an **image** (shows on GitHub and in 
 |---|---|
 | [image](img/pipeline-overview.png) · [pipeline-overview.md](designs/pipeline-overview.md) | The overview (drawn 2026-11-15): collectors write to the database, the analysis reads items from it and writes each item's state back. Shows the collectors, the database, enqueue, the Custos comment classifier, stage 1, stage 2, the daily and weekly reports. Start here before the detailed diagrams below |
 | [analysis-pipeline.md](designs/analysis-pipeline.md) | The item-by-item pipeline (live): one state table, stage 1, stage 2, a daily report; the states of an item; two workers and a crash; the report. Four diagrams, one per section |
-| [image](img/twitter-collector.png) · [twitter-collector.html](designs/twitter-collector.html) | Twitter collection: the account queue, request volume compared with the old worker, how tweets are stored |
 
 ## Documents
 
@@ -25,7 +24,7 @@ Hand-drawn diagrams of the design, each as an **image** (shows on GitHub and in 
 | [../analyze/README.md](../analyze/README.md) | Analysis: how to run it, the settings, the commands for reports by hand (`analyze:report`, `analyze:weekly`, `analyze:cite`, `analyze:status`) |
 | [../store/README.md](../store/README.md) | The database: tables, migrations, how to set up a new one |
 | [../collect/reddit/README.md](../collect/reddit/README.md) | Reddit collector: the subreddit queue, the workers, the key pool, adaptive polling, failures, the backfill; three diagrams |
-| [../collect/twitter/README.md](../collect/twitter/README.md) | Twitter collector: how it works and how to run it |
+| [../collect/twitter/README.md](../collect/twitter/README.md) | Twitter collector: the account queue, tiers from lists, what a tweet and a retweet become, failures; two diagrams |
 | [../collect/README.md](../collect/README.md) | The collect layer: what a collector is, and the layout of `collect/` |
 | [../collect/new-collector-checklist.md](../collect/new-collector-checklist.md) | Checklist for adding a collector |
 | [comment-prefilter.md](designs/comment-prefilter.md) | A filter in front of stage 1, for Reddit comments (2026-10-29): the post's verdict says most of it (74% of comments sit under rejected posts), the length baseline, the Custos model, what was decided and the plan |
@@ -42,7 +41,7 @@ Hand-drawn diagrams of the design, each as an **image** (shows on GitHub and in 
 To regenerate the images after changing a diagram (needs Google Chrome and ImageMagick):
 
 ```bash
-for f in analysis-pipeline twitter-collector; do
+for f in analysis-pipeline; do
   google-chrome --headless=new --hide-scrollbars --window-size=1400,9000 --virtual-time-budget=8000 \
     --screenshot="docs/img/$f.png" "file://$PWD/docs/designs/$f.html"
   convert "docs/img/$f.png" -fuzz 2% -trim +repage -bordercolor '#f7f8fa' -border 28 "docs/img/$f.png"

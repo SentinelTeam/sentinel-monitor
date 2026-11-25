@@ -21,7 +21,7 @@ services:
     command: ['pnpm', '-s', 'collect:reddit', '--', '--workers', '12']
     stop_grace_period: 2m
 
-  # Twitter collector: always on (docs/designs/twitter-collector.html). Stops cleanly: finishes polls in progress.
+  # Twitter collector: always on (collect/twitter/README.md). Stops cleanly: finishes polls in progress.
   twitter:
     <<: *app
     command: ['pnpm', '-s', 'collect:twitter']
