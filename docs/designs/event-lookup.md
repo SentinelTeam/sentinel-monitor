@@ -16,7 +16,7 @@ read on real data** (see "Not checked").
    `wordSlack` (0.1) under the bar. Reciprocal rank fusion orders what is left. Nothing over the bar means no model call.
 4. **Collapse copies** (`collapseCopies`): the same headline from many outlets (GDELT syndication) counts once, "+N copies" is shown, and the
    model is told. Without it one story filled a quarter of the 50 places meant for different perspectives.
-5. **One model call** (`MODELS.askSummary`, prompt `lookup.v1.md`) reads at most 50 items (their stage 2 summary, source, kind, date, language)
+5. **One model call** (`MODELS.askSummary`, prompt `lookup.v2.md`) reads at most 50 items (their stage 2 summary, source, kind, date, language)
    and writes three parts: *What we have*, *Perspectives*, *Gaps and disagreements*, with `[n12]` citations. Citations to an item that was not
    shown are taken out.
 
