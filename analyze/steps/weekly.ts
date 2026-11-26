@@ -345,7 +345,7 @@ const MONTHS = [
 ];
 
 // The days a sentence names ("October 29", "29 October", "Oct. 29") that come AFTER every source that backs it was published. A sentence cannot say that something
-// happened after all of its evidence existed: it is the label of a daily report taken for the day of the event (the 2026-10-30 weekly said "On October 30" of a
+// happened after all of its evidence existed: it is the label of a daily report taken for the day of the event (one weekly said "On October 30" of a
 // post published on the 29th). Days are read in the year of the latest source. Warn-only: the text is kept. A sentence about the future (a start date, a deadline,
 // "will", "expected") is left alone, which still lets some future days through as warnings ("to remediate by October 29").
 export function datesAfterSources(text: string, published: string[]): string[] {

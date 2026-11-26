@@ -1,5 +1,5 @@
 // How fresh each collector's last stored item is, for `make status`. A collector can run, poll and report no failures while storing
-// nothing (the Twitter collector did for 17 hours on 2026-10-09): the one thing that shows it is that no new row has appeared.
+// nothing (the Twitter collector once did for 17 hours): the one thing that shows it is that no new row has appeared.
 import { client as sql } from '../../store/db';
 
 // How long without a new row is too long. Generous on purpose: a warning that is always on gets ignored.

@@ -3,7 +3,7 @@
 //   2. the reports: the daily one, the weekly one and the weekly topics exist when they should;
 //   3. the optional workers, each only when its own switch is on in the watcher's environment (it shares .env with them): the filter in
 //      shadow mode (FILTER_SHADOW), the novelty worker (NOVELTY) and the countries job (EARLY_SIGNALS).
-// Why: the digest of 2026-10-28 came 2 hours late and the 4chan collector has no check at all; nothing said so.
+// Why: a digest once came 2 hours late, and the 4chan collector had no check at all; nothing said so.
 // The limits below are FIRST GUESSES from each collector's rhythm, not measured on the real database. Look at the first
 // day of messages and move them. WATCH_EXTRA_SKIP=chan,hn leaves out the checks named (sources: see SOURCES; reports: daily, weekly;
 // workers: shadow, novelty, signals).

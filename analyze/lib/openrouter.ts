@@ -209,7 +209,7 @@ export async function callTools(opts: ToolTurnOptions): Promise<ToolTurn> {
     body: {
       model: opts.model,
       messages: opts.messages.map(wireMessage),
-      // 'none' sends no tools at all, not `tool_choice: "none"`: the first real run (2026-11-13) found that the hosts pinned for DeepSeek answer
+      // 'none' sends no tools at all, not `tool_choice: "none"`: a real run found that the hosts pinned for DeepSeek answer
       // 404 "No endpoints found that support the provided 'tool_choice' value". Without tools the model can only answer in words.
       tools: withTools
         ? opts.tools.map((t) => ({

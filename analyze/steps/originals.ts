@@ -21,7 +21,7 @@ const SOURCES_LISTED = 3; // frontend/reader/markdown.ts SOURCES_COPIED: the sou
 
 // Whether a summary attributes its news to a source: a verb of attribution, or a well-known outlet. Only these items are searched. A
 // tweet that says what happened without saying where it comes from has no original to find, and the search only turns up other
-// articles about the same event (the trial of 2026-10-21: 9 of 10 such items got one, none of them the item's source).
+// articles about the same event (in a trial, 9 of 10 such items got one, none of them the item's source).
 const ATTRIBUTION =
   /\b(report(s|ed|ing)?|according to|citing|cites|cited|investigation|press release|statement|published)\b/i;
 const OUTLET =

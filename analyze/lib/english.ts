@@ -1,6 +1,6 @@
 // Is this text English? Decided from the text alone, because what is embedded is the text, not the feed: a tweet's `lang` is the language
 // of the original post while the stage 2 summary is English, and a Russian feed has a Russian title in front of an English summary.
-// (An audit on 2026-10-23 of 60 items found 22 of 30 "not English" by a 21-word list to be English headlines, and 306 items excluded
+// (An audit of 60 items found 22 of 30 "not English" by a 21-word list to be English headlines, and 306 items excluded
 // by a feed's tag whose summary was English.)
 // English when at least 95% of the letters are Latin and common English words are at least 10% of the words. A Russian or Hindi title in
 // front of an English summary fails the first test, on purpose: the item is then partly in another language, and nothing here fixes that.

@@ -22,8 +22,8 @@ async function byMeaning(vector: number[], days: number): Promise<{ id: number; 
 async function byWords(terms: string[], days: number): Promise<number[]> {
   if (!terms.length) return [];
   const query = terms.join(' | ');
-  // `e.search` holds the words of the title and summary, made when the row was saved (migration 0026) and indexed: this used to build them
-  // for every item of the last days on each call (7 to 60 seconds). The words are stored without accents (migration 0028) and the query loses its
+  // `e.search` holds the words of the title and summary, made when the row was saved and indexed, so nothing is built per call (building them
+  // for every item of the last days took 7 to 60 seconds). The words are stored without accents and the query loses its
   // own, so "pena" finds "Peña".
   const rows = await sql<{ id: number }[]>`
     WITH q AS (SELECT to_tsquery('simple', unaccent(${query})) AS q)
