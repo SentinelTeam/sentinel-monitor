@@ -1,5 +1,5 @@
 'use client';
-// The Quick lookup tab (it was called Event lookup): the form, and the lookups made before.
+// The Quick lookup tab: the form, and the lookups made before.
 import Link from 'next/link';
 import type { LookupSummary } from '../../api/schemas';
 import * as f from '../lib/format';

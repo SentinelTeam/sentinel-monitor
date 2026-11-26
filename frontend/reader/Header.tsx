@@ -9,7 +9,6 @@ export type Place =
   | { section: 'map' }
   | { section: 'possibly-new' }
   | { section: 'countries' }
-  | { section: 'browse' }
   | { section: 'research' }
   | { section: 'settings' }
   | null;
@@ -61,15 +60,6 @@ export async function Header({
               aria-current={place?.section === 'countries' ? 'page' : undefined}
             >
               Countries
-            </Link>
-          )}
-          {canOpen(role, 'browse') && (
-            <Link
-              href="/browse"
-              className={`nav-item${place?.section === 'browse' ? ' active' : ''}`}
-              aria-current={place?.section === 'browse' ? 'page' : undefined}
-            >
-              Browse
             </Link>
           )}
           {canOpen(role, 'research') && (
