@@ -3,13 +3,9 @@ import { UserMenu } from '../auth/UserMenu';
 import { canOpen } from '../lib/roles';
 import { currentUser } from '../lib/session';
 
-// Explore is an empty placeholder ("Nothing here is built yet"), so it is hidden too. Set to true to bring it back.
-const SHOW_EXPLORE = false;
-
 // Where the reader is: the page of the menu to mark as open, or none of them.
 export type Place =
   | { section: 'digest' }
-  | { section: 'explore' }
   | { section: 'map' }
   | { section: 'possibly-new' }
   | { section: 'countries' }
@@ -92,15 +88,6 @@ export async function Header({
               aria-current={place?.section === 'settings' ? 'page' : undefined}
             >
               Settings
-            </Link>
-          )}
-          {SHOW_EXPLORE && (
-            <Link
-              href="/explore"
-              className={`nav-item${place?.section === 'explore' ? ' active' : ''}`}
-              aria-current={place?.section === 'explore' ? 'page' : undefined}
-            >
-              Explore
             </Link>
           )}
           <UserMenu me={me} />
