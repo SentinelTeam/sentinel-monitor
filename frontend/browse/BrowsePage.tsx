@@ -3,7 +3,6 @@
 import { connection } from 'next/server';
 import { getTwitterLists } from '../lib/api';
 import { requireRole } from '../lib/session';
-import { reportLinks } from '../lib/urls';
 import { Header } from '../reader/Header';
 import { BrowseView } from './BrowseView';
 import type { Filters } from './browse';
@@ -14,7 +13,7 @@ export async function BrowsePage({ filters }: { filters: Filters }) {
   const lists = await getTwitterLists();
   return (
     <>
-      <Header place={{ section: 'browse' }} reportLinks={reportLinks({})} />
+      <Header place={{ section: 'browse' }} />
       <div className="head">
         <div className="head-title">
           <h1>Browse</h1>

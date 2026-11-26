@@ -1,7 +1,6 @@
 // Explore: looking things up yourself, as opposed to the reports, which are put together for you.
 // Nothing here is built yet; each block says what it will hold.
 import type { Metadata } from 'next';
-import { reportLinks } from '../../lib/urls';
 import { Header } from '../../reader/Header';
 
 export const metadata: Metadata = { title: 'Explore' };
@@ -27,7 +26,7 @@ const SECTIONS = [
 export default function Explore() {
   return (
     <>
-      <Header place={{ section: 'explore' }} reportLinks={reportLinks({})} />
+      <Header place={{ section: 'explore' }} />
       <div className="head">
         <div className="head-title">
           <h1>Explore</h1>

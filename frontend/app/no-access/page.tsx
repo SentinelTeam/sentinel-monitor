@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { connection } from 'next/server';
 import { ROLES, ROLE_HELP, type Role } from '../../lib/roles';
-import { reportLinks } from '../../lib/urls';
 import { requireUser } from '../../lib/session';
 import { Header } from '../../reader/Header';
 
@@ -22,7 +21,7 @@ export default async function NoAccess({
   const need = ROLES.find((r) => r === asked) as Role | undefined;
   return (
     <>
-      <Header place={null} reportLinks={reportLinks({})} />
+      <Header place={null} />
       <div className="head">
         <div className="head-title">
           <h1>No access</h1>

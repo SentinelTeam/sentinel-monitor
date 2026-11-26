@@ -5,7 +5,6 @@ import { connection } from 'next/server';
 import { getChanNew } from '../lib/api';
 import * as f from '../lib/format';
 import { requireRole } from '../lib/session';
-import { reportLinks } from '../lib/urls';
 import { excerpt } from '../browse/browse';
 import { Header } from '../reader/Header';
 import { chanHref, type ChanView } from './chanParams';
@@ -18,7 +17,7 @@ export async function ChanNewPage({ view }: { view: ChanView }) {
   const pct = Math.round(found.share * 100);
   return (
     <>
-      <Header place={{ section: 'possibly-new' }} reportLinks={reportLinks({})} />
+      <Header place={{ section: 'possibly-new' }} />
       <div className="head">
         <div className="head-title">
           <h1>Possibly new on 4chan</h1>

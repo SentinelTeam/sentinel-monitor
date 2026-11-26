@@ -5,7 +5,6 @@ import { connection } from 'next/server';
 import type { Digest, DigestSummary } from '../../api/contract';
 import { getDigest, getDigestList } from '../lib/api';
 import * as f from '../lib/format';
-import { reportLinks } from '../lib/urls';
 import { fileInBoth, type Shown } from './alsoFiled';
 import { DeskIndex, deskId } from './DeskIndex';
 import { DigestToggle } from './DigestToggle';
@@ -30,7 +29,7 @@ export async function DigestPage({ date }: { date?: string }) {
 
   return (
     <>
-      <Header place={{ section: 'digest' }} reportLinks={reportLinks({})} />
+      <Header place={{ section: 'digest' }} />
       {digest ? <Body digest={digest} list={list} /> : <Empty date={date} list={list} />}
     </>
   );

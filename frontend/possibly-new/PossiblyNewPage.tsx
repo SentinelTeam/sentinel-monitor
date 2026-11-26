@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { connection } from 'next/server';
 import { getPossiblyNew } from '../lib/api';
 import * as f from '../lib/format';
-import { reportLinks } from '../lib/urls';
 import { KIND_LABEL, KIND_OPTIONS, excerpt } from '../browse/browse';
 import { currentUser } from '../lib/session';
 import { atLeast } from '../lib/roles';
@@ -19,7 +18,7 @@ export async function PossiblyNewPage({ view }: { view: View }) {
   const me = await currentUser();
   return (
     <>
-      <Header place={{ section: 'possibly-new' }} reportLinks={reportLinks({})} />
+      <Header place={{ section: 'possibly-new' }} />
       <div className="head">
         <div className="head-title">
           <h1>Possibly new</h1>

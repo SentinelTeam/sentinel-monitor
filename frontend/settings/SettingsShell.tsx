@@ -1,7 +1,6 @@
 // The frame of the Settings pages (administrators only): the menu, the title and the side list of sections. One section per page.
 // The sources without settings yet (Reddit, News feeds, 4chan) will be sections of it, the same way.
 import Link from 'next/link';
-import { reportLinks } from '../lib/urls';
 import { Header } from '../reader/Header';
 
 // Reddit, News feeds and 4chan have no settings yet: they were greyed-out names with nothing behind them, so they are hidden.
@@ -23,7 +22,7 @@ export function SettingsShell({ active, children }: { active: SettingsSection; c
     );
   return (
     <>
-      <Header place={{ section: 'settings' }} reportLinks={reportLinks({})} />
+      <Header place={{ section: 'settings' }} />
       <div className="head">
         <div className="head-title">
           <h1>Settings</h1>

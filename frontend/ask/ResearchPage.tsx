@@ -8,7 +8,6 @@ import Link from 'next/link';
 import { connection } from 'next/server';
 import { getLookups, getResearchRuns, getTwitterAsks, getTwitterLists } from '../lib/api';
 import { requireRole } from '../lib/session';
-import { reportLinks } from '../lib/urls';
 import { Header } from '../reader/Header';
 import { AskHome } from './AskHome';
 import { LookupHome } from './LookupHome';
@@ -27,7 +26,7 @@ export async function ResearchPage({ mode }: { mode?: string }) {
   const research = !tweets && !lookup; // the main tab
   return (
     <>
-      <Header place={{ section: 'research' }} reportLinks={reportLinks({})} />
+      <Header place={{ section: 'research' }} />
       <div className="head">
         <div className="head-title">
           <h1>Research</h1>

@@ -6,7 +6,6 @@ import { connection } from 'next/server';
 import { getCountryLeads } from '../lib/api';
 import * as f from '../lib/format';
 import { requireRole } from '../lib/session';
-import { reportLinks } from '../lib/urls';
 import { Header } from '../reader/Header';
 import { DAYS_SHOWN, viewHref, type View } from './params';
 
@@ -17,7 +16,7 @@ export async function CountriesPage({ view }: { view: View }) {
   const total = found.countries.reduce((n, c) => n + c.leads.length, 0);
   return (
     <>
-      <Header place={{ section: 'countries' }} reportLinks={reportLinks({})} />
+      <Header place={{ section: 'countries' }} />
       <div className="head">
         <div className="head-title">
           <h1>Countries</h1>

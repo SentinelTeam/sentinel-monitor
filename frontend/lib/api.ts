@@ -9,11 +9,8 @@ import type {
   DigestSummary,
   MapCountryResponse,
   MapResponse,
-  Period,
   ChanNewResponse,
   PossiblyNewResponse,
-  Report,
-  StoryDetail,
   TwitterAccount,
   Lookup,
   LookupSummary,
@@ -31,29 +28,6 @@ import { redirect } from 'next/navigation';
 import { authDisabled } from './authMode';
 
 const API_URL = process.env.API_URL ?? 'http://127.0.0.1:3006';
-
-export interface ReportQuery {
-  date?: string;
-  tag?: string;
-  weak?: boolean;
-}
-
-export async function getReport(period: Period, q: ReportQuery): Promise<Report> {
-  const params = new URLSearchParams();
-  if (q.date) params.set('date', q.date);
-  if (q.tag) params.set('tag', q.tag);
-  if (q.weak) params.set('weak', '1');
-  const res = await call(`/reports/${period}?${params}`);
-  if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
-  return res.json();
-}
-
-export async function getStory(id: number): Promise<StoryDetail | null> {
-  const res = await call(`/stories/${id}`);
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
-  return res.json();
-}
 
 // The daily reports of items: one entry per date, newest first.
 export async function getDigestList(): Promise<DigestSummary[]> {

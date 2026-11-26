@@ -1,20 +1,14 @@
 import Link from 'next/link';
-import { REPORTS, type ReportKey } from '../lib/urls';
 import { UserMenu } from '../auth/UserMenu';
 import { canOpen } from '../lib/roles';
 import { currentUser } from '../lib/session';
-import { ReportsMenu } from './ReportsMenu';
 
-// The Reports menu (Daily, Weekly, AI daily, AI weekly) opens the stories-based pages, which still show mock data: stories are no
-// longer produced (analyze/stories/). Hidden so analysts only meet real pages; the pages and their addresses still work. Set to true to bring it back.
-const SHOW_REPORTS_MENU = false;
 // Explore is an empty placeholder ("Nothing here is built yet"), so it is hidden too. Set to true to bring it back.
 const SHOW_EXPLORE = false;
 
-// Where the reader is: a report (Reports menu), Explore, or neither (a story page).
+// Where the reader is: the page of the menu to mark as open, or none of them.
 export type Place =
   | { section: 'digest' }
-  | { section: 'reports'; report: ReportKey }
   | { section: 'explore' }
   | { section: 'map' }
   | { section: 'possibly-new' }
@@ -27,12 +21,10 @@ export type Place =
 // The menu shows what the person's role opens (lib/roles.ts); the rest is not offered, and the API refuses it anyway.
 export async function Header({
   place,
-  reportLinks,
   children,
 }: {
   place: Place;
-  reportLinks: Record<ReportKey, string>;
-  children?: React.ReactNode; // the filter bar, on the reports
+  children?: React.ReactNode; // a bar under the menu
 }) {
   const me = await currentUser();
   const role = me?.role ?? 'reader';
@@ -50,12 +42,6 @@ export async function Header({
           >
             Digest
           </Link>
-          {SHOW_REPORTS_MENU && (
-            <ReportsMenu
-              items={REPORTS.map((r) => ({ key: r.key, label: r.label, href: reportLinks[r.key] }))}
-              current={place?.section === 'reports' ? place.report : null}
-            />
-          )}
           <Link
             href="/map"
             className={`nav-item${place?.section === 'map' ? ' active' : ''}`}
