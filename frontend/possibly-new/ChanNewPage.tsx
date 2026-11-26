@@ -7,6 +7,7 @@ import * as f from '../lib/format';
 import { requireRole } from '../lib/session';
 import { excerpt } from '../browse/browse';
 import { Header } from '../reader/Header';
+import { SignalsTabs } from '../signals/SignalsTabs';
 import { chanHref, type ChanView } from './chanParams';
 import { alike, PERIODS } from './params';
 
@@ -17,20 +18,10 @@ export async function ChanNewPage({ view }: { view: ChanView }) {
   const pct = Math.round(found.share * 100);
   return (
     <>
-      <Header place={{ section: 'possibly-new' }} />
+      <Header place={{ section: 'signals' }} />
       <div className="head">
         <div className="head-title">
-          <h1>Possibly new on 4chan</h1>
-          <span className="info">
-            <button type="button" className="info-icon" aria-label="About this page">
-              i
-            </button>
-            <span className="info-tip" role="tooltip">
-              First posts of 4chan threads that nothing we stored earlier looks like: not a kept item, not an earlier
-              thread of the last 14 days. No model has read or rated them, so many are only unusual wording, and some
-              are offensive. Only the {pct}% most unusual of the last {found.baselineDays} days are shown.
-            </span>
-          </span>
+          <h1>Signals</h1>
           <div className="segmented" role="group" aria-label="Period">
             {PERIODS.map((d) => (
               <Link key={d} href={chanHref({ ...view, days: d })} aria-current={d === view.days}>
@@ -41,15 +32,24 @@ export async function ChanNewPage({ view }: { view: ChanView }) {
         </div>
       </div>
       <div className="page st-main">
+        <SignalsTabs current="chan">
+          <span className="info">
+            <button type="button" className="info-icon" aria-label="About 4chan, unrated">
+              i
+            </button>
+            <span className="info-tip" role="tooltip">
+              First posts of 4chan threads that nothing we stored earlier looks like: not a kept item, not an earlier
+              thread of the last 14 days. No model has read or rated them, so many are only unusual wording, and some
+              are offensive. Only the {pct}% most unusual of the last {found.baselineDays} days are shown.
+            </span>
+          </span>
+        </SignalsTabs>
         <form method="get" action="/possibly-new/chan" className="st-filters">
           <input type="hidden" name="days" value={view.days} />
           <input name="board" defaultValue={view.board} placeholder="Board: g, biz, int…" aria-label="Board" />
           <button type="submit" className="st-btn">
             Filter
           </button>
-          <Link href="/possibly-new" className="muted">
-            ← Possibly new (kept items)
-          </Link>
           <span className="mono muted st-count">{f.plural(found.items.length, 'thread')}</span>
         </form>
 

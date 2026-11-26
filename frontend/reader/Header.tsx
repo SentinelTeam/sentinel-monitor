@@ -7,8 +7,7 @@ import { currentUser } from '../lib/session';
 export type Place =
   | { section: 'digest' }
   | { section: 'map' }
-  | { section: 'possibly-new' }
-  | { section: 'countries' }
+  | { section: 'signals' }
   | { section: 'research' }
   | { section: 'settings' }
   | null;
@@ -44,22 +43,13 @@ export async function Header({
           >
             Map
           </Link>
-          {canOpen(role, 'possibly-new') && (
+          {canOpen(role, 'signals') && (
             <Link
               href="/possibly-new"
-              className={`nav-item${place?.section === 'possibly-new' ? ' active' : ''}`}
-              aria-current={place?.section === 'possibly-new' ? 'page' : undefined}
+              className={`nav-item${place?.section === 'signals' ? ' active' : ''}`}
+              aria-current={place?.section === 'signals' ? 'page' : undefined}
             >
-              Possibly new
-            </Link>
-          )}
-          {canOpen(role, 'countries') && (
-            <Link
-              href="/countries"
-              className={`nav-item${place?.section === 'countries' ? ' active' : ''}`}
-              aria-current={place?.section === 'countries' ? 'page' : undefined}
-            >
-              Countries
+              Signals
             </Link>
           )}
           {canOpen(role, 'research') && (

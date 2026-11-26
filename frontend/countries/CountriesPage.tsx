@@ -7,6 +7,7 @@ import { getCountryLeads } from '../lib/api';
 import * as f from '../lib/format';
 import { requireRole } from '../lib/session';
 import { Header } from '../reader/Header';
+import { SignalsTabs } from '../signals/SignalsTabs';
 import { DAYS_SHOWN, viewHref, type View } from './params';
 
 export async function CountriesPage({ view }: { view: View }) {
@@ -16,23 +17,11 @@ export async function CountriesPage({ view }: { view: View }) {
   const total = found.countries.reduce((n, c) => n + c.leads.length, 0);
   return (
     <>
-      <Header place={{ section: 'countries' }} />
+      <Header place={{ section: 'signals' }} />
       <div className="head">
         <div className="head-title">
-          <h1>Countries</h1>
+          <h1>Signals</h1>
           {found.date && <span className="period">{f.weekdayDayMonth(found.date)}</span>}
-          <span className="info">
-            <button type="button" className="info-icon" aria-label="About this page">
-              i
-            </button>
-            <span className="info-tip" role="tooltip">
-              What people in each country are talking about that the daily report does not have yet. A model reads a
-              sample of the day&apos;s comments from that country&apos;s community (Reddit) and writes a short lead for
-              what looks new. Every lead is what commenters say, not what is true: nobody has checked it. The number is
-              how important the lead looks, 1 to 10. A lead that adds to something already in the report links to it.
-              Most days a country has none.
-            </span>
-          </span>
           {found.dates.length > 0 && (
             <div className="segmented days cl-days" role="group" aria-label="Day">
               {found.dates.slice(-DAYS_SHOWN).map((d) => (
@@ -45,6 +34,20 @@ export async function CountriesPage({ view }: { view: View }) {
         </div>
       </div>
       <div className="page wk-main">
+        <SignalsTabs current="countries">
+          <span className="info">
+            <button type="button" className="info-icon" aria-label="About Countries">
+              i
+            </button>
+            <span className="info-tip" role="tooltip">
+              What people in each country are talking about that the daily report does not have yet. A model reads a
+              sample of the day&apos;s comments from that country&apos;s community (Reddit) and writes a short lead for
+              what looks new. Every lead is what commenters say, not what is true: nobody has checked it. The number is
+              how important the lead looks, 1 to 10. A lead that adds to something already in the report links to it.
+              Most days a country has none.
+            </span>
+          </span>
+        </SignalsTabs>
         {found.countries.length === 0 ? (
           <div className="empty">No leads for this day. They appear once the daily run has been made.</div>
         ) : (

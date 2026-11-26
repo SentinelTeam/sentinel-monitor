@@ -14,12 +14,12 @@ describe('roles', () => {
     expect(atLeast('analyst', 'analyst')).toBe(true);
   });
 
-  it('canOpen: a reader the Digest, the Map and Possibly new, an analyst also Countries and Research, an admin also Settings', () => {
+  it('canOpen: a reader the Digest, the Map and Signals, an analyst also Research, an admin also Settings', () => {
     const open = (role: (typeof ROLES)[number]) =>
       (Object.keys(SECTION_NEEDS) as Section[]).filter((s) => canOpen(role, s));
-    expect(open('reader')).toEqual(['digest', 'map', 'possibly-new']);
-    expect(open('analyst')).toEqual(['digest', 'map', 'possibly-new', 'countries', 'research']);
-    expect(open('admin')).toEqual(['digest', 'map', 'possibly-new', 'countries', 'research', 'settings']);
+    expect(open('reader')).toEqual(['digest', 'map', 'signals']);
+    expect(open('analyst')).toEqual(['digest', 'map', 'signals', 'research']);
+    expect(open('admin')).toEqual(['digest', 'map', 'signals', 'research', 'settings']);
   });
 });
 
@@ -28,8 +28,7 @@ describe('agrees with the API about each page', () => {
   const READS: Record<Section, string> = {
     digest: '/digests',
     map: '/map',
-    'possibly-new': '/possibly-new',
-    countries: '/country-leads',
+    signals: '/possibly-new',
     research: '/research',
     settings: '/twitter/accounts',
   };
@@ -39,6 +38,11 @@ describe('agrees with the API about each page', () => {
     for (const role of ROLES) {
       expect(authorize({ email: 'x@y.z', name: 'x', role }, 'GET', path) === 'ok').toBe(canOpen(role, section));
     }
+  });
+
+  it('and two tabs of Signals need an analyst: 4chan and Countries', () => {
+    expect(requiredRole('GET', '/possibly-new-chan')).toBe('analyst');
+    expect(requiredRole('GET', '/country-leads')).toBe('analyst');
   });
 
   it('and the tabs of Research read what Research may read: Quick lookup and Browse', () => {
