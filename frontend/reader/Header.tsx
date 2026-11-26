@@ -81,16 +81,7 @@ export async function Header({
               Research
             </Link>
           )}
-          {canOpen(role, 'settings') && (
-            <Link
-              href="/settings"
-              className={`nav-item${place?.section === 'settings' ? ' active' : ''}`}
-              aria-current={place?.section === 'settings' ? 'page' : undefined}
-            >
-              Settings
-            </Link>
-          )}
-          <UserMenu me={me} />
+          <UserMenu me={me} onSettings={place?.section === 'settings'} />
         </nav>
       </div>
       {children}

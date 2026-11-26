@@ -545,8 +545,14 @@ span.br-source { font-weight: 500; min-width: 0; }
 .login h1 { margin: 0; font: 500 32px/1.15 var(--serif); letter-spacing: -0.01em; }
 .login p { margin: 0; }
 .login-btn { align-self: flex-start; padding: 8px 18px; font-size: 14px; }
-.user-menu { margin-left: 14px; display: inline-flex; gap: 10px; align-items: baseline; font-size: 12px; }
-.user-menu .link { color: var(--ink2); text-decoration: underline; }
+.account { position: relative; margin-left: 10px; }
+.account-button { font-size: 12px; letter-spacing: 0.04em; }
+.account-menu { position: absolute; z-index: 20; top: calc(100% + 6px); right: 0; min-width: 200px; padding: 4px 0;
+  background: var(--bg); border: 1px solid var(--rule); display: flex; flex-direction: column; font-size: 13px; }
+.account-who { padding: 8px 14px 9px; border-bottom: 1px solid var(--rule2); margin-bottom: 4px; font-size: 12px; }
+.account-menu a, .account-menu button { padding: 7px 14px; text-align: left; color: var(--ink2); }
+.account-menu a:hover, .account-menu button:hover { background: var(--panel); }
+.account-menu a[aria-current='page'] { color: var(--ink); font-weight: 600; }
 
 /* ── users ──────────────────────────────────────────────────────────────── */
 .us-grid { grid-template-columns: minmax(200px, 1.6fr) 150px 140px minmax(0, 1.2fr) 80px; }
