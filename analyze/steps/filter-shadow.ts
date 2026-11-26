@@ -1,6 +1,6 @@
 // Shadow mode of the filter in front of stage 1 (docs/designs/comment-prefilter.md): takes the Reddit comments that stage 1 has already judged and
 // that have no score of this model yet, newest first, asks the filter endpoint (serve/sentinel_modal.py in the custos repo) for P(stage 1 passes it),
-// and saves it in filter_scores. Nothing reads the scores but the report; no comment is dropped or held back.
+// and saves it in filter_scores. No code reads the scores (they are there to be compared with the stages' verdicts by hand); no comment is dropped or held back.
 //   judged only   the verdict is what the score is measured against, and a comment still waiting can be compared with nothing. 'skipped' comments
 //                 (the short-under-a-rejected-post rule, too old) never reach stage 1, so they are not scored either.
 //   fail open     an endpoint that is down, slow or answers something unusable throws: nothing of the batch is saved and the runner waits.

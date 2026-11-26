@@ -415,7 +415,7 @@ export interface TopStoryline {
   points: DailyPoint[];
 }
 
-// Citations for the top storylines and the week in brief (the last step of the weekly, also run alone by weekly-cite.ts).
+// Citations for the top storylines and the week in brief (the last step of the weekly).
 //  - A top storyline: the model sees the storyline's daily points (the first PIPELINE.weeklyTextPoints, oldest day first), each
 //    with its weeklyCitedItemsPerPoint most important sources, and writes the storyline again, a source or more for each sentence.
 //  - The brief: the model sees each top storyline's headline and severity and its weeklyBriefItemsPerStoryline most important

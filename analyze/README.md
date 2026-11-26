@@ -28,9 +28,6 @@ Run by hand, when needed:
 | `pnpm analyze:status` | The queue by state, the collectors, the spend, the latest reports, what failed |
 | `pnpm analyze:report` | A daily report now, or for a past day |
 | `pnpm analyze:weekly` | A weekly report now, or for a past week or a topic |
-| `pnpm analyze:cite` | Adds citations to a weekly report that is already stored |
-| `pnpm analyze:expire-comments` | Skips the comments still waiting for stage 1 that are too old (a dry run unless `-- --apply`) |
-| `pnpm analyze:filter-report` | What the filter in front of stage 1 scored, against what the stages decided. Read only |
 
 Every call to a model is recorded in `llm_spend` with its stage and cost, and all of them count toward one daily budget, `ANALYSIS_DAILY_CAP_USD`.
 
@@ -50,7 +47,7 @@ It starts the loops and runs until stopped (`Ctrl-C` or `docker stop`): each loo
 | `ANALYSIS_STAGE1_WORKERS`, `ANALYSIS_STAGE2_WORKERS` | parallel workers per stage; more drain the queue faster and spend faster | 2 and 2 |
 | `MODEL_TRIAGE`, `MODEL_REVIEW`, `MODEL_REPORT` | models for stage 1, stage 2 and the report | see [config.ts](config.ts) |
 | `ANALYSIS_ANSWER_TRIES` | how many times a stage 1 or stage 2 call asks for an answer that is not usable before giving up (the queue then counts an attempt) | 1 |
-| `COMMENT_MAX_AGE_HOURS` | a Reddit comment older than this is skipped (`stale`); 0: no limit. `pnpm analyze:expire-comments` clears the backlog already waiting | 24 |
+| `COMMENT_MAX_AGE_HOURS` | a Reddit comment older than this is skipped (`stale`); 0: no limit | 24 |
 | `PREFILTER_COMMENTS`, `PREFILTER_COMMENT_MAX_CHARS`, `PREFILTER_AUDIT_EVERY` | the rule that skips short comments under a rejected post: `off` to turn it off; the length limit; ask every n-th anyway (0: none) | on, 100, 50 |
 | `OPENROUTER_API_KEY` | the key of [OpenRouter](https://openrouter.ai), through which every model is called | none: required |
 | `BRAVE_KEY` | a [Brave Search](https://brave.com/search/api/) key: the web search of research, and finding the original article of a source in a report. Without it both are skipped | none |
@@ -108,15 +105,13 @@ Built from the **daily reports**, not from items ([steps/weekly.ts](steps/weekly
 3. **Citations, for the top storylines and the week in brief only:** a last step rewrites each top storyline, and the brief, sentence by sentence, each sentence with up to 3 sources (item keys) the model says support it. The model is shown each point's 4 best sources (3 per storyline for the brief) under short ids and can cite only those; ids it was not shown are dropped. The code cannot check that a source says what the sentence says. An unusable answer leaves that text as it was (no citations). About 11 more calls, around $0.30.
 4. Every reference is checked (`weekly-schema.ts`), and the report is stored in one insert. A storyline holds no items: it refers to daily digests and their points, which refer to the items.
 
-**Citations on a weekly that is already stored:** `pnpm analyze:cite` (the newest weekly), `-- --date 2026-10-09` (the week ending that date), `-- --id 2` (one stored row), `-- --dry-run` (make it and print it, store nothing). It runs only the citation step on the stored report (top storylines and the brief), reading the exact daily digests the weekly was built from, and stores the result as one more row; the row it started from is not touched. About $0.30.
-
 A provider failure saves nothing and is tried again a minute later. By hand: `make weekly` (the week that last ended) or `make weekly-date d=2026-10-09` (the 7 daily reports ending on that date); `pnpm analyze:weekly [-- --date D]`. It costs a few cents. Limits: it inherits the daily report's desks (biggest desk), its cap of 600 items a day and its text quality; a desk with more than 150 points in a week is split in chunks, so a storyline can appear once in each chunk. The page is `/digest/week`.
 
 ### The AI weekly (a weekly about one topic)
 
 `PIPELINE.weeklyTopics` (`['ai']`) and `WEEKLY_TOPICS` in [config.ts](config.ts) define the topics that get a weekly of their own, made right after the general one on Friday night, or by hand: `pnpm analyze:weekly -- --topic ai` (on the server: `docker compose -f deploy/docker-compose.yml exec analyze pnpm -s analyze:weekly -- --topic ai`). It reads the same seven daily digests, keeps the daily points that have at least one item tagged `ai` (whatever desk the daily put them in), keeps only those items, files the storylines under AI subcategories (Capability, Safety, Governance, Misuse, Labor, Sentiment, Other) instead of desks, and writes the top developments, the summary, the **key themes** and the **bottom line**, each sentence with its sources. About $0.50–1. Stored in `weekly_digests` with `topic = 'ai'`; the page is `/digest/ai/week`; the API takes `?topic=ai`. To add a topic, add it to `WEEKLY_TOPICS` and `weeklyTopics`.
 
-**It never touches the general weekly:** it only adds rows, every query for the general weekly ignores topic rows (and the other way round), and `analyze:cite` looks only at general weeklies unless given `--topic`.
+**It never touches the general weekly:** it only adds rows, every query for the general weekly ignores topic rows (and the other way round).
 
 ## Places ([steps/places.ts](steps/places.ts), design: [map-places.md](../docs/designs/map-places.md))
 
@@ -155,7 +150,7 @@ Most Reddit comments are rejected by stage 1, so two things keep comments away f
 
 - **A rule, on by default:** a comment under 100 characters whose post was rejected is skipped (`PREFILTER_COMMENTS`, [lib/prefilter.ts](lib/prefilter.ts)). No model, no cost.
 - **A small classifier, off by default:** it scores each comment with the chance that stage 1 would pass it. **This repository does not include that model**: it is an HTTP endpoint of your own (`FILTER_URL`, `FILTER_KEY`), so this part does nothing unless you have one.
-  - `FILTER_SHADOW=on` only scores comments that stage 1 already judged, to measure the classifier ([steps/filter-shadow.ts](steps/filter-shadow.ts)); nothing is dropped. `pnpm analyze:filter-report` prints the result.
+  - `FILTER_SHADOW=on` only scores comments that stage 1 already judged, to measure the classifier ([steps/filter-shadow.ts](steps/filter-shadow.ts)); nothing is dropped. The scores go to the table `filter_scores`, to be compared by hand with what the stages decided.
   - `COMMENT_FILTER=on` makes it live: comments scoring under the cut are skipped, one in 20 of them is asked anyway as an audit, and stage 1 waits for a score for at most two hours, so a dead endpoint never stops the pipeline ([lib/comment-filter.ts](lib/comment-filter.ts)).
 
 ## The watcher

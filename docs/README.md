@@ -22,7 +22,7 @@ Hand-drawn diagrams of the design, each as an **image** (shows on GitHub and in 
 | [analysis-pipeline.md](designs/analysis-pipeline.md) | Item-by-item analysis (built, live): stage 1, stage 2, the daily report, and the weekly report made from the daily ones |
 | [twitter-ask.md](designs/twitter-ask.md) | Ask over a list: two questions put to the tweets of a list, a filter and one cited summary; two diagrams. Not yet run against a real model |
 | [open-questions.md](open-questions.md) | What is not decided yet, by design |
-| [../analyze/README.md](../analyze/README.md) | Analysis: how to run it, the settings, the commands for reports by hand (`analyze:report`, `analyze:weekly`, `analyze:cite`, `analyze:status`) |
+| [../analyze/README.md](../analyze/README.md) | Analysis: how to run it, the settings, the commands for reports by hand (`analyze:report`, `analyze:weekly`, `analyze:status`) |
 | [../store/README.md](../store/README.md) | The database: tables, migrations, how to set up a new one |
 | [../collect/reddit/README.md](../collect/reddit/README.md) | Reddit collector: the subreddit queue, the workers, the key pool, adaptive polling, failures, the backfill; three diagrams |
 | [../collect/twitter/README.md](../collect/twitter/README.md) | Twitter collector: the account queue, tiers from lists, what a tweet and a retweet become, failures; two diagrams |
