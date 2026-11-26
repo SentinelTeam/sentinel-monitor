@@ -6,7 +6,10 @@ import type { ForumComment, ForumContents, ForumPost } from './types';
 // The text of a post or comment: its markdown, without the images (a link to a picture says nothing to a reader of text).
 function textOf(contents: ForumContents | null): string {
   const text = contents?.markdown?.trim() || contents?.plaintextMainText?.trim() || '';
-  return text.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\n{3,}/g, '\n\n').trim();
+  return text
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 // A time in the future (a clock off by a minute) counts as now.

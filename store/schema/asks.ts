@@ -182,7 +182,6 @@ export const researchCommands = pgTable(
   (t) => [index('research_commands_run_idx').on(t.runId, t.id)],
 );
 
-
 // A check the person asked for on one lead of a waiting session ("Check it now"): one small search, run by the worker on its own, whose findings
 // are held until the person uses or discards them. `evidence` is what the check retrieved that the session did not have yet; using the check
 // puts it into the session's state and tells the next round what was found. One undecided check per session at a time (the keys of the web

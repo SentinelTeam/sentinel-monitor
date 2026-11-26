@@ -48,16 +48,28 @@ describe('toArticle', () => {
     expect(toArticle('lesswrong', { ...post(TAGGED), af: true }, now)!.feedTags).toContain('alignment-forum');
   });
 
-  it('uses the whole markdown, not the forum\'s plain text cut at 2000 characters, and leaves out images', () => {
+  it("uses the whole markdown, not the forum's plain text cut at 2000 characters, and leaves out images", () => {
     const long = 'word '.repeat(1000);
-    const row = toArticle('lesswrong', { ...post(PLAIN), url: null, contents: { markdown: `Intro\n\n![](https://x/y.png)\n\n\n\n${long}`, plaintextMainText: long.slice(0, 2000) } }, now)!;
+    const row = toArticle(
+      'lesswrong',
+      {
+        ...post(PLAIN),
+        url: null,
+        contents: { markdown: `Intro\n\n![](https://x/y.png)\n\n\n\n${long}`, plaintextMainText: long.slice(0, 2000) },
+      },
+      now,
+    )!;
     expect(row.body!.length).toBeGreaterThan(4000);
     expect(row.body).not.toMatch(/!\[/);
     expect(row.body).toMatch(/^Intro\n\nword/);
   });
 
   it('keeps the LaTeX of a post as it is written', () => {
-    const row = toArticle('lesswrong', { ...post(PLAIN), url: null, contents: { markdown: 'We set $\\alpha=0.6$.', plaintextMainText: null } }, now)!;
+    const row = toArticle(
+      'lesswrong',
+      { ...post(PLAIN), url: null, contents: { markdown: 'We set $\\alpha=0.6$.', plaintextMainText: null } },
+      now,
+    )!;
     expect(row.body).toBe('We set $\\alpha=0.6$.');
   });
 
@@ -74,7 +86,12 @@ describe('toArticle', () => {
 describe('toComment', () => {
   it('keeps the parent of a reply and the score, and nothing of a top-level one', () => {
     const reply = toComment(comment(REPLY), 7, now)!;
-    expect(reply).toMatchObject({ externalId: REPLY, postId: 7, parentExternalId: '9f7QbyMJpi6y4zJtF', author: 'Ustice' });
+    expect(reply).toMatchObject({
+      externalId: REPLY,
+      postId: 7,
+      parentExternalId: '9f7QbyMJpi6y4zJtF',
+      author: 'Ustice',
+    });
     expect(reply.body).toMatch(/^Agreed\. If anything/);
     expect(reply.url).toMatch(new RegExp(`\\?commentId=${REPLY}$`));
     expect(toComment(comment(TOP), 7, now)!.parentExternalId).toBeNull();

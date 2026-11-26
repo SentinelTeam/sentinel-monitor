@@ -28,7 +28,10 @@ export async function collectForum(forum: Forum, source: Source, store: Store, n
   let newPosts = await store.savePosts(postRows);
 
   const comments = await source.comments(forum, since);
-  let ids = await store.postIds(forum.origin, comments.map((c) => c.postId ?? ''));
+  let ids = await store.postIds(
+    forum.origin,
+    comments.map((c) => c.postId ?? ''),
+  );
 
   // A comment on a post older than the lookback: fetch that post, so the comment has its thread (and the analysis its context).
   const missing = [...new Set(comments.map((c) => c.postId).filter((id): id is string => !!id && !ids.has(id)))];
@@ -40,7 +43,10 @@ export async function collectForum(forum: Forum, source: Source, store: Store, n
   }
   if (late.length) {
     newPosts += await store.savePosts(late);
-    ids = await store.postIds(forum.origin, comments.map((c) => c.postId ?? ''));
+    ids = await store.postIds(
+      forum.origin,
+      comments.map((c) => c.postId ?? ''),
+    );
   }
 
   const rows = [];

@@ -4,7 +4,18 @@
 // and each desk; `]` and `[` jump between them, so nobody scrolls through a long desk to leave it.
 
 export type Action =
-  'next' | 'prev' | 'nextSection' | 'prevSection' | 'open' | 'mark' | 'copy' | 'download' | 'downloadMarked' | 'expand' | 'help' | 'escape';
+  | 'next'
+  | 'prev'
+  | 'nextSection'
+  | 'prevSection'
+  | 'open'
+  | 'mark'
+  | 'copy'
+  | 'download'
+  | 'downloadMarked'
+  | 'expand'
+  | 'help'
+  | 'escape';
 
 const BY_KEY: Record<string, Action> = {
   j: 'next',

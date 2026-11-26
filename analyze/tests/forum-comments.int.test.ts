@@ -59,14 +59,19 @@ describe('forum comments: reading', () => {
   beforeEach(resetData);
 
   it('reads a comment with its forum as source and its post as context: the title and the start of the text', async () => {
-    const t = await seedForumThread({ origin: 'ea-forum', title: 'Does caution survive translation?', comments: [{ text: GOOD }] });
+    const t = await seedForumThread({
+      origin: 'ea-forum',
+      title: 'Does caution survive translation?',
+      comments: [{ text: GOOD }],
+    });
     const [item] = await loadItems('forum_comment', t.commentIds);
     expect(item).toMatchObject({
       kind: 'forum_comment',
       source: 'ea-forum',
       text: GOOD,
       postKey: `n${t.postId}`, // the post is a news article
-      postTitle: 'Does caution survive translation? · The post argues that evaluation awareness distorts what monitors can see.',
+      postTitle:
+        'Does caution survive translation? · The post argues that evaluation awareness distorts what monitors can see.',
     });
     expect(item!.key).toBe(`f${t.commentIds[0]}`);
   });
@@ -95,8 +100,12 @@ describe('forum comments: stage 1', () => {
   it('shows the model the post as context, labels the comments alone, and names the forum', async () => {
     await seedForumThread({ title: 'Models that hide their goals', comments: [{ text: GOOD, state: 'pending_1' }] });
     expect(await stage1Once('w1')).toBe(1);
-    expect(last.user).toMatch(/\[n\d+\] context only, do not label · lesswrong · TITLE: Models that hide their goals · The post argues/);
-    expect(last.user).toMatch(/\n {2}\[f\d+\] forum comment on n\d+ · lesswrong · \d{4}-\d\d-\d\d\n {2}TEXT: A comment with enough words/);
+    expect(last.user).toMatch(
+      /\[n\d+\] context only, do not label · lesswrong · TITLE: Models that hide their goals · The post argues/,
+    );
+    expect(last.user).toMatch(
+      /\n {2}\[f\d+\] forum comment on n\d+ · lesswrong · \d{4}-\d\d-\d\d\n {2}TEXT: A comment with enough words/,
+    );
   });
 
   it('a comment needs a high score of its own unless its post is in play (passed stage 1)', async () => {
@@ -112,7 +121,10 @@ describe('forum comments: stage 1', () => {
   });
 
   it('is not held back by the Reddit comment prefilter (a short comment under a rejected post is still asked)', async () => {
-    await seedForumThread({ postState: 'rejected_1', comments: [{ text: 'Short but a real point about monitors.', state: 'pending_1' }] });
+    await seedForumThread({
+      postState: 'rejected_1',
+      comments: [{ text: 'Short but a real point about monitors.', state: 'pending_1' }],
+    });
     await stage1Once('w1');
     expect(last.user).toMatch(/Short but a real point/);
   });

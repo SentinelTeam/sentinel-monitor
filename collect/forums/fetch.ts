@@ -65,6 +65,7 @@ export async function fetchPost(forum: Forum, id: string): Promise<ForumPost | n
   const result = answer.data?.post?.result;
   if (result) return result;
   const code = answer.errors?.[0]?.extensions?.code;
-  if (answer.errors?.length && code !== 'BAD_USER_INPUT') throw new Error(`${forum.origin} post ${id}: ${answer.errors[0]?.message}`);
+  if (answer.errors?.length && code !== 'BAD_USER_INPUT')
+    throw new Error(`${forum.origin} post ${id}: ${answer.errors[0]?.message}`);
   return null;
 }
