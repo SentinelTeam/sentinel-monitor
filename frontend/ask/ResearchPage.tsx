@@ -4,7 +4,6 @@
 // analyze/steps/lookup.ts) and Tweet lists (put a question to every tweet of a list; a worker judges them and writes one answer, analyze/steps/ask.ts).
 // Lookups and lists are done by the asks worker, research by its own; the pages make the request and read how it goes.
 // The last tab, Browse, is a page of its own (browse/BrowsePage.tsx); the tabs are in ask/ResearchTabs.tsx.
-// It used to be called Ask, with Event lookup as its first tab: the old addresses (/ask...) are sent here by next.config.ts.
 import { connection } from 'next/server';
 import { getLookups, getResearchRuns, getTwitterAsks, getTwitterLists } from '../lib/api';
 import { requireRole } from '../lib/session';
