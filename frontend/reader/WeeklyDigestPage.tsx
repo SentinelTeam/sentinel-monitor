@@ -2,7 +2,7 @@
 // digests, so each storyline says which days it comes from and links to the daily points behind it.
 import Link from 'next/link';
 import { connection } from 'next/server';
-import type { WeeklyDigest, WeeklyDigestSummary } from '../../api/contract';
+import type { WeeklyDigest, WeeklyDigestSummary } from '../../api/schemas';
 import { getWeekly, getWeeklyList } from '../lib/api';
 import * as f from '../lib/format';
 import { DeskIndex, deskId } from './DeskIndex';

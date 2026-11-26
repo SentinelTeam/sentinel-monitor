@@ -2,7 +2,7 @@
 // sources. The daily page writes a point, the weekly pages write a storyline built from the daily points.
 // Two formats. `plain` is what the old eye-of-sauron notes file looked like: lines of text and bare URLs, easy to edit by hand (replace
 // a URL, delete a line). `markdown` has the same content with headings and links. Plain is the default; Settings → Export changes it.
-import type { Digest, WeeklyDigest } from '../../api/contract';
+import type { Digest, WeeklyDigest } from '../../api/schemas';
 import * as f from '../lib/format';
 
 type Report = Digest['report'];

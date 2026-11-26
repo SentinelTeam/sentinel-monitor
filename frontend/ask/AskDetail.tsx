@@ -2,7 +2,7 @@
 // One ask: read again every two seconds while it runs, with a progress bar and a cancel; when done, the answer with numbered links to the
 // tweets it cites, and the tweets that passed.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { TwitterAsk } from '../../api/contract';
+import type { TwitterAsk } from '../../api/schemas';
 import { twitterApi } from '../lib/browserApi';
 import * as f from '../lib/format';
 import { ChangeNotice, useChanges } from '../lib/changes';

@@ -4,7 +4,7 @@
 // (threadOf in research.ts) with the box to tell the agent what to do next. The classic page stays one switch away.
 import Link from 'next/link';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { Research, ResearchLead } from '../../api/contract';
+import type { Research, ResearchLead } from '../../api/schemas';
 import { researchApi } from '../lib/browserApi';
 import type { Changes } from '../lib/changes';
 import * as f from '../lib/format';

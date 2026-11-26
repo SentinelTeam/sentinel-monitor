@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ModelOption } from '../../api/contract';
+import type { ModelOption } from '../../api/schemas';
 import { context, dollars, filterModels, priceChange } from './models';
 
 const m = (id: string, name: string): ModelOption => ({

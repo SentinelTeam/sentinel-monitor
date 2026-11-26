@@ -1,7 +1,7 @@
 'use client';
 // The filters and the list of Browse. Read only: nothing here changes anything, so it needs no token.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { BrowseItem } from '../../api/contract';
+import type { BrowseItem } from '../../api/schemas';
 import { itemsApi } from '../lib/browserApi';
 import * as f from '../lib/format';
 import { KIND_CLASS } from '../reader/kinds';

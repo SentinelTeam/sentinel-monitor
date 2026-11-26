@@ -3,7 +3,7 @@
 import { connection } from 'next/server';
 import Link from 'next/link';
 import { Suspense } from 'react';
-import type { AnalysisSettings } from '../../api/contract';
+import type { AnalysisSettings } from '../../api/schemas';
 import { getAnalysisSettings } from '../lib/api';
 import { requireRole } from '../lib/session';
 import { AnalysisUsage, UsageFallback } from './AnalysisUsage';

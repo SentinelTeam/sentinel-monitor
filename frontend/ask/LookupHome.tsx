@@ -1,7 +1,7 @@
 'use client';
 // The Quick lookup tab (it was called Event lookup): the form, and the lookups made before.
 import Link from 'next/link';
-import type { LookupSummary } from '../../api/contract';
+import type { LookupSummary } from '../../api/schemas';
 import * as f from '../lib/format';
 import { ChangeNotice, useChanges } from '../lib/changes';
 import { LookupForm } from './LookupForm';

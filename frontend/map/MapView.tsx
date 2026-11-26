@@ -1,7 +1,7 @@
 // The map itself: every country an SVG path, shaded by its severity level (map/scale.ts), and a link to the same page with that country picked.
 // Drawn on the server; ZoomableMap, which holds the paths, only lets the browser zoom and move them. The title of each path is the hover text.
 import Link from 'next/link';
-import type { MapCountry } from '../../api/contract';
+import type { MapCountry } from '../../api/schemas';
 import { worldShapes } from './geo';
 import { mapHref, type View } from './params';
 import type { Shading } from './scale';

@@ -3,7 +3,7 @@
 // (what the agent found, the leads to decide, the evidence) and a right rail, "Round N", that lists what the next round will do and has the buttons.
 // A choice is a command to the API; nothing runs until the person starts the round.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { Research, ResearchSearchResult, ResearchSession } from '../../api/contract';
+import type { Research, ResearchSearchResult, ResearchSession } from '../../api/schemas';
 import { researchApi } from '../lib/browserApi';
 import type { Changes } from '../lib/changes';
 import * as f from '../lib/format';

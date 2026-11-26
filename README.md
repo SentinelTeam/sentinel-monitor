@@ -40,7 +40,7 @@ collect/       one folder per family of tables: reddit/, twitter/, chan/, news/ 
                arxiv, wikinews, gmw, anthropic, swpc), news_text/ (fetches the page of news rows that have a snippet)
 store/         the database: schema/ (TypeScript, the definition of now), migrations/ (generated SQL)
 analyze/       the pipeline (steps/, lib/), versioned prompts/, and the commands for reports by hand
-api/           reading API (Express): reports, stories, map, countries, Twitter settings and asks, login
+api/           reading API (Express): digests, map, countries, items, research, Twitter settings and asks, login
 frontend/      Next.js reading pages (its own package in the pnpm workspace)
 deploy/        docker compose, Dockerfile, the server guide
 docs/          status, designs, runbook, postmortems

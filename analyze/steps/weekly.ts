@@ -4,7 +4,7 @@
 // (reduce), checks every reference, and stores the report in weekly_digests. It reads no items from the database: a storyline
 // refers to daily points, and those refer to items. If anything fails before the insert, nothing is saved.
 import { z } from 'zod';
-import { tagLabel } from '../../api/tags';
+import { tagLabel } from '../../api/lib/tags';
 import { mapLimited } from '../../collect/_shared/util';
 import { client as sql } from '../../store/db';
 import { insertWeekly, topicFilter } from '../../store/weekly-topic';

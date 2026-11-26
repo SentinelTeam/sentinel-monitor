@@ -5,7 +5,7 @@ import { connection } from 'next/server';
 import { getMap, getMapCountry } from '../lib/api';
 import * as f from '../lib/format';
 import { Header } from '../reader/Header';
-import { LEVELS } from '../../api/map-level';
+import { LEVELS } from '../../api/map/level';
 import { worldShapes } from './geo';
 import { MapFrame } from './MapFrame';
 import { MapLegend } from './MapLegend';

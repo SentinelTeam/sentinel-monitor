@@ -59,7 +59,7 @@ The rules are in the picture. Some other stuff:
 
 ![The daily report: split by desk, a map call per desk, a reduce call, a link check, and one transaction that stores the digest and marks the items reported](../img/analysis-pipeline-report.png)
 
-- **When.** The reading pages use days that run 06:00 → 06:00 UTC (`api/contract.ts`); a day's report runs after 06:00 UTC. It waits up to two hours for items of that day still in stage 1 or 2, so it is not made from the first items that happen to be `ready`.
+- **When.** The reading pages use days that run 06:00 → 06:00 UTC (`api/schemas.ts`); a day's report runs after 06:00 UTC. It waits up to two hours for items of that day still in stage 1 or 2, so it is not made from the first items that happen to be `ready`.
 - **Which items.** The `ready` items published in the day's window. They are marked `reported` in the same transaction that stores the report; `ready` items of other days wait for their own day's report.
 - **Desks.** An item is listed once, under the biggest of its desks that day; "other" when it has none.
 - **Stored** in `digests` (`content jsonb`, validated with zod before insert). `digests.run_id` points at a `runs` row for the report job (cost, counts).

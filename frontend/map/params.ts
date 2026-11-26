@@ -1,7 +1,7 @@
 // What the address of the map page says: the period, the severity levels shown, the country picked, and a place of it. The address holds all of it, so a
 // view can be shared and the back button works.
-import { LEVELS, type Level } from '../../api/map-level';
-import { PLACE_KEY } from '../../api/map-place';
+import { LEVELS, type Level } from '../../api/map/level';
+import { PLACE_KEY } from '../../api/map/place';
 
 export const PERIODS = [1, 3, 7, 30] as const;
 export const DEFAULT_DAYS = 7;
@@ -10,7 +10,7 @@ export interface View {
   days: number;
   levels: Level[]; // the levels shown, in the order of LEVELS; none: all of them
   country: string | null;
-  place: string | null; // of the country picked: only the items that say something happens there (api/map-place.ts)
+  place: string | null; // of the country picked: only the items that say something happens there (api/map/place.ts)
 }
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);

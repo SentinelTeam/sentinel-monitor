@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MapCountry } from '../../api/contract';
+import type { MapCountry } from '../../api/schemas';
 import { buildShading, LEVEL_LABEL } from './scale';
 
 const c = (

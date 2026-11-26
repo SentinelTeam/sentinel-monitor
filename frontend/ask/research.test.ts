@@ -1,6 +1,6 @@
 import { traceRounds } from './research';
 import { describe, expect, it } from 'vitest';
-import type { Research, ResearchLead, ResearchSession, ResearchStep } from '../../api/contract';
+import type { Research, ResearchLead, ResearchSession, ResearchStep } from '../../api/schemas';
 import {
   type SearchView,
   TOOL_LABEL,

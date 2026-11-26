@@ -3,7 +3,7 @@
 // they are (the article, the tweet, the Reddit post). The list is built only once the fold is opened, so a page with hundreds of
 // storylines does not carry the markup of thousands of closed source lines.
 import { useState } from 'react';
-import type { WeeklyDigest } from '../../api/contract';
+import type { WeeklyDigest } from '../../api/schemas';
 import * as f from '../lib/format';
 import { KIND_CLASS } from './kinds';
 

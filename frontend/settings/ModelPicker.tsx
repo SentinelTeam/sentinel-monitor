@@ -1,11 +1,11 @@
 'use client';
 // Looks through the models a setting could use, and changes the setting to one. "Change" opens a panel floating at the side of the screen: a
 // search box and the list with prices; "Use" asks to confirm with the change of price and the hosts the model could be pinned to (suggested by
-// api/model-hosts.ts, the person decides). A change is saved by the API and the analysis uses it within about a minute. The list is loaded when
+// api/models/hosts.ts, the person decides). A change is saved by the API and the analysis uses it within about a minute. The list is loaded when
 // the page opens, once for all the rows (the API keeps OpenRouter's list for an hour).
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import type { ModelHosts, ModelOption } from '../../api/contract';
+import type { ModelHosts, ModelOption } from '../../api/schemas';
 import { modelsApi } from '../lib/browserApi';
 import { context, dollars, filterModels, priceChange } from './models';
 

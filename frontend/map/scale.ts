@@ -1,8 +1,8 @@
-// How the map is shaded: by how severe a country is (api/map-level.ts decides, from its items; this only dresses the answer). Four levels,
+// How the map is shaded: by how severe a country is (api/map/level.ts decides, from its items; this only dresses the answer). Four levels,
 // the colors of a threat scale: green for Low, yellow for Medium, orange for High, deep red for Critical (the colors are in globals.css). A
 // country with nothing is blank, not green: no item is not the same as safe.
-import type { MapCountry, MapResponse } from '../../api/contract';
-import { LEVELS, type Level } from '../../api/map-level';
+import type { MapCountry, MapResponse } from '../../api/schemas';
+import { LEVELS, type Level } from '../../api/map/level';
 import { plural } from '../lib/format';
 
 export interface Step {

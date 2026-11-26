@@ -48,8 +48,8 @@ The whole thing in one paragraph (to say out loud): an analyst asks a question; 
 
 | ☐ | File | Look at | You can answer |
 |---|---|---|---|
-| ☐ | [api/research.ts](../../api/research.ts) (142) | `dbResearch.create`; the router | Why a limit of three runs at once, in one SQL statement? (New runs have no money limit since 2026-11-16: what still limits a run?) How does cancelling work? |
-| ☐ | [api/contract.ts](../../api/contract.ts) | The "research" section from line 369 | Why is the trace a typed union? |
+| ☐ | [api/research/store.ts](../../api/research/store.ts) (609), [routes.ts](../../api/research/routes.ts) (260) | `dbResearch.create` in the store; the router in routes | Why a limit of three runs at once, in one SQL statement? (New runs have no money limit since 2026-11-16: what still limits a run?) How does cancelling work? |
+| ☐ | [api/schemas.ts](../../api/schemas.ts) | The "research" section from line 369 | Why is the trace a typed union? |
 | ☐ | [frontend/ask/research.ts](../../frontend/ask/research.ts) (145) | `traceBlocks` (49); `modelLine` (106); `detailLines` (119) | How are events from searches that run at the same time put back under their search? How does the page tell the vector search from the word search? |
 | ☐ | [frontend/ask/ResearchDetail.tsx](../../frontend/ask/ResearchDetail.tsx) (332) | The polling `useEffect`; `Trace` (178) and its "Show internals" switch; `ToolInternals` (237); `Answer`; the `used` list | How does the page stay live? How are sources numbered, and why are items and web pages one list? |
 | ☐ | [frontend/ask/ResearchWorkspace.tsx](../../frontend/ask/ResearchWorkspace.tsx) (381) | `LENSES` (26, the views on the left); `ResearchWorkspace` (46); `Message` (275, one item of the conversation) | What is on each side? Where does the conversation come from? (Not stored: `threadOf` in `research.ts` draws it from the trace, the leads and the commands.) Why is the view in the address (`?view=`)? |
@@ -65,7 +65,7 @@ Read the **test names** first (they are sentences), then the bodies of the ones 
 |---|---|---|
 | ☐ | [analyze/tests/research-loop.test.ts](../../analyze/tests/research-loop.test.ts) (323) | Every rule of the loop, run with a scripted model: money, limits, cancel, bad tool calls. How an agent is tested without paying |
 | ☐ | [analyze/tests/research.int.test.ts](../../analyze/tests/research.int.test.ts) (194) | The worker on a real database: lease, takeover, cancel, bad answers |
-| ☐ | [analyze/tests/research-tools.test.ts](../../analyze/tests/research-tools.test.ts), [research-cite.test.ts](../../analyze/tests/research-cite.test.ts), [research-score.test.ts](../../analyze/tests/research-score.test.ts), [api/research.test.ts](../../api/research.test.ts) | The tools, the citation check, the scoring, the routes |
+| ☐ | [analyze/tests/research-tools.test.ts](../../analyze/tests/research-tools.test.ts), [research-cite.test.ts](../../analyze/tests/research-cite.test.ts), [research-score.test.ts](../../analyze/tests/research-score.test.ts), [api/research/tests/routes.test.ts](../../api/research/tests/routes.test.ts) | The tools, the citation check, the scoring, the routes |
 
 ## 8. Running it for real (15 min)
 

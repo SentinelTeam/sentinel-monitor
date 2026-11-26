@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { BrowseItem } from '../../api/contract';
+import type { BrowseItem } from '../../api/schemas';
 import { addPage, excerpt, filtersHref, parseFilters } from './browse';
 
 const item = (key: string): BrowseItem => ({

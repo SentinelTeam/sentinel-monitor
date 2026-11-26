@@ -3,7 +3,7 @@
 // again by the rules of the model's report (analyze/research/cite.ts): a key the run never retrieved is taken out, and so is a [d..] outside "What people are
 // saying". What it took out is said after saving.
 import { useState } from 'react';
-import type { Research } from '../../api/contract';
+import type { Research } from '../../api/schemas';
 import { researchApi } from '../lib/browserApi';
 import type { Changes } from '../lib/changes';
 

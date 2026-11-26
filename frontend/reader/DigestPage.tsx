@@ -2,7 +2,7 @@
 // groups the items about one development and links to every source, so a reader can go and check.
 import Link from 'next/link';
 import { connection } from 'next/server';
-import type { Digest, DigestSummary } from '../../api/contract';
+import type { Digest, DigestSummary } from '../../api/schemas';
 import { getDigest, getDigestList } from '../lib/api';
 import * as f from '../lib/format';
 import { fileInBoth, type Shown } from './alsoFiled';

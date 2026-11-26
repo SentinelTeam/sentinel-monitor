@@ -39,7 +39,7 @@ Needs `RAPIDAPI_KEY` (a RapidAPI key subscribed to twitter-api45) and `DATABASE_
 
 ## Which accounts it follows
 
-Change them in **Settings → Twitter** of the reading pages, or through the API (`POST /twitter/accounts`, `PUT /twitter/lists/:name` and others: [api/twitter.ts](../../api/twitter.ts)). Changes need an administrator signed in.
+Change them in **Settings → Twitter** of the reading pages, or through the API (`POST /twitter/accounts`, `PUT /twitter/lists/:name` and others: [api/twitter/routes.ts](../../api/twitter/routes.ts)). Changes need an administrator signed in.
 
 - A new account is polled within minutes, starting at the interval of the tier its lists give it.
 - An account whose lists change has its interval moved into the new tier's range, and an active one is polled sooner if the new interval is shorter.

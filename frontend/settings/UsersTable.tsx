@@ -1,8 +1,8 @@
 'use client';
-// The Users screen: who has signed in, which role each has, and who is banned. Changes go to the API (api/users.ts), which says no to what an
+// The Users screen: who has signed in, which role each has, and who is banned. Changes go to the API (api/users/), which says no to what an
 // administrator must not do; the buttons are off for those rows. The list is read again after every change.
 import { useState } from 'react';
-import type { ApiUser } from '../../api/contract';
+import type { ApiUser } from '../../api/schemas';
 import { usersApi } from '../lib/browserApi';
 import { ChangeNotice, useChanges } from '../lib/changes';
 import * as f from '../lib/format';

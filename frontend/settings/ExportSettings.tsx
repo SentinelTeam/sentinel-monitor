@@ -1,7 +1,7 @@
 'use client';
 // Settings → Export: plain text or markdown for "copy as markdown", "download .md" and "copy all". The choice is kept in this browser
 // (reader/exportFormatStore.ts). The example is written by the same code as the real copy, so it cannot drift from it.
-import type { Digest } from '../../api/contract';
+import type { Digest } from '../../api/schemas';
 import { setExportFormat, useExportFormat } from '../reader/exportFormatStore';
 import { pointMarkdown, type ExportFormat } from '../reader/markdown';
 

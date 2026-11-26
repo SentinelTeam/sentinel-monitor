@@ -4,7 +4,7 @@
 // everything else the run was shown.
 import Link from 'next/link';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import type { Research, ResearchStep } from '../../api/contract';
+import type { Research, ResearchStep } from '../../api/schemas';
 import { researchApi } from '../lib/browserApi';
 import * as f from '../lib/format';
 import { ChangeNotice, useChanges } from '../lib/changes';

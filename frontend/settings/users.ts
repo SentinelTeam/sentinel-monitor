@@ -1,5 +1,5 @@
-// What the Users screen lets an administrator do to a row. The API refuses the same things (api/users.ts); this keeps the buttons off.
-import type { ApiUser } from '../../api/contract';
+// What the Users screen lets an administrator do to a row. The API refuses the same things (api/users/); this keeps the buttons off.
+import type { ApiUser } from '../../api/schemas';
 
 export interface RowRights {
   role: boolean; // the role can be changed

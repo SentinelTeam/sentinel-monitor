@@ -52,7 +52,7 @@ export function createAuth(env: Record<string, string | undefined> = process.env
       },
       session: {
         create: {
-          // A person an admin has banned cannot sign in again (the ban also ends their sessions: api/users.ts).
+          // A person an admin has banned cannot sign in again (the ban also ends their sessions: api/users/).
           before: async (session) => {
             const [user] = await db
               .select({ banned: authUser.banned })

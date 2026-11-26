@@ -1,6 +1,6 @@
 // The Twitter section of Settings: what the page needs to show and filter the accounts and lists it gets from the API
-// (api/twitter.ts). The rules that change them (tiers, intervals, reading usernames) live on the server, in collect/twitter/rules.ts.
-import type { TwitterAccount, TwitterList } from '../../api/contract';
+// (api/twitter/routes.ts). The rules that change them (tiers, intervals, reading usernames) live on the server, in collect/twitter/rules.ts.
+import type { TwitterAccount, TwitterList } from '../../api/schemas';
 
 export type Account = TwitterAccount;
 export type List = TwitterList;

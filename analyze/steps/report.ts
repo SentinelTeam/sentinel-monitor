@@ -4,7 +4,7 @@
 // still 'ready' for the next attempt. (docs/designs/analysis-pipeline.md, "The report".)
 import { z } from 'zod';
 import { errorText } from '../../collect/_shared/util';
-import { tagLabel } from '../../api/tags';
+import { tagLabel } from '../../api/lib/tags';
 import { client as sql } from '../../store/db';
 import { EFFORT, MODELS, PIPELINE, PROMPTS, TOPIC_SCOPES } from '../config';
 import { clip, loadPrompt } from '../items';

@@ -38,7 +38,7 @@ The first run is the backfill: the whole kept history, about $0.06.
 
 ## The API and the page
 
-- `GET /possibly-new?days=&kind=&source=&limit=` (**built 2026-10-23**, `api/possibly-new.ts`): the flagged items of the period, most novel first, each with its closest earlier item (card, similarity) and the answer of the person asking. Open to analysts and above, like Browse. The rule (the top 3% of the last 7 days among items rated 7 or more) is fixed against that 7-day baseline, so an item is flagged or not whatever period is asked.
+- `GET /possibly-new?days=&kind=&source=&limit=` (**built 2026-10-23**, `api/possibly-new/store.ts`): the flagged items of the period, most novel first, each with its closest earlier item (card, similarity) and the answer of the person asking. Open to analysts and above, like Browse. The rule (the top 3% of the last 7 days among items rated 7 or more) is fixed against that 7-day baseline, so an item is flagged or not whatever period is asked.
 - ~~`POST /possibly-new/:id/feedback`~~ **Switched off 2026-10-23, removed from the code** (it was built in `bdb9464` and opened to readers in `cc82cc0`, in git history): the table's shape (`user_id`) does not suit the API, and the fix is a migration the owner has not asked for yet.
 - The page `/possibly-new` (**built 2026-10-23**, seen in a browser on seeded data, open to anyone; the menu shows it to every visitor):
 

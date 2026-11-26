@@ -1,5 +1,5 @@
 // The reading pages get everything from the reading API (api/, `pnpm api:dev`), never from the database.
-// Shapes come from api/contract.ts; the API checks its responses against it before sending them.
+// Shapes come from api/schemas.ts; the API checks its responses against it before sending them.
 import type {
   AnalysisSettings,
   AnalysisUsage,
@@ -21,7 +21,7 @@ import type {
   TwitterList,
   WeeklyDigest,
   WeeklyDigestSummary,
-} from '../../api/contract';
+} from '../../api/schemas';
 
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';

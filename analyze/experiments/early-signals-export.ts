@@ -1,4 +1,4 @@
-// Turns a run of early-signals.ts into the file the Countries page reads (api/country-leads.ts; set COUNTRY_LEADS_FILE to it). READ ONLY on the database:
+// Turns a run of early-signals.ts into the file the Countries page reads (api/country-leads/store.ts; set COUNTRY_LEADS_FILE to it). READ ONLY on the database:
 // it looks up the report items each lead is related to. A lead the model marked 'covered' is left out.
 //   pnpm tsx analyze/experiments/early-signals-export.ts analyze/experiments/data/early-signals/<run> [out.json]
 // The default output is analyze/experiments/data/country-leads.json (git-ignored with the rest of data/: the leads quote what commenters said).

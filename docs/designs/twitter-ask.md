@@ -35,8 +35,8 @@ pnpm analyze:asks        # the worker (compose service `asks`); it also works on
 ## Files
 
 ```
-api/twitter-asks.ts              making an ask: picks its tweets, refuses more than 10,000
-api/twitter.ts                   the routes
+api/twitter/asks-store.ts              making an ask: picks its tweets, refuses more than 10,000
+api/twitter/routes.ts                   the routes
 analyze/steps/ask.ts             one slice of work: a few filter batches, or the summary
 analyze/lib/ask.ts               the answers' shapes, the citations, the cost estimate
 analyze/asks-run.ts              the worker's loop

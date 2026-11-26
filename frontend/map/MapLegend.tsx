@@ -3,7 +3,7 @@
 // click on one shown takes it off), as an address, so it is a link. In the map's corner, by the buttons. Drawn on the server from the same
 // Shading the map is.
 import Link from 'next/link';
-import type { Level } from '../../api/map-level';
+import type { Level } from '../../api/map/level';
 import type { Legend } from './scale';
 
 export function MapLegend({

@@ -1,7 +1,7 @@
 'use client';
 // The Research tab: the form, and the runs made before.
 import Link from 'next/link';
-import type { ResearchSummary } from '../../api/contract';
+import type { ResearchSummary } from '../../api/schemas';
 import { ChangeNotice, useChanges } from '../lib/changes';
 import { ResearchForm } from './ResearchForm';
 import { RESEARCH_STATUS_TEXT } from './research';
