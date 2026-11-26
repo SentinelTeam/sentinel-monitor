@@ -50,10 +50,10 @@ Outside the features:
 | `/digests`                            | [digests/](digests/)                     | Digest               | nobody: open                            | no           |
 | `/weekly-digests`                     | [weekly-digests/](weekly-digests/)       | Digest, weekly       | nobody: open                            | no           |
 | `/map`                                | [map/](map/)                             | Map                  | nobody: open                            | no           |
-| `/possibly-new`                       | [possibly-new/](possibly-new/)           | Possibly new         | nobody: open                            | no           |
-| `/possibly-new-chan`                  | [possibly-new/](possibly-new/)           | Possibly new, 4chan  | analyst                                 | no           |
-| `/country-leads`                      | [country-leads/](country-leads/)         | Countries            | analyst                                 | no           |
-| `/items`                              | [items/](items/)                         | Browse               | analyst                                 | no           |
+| `/possibly-new`                       | [possibly-new/](possibly-new/)           | Signals              | nobody: open                            | no           |
+| `/possibly-new-chan`                  | [possibly-new/](possibly-new/)           | Signals, 4chan       | analyst                                 | no           |
+| `/country-leads`                      | [country-leads/](country-leads/)         | Signals, Countries   | analyst                                 | no           |
+| `/items`                              | [items/](items/)                         | Research, Browse     | analyst                                 | no           |
 | `/lookups`                            | [lookups/](lookups/)                     | Research             | analyst                                 | yes          |
 | `/research`                           | [research/](research/)                   | Research             | analyst                                 | yes          |
 | `/twitter/asks`                       | [twitter/](twitter/)                     | Research             | analyst                                 | yes          |

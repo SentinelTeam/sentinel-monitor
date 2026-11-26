@@ -42,7 +42,7 @@ analyze/lib/ask.ts               the answers' shapes, the citations, the cost es
 analyze/asks-run.ts              the worker's loop
 analyze/prompts/ask-filter.v1.md, ask-summary.v1.md
 store/schema/asks.ts             ask_jobs, ask_items
-frontend/ask/                    the Ask page
+frontend/ask/                    the Tweet lists tab of Research
 ```
 
 The numbers (the 10,000 limit, batches of 25, the newest 400 in a summary, the 5-minute lease, 3 attempts) are `ASK` in `analyze/config.ts`.
