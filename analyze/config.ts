@@ -350,7 +350,6 @@ export const RESEARCH = {
   maxDays: 30,
   minChars: 10, // a question shorter than this says too little
   maxChars: 1_000,
-  defaultCap: 0.25, // for the trial and gold scripts, which run with a real budget; the page no longer has a limit (2026-11-16)
   minCapUsd: 0.03, // a run (or what is left of its cap after a failed attempt) below this cannot search and write
   leaseSeconds: 10 * 60, // a worker owns a run this long after its last step; a dead worker's run is taken over after it
   maxAttempts: 3, // bad answers in a row before the run fails

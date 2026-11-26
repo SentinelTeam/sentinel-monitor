@@ -11,12 +11,9 @@ A question that needs several searches, answered with a sourced report: a main m
 | `sources.ts` | After each round, one line for each key the findings name (kind, source, date, title), so the main model can tell a news item from a discussion post. Pure; the loop adds it to the conversation |
 | `answer.ts` | Answers a question a person asked about a run, from the report and the sources the run already holds: one model turn, no tools, no new search. Pure but for the model turn, which is passed in; the worker (`workQuestion`) calls it |
 | `cite.ts` | Takes out citations of sources the run never retrieved |
-| `score.ts` | What can be said about a report without a model (share of sentences cited, invented citations, expected items found) |
 | `worker.ts` | Takes a queued run from `research_runs`, runs the loop with the real models, keeps the row up to date (trace, cost, lease), handles cancel and retries |
 | `../research-run.ts` | The entry point of the worker: `pnpm analyze:research` |
 | `../prompts/research-*.v1.md` | The prompts (prompts are versioned; `analyze/config.ts` points at the current ones) |
-| `../experiments/research-trial.ts` | One real run on one question, read only. Costs real money: the cap defaults to $0.10 |
-| `../experiments/research-gold.ts` | Many questions with a score table. Will not start without `--budget`; `--dry` lists what would run. See `../experiments/research/README.md` |
 
 ## Add a tool
 
@@ -33,12 +30,6 @@ The loop has two levels (the main model and the searchers) and no framework on p
 ## Test it
 
 ```
-pnpm exec vitest run --project unit analyze/tests/research-            # loop, tools, cite, score: no database, no network
+pnpm exec vitest run --project unit analyze/tests/research-            # loop, tools, cite: no database, no network
 pnpm test:db && pnpm exec vitest run --project integration analyze/tests/research.int.test.ts api/research/tests/store.int.test.ts store/schema.int.test.ts
-```
-
-A real run (costs cents; reads the database you point `DATABASE_URL` at and writes nothing):
-
-```
-pnpm exec tsx analyze/experiments/research-trial.ts "your question" --cap 0.10
 ```

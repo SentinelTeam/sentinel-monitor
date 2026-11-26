@@ -1,5 +1,5 @@
-// Countries: the leads of a day (docs/designs/early-signals.md). dbCountryLeads reads what analyze/steps/early-signals.ts stored; fileCountryLeads reads a file made by
-// analyze/experiments/early-signals-export.ts (the first test run), one list of {date, country, lead}, for a machine without the database's leads.
+// Countries: the leads of a day (docs/designs/early-signals.md). dbCountryLeads reads what analyze/steps/early-signals.ts stored; fileCountryLeads reads a file
+// instead (COUNTRY_LEADS_FILE), one list of {date, country, lead}, for a machine without the database's leads.
 import { readFileSync } from 'node:fs';
 import countries from 'i18n-iso-countries';
 import { z } from 'zod';
