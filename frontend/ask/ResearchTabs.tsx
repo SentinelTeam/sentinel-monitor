@@ -8,7 +8,8 @@ export type ResearchTab = 'research' | 'lookup' | 'tweets' | 'browse';
 // /research?mode=tweets, and its asks at their own addresses. Set this to true to offer the tab.
 const SHOW_TWEET_LISTS = false;
 
-const TABS: { tab: ResearchTab; label: string; href: string }[] = [
+// On the page, and under "Research" in the menu (reader/Header.tsx).
+export const RESEARCH_TABS: { tab: ResearchTab; label: string; href: string }[] = [
   { tab: 'research', label: 'Research', href: '/research' },
   { tab: 'lookup', label: 'Quick lookup', href: '/research?mode=lookup' },
   ...(SHOW_TWEET_LISTS ? [{ tab: 'tweets' as const, label: 'Tweet lists', href: '/research?mode=tweets' }] : []),
@@ -24,7 +25,7 @@ export function ResearchTabs({
 }) {
   return (
     <nav className="st-tabs" aria-label="What to do">
-      {TABS.map((t) => (
+      {RESEARCH_TABS.map((t) => (
         <Link
           key={t.tab}
           href={t.href}

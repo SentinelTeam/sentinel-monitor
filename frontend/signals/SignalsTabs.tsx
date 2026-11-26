@@ -13,6 +13,9 @@ const TABS: { tab: SignalsTab; label: string; href: string; needs: Role }[] = [
   { tab: 'countries', label: 'Countries', href: '/countries', needs: 'analyst' },
 ];
 
+// The tabs a role is offered: on the page, and under "Signals" in the menu (reader/Header.tsx).
+export const signalsTabs = (role: Role) => TABS.filter((t) => atLeast(role, t.needs));
+
 export async function SignalsTabs({
   current,
   children,
@@ -23,7 +26,7 @@ export async function SignalsTabs({
   const role = (await currentUser())?.role ?? 'reader';
   return (
     <nav className="st-tabs" aria-label="Signals">
-      {TABS.filter((t) => atLeast(role, t.needs)).map((t) => (
+      {signalsTabs(role).map((t) => (
         <Link
           key={t.tab}
           href={t.href}

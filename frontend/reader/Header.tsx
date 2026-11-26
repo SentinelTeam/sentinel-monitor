@@ -1,7 +1,9 @@
 import Link from 'next/link';
+import { RESEARCH_TABS } from '../ask/ResearchTabs';
 import { UserMenu } from '../auth/UserMenu';
 import { canOpen } from '../lib/roles';
 import { currentUser } from '../lib/session';
+import { signalsTabs } from '../signals/SignalsTabs';
 
 // Where the reader is: the page of the menu to mark as open, or none of them.
 export type Place =
@@ -44,27 +46,46 @@ export async function Header({
             Map
           </Link>
           {canOpen(role, 'signals') && (
-            <Link
-              href="/possibly-new"
-              className={`nav-item${place?.section === 'signals' ? ' active' : ''}`}
-              aria-current={place?.section === 'signals' ? 'page' : undefined}
-            >
-              Signals
-            </Link>
+            <NavGroup label="Signals" href="/possibly-new" on={place?.section === 'signals'} tabs={signalsTabs(role)} />
           )}
           {canOpen(role, 'research') && (
-            <Link
-              href="/research"
-              className={`nav-item${place?.section === 'research' ? ' active' : ''}`}
-              aria-current={place?.section === 'research' ? 'page' : undefined}
-            >
-              Research
-            </Link>
+            <NavGroup label="Research" href="/research" on={place?.section === 'research'} tabs={RESEARCH_TABS} />
           )}
           <UserMenu me={me} onSettings={place?.section === 'settings'} />
         </nav>
       </div>
       {children}
     </header>
+  );
+}
+
+// A page of the menu that has tabs: the link goes to its first tab, and the tabs are listed under it while the pointer is over it
+// (or the keyboard is in it), so any of them is one click away.
+function NavGroup({
+  label,
+  href,
+  on,
+  tabs,
+}: {
+  label: string;
+  href: string;
+  on: boolean;
+  tabs: { tab: string; label: string; href: string }[];
+}) {
+  return (
+    <div className="nav-group">
+      <Link href={href} className={`nav-item${on ? ' active' : ''}`} aria-current={on ? 'page' : undefined}>
+        {label}
+      </Link>
+      {tabs.length > 1 && (
+        <div className="nav-sub">
+          {tabs.map((t) => (
+            <Link key={t.tab} href={t.href}>
+              {t.label}
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
