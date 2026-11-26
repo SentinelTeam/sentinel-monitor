@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ItemKind } from '../../api/contract';
+import { ItemKind } from '../../api/schemas';
 import { ITEM_KIND_LABEL, sourceKind, sourceName } from '../lib/format';
 import { KIND_CLASS } from './kinds';
 

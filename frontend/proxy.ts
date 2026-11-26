@@ -11,7 +11,6 @@ import { bearerOf } from './lib/forward';
 const MEMBERS_ONLY = [
   '/browse',
   '/research',
-  '/ask',
   '/countries',
   '/settings',
   '/possibly-new/chan',

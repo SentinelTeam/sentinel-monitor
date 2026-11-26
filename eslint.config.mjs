@@ -6,7 +6,17 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import prettier from 'eslint-config-prettier/flat';
 
 export default tseslint.config(
-  { ignores: ['**/node_modules/', '**/.next/', 'store/migrations/', 'logs/', 'backups/', 'frontend/next-env.d.ts', 'docs/'] },
+  {
+    ignores: [
+      '**/node_modules/',
+      '**/.next/',
+      'store/migrations/',
+      'logs/',
+      'backups/',
+      'frontend/next-env.d.ts',
+      'docs/',
+    ],
+  },
   js.configs.recommended,
   tseslint.configs.recommended,
   { languageOptions: { globals: globals.node } },

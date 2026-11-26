@@ -3,7 +3,7 @@ import { client as sql } from '../../store/db';
 import { resetData } from '../../test/db';
 import { resetFake } from '../../test/fake-llm';
 import { forgetWeeklyTopic } from '../../store/weekly-topic';
-import { dbWeeklyDigests } from '../../api/weekly-digests';
+import { dbWeeklyDigests } from '../../api/weekly-digests/store';
 import { citeWeekly } from '../steps/weekly-cite';
 import { weeklyDue, weeklyOnce } from '../steps/weekly';
 import { WeeklyContent } from '../steps/weekly-schema';

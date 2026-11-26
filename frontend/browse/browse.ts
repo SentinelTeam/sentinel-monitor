@@ -1,5 +1,5 @@
 // What the Browse page shows about an item: how to name its kind and cut its text.
-import type { BrowseItem } from '../../api/contract';
+import type { BrowseItem } from '../../api/schemas';
 
 export const KIND_OPTIONS = [
   { value: '', label: 'Everything' },

@@ -8,7 +8,7 @@ import type {
   ResearchSession,
   ResearchStep,
   ResearchToolDetail,
-} from '../../api/contract';
+} from '../../api/schemas';
 import { citeNumbers } from './lookup';
 
 export const DAYS = [1, 3, 7, 14, 30];

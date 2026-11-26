@@ -61,7 +61,7 @@ analyze/prompts/    research-orchestrator.v1.md, research-searcher.v1.md (loadPr
 analyze/experiments/ research-trial.ts (one real run, read only), later the gold questions
 analyze/lib/        openrouter.ts (+ callTools), find-items.ts (retrieval shared with lookup), spend.ts: shared, stay where they are
 store/schema/asks.ts   research_runs, next to lookups (migration 0021)
-api/research.ts, frontend/ask/Research*.tsx   follow the layer folders as lookups does
+api/research/, frontend/ask/Research*.tsx   follow the layer folders as lookups does
 ```
 
 A separate package was considered and left for later: it would need the ledger and the retrieval behind interfaces, for a benefit nobody has asked for yet.

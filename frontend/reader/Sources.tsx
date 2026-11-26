@@ -3,7 +3,7 @@
 // they are (the article, the tweet, the Reddit post). The list is built only once the fold is opened, so a page with hundreds of
 // storylines does not carry the markup of thousands of closed source lines.
 import { useState } from 'react';
-import type { WeeklyDigest } from '../../api/contract';
+import type { WeeklyDigest } from '../../api/schemas';
 import * as f from '../lib/format';
 import { KIND_CLASS } from './kinds';
 
@@ -61,7 +61,11 @@ function SourceLine({ item }: { item: Point['items'][number] }) {
 }
 
 // What kinds of items stand behind a point: [news 3] [X 1] [Reddit 2] [4chan 1]. Each tag says what it is on hover.
-function SourceTags({ sources }: { sources: { news: number; tweets: number; reddit: number; chan: number; forums?: number } }) {
+function SourceTags({
+  sources,
+}: {
+  sources: { news: number; tweets: number; reddit: number; chan: number; forums?: number };
+}) {
   const tags = [
     { n: sources.news, label: 'news', title: 'news articles', kind: 'news' },
     { n: sources.tweets, label: 'X', title: 'tweets', kind: 'tweet' },

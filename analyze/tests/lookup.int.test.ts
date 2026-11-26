@@ -1,7 +1,7 @@
 // An event lookup from the API's side (create) to the worker's (lookupsOnce), on a real database, the fake model and a fake embedder that
 // turns the words of a text into a vector (so texts that share words are close).
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { dbLookups } from '../../api/lookups';
+import { dbLookups } from '../../api/lookups/store';
 import { client as sql } from '../../store/db';
 import { resetData } from '../../test/db';
 import { calls, fake, last, resetFake } from '../../test/fake-llm';

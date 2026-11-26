@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Digest, WeeklyDigest } from '../../api/contract';
+import type { Digest, WeeklyDigest } from '../../api/schemas';
 import { markdownFileName, pointMarkdown, storylineMarkdown, topSources } from './markdown';
 
 type Report = Digest['report'];

@@ -266,7 +266,7 @@ async function claimCheck(owner: string): Promise<CheckRow | null> {
 }
 
 // One search for one lead of a waiting session, from the session's saved state. The findings and what was retrieved are kept on the check; the
-// session's state is not touched until the person uses them (api/research.ts).
+// session's state is not touched until the person uses them (api/research/store.ts).
 async function workCheck(check: CheckRow, owner: string, overrides: Overrides): Promise<void> {
   const [run] = await sql<{ days: number; status: string; state: SessionState | null }[]>`
     SELECT days::int, status, state FROM research_runs WHERE id = ${check.run_id}`;
@@ -372,7 +372,7 @@ const realAnswerTurn =
       })
     ).content;
 
-// One question about a run (api/research.ts: POST /research/:id/questions), answered from what the run holds: the report and every source the model was shown
+// One question about a run (api/research/routes.ts: POST /research/:id/questions), answered from what the run holds: the report and every source the model was shown
 // for a finished run; the report so far and the session's evidence for one that waits. The answer is kept on the question row; the run's cost goes up by what it cost.
 async function workQuestion(q: QuestionRow, owner: string, overrides: Overrides): Promise<void> {
   const fail = (message: string) =>

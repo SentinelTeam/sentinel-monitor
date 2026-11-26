@@ -1,7 +1,7 @@
 'use client';
-// The Ask page below its header: the form, and the asks made before.
+// The Tweet lists tab: the form, and the asks made before.
 import Link from 'next/link';
-import type { TwitterAskSummary } from '../../api/contract';
+import type { TwitterAskSummary } from '../../api/schemas';
 import * as f from '../lib/format';
 import { ChangeNotice, useChanges } from '../lib/changes';
 import type { List } from '../settings/twitter';

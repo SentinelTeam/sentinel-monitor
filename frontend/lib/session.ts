@@ -2,7 +2,7 @@
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
-import type { MeResponse } from '../../api/contract';
+import type { MeResponse } from '../../api/schemas';
 import { authDisabled } from './authMode';
 import { atLeast, type Role } from './roles';
 

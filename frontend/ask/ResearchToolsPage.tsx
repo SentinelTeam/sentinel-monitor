@@ -2,7 +2,6 @@
 import Link from 'next/link';
 import { requireRole } from '../lib/session';
 import { toolSource } from '../lib/toolSource';
-import { reportLinks } from '../lib/urls';
 import { Header } from '../reader/Header';
 
 const TOOLS = [
@@ -49,7 +48,7 @@ export async function ResearchToolsPage() {
   await requireRole('analyst');
   return (
     <>
-      <Header place={{ section: 'research' }} reportLinks={reportLinks({})} />
+      <Header place={{ section: 'research' }} />
       <div className="head">
         <div className="head-title">
           <h1>Research tools</h1>

@@ -4,7 +4,6 @@ import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { getTwitterAsk } from '../lib/api';
 import { requireRole } from '../lib/session';
-import { reportLinks } from '../lib/urls';
 import { Header } from '../reader/Header';
 import { AskDetail } from './AskDetail';
 
@@ -15,7 +14,7 @@ export async function AskOnePage({ id }: { id: number }) {
   if (!ask) notFound();
   return (
     <>
-      <Header place={{ section: 'research' }} reportLinks={reportLinks({})} />
+      <Header place={{ section: 'research' }} />
       <div className="head">
         <div className="head-title">
           <h1>Tweet list</h1>

@@ -1,25 +1,15 @@
 import Link from 'next/link';
-import { REPORTS, type ReportKey } from '../lib/urls';
+import { RESEARCH_TABS } from '../ask/ResearchTabs';
 import { UserMenu } from '../auth/UserMenu';
 import { canOpen } from '../lib/roles';
 import { currentUser } from '../lib/session';
-import { ReportsMenu } from './ReportsMenu';
+import { signalsTabs } from '../signals/SignalsTabs';
 
-// The Reports menu (Daily, Weekly, AI daily, AI weekly) opens the stories-based pages, which still show mock data: stories are no
-// longer produced (analyze/stories/). Hidden so analysts only meet real pages; the pages and their addresses still work. Set to true to bring it back.
-const SHOW_REPORTS_MENU = false;
-// Explore is an empty placeholder ("Nothing here is built yet"), so it is hidden too. Set to true to bring it back.
-const SHOW_EXPLORE = false;
-
-// Where the reader is: a report (Reports menu), Explore, or neither (a story page).
+// Where the reader is: the page of the menu to mark as open, or none of them.
 export type Place =
   | { section: 'digest' }
-  | { section: 'reports'; report: ReportKey }
-  | { section: 'explore' }
   | { section: 'map' }
-  | { section: 'possibly-new' }
-  | { section: 'countries' }
-  | { section: 'browse' }
+  | { section: 'signals' }
   | { section: 'research' }
   | { section: 'settings' }
   | null;
@@ -27,12 +17,10 @@ export type Place =
 // The menu shows what the person's role opens (lib/roles.ts); the rest is not offered, and the API refuses it anyway.
 export async function Header({
   place,
-  reportLinks,
   children,
 }: {
   place: Place;
-  reportLinks: Record<ReportKey, string>;
-  children?: React.ReactNode; // the filter bar, on the reports
+  children?: React.ReactNode; // a bar under the menu
 }) {
   const me = await currentUser();
   const role = me?.role ?? 'reader';
@@ -50,12 +38,6 @@ export async function Header({
           >
             Digest
           </Link>
-          {SHOW_REPORTS_MENU && (
-            <ReportsMenu
-              items={REPORTS.map((r) => ({ key: r.key, label: r.label, href: reportLinks[r.key] }))}
-              current={place?.section === 'reports' ? place.report : null}
-            />
-          )}
           <Link
             href="/map"
             className={`nav-item${place?.section === 'map' ? ' active' : ''}`}
@@ -63,64 +45,47 @@ export async function Header({
           >
             Map
           </Link>
-          {canOpen(role, 'possibly-new') && (
-            <Link
-              href="/possibly-new"
-              className={`nav-item${place?.section === 'possibly-new' ? ' active' : ''}`}
-              aria-current={place?.section === 'possibly-new' ? 'page' : undefined}
-            >
-              Possibly new
-            </Link>
-          )}
-          {canOpen(role, 'countries') && (
-            <Link
-              href="/countries"
-              className={`nav-item${place?.section === 'countries' ? ' active' : ''}`}
-              aria-current={place?.section === 'countries' ? 'page' : undefined}
-            >
-              Countries
-            </Link>
-          )}
-          {canOpen(role, 'browse') && (
-            <Link
-              href="/browse"
-              className={`nav-item${place?.section === 'browse' ? ' active' : ''}`}
-              aria-current={place?.section === 'browse' ? 'page' : undefined}
-            >
-              Browse
-            </Link>
+          {canOpen(role, 'signals') && (
+            <NavGroup label="Signals" href="/possibly-new" on={place?.section === 'signals'} tabs={signalsTabs(role)} />
           )}
           {canOpen(role, 'research') && (
-            <Link
-              href="/research"
-              className={`nav-item${place?.section === 'research' ? ' active' : ''}`}
-              aria-current={place?.section === 'research' ? 'page' : undefined}
-            >
-              Research
-            </Link>
+            <NavGroup label="Research" href="/research" on={place?.section === 'research'} tabs={RESEARCH_TABS} />
           )}
-          {canOpen(role, 'settings') && (
-            <Link
-              href="/settings"
-              className={`nav-item${place?.section === 'settings' ? ' active' : ''}`}
-              aria-current={place?.section === 'settings' ? 'page' : undefined}
-            >
-              Settings
-            </Link>
-          )}
-          {SHOW_EXPLORE && (
-            <Link
-              href="/explore"
-              className={`nav-item${place?.section === 'explore' ? ' active' : ''}`}
-              aria-current={place?.section === 'explore' ? 'page' : undefined}
-            >
-              Explore
-            </Link>
-          )}
-          <UserMenu me={me} />
+          <UserMenu me={me} onSettings={place?.section === 'settings'} />
         </nav>
       </div>
       {children}
     </header>
+  );
+}
+
+// A page of the menu that has tabs: the link goes to its first tab, and the tabs are listed under it while the pointer is over it
+// (or the keyboard is in it), so any of them is one click away.
+function NavGroup({
+  label,
+  href,
+  on,
+  tabs,
+}: {
+  label: string;
+  href: string;
+  on: boolean;
+  tabs: { tab: string; label: string; href: string }[];
+}) {
+  return (
+    <div className="nav-group">
+      <Link href={href} className={`nav-item${on ? ' active' : ''}`} aria-current={on ? 'page' : undefined}>
+        {label}
+      </Link>
+      {tabs.length > 1 && (
+        <div className="nav-sub">
+          {tabs.map((t) => (
+            <Link key={t.tab} href={t.href}>
+              {t.label}
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

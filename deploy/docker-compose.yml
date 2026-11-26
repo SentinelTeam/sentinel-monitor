@@ -15,13 +15,13 @@ x-app: &app
     options: { max-size: 10m, max-file: '5' }
 
 services:
-  # Reddit collector: always on (docs/designs/reddit-collector.md). Stops cleanly: finishes jobs in progress.
+  # Reddit collector: always on (collect/reddit/README.md). Stops cleanly: finishes jobs in progress.
   reddit:
     <<: *app
     command: ['pnpm', '-s', 'collect:reddit', '--', '--workers', '12']
     stop_grace_period: 2m
 
-  # Twitter collector: always on (docs/designs/twitter-collector.html). Stops cleanly: finishes polls in progress.
+  # Twitter collector: always on (collect/twitter/README.md). Stops cleanly: finishes polls in progress.
   twitter:
     <<: *app
     command: ['pnpm', '-s', 'collect:twitter']
@@ -128,7 +128,7 @@ services:
     command: ['pnpm', '-s', 'analyze']
     stop_grace_period: 5m
 
-  # Asks over a list of Twitter accounts (docs/designs/twitter-ask.html): works on the asks made through the API. Always on, idle
+  # Asks over a list of Twitter accounts (docs/designs/twitter-ask.md): works on the asks made through the API. Always on, idle
   # when there are none. It calls the LLM, so it costs money, counted toward the same daily cap as `analyze` (ANALYSIS_DAILY_CAP_USD).
   # Needs migration 0007 (db:migrate). Built without review: see docs/status.md.
   asks:
@@ -187,15 +187,14 @@ services:
     <<: *app
     command: ['pnpm', '-s', 'analyze:watch']
 
-  # The reading API (api/): reports and story pages as JSON, for the reading pages. Serves mock data for now
-  # (api/mock/source.ts). Not published: only `report` reaches it, over the compose network (http://api:3006).
+  # The reading API (api/): what the reading pages show, as JSON, from the database. Not published: only `report` reaches it, over the compose network (http://api:3006).
   api:
     <<: *app
     command: ['pnpm', '-s', 'api:start']
     environment: { API_HOST: 0.0.0.0 }
     expose: ['3006']
 
-  # The reading pages (frontend/: Daily, Weekly, story pages), which get their data from `api`.
+  # The reading pages (frontend/), which get their data from `api`.
   # The sign-in page and the login's pass-through: the login itself is in `api` (deploy/README.md "Login"). This service needs no database and no
   # secrets, only API_URL and BETTER_AUTH_URL (the public address); it is handed the whole ../.env anyway, with the rest.
   # Published on this machine only (127.0.0.1): a reverse proxy on the host (nginx on the shared server,

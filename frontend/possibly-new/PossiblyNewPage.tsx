@@ -4,11 +4,9 @@ import Link from 'next/link';
 import { connection } from 'next/server';
 import { getPossiblyNew } from '../lib/api';
 import * as f from '../lib/format';
-import { reportLinks } from '../lib/urls';
 import { KIND_LABEL, KIND_OPTIONS, excerpt } from '../browse/browse';
-import { currentUser } from '../lib/session';
-import { atLeast } from '../lib/roles';
 import { Header } from '../reader/Header';
+import { SignalsTabs } from '../signals/SignalsTabs';
 import { KIND_CLASS } from '../reader/kinds';
 import { alike, PERIODS, viewHref, type View } from './params';
 
@@ -16,25 +14,12 @@ export async function PossiblyNewPage({ view }: { view: View }) {
   await connection();
   const found = await getPossiblyNew({ days: view.days, kind: view.kind, source: view.source });
   const pct = Math.round(found.share * 100);
-  const me = await currentUser();
   return (
     <>
-      <Header place={{ section: 'possibly-new' }} reportLinks={reportLinks({})} />
+      <Header place={{ section: 'signals' }} />
       <div className="head">
         <div className="head-title">
-          <h1>Possibly new</h1>
-          <span className="info">
-            <button type="button" className="info-icon" aria-label="About this page">
-              i
-            </button>
-            <span className="info-tip" role="tooltip">
-              Items we kept that nothing we stored earlier looks like: possibly the first report of something new. Each
-              one is shown with the closest earlier item, so you can judge for yourself. Only English items rated{' '}
-              {found.minImportance} or more are looked at, and only the {pct}% most unusual of the last{' '}
-              {found.baselineDays} days are shown. It can be wrong: an unusual name or wording can make an old kind of
-              story look new, and a story that first appeared in another language looks new here.
-            </span>
-          </span>
+          <h1>Signals</h1>
           <div className="segmented" role="group" aria-label="Period">
             {PERIODS.map((d) => (
               <Link key={d} href={viewHref({ ...view, days: d })} aria-current={d === view.days}>
@@ -45,6 +30,20 @@ export async function PossiblyNewPage({ view }: { view: View }) {
         </div>
       </div>
       <div className="page st-main">
+        <SignalsTabs current="possibly-new">
+          <span className="info">
+            <button type="button" className="info-icon" aria-label="About Possibly new">
+              i
+            </button>
+            <span className="info-tip" role="tooltip">
+              Items we kept that nothing we stored earlier looks like: possibly the first report of something new. Each
+              one is shown with the closest earlier item, so you can judge for yourself. Only English items rated{' '}
+              {found.minImportance} or more are looked at, and only the {pct}% most unusual of the last{' '}
+              {found.baselineDays} days are shown. It can be wrong: an unusual name or wording can make an old kind of
+              story look new, and a story that first appeared in another language looks new here.
+            </span>
+          </span>
+        </SignalsTabs>
         <form method="get" action="/possibly-new" className="st-filters">
           <input type="hidden" name="days" value={view.days} />
           <select name="kind" defaultValue={view.kind} aria-label="Kind">
@@ -64,11 +63,6 @@ export async function PossiblyNewPage({ view }: { view: View }) {
           <button type="submit" className="st-btn">
             Filter
           </button>
-          {me && atLeast(me.role, 'analyst') && (
-            <Link href="/possibly-new/chan" className="muted">
-              4chan, unrated →
-            </Link>
-          )}
           <span className="mono muted st-count">{f.plural(found.items.length, 'item')}</span>
         </form>
 

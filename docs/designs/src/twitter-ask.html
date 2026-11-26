@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask over a list</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Assistant:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a whiteboard, like the Twitter collector plan. Three hand-drawn boards that scroll inside their own frames, then what is reused, what is new and what is still to decide. */
+:root {
+  --paper: #f7f8fa;
+  --board: #ffffff;
+  --ink: #1e1e1e;
+  --muted: #646a73;
+  --grid: #dfe3e8;
+  --accent: #d6336c;
+  --f-client: #ffe066;
+  --f-api: #a5d8ff;
+  --f-worker: #b197fc;
+  --f-table: #fcc2d7;
+  --f-llm: #74c0fc;
+  --f-ok: #b2f2bb;
+  --f-bad: #ffc9c9;
+  --f-note: #fff3bf;
+  --c-good: #2b8a3e;
+  --c-bad: #c92a2a;
+  --hand: "Kalam", "Comic Neue", "Segoe Print", cursive;
+  --body: "Assistant", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #111316; --board: #16181c; --ink: #e4e6ea; --muted: #9aa1ab; --grid: #2a2e35; --accent: #f06595;
+    --f-client: #a8901c; --f-api: #2a6fb0; --f-worker: #6e52c4; --f-table: #a63a6a; --f-llm: #2c7cb8; --f-ok: #2b6b3a; --f-bad: #8c3434; --f-note: #4a4320;
+    --c-good: #8ce99a; --c-bad: #ff8787;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #111316; --board: #16181c; --ink: #e4e6ea; --muted: #9aa1ab; --grid: #2a2e35; --accent: #f06595;
+  --f-client: #a8901c; --f-api: #2a6fb0; --f-worker: #6e52c4; --f-table: #a63a6a; --f-llm: #2c7cb8; --f-ok: #2b6b3a; --f-bad: #8c3434; --f-note: #4a4320;
+  --c-good: #8ce99a; --c-bad: #ff8787;
+  color-scheme: dark;
+}
+body { background: var(--paper); color: var(--ink); font: 16px/1.55 var(--body); }
+.wrap { max-width: 1240px; margin: 0 auto; padding-inline: 20px; padding-block: 28px 48px; display: grid; gap: 22px; }
+header { display: grid; gap: 4px; }
+h1 { font: 700 2.1rem/1.1 var(--hand); margin: 0; text-wrap: balance; }
+h2 { font: 700 1.55rem/1.2 var(--hand); margin: 10px 0 0; }
+h3 { font: 700 1.2rem/1.2 var(--hand); margin: 0 0 6px; }
+.sub { color: var(--muted); margin: 0; max-width: 72ch; }
+.board {
+  overflow-x: auto; border: 1.5px solid var(--grid); border-radius: 12px;
+  background-color: var(--board);
+  background-image: radial-gradient(var(--grid) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+}
+.board svg { display: block; width: 100%; min-width: 1150px; height: auto; color: var(--ink); }
+figure { margin: 0; display: grid; gap: 8px; }
+figcaption { color: var(--muted); font-size: 0.93rem; max-width: 84ch; }
+code { font-family: var(--mono); font-size: 0.86em; }
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 28px; margin-top: 8px; }
+.notes > section { min-width: 0; }
+ul, ol { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; max-width: 64ch; }
+.ask { display: grid; gap: 4px; }
+.review { margin: 8px 0 0; padding: 10px 14px; max-width: 72ch; border: 1.5px dashed var(--accent); border-radius: 8px; background: var(--board); }
+.t-hand { font-family: var(--hand); fill: var(--ink); }
+.t-mono { font-family: var(--mono); font-size: 12px; fill: var(--ink); }
+.t-s { font-family: var(--mono); font-size: 11px; fill: var(--ink); }
+.t-muted { fill: var(--muted); }
+.t-accent { fill: var(--accent); }
+.t-good { fill: var(--c-good); }
+.t-bad { fill: var(--c-bad); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Ask over a list</h1>
+    <p class="sub">Two questions put to the tweets of a list: which tweets count, and what the answer should say. A job with two tables and one worker.</p>
+
+  </header>
+
+  <figure>
+    <div class="board"><svg id="fig1" viewBox="0 0 1200 640" role="img"
+      aria-label="A page or CLI posts an ask to the API, which counts the tweets in scope and inserts a row in ask_jobs. A worker claims the ask with a lease, judges the tweets 25 at a time with a cheap model writing one ask_items row per tweet, then summarizes the passed tweets with a stronger model and saves the result in ask_jobs. The page polls the ask by id. Every call is recorded in llm_spend."></svg></div>
+    <figcaption><b>1. One ask, from question to answer.</b> The two tables are <code>ask_jobs</code> (the question, the scope, the progress, the answer) and <code>ask_items</code> (one row per tweet of the ask, judged or not yet). The page never waits on the model: it creates the ask, then reads <code>ask_jobs</code> every two seconds. Everything the worker needs to resume is in those two tables.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="board"><svg id="fig2" viewBox="0 0 1200 370" role="img"
+      aria-label="An ask is queued, then filtering, then summarizing, then done. Filtering repeats for each batch of 25 tweets. If a worker dies, its lease ends after five minutes and the ask goes back to queued; tweets already judged are rows in ask_items and are not judged again. Three bad answers or provider failures move it to failed, and the user can cancel it from any state before done."></svg></div>
+    <figcaption><b>2. The states of an ask.</b> Progress is the rows in <code>ask_items</code>, not a counter held by the worker, so a crash loses at most the batch in flight and a restart never pays for a tweet twice.</figcaption>
+  </figure>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/roughjs@4.6.6/bundled/rough.js"></script>
+<script>
+(function () {
+  const NS = 'http://www.w3.org/2000/svg';
+  function el(name, attrs) {
+    const n = document.createElementNS(NS, name);
+    for (const k in attrs) if (attrs[k] !== null && attrs[k] !== undefined) n.setAttribute(k, attrs[k]);
+    return n;
+  }
+  const dash = o => (o.strokeLineDash ? o.strokeLineDash.join(' ') : null);
+  // Plain-SVG stand-in with the same calls, used if rough.js fails to load.
+  const plain = {
+    rectangle(x, y, w, h, o) { return el('rect', { x, y, width: w, height: h, rx: 4, fill: o.fill || 'none', 'fill-opacity': o.fill ? 0.55 : null, stroke: o.stroke === 'none' ? 'none' : o.stroke, 'stroke-width': o.strokeWidth || 1, 'stroke-dasharray': dash(o) }); },
+    line(x1, y1, x2, y2, o) { return el('line', { x1, y1, x2, y2, stroke: o.stroke, 'stroke-width': o.strokeWidth || 1, 'stroke-dasharray': dash(o) }); },
+    path(d, o) { return el('path', { d, fill: 'none', stroke: o.stroke, 'stroke-width': o.strokeWidth || 1, 'stroke-dasharray': dash(o) }); }
+  };
+
+  function kit(svg) {
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    const cs = getComputedStyle(document.documentElement);
+    const C = k => cs.getPropertyValue(k).trim();
+    const ink = C('--ink'), muted = C('--muted'), accent = C('--accent');
+    const rc = window.rough ? rough.svg(svg) : plain;
+    let seed = 21;
+    const S = o => Object.assign({ seed: seed++ }, o);
+    const add = n => svg.appendChild(n);
+    function text(x, y, s, cls, size, anchor) {
+      const t = el('text', { x, y, class: cls, 'font-size': size || null, 'text-anchor': anchor || null });
+      t.textContent = s; add(t); return t;
+    }
+    // A rectangle with a title and lines of text. Returns nothing; the caller knows the geometry.
+    function stage(x, y, w, h, title, lines, fill, tag) {
+      add(rc.rectangle(x + 2, y + 2, w - 4, h - 4, S({ stroke: 'none', fill: C(fill), fillStyle: 'hachure', hachureGap: 6, fillWeight: 1.2, roughness: 1.4 })));
+      add(rc.rectangle(x, y, w, h, S({ stroke: ink, strokeWidth: 1.5, roughness: 1.15 })));
+      text(x + 12, y + 25, title, 't-hand', 18);
+      if (tag) text(x + w - 12, y + 24, tag, 't-s t-muted', 11, 'end');
+      lines.forEach((l, i) => {
+        const v = typeof l === 'string' ? { t: l } : l;
+        text(x + 12, y + 48 + i * 18, v.t, 't-mono' + (v.c ? ' ' + v.c : ''));
+      });
+    }
+    function table(x, y, w, title, rows, o) {
+      o = o || {};
+      const h = 30 + rows.length * 18 + 8;
+      add(rc.rectangle(x + 2, y + 2, w - 4, 27, S({ stroke: 'none', fill: C(o.fill || '--f-table'), fillStyle: 'hachure', hachureGap: 5, fillWeight: 1.3, roughness: 1.5 })));
+      add(rc.rectangle(x, y, w, h, S({ stroke: ink, strokeWidth: 1.5, roughness: 1.1 })));
+      add(rc.line(x, y + 30, x + w, y + 30, S({ stroke: ink, strokeWidth: 1, roughness: 0.8 })));
+      text(x + 12, y + 21, title, 't-hand', 17);
+      if (o.tag) text(x + w - 12, y + 20, o.tag, 't-s ' + (o.tag === 'new' ? 't-accent' : 't-muted'), 11, 'end');
+      rows.forEach((r, i) => text(x + 12, y + 30 + 14 + i * 18, r, 't-mono'));
+      return h;
+    }
+    function arrow(d, tip, from, o) {
+      o = o || {};
+      const st = { stroke: o.color || ink, strokeWidth: o.w || 1.5, roughness: 1, bowing: 1.2 };
+      if (o.dash) st.strokeLineDash = o.dash;
+      add(rc.path(d, S(st)));
+      const a = Math.atan2(tip[1] - from[1], tip[0] - from[0]);
+      const hs = { stroke: o.color || ink, strokeWidth: o.w || 1.5, roughness: 1 };
+      [-0.42, 0.42].forEach(s => add(rc.line(tip[0], tip[1], tip[0] - 12 * Math.cos(a + s), tip[1] - 12 * Math.sin(a + s), S(hs))));
+    }
+    function note(x, y, w, h, lines) {
+      add(rc.rectangle(x, y, w, h, S({ stroke: muted, strokeWidth: 1.1, fill: C('--f-note'), fillStyle: 'solid', roughness: 1.6 })));
+      lines.forEach((l, i) => text(x + 14, y + 26 + i * 22, l.t, l.c || 't-hand', l.size || 16));
+    }
+    return { rc, S, add, C, ink, muted, accent, text, stage, table, arrow, note };
+  }
+
+  // ── figure 1: the flow of one ask ──────────────────────────────────────
+  function fig1(svg) {
+    const { text, stage, table, arrow, note } = kit(svg);
+    stage(24, 40, 200, 170, 'The Ask page', [
+      '• filter question', '• summary question', '• a list, or accounts', '• window: last 7 days', '• an analyst, signed in'], '--f-client');
+    stage(284, 40, 280, 190, 'api/twitter/routes.ts', [
+      '1 needs a person signed in', '2 counts the tweets in scope:', '  distinct, last 7 days', '3 over 10,000: answers 400,', '  "narrow the list or window"', '4 inserts the ask and its tweets', '  → { id, tweets, estimate }'], '--f-api', 'POST /twitter/asks');
+    arrow('M224,92 L284,92', [284, 92], [224, 92]);
+    text(254, 80, 'POST', 't-s', 11, 'middle');
+    arrow('M284,176 L224,176', [224, 176], [284, 176], { dash: [6, 5] });
+    text(254, 166, 'id', 't-s', 11, 'middle');
+
+    table(284, 290, 280, 'ask_items', ['ask_id, tweet_id', 'pass    empty | true | false', 'reason  up to 15 words'], {});
+    table(284, 410, 280, 'ask_jobs', [
+      'status   queued … done', 'questions  filter, summary', 'scope   list | accounts, window', 'total, processed, passed', 'cost_usd', 'result   summary + citations', 'lease_owner, lease_expires_at', 'error'], {});
+    // the insert goes down the left side, past ask_items, into ask_jobs
+    arrow('M284,216 C246,216 246,446 284,446', [284, 446], [258, 442]);
+    text(228, 330, 'insert', 't-s', 11, 'end');
+    // the page polls
+    arrow('M150,210 C150,400 200,530 284,530', [284, 530], [240, 528]);
+    ['GET /asks/:id', 'every 2 s:', 'processed of', 'total, passed,', 'and the result'].forEach((s, i) => text(24, 260 + i * 17, s, 't-s', 11));
+
+    note(680, 40, 300, 118, [
+      { t: 'What an ask costs', size: 17 },
+      { t: '≈ $0.0016 per call of 25 tweets' },
+      { t: '≈ $0.74 at the 10,000 cap' },
+      { t: 'estimates, not measured', c: 't-hand t-muted', size: 14 }]);
+
+    stage(680, 178, 300, 52, 'worker · analyze/steps/ask.ts', [], '--f-worker');
+    stage(680, 246, 300, 82, '1  claim an ask', ['oldest queued, or lease over', 'waits while the budget is used'], '--f-worker');
+    stage(680, 352, 300, 130, '2  filter, 25 tweets a time', [
+      'tweets whose pass is still empty', '→ cheap model + filter question', '← { id, pass, reason } each', 'fills pass, counts progress'], '--f-worker', 'repeats');
+    stage(680, 506, 300, 106, '3  summarize, then done', [
+      'the passed tweets, newest 400', '→ strong model + summary question', '← text citing tweets as [t123]', 'saves result, status = done'], '--f-worker');
+    arrow('M830,328 L830,352', [830, 352], [830, 336]);
+    arrow('M830,482 L830,506', [830, 506], [830, 490]);
+
+    arrow('M680,376 L566,350', [566, 350], [620, 363]);
+    text(623, 356, 'a row per tweet', 't-s', 11, 'middle');
+    arrow('M680,462 L566,472', [566, 472], [620, 467]);
+    text(623, 484, 'progress', 't-s', 11, 'middle');
+    arrow('M680,568 L566,548', [566, 548], [620, 558]);
+    text(623, 585, 'result, cost', 't-s', 11, 'middle');
+
+    stage(1020, 350, 170, 190, 'OpenRouter', [
+      { t: 'cheap model', c: 't-mono t-muted' }, '25 tweets', '≈ $0.0016', '', { t: 'strong model', c: 't-mono t-muted' }, 'one summary', '≈ $0.12'], '--f-llm');
+    arrow('M980,408 L1020,408', [1020, 408], [980, 408]);
+    arrow('M980,560 L1020,500', [1020, 500], [980, 560]);
+    table(1010, 40, 180, 'llm_spend', ["stage = 'ask'", 'cost_usd'], {});
+    arrow('M1105,350 L1105,122', [1105, 122], [1105, 340]);
+    text(1114, 240, 'each call', 't-s', 11);
+    text(1010, 146, 'counts toward the', 't-hand', 15);
+    text(1010, 166, 'daily cost cap', 't-hand', 15);
+  }
+
+  // ── figure 2: the states ───────────────────────────────────────────────
+  function fig2(svg) {
+    const { text, stage, arrow } = kit(svg);
+    stage(30, 110, 170, 70, 'queued', [{ t: 'waits for a worker', c: 't-mono t-muted' }], '--f-client');
+    stage(330, 110, 200, 70, 'filtering', [{ t: 'n of N tweets judged', c: 't-mono t-muted' }], '--f-worker');
+    stage(660, 110, 200, 70, 'summarizing', [{ t: 'one call, then saved', c: 't-mono t-muted' }], '--f-worker');
+    stage(990, 110, 170, 70, 'done', [{ t: 'result is final', c: 't-mono t-muted' }], '--f-ok');
+    arrow('M200,145 L330,145', [330, 145], [300, 145]);
+    text(265, 126, 'a worker', 't-s', 11, 'middle'); text(265, 164, 'claims it', 't-s', 11, 'middle');
+    arrow('M530,145 L660,145', [660, 145], [630, 145]);
+    text(595, 126, 'no tweet left', 't-s', 11, 'middle'); text(595, 164, 'to judge', 't-s', 11, 'middle');
+    arrow('M860,145 L990,145', [990, 145], [960, 145]);
+    text(925, 126, 'summary', 't-s', 11, 'middle'); text(925, 164, 'saved', 't-s', 11, 'middle');
+
+    arrow('M380,110 C380,60 480,60 480,110', [480, 110], [478, 80]);
+    text(430, 52, 'next 25 tweets', 't-s', 11, 'middle');
+    arrow('M70,110 C70,62 160,62 160,110', [160, 110], [158, 82]);
+    text(115, 52, 'budget used up: stays queued', 't-s', 11, 'middle');
+
+    arrow('M430,180 C430,262 115,262 115,182', [115, 182], [115, 232], { dash: [7, 6] });
+    ['worker dies: its lease ends after 5 minutes', 'and the ask goes back to queued.', 'Judged tweets are rows in ask_items,', 'so none is judged or paid twice'].forEach((s, i) => text(272, 284 + i * 17, s, 't-s', 11, 'middle'));
+
+    stage(660, 240, 200, 70, 'failed', [{ t: 'the error stays in the row', c: 't-mono t-muted' }], '--f-bad');
+    arrow('M520,180 L690,240', [690, 240], [600, 212]);
+    arrow('M760,180 L760,240', [760, 240], [760, 212]);
+    text(760, 330, '3 bad answers, or 3 provider', 't-s', 11, 'middle'); text(760, 347, 'failures in a row', 't-s', 11, 'middle');
+    stage(990, 240, 170, 70, 'cancelled', [{ t: 'DELETE /asks/:id', c: 't-mono t-muted' }], '--f-bad');
+    arrow('M860,180 C930,200 960,230 990,255', [990, 255], [960, 232], { dash: [7, 6] });
+    text(1075, 212, 'user cancels, from', 't-s', 11, 'middle'); text(1075, 229, 'any state before done', 't-s', 11, 'middle');
+  }
+
+  function draw() {
+    fig1(document.getElementById('fig1'));
+    fig2(document.getElementById('fig2'));
+  }
+  draw();
+  // redraw when the theme changes, so the hand-drawn fills follow it
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+  new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
+})();
+</script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 // A text written sentence by sentence, each sentence with the sources that support it as small numbered markers that link straight
 // to the article, tweet or Reddit post. The model matched sentences to sources; hovering a marker shows which source it is, so a
 // reader can check it.
-import type { WeeklyDigest } from '../../api/contract';
+import type { WeeklyDigest } from '../../api/schemas';
 import * as f from '../lib/format';
 import { KIND_CLASS } from './kinds';
 

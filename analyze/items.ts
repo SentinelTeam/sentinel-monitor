@@ -108,7 +108,11 @@ export async function readItems(since: Date, until: Date, limit: number): Promis
 
 // The key letter of the post a comment hangs from: a 4chan thread's first post, a news article (a forum's post), or a Reddit post.
 const postKeyPrefix = (kind: ItemKind) =>
-  kind === 'chan_post' ? KEY_PREFIX.chan_post : kind === 'forum_comment' ? KEY_PREFIX.news_article : KEY_PREFIX.reddit_post;
+  kind === 'chan_post'
+    ? KEY_PREFIX.chan_post
+    : kind === 'forum_comment'
+      ? KEY_PREFIX.news_article
+      : KEY_PREFIX.reddit_post;
 
 function rowToItem(r: Row): Item {
   return {
@@ -145,7 +149,14 @@ type Which = { ids: number[] } | { after: number | null; lookbackDays: number };
 // done by readUnqueued with explicit lookups, so the plans do not depend on the planner's guesses about a fast-growing table.
 // Written out per kind because the table, the columns and the joins differ.
 async function selectKind(kind: ItemKind, which: Which, limit: number): Promise<Row[]> {
-  const T = { news_article: 'n', reddit_post: 'p', reddit_comment: 'c', tweet: 't', chan_post: 'ch', forum_comment: 'fc' } as const;
+  const T = {
+    news_article: 'n',
+    reddit_post: 'p',
+    reddit_comment: 'c',
+    tweet: 't',
+    chan_post: 'ch',
+    forum_comment: 'fc',
+  } as const;
   const a = sql.unsafe(T[kind]); // a fixed alias from the table above, never user input
   const table = sql.unsafe(
     {
@@ -312,7 +323,10 @@ export function ruleOut(item: Item, seenOriginals: Set<string> = new Set(), now:
   // on the first day were more than 3 days old, some from April). Older than a week is not news.
   if (now.getTime() - item.publishedAt.getTime() > PIPELINE.maxItemAgeDays * 86_400_000) return 'stale';
   // A Reddit or forum comment is stale much sooner (PIPELINE.commentMaxAgeHours).
-  if ((item.kind === 'reddit_comment' || item.kind === 'forum_comment') && isStaleComment(item.publishedAt, now, PIPELINE.commentMaxAgeHours))
+  if (
+    (item.kind === 'reddit_comment' || item.kind === 'forum_comment') &&
+    isStaleComment(item.publishedAt, now, PIPELINE.commentMaxAgeHours)
+  )
     return 'stale';
   if (item.original) {
     if (seenOriginals.has(item.original)) return 'duplicate retweet';

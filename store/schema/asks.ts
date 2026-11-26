@@ -15,7 +15,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { tweets } from './sources';
 
-// ── asks: a question put to the tweets of a list (docs/designs/twitter-ask.html) ──────────────────────
+// ── asks: a question put to the tweets of a list (docs/designs/twitter-ask.md) ──────────────────────
 
 export const ASK_STATES = ['queued', 'filtering', 'summarizing', 'done', 'failed', 'cancelled'] as const;
 export type AskState = (typeof ASK_STATES)[number];
@@ -181,7 +181,6 @@ export const researchCommands = pgTable(
   },
   (t) => [index('research_commands_run_idx').on(t.runId, t.id)],
 );
-
 
 // A check the person asked for on one lead of a waiting session ("Check it now"): one small search, run by the worker on its own, whose findings
 // are held until the person uses or discards them. `evidence` is what the check retrieved that the session did not have yet; using the check

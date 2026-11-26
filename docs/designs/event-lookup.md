@@ -25,7 +25,7 @@ can be seen.
 
 ## Where it runs
 
-`POST /lookups` (api/lookups.ts) inserts a row in `lookups` (migration `0020`); the **asks worker** (`pnpm analyze:asks`, compose service `asks`)
+`POST /lookups` (api/lookups/) inserts a row in `lookups` (migration `0020`); the **asks worker** (`pnpm analyze:asks`, compose service `asks`)
 takes it within 5 seconds (lookups before ask slices), so the API holds no model key. The page polls every 2 seconds. Same rules as asks: a
 provider failure counts nothing and gives the lookup back, three bad answers fail it, the cost counts toward `ANALYSIS_DAILY_CAP_USD`
 (ledger stage `ask`), analysts and administrators only.

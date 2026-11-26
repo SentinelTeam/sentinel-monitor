@@ -1,7 +1,7 @@
 // The answer to a question about a run, as text with its sources: a few paragraphs or a list, **bold** on a date or a name, and each "[n12]" as a small mark
 // that says what the source is when you hover it. A discussion post ([d4]) is marked as what a person wrote, in the amber of the page's other claims.
 import type { ReactNode } from 'react';
-import type { Research } from '../../api/contract';
+import type { Research } from '../../api/schemas';
 import { citeParts, lookupBlocks } from './lookup';
 
 // What a key is, to show on hover: the source and what it says; for a post, that a person wrote it.

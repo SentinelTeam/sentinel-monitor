@@ -38,7 +38,7 @@ The first run is the backfill: the whole kept history, about $0.06.
 
 ## The API and the page
 
-- `GET /possibly-new?days=&kind=&source=&limit=` (**built 2026-10-23**, `api/possibly-new.ts`): the flagged items of the period, most novel first, each with its closest earlier item (card, similarity) and the answer of the person asking. Open to analysts and above, like Browse. The rule (the top 3% of the last 7 days among items rated 7 or more) is fixed against that 7-day baseline, so an item is flagged or not whatever period is asked.
+- `GET /possibly-new?days=&kind=&source=&limit=` (**built 2026-10-23**, `api/possibly-new/store.ts`): the flagged items of the period, most novel first, each with its closest earlier item (card, similarity) and the answer of the person asking. Open to analysts and above, like Browse. The rule (the top 3% of the last 7 days among items rated 7 or more) is fixed against that 7-day baseline, so an item is flagged or not whatever period is asked.
 - ~~`POST /possibly-new/:id/feedback`~~ **Switched off 2026-10-23, removed from the code** (it was built in `bdb9464` and opened to readers in `cc82cc0`, in git history): the table's shape (`user_id`) does not suit the API, and the fix is a migration the owner has not asked for yet.
 - The page `/possibly-new` (**built 2026-10-23**, seen in a browser on seeded data, open to anyone; the menu shows it to every visitor):
 
@@ -74,7 +74,7 @@ The first run is the backfill: the whole kept history, about $0.06.
 
 - **The flag may not mean much.** It was not marked, and with the answers switched off nothing collects marks: the page is an experiment that people read, and judging it takes a person marking some of what it shows.
 - **Novel text is not a new kind of event.** A routine advisory, a weekly report or a name never seen before all look new. The closest earlier item beside each flag is there so a reader can see why.
-- **Language.** Version 1 is blind to the other 10%, and an English item can look new only because its earlier report was in Hindi or Russian. The benchmark in the plan ([event-groups.md](event-groups.md), translate or multilingual) is the next step for that.
+- **Language.** Version 1 is blind to the other 10%, and an English item can look new only because its earlier report was in Hindi or Russian. The next step for that is a benchmark: translate first, or use a multilingual embedding model.
 - **History is three weeks.** "New" means "not in three weeks". A yearly event looks new every year.
 - **A new source looks new** on its first days.
 - **The English filter is a heuristic**, not audited.

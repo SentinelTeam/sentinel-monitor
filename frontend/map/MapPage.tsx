@@ -4,9 +4,8 @@ import Link from 'next/link';
 import { connection } from 'next/server';
 import { getMap, getMapCountry } from '../lib/api';
 import * as f from '../lib/format';
-import { reportLinks } from '../lib/urls';
 import { Header } from '../reader/Header';
-import { LEVELS } from '../../api/map-level';
+import { LEVELS } from '../../api/map/level';
 import { worldShapes } from './geo';
 import { MapFrame } from './MapFrame';
 import { MapLegend } from './MapLegend';
@@ -24,7 +23,7 @@ export async function MapPage({ view }: { view: View }) {
   ) as Record<(typeof LEVELS)[number], string>;
   return (
     <>
-      <Header place={{ section: 'map' }} reportLinks={reportLinks({})} />
+      <Header place={{ section: 'map' }} />
       <div className="head">
         <div className="head-title">
           <h1>Map</h1>

@@ -14,7 +14,7 @@ import type {
   TwitterAsk,
   TwitterAskSummary,
   TwitterReplaceResult,
-} from '../../api/contract';
+} from '../../api/schemas';
 import type { Account, AccountStatus, List } from '../settings/twitter';
 
 export class ApiError extends Error {
@@ -72,7 +72,7 @@ export const researchApi = {
   // A question about the run, answered by the worker from what the run holds (no new search); the answer arrives in the run's `questions`.
   ask: (id: number, question: string) =>
     call<{ id: number; questionId: number }>('POST', `research/${id}/questions`, { question }),
-  // A person steering a supervised session (api/research.ts): change a lead's choice, start the next round, or write the report now.
+  // A person steering a supervised session (api/research/routes.ts): change a lead's choice, start the next round, or write the report now.
   command: (id: number, body: ResearchCommandBody) => call<unknown>('POST', `research/${id}/commands`, body),
   // A lead the person adds by hand (what to look into, why it matters, how to check it).
   addLead: (id: number, lead: { text: string; matters?: string; howToCheck?: string }) =>

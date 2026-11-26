@@ -4,7 +4,6 @@ import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { getResearch } from '../lib/api';
 import { requireRole } from '../lib/session';
-import { reportLinks } from '../lib/urls';
 import { Header } from '../reader/Header';
 import { ResearchDetail } from './ResearchDetail';
 
@@ -15,7 +14,7 @@ export async function ResearchOnePage({ id }: { id: number }) {
   if (!run) notFound();
   return (
     <>
-      <Header place={{ section: 'research' }} reportLinks={reportLinks({})} />
+      <Header place={{ section: 'research' }} />
       <ResearchDetail
         initial={run}
         title={

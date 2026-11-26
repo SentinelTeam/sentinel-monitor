@@ -1,6 +1,6 @@
 // An ask from the API's side (create) to the worker's (asksOnce), on a real database and the fake model.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { dbAsks, type NewAsk } from '../../api/twitter-asks';
+import { dbAsks, type NewAsk } from '../../api/twitter/asks-store';
 import { client as sql } from '../../store/db';
 import { resetData } from '../../test/db';
 import { calls, fake, resetFake } from '../../test/fake-llm';

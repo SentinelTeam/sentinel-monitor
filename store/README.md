@@ -4,12 +4,9 @@
 
 ## Design
 
-- [Store sketch](../docs/img/store-sketch.png) (drawn early on):
-    - One typed table per source.
-    - Cross-source view.
-    - Story layer (built, no longer run; see below).
-- [Store example](../docs/img/store-example.png): two stories followed through every table.
-- The live pipeline works item by item, on `analyzable_items`: [analysis-pipeline.md](../docs/designs/analysis-pipeline.md).
+![The source tables point at analyzable_items, which holds the state of every item; the tables the pipeline adds, the reports, the asks and research, the bookkeeping and the login sit around it](../docs/img/store.png)
+
+Each source has its own typed table, so each is indexed for its own shape and volume. `analyzable_items` has one row per item and points at exactly one of them, so every stage finds its work in one table. What the pipeline learns about an item (its places, its original source, its embedding) is a table of its own that points back at `analyzable_items`. How the stages use it: [analysis-pipeline.md](../docs/designs/analysis-pipeline.md).
 
 ## Content
 

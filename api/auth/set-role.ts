@@ -1,5 +1,5 @@
 // Set a person's role from the command line (set-role-cli.ts): how the first administrator is made, and the way back in if the last one is lost.
-// Everything else about roles is done in Settings → Users (api/users.ts); this is for the one case where there is nobody to use that screen.
+// Everything else about roles is done in Settings → Users (api/users/); this is for the one case where there is nobody to use that screen.
 import { desc, eq, sql } from 'drizzle-orm';
 import { db } from '../../store/db';
 import { authUser } from '../../store/schema';

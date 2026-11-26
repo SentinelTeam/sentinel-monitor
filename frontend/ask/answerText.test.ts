@@ -1,6 +1,6 @@
 // What a mark in an answer says when it is hovered: where the source is from and what it says, and that a post is what a person wrote.
 import { describe, expect, it } from 'vitest';
-import type { Research } from '../../api/contract';
+import type { Research } from '../../api/schemas';
 import { sourceTip } from './AnswerText';
 
 const item = { key: 'n1', source: 'Reuters', title: 'Binance loses money', summary: 'S' };

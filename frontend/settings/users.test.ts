@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ApiUser } from '../../api/contract';
+import type { ApiUser } from '../../api/schemas';
 import { rightsOn } from './users';
 
 const user = (over: Partial<ApiUser> = {}): ApiUser => ({

@@ -28,13 +28,13 @@ A question that needs several searches, answered with a sourced report: a main m
 
 ## Add a step to the loop
 
-The loop has two levels (the main model and the searchers) and no framework on purpose. Before adding a third level or a step that waits for a person, read "Why we roll our own loop" in the design: it says when a framework would pay for itself. A change to the loop is tested in `analyze/tests/research-loop.test.ts` with a scripted model: write the test first, it takes a few lines, and it is the only way to test an agent without paying for it. A new kind of trace event also goes in `api/contract.ts` (`ResearchStep`) and in `frontend/ask/research.ts`.
+The loop has two levels (the main model and the searchers) and no framework on purpose. Before adding a third level or a step that waits for a person, read "Why we roll our own loop" in the design: it says when a framework would pay for itself. A change to the loop is tested in `analyze/tests/research-loop.test.ts` with a scripted model: write the test first, it takes a few lines, and it is the only way to test an agent without paying for it. A new kind of trace event also goes in `api/schemas.ts` (`ResearchStep`) and in `frontend/ask/research.ts`.
 
 ## Test it
 
 ```
 pnpm exec vitest run --project unit analyze/tests/research-            # loop, tools, cite, score: no database, no network
-pnpm test:db && pnpm exec vitest run --project integration analyze/tests/research.int.test.ts api/research.int.test.ts store/schema.int.test.ts
+pnpm test:db && pnpm exec vitest run --project integration analyze/tests/research.int.test.ts api/research/tests/store.int.test.ts store/schema.int.test.ts
 ```
 
 A real run (costs cents; reads the database you point `DATABASE_URL` at and writes nothing):

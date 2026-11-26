@@ -5,7 +5,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import type { ResearchSummary } from '../../api/contract';
+import type { ResearchSummary } from '../../api/schemas';
 import { researchApi } from '../lib/browserApi';
 import { ChangeNotice, useChanges } from '../lib/changes';
 import { usePanes } from './panes';

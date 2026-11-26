@@ -43,7 +43,9 @@ const stop = () => {
 process.on('SIGTERM', stop);
 process.on('SIGINT', stop);
 
-console.log(`Forums collector: ${FORUMS.map((f) => f.origin).join(', ')}, every ${FORUMS_CONFIG.pollMinutes} min, the last ${FORUMS_CONFIG.lookbackHours} h`);
+console.log(
+  `Forums collector: ${FORUMS.map((f) => f.origin).join(', ')}, every ${FORUMS_CONFIG.pollMinutes} min, the last ${FORUMS_CONFIG.lookbackHours} h`,
+);
 try {
   while (!stopping) {
     const ok = await collectOnce();

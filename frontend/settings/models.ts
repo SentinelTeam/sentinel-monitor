@@ -1,5 +1,5 @@
 // The model picker's list: which models match what is typed, and how a price and a context length read.
-import type { ModelOption } from '../../api/contract';
+import type { ModelOption } from '../../api/schemas';
 
 // Every word typed must be in the name or the id (deepseek flash, gpt 6).
 export function filterModels(models: ModelOption[], text: string): ModelOption[] {

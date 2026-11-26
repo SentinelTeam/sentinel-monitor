@@ -23,7 +23,7 @@ A running notebook, not a design. One entry per commit: what was decided, what w
 ### 3. One request path in openrouter.ts (refactor, no behaviour change)
 
 `callJson` did two jobs: talk to OpenRouter (key, retries, what a failure is blamed on, the cost of each answered call) and read a JSON answer. A turn with tools needs the first job and a different second one, so the first is now `chat()` and `callJson` is a thin caller of it. Why not copy the retry code: it is the part with the rules the queue depends on (a provider failure costs the item nothing, a bad answer counts), and two copies would drift.
-Checked by the 25 existing tests of `openrouter.ts` and `routing.ts`, which stub fetch and cover each way a call can fail; they passed unchanged. The full unit suite has one failure, `api/items.test.ts`, which fails the same way without this change (a hardcoded date now over 30 days back).
+Checked by the 25 existing tests of `openrouter.ts` and `routing.ts`, which stub fetch and cover each way a call can fail; they passed unchanged. The full unit suite has one failure, `api/items/tests/routes.test.ts`, which fails the same way without this change (a hardcoded date now over 30 days back).
 
 ### 4. callTools: one turn with tools
 
@@ -88,7 +88,7 @@ What can be said about a report without a model or a person, in `analyze/researc
 ### 11. The API: /research
 
 Four routes like the lookups' (start, list, read, cancel), for analysts and above. What is different, and why:
-- **The trace is part of the answer.** `GET /research/:id` returns `steps` while the run is still working, so the page that polls it every 2 seconds can draw the plan, the searches and the money as they happen. The trace has a typed shape in `api/contract.ts` (a discriminated union, one kind per event of the loop), so a change to the loop that the page does not know about fails loudly instead of drawing nonsense.
+- **The trace is part of the answer.** `GET /research/:id` returns `steps` while the run is still working, so the page that polls it every 2 seconds can draw the plan, the searches and the money as they happen. The trace has a typed shape in `api/schemas.ts` (a discriminated union, one kind per event of the loop), so a change to the loop that the page does not know about fails loudly instead of drawing nonsense.
 - **The cap is chosen from a list** (0.10, 0.25, 0.50), not typed: nobody can ask for a $50 run by a slip or on purpose.
 - **At most 3 runs queued or working at once**; a fourth request gets a 429. One run costs cents, so this is not about the bill (the daily cap handles that) but about one person queueing twenty. The check and the insert are one SQL statement, so two requests at the same moment cannot both pass it.
 - Cancelling sets the status; the worker stops at its next step (it checks before every model turn and tool call), so what was already spent stays spent.

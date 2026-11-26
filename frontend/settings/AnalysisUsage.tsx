@@ -1,5 +1,5 @@
 // Settings → Analysis, Usage: what each kind of item cost and yielded over the last days. The counts are exact; the cost is an estimate (the spend
-// is recorded by stage, not by item: api/analysis-usage.ts). Asked for on its own, inside a Suspense, because the first count takes about 12 s.
+// is recorded by stage, not by item: api/analysis-settings/usage.ts). Asked for on its own, inside a Suspense, because the first count takes about 12 s.
 import { getAnalysisUsage } from '../lib/api';
 import * as f from '../lib/format';
 

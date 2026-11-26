@@ -105,7 +105,8 @@ export class Navigator {
       const dir = action === 'nextSection' ? 1 : -1;
       // The section the current item is in; with none, the one at the top of the screen, as j and k start.
       const at = cur ? sections.findIndex((s) => s.contains(cur)) : -1;
-      const target = sections[at >= 0 ? stepIndex(at, sections.length, dir) : startIndex(this.page.tops(sections), dir)]!;
+      const target =
+        sections[at >= 0 ? stepIndex(at, sections.length, dir) : startIndex(this.page.tops(sections), dir)]!;
       this.select(list.find((el) => target.contains(el)) ?? null, target);
       return;
     }

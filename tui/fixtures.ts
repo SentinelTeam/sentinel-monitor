@@ -1,5 +1,5 @@
-// Small answers of the API, for the tests of the rows. Each is checked against the contract (api/contract.ts), so a shape that changes fails here.
-import { Digest, MapCountryResponse, MapResponse, PossiblyNewResponse, WeeklyDigest } from '../api/contract';
+// Small answers of the API, for the tests of the rows. Each is checked against the contract (api/schemas.ts), so a shape that changes fails here.
+import { Digest, MapCountryResponse, MapResponse, PossiblyNewResponse, WeeklyDigest } from '../api/schemas';
 
 const item = (n: number, importance: number, title: string | null) => ({
   kind: 'news_article' as const,

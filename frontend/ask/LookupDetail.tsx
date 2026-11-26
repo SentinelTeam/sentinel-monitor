@@ -2,7 +2,7 @@
 // One lookup: read again every two seconds while it runs; when done, the answer with numbered links to the items it cites, and every item
 // the search found, so the analyst can see what the model was given and what it was not.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { Lookup, LookupItem } from '../../api/contract';
+import type { Lookup, LookupItem } from '../../api/schemas';
 import { lookupApi } from '../lib/browserApi';
 import * as f from '../lib/format';
 import { ChangeNotice, useChanges } from '../lib/changes';

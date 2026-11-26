@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reddit Collector Plan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Assistant:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a whiteboard. Three wide hand-drawn boards that scroll inside their own frames, short notes between them. */
+:root {
+  --paper: #f7f8fa;
+  --board: #ffffff;
+  --ink: #1e1e1e;
+  --muted: #646a73;
+  --grid: #dfe3e8;
+  --accent: #d6336c;
+  --f-registry: #ffc078;
+  --f-worker: #b197fc;
+  --f-key: #8ce99a;
+  --f-api: #ffe066;
+  --f-table: #74c0fc;
+  --f-note: #fff3bf;
+  --c-good: #2b8a3e;
+  --c-bad: #c92a2a;
+  --hand: "Kalam", "Comic Neue", "Segoe Print", cursive;
+  --body: "Assistant", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #111316; --board: #16181c; --ink: #e4e6ea; --muted: #9aa1ab; --grid: #2a2e35; --accent: #f06595;
+    --f-registry: #b8641c; --f-worker: #6e52c4; --f-key: #2f8a45; --f-api: #a8901c; --f-table: #2c7cb8; --f-note: #4a4320;
+    --c-good: #8ce99a; --c-bad: #ff8787;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #111316; --board: #16181c; --ink: #e4e6ea; --muted: #9aa1ab; --grid: #2a2e35; --accent: #f06595;
+  --f-registry: #b8641c; --f-worker: #6e52c4; --f-key: #2f8a45; --f-api: #a8901c; --f-table: #2c7cb8; --f-note: #4a4320;
+  --c-good: #8ce99a; --c-bad: #ff8787;
+  color-scheme: dark;
+}
+body { background: var(--paper); color: var(--ink); font: 16px/1.55 var(--body); }
+.wrap { max-width: 1240px; margin: 0 auto; padding-inline: 20px; padding-block: 28px 48px; display: grid; gap: 22px; }
+header { display: grid; gap: 4px; }
+h1 { font: 700 2.1rem/1.1 var(--hand); margin: 0; text-wrap: balance; }
+h2 { font: 700 1.55rem/1.2 var(--hand); margin: 10px 0 0; }
+.sub { color: var(--muted); margin: 0; max-width: 72ch; }
+.board {
+  overflow-x: auto; border: 1.5px solid var(--grid); border-radius: 12px;
+  background-color: var(--board);
+  background-image: radial-gradient(var(--grid) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+}
+.board svg { display: block; width: 100%; min-width: 1150px; height: auto; color: var(--ink); }
+figure { margin: 0; display: grid; gap: 8px; }
+figcaption { color: var(--muted); font-size: 0.93rem; max-width: 80ch; }
+code { font-family: var(--mono); font-size: 0.86em; }
+.t-hand { font-family: var(--hand); fill: var(--ink); }
+.t-mono { font-family: var(--mono); font-size: 12px; fill: var(--ink); }
+.t-muted { fill: var(--muted); }
+.t-accent { fill: var(--accent); }
+.t-good { fill: var(--c-good); }
+.t-bad { fill: var(--c-bad); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Reddit collector plan</h1>
+    <p class="sub">Interchangeable workers pull whichever subreddit is due, borrow whichever API key can go soonest, write rows, and reschedule. No worker owns a key, and no key owns a subreddit.</p>
+  </header>
+
+  <h2>1 · The machine</h2>
+  <figure>
+    <div class="board"><svg id="fig1" viewBox="0 0 1500 760" role="img"
+      aria-label="The reddit_subreddits table acts as a queue. Interchangeable workers claim a due subreddit with a two-minute lease, send each request through a key pool that picks the least busy key, write posts, snapshots and comments, then reschedule the subreddit."></svg></div>
+    <figcaption>The numbered arrows are one job's path. Any worker can take any subreddit, and any request can go through any key.</figcaption>
+  </figure>
+
+  <h2>2 · One job, step by step</h2>
+  <figure>
+    <div class="board"><svg id="fig2" viewBox="0 0 1500 500" role="img"
+      aria-label="Posts job: find the newest stored post, page back through /new until a known post, insert new posts and a snapshot of every post seen, adapt the interval, reschedule. Comments job: page back through /comments, fetch unknown parent posts in batches of 100, insert comments with their parent id, adapt and reschedule."></svg></div>
+    <figcaption>Each subreddit has two independent jobs, so a subreddit that's quiet on posts but busy in comments gets polled at two different rhythms.</figcaption>
+  </figure>
+
+  <h2>3 · Rhythm and failure</h2>
+  <figure>
+    <div class="board"><svg id="fig3" viewBox="0 0 1500 470" role="img"
+      aria-label="Interval ranges per tier on a log time axis: tier 0 two to ten minutes, tier 1 ten to sixty minutes, tier 2 one to six hours, tier 3 six to twenty-four hours. A tier 1 example starts at thirty minutes, moves to sixty when a poll brings three new posts, and to fifteen when it brings a hundred. A table lists what happens on each failure."></svg></div>
+    <figcaption>The interval moves at most ×2 per poll and never leaves its tier's range. Failures are handled where they belong: the client retries rate limits, the scheduler handles everything else.</figcaption>
+  </figure>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/roughjs@4.6.6/bundled/rough.js"></script>
+<script>
+(function () {
+  const NS = 'http://www.w3.org/2000/svg';
+  function el(name, attrs) {
+    const n = document.createElementNS(NS, name);
+    for (const k in attrs) if (attrs[k] !== null && attrs[k] !== undefined) n.setAttribute(k, attrs[k]);
+    return n;
+  }
+  const plain = {
+    rectangle(x, y, w, h, o) { return el('rect', { x, y, width: w, height: h, rx: 4, fill: o.fill || 'none', 'fill-opacity': o.fill ? 0.55 : null, stroke: o.stroke === 'none' ? 'none' : o.stroke, 'stroke-width': o.strokeWidth || 1, 'stroke-dasharray': o.strokeLineDash ? o.strokeLineDash.join(' ') : null }); },
+    line(x1, y1, x2, y2, o) { return el('line', { x1, y1, x2, y2, stroke: o.stroke, 'stroke-width': o.strokeWidth || 1, 'stroke-dasharray': o.strokeLineDash ? o.strokeLineDash.join(' ') : null }); },
+    path(d, o) { return el('path', { d, fill: 'none', stroke: o.stroke, 'stroke-width': o.strokeWidth || 1, 'stroke-dasharray': o.strokeLineDash ? o.strokeLineDash.join(' ') : null }); },
+    ellipse(cx, cy, w, h, o) { return el('ellipse', { cx, cy, rx: w / 2, ry: h / 2, fill: o.fill || 'none', 'fill-opacity': o.fill ? 0.55 : null, stroke: o.stroke, 'stroke-width': o.strokeWidth || 1 }); }
+  };
+
+  function kit(svg) {
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    const cs = getComputedStyle(document.documentElement);
+    const C = k => cs.getPropertyValue(k).trim();
+    const ink = C('--ink'), muted = C('--muted'), accent = C('--accent');
+    const rc = window.rough ? rough.svg(svg) : plain;
+    let seed = 11;
+    const S = o => Object.assign({ seed: seed++ }, o);
+    const add = n => svg.appendChild(n);
+    function text(x, y, s, cls, size, anchor) {
+      const t = el('text', { x, y, class: cls, 'font-size': size || null, 'text-anchor': anchor || null });
+      t.textContent = s; add(t); return t;
+    }
+    function box(x, y, w, h, o) {
+      o = o || {};
+      if (o.fill) add(rc.rectangle(x + 2, y + 2, w - 4, h - 4, S({ stroke: 'none', fill: C(o.fill), fillStyle: o.solid ? 'solid' : 'hachure', hachureGap: 6, fillWeight: 1.2, roughness: 1.4 })));
+      const st = { stroke: o.color || ink, strokeWidth: o.w || 1.5, roughness: 1.15 };
+      if (o.dashed) st.strokeLineDash = [8, 6];
+      add(rc.rectangle(x, y, w, h, S(st)));
+    }
+    function table(x, y, w, title, rows, o) {
+      o = o || {};
+      const h = 30 + rows.length * 18 + 8;
+      add(rc.rectangle(x + 2, y + 2, w - 4, 27, S({ stroke: 'none', fill: C(o.fill || '--f-table'), fillStyle: 'hachure', hachureGap: 5, fillWeight: 1.3, roughness: 1.5 })));
+      const st = { stroke: ink, strokeWidth: 1.5, roughness: 1.1 };
+      add(rc.rectangle(x, y, w, h, S(st)));
+      add(rc.line(x, y + 30, x + w, y + 30, S({ stroke: ink, strokeWidth: 1, roughness: 0.8 })));
+      text(x + 12, y + 21, title, 't-hand', 17);
+      if (o.tag) text(x + w - 12, y + 20, o.tag, 't-mono t-muted', 11, 'end');
+      rows.forEach((r, i) => {
+        const v = typeof r === 'string' ? { t: r } : r;
+        text(x + 12, y + 30 + 14 + i * 18, v.t, 't-mono' + (v.c ? ' ' + v.c : ''));
+      });
+      return h;
+    }
+    function arrow(d, tip, from, o) {
+      o = o || {};
+      const st = { stroke: o.color || ink, strokeWidth: o.w || 1.5, roughness: 1, bowing: 1.2 };
+      if (o.dash) st.strokeLineDash = o.dash;
+      add(rc.path(d, S(st)));
+      const a = Math.atan2(tip[1] - from[1], tip[0] - from[0]);
+      const hs = { stroke: o.color || ink, strokeWidth: o.w || 1.5, roughness: 1 };
+      [-0.42, 0.42].forEach(s => add(rc.line(tip[0], tip[1], tip[0] - 12 * Math.cos(a + s), tip[1] - 12 * Math.sin(a + s), S(hs))));
+    }
+    function note(x, y, w, h, lines) {
+      add(rc.rectangle(x, y, w, h, S({ stroke: muted, strokeWidth: 1.1, fill: C('--f-note'), fillStyle: 'solid', roughness: 1.6 })));
+      lines.forEach((l, i) => text(x + 14, y + 26 + i * 21, l.t, l.c || 't-hand', l.size || 15));
+    }
+    return { rc, S, add, C, ink, muted, accent, text, box, table, arrow, note };
+  }
+
+  function fig1(svg) {
+    const { rc, S, add, C, ink, muted, accent, text, box, table, arrow, note } = kit(svg);
+
+    text(40, 44, 'the queue', 't-hand t-muted', 18);
+    table(40, 60, 320, 'reddit_subreddits', [
+      'name · tier · status',
+      'next_posts_at',
+      { t: 'posts_claimed_until     (lease)', c: 't-accent' },
+      'next_comments_at',
+      { t: 'comments_claimed_until  (lease)', c: 't-accent' },
+      'posts / comments interval',
+      'consecutive_errors · last_error'
+    ], { fill: '--f-registry', tag: 'QUEUE' });
+    text(40, 262, 'one row per subreddit, two jobs each', 't-hand', 15);
+    text(40, 282, 'picked by tier first, then oldest due', 't-hand t-muted', 15);
+
+    text(520, 44, 'workers', 't-hand t-muted', 18);
+    [[60, 'worker 1', false], [140, 'worker 2', false], [220, 'worker N', true]].forEach(([y, label, dashed]) => {
+      box(520, y, 230, 58, { fill: '--f-worker', dashed });
+      text(635, y + 36, label, 't-hand', 19, 'middle');
+    });
+    text(520, 298, 'interchangeable · no key of their own', 't-hand t-muted', 15);
+
+    text(930, 44, 'key pool', 't-hand t-muted', 18);
+    box(930, 60, 270, 220, { w: 1.4 });
+    [[86, 'key 1', 0.72, false], [146, 'key 2', 0.55, false], [206, 'key n', 0, true]].forEach(([y, label, fill, dashed]) => {
+      box(950, y, 230, 46, { dashed, fill: dashed ? null : '--f-key' });
+      text(966, y + 29, label, 't-hand', 17);
+      if (!dashed) {
+        add(rc.rectangle(1040, y + 15, 120, 16, S({ stroke: muted, strokeWidth: 1, roughness: 0.8 })));
+        add(rc.rectangle(1041, y + 16, 118 * fill, 14, S({ stroke: 'none', fill: C('--f-key'), fillStyle: 'solid', roughness: 0.6 })));
+      } else {
+        text(1040, y + 29, 'add REDDIT_<n>_*', 't-mono t-muted', 12);
+      }
+    });
+    text(930, 304, 'each request takes the key that', 't-hand t-muted', 15);
+    text(930, 323, 'can go soonest (1,000 per 10 min each)', 't-hand t-muted', 15);
+
+    add(rc.ellipse(1360, 170, 230, 170, S({ stroke: ink, strokeWidth: 1.5, fill: C('--f-api'), fillStyle: 'hachure', hachureGap: 6, roughness: 1.2 })));
+    text(1360, 130, 'Reddit API', 't-hand', 20, 'middle');
+    text(1360, 160, '/r/x/new', 't-mono', 12, 'middle');
+    text(1360, 180, '/r/x/comments', 't-mono', 12, 'middle');
+    text(1360, 200, '/api/info?id=…', 't-mono', 12, 'middle');
+
+    // ① claim
+    arrow('M362,100 C430,100 450,88 516,88', [518, 88], [450, 88], { color: accent, w: 1.8 });
+    text(372, 78, '① claim a due sub', 't-hand t-accent', 15);
+    text(372, 96, '   (5-minute lease)', 't-hand t-accent', 13);
+    // ④ reschedule
+    arrow('M518,262 C450,262 430,215 364,215', [362, 215], [430, 215], { color: accent, w: 1.8 });
+    text(372, 322, '④ reschedule:', 't-hand t-accent', 15);
+    text(372, 340, 'next = now + interval,', 't-hand t-accent', 14);
+    text(372, 358, 'lease cleared', 't-hand t-accent', 14);
+    // ② request via pool
+    arrow('M752,170 L926,170', [928, 170], [752, 170]);
+    text(770, 160, '② every request', 't-hand', 15);
+    arrow('M1202,170 L1243,170', [1245, 170], [1202, 170]);
+    // ③ write rows
+    arrow('M635,282 C635,340 640,370 640,408', [640, 410], [640, 370]);
+    text(652, 372, '③ write rows', 't-hand', 15);
+
+    text(380, 400, 'what gets written', 't-hand t-muted', 16);
+    table(380, 414, 230, 'reddit_posts', ['subreddit_id · title · body', 'author · published_at'], { fill: '--f-table' });
+    table(640, 414, 250, 'reddit_post_snapshots', ['score · num_comments', 'upvote_ratio · observed_at'], { fill: '--f-table' });
+    table(920, 414, 260, 'reddit_comments', ['post_id · parent_external_id', 'body · author · published_at'], { fill: '--f-table' });
+
+    note(40, 560, 420, 140, [
+      { t: 'budget', c: 't-hand t-muted', size: 15 },
+      { t: 'each key: 1,000 requests / 10 min', size: 17 },
+      { t: '= 6,000 requests / hour', size: 17 },
+      { t: 'a key is REDDIT_<n>_* in .env', c: 't-hand t-muted', size: 14 }
+    ]);
+    note(500, 560, 480, 140, [
+      { t: 'if a key dies', c: 't-hand t-muted', size: 15 },
+      { t: 'the pool stops lending it; the other keys', size: 17 },
+      { t: 'take every job. Collection slows, never stops.', size: 17 },
+      { t: 'nothing to reassign: no key owns a subreddit', c: 't-hand t-muted', size: 14 }
+    ]);
+  }
+
+  function fig2(svg) {
+    const { rc, S, add, C, ink, muted, accent, text, box, arrow } = kit(svg);
+    const steps = (y, label, items) => {
+      text(40, y - 16, label, 't-hand', 20);
+      const w = 252, gap = 34, h = 118;
+      items.forEach((it, i) => {
+        const x = 40 + i * (w + gap);
+        box(x, y, w, h, { fill: it.fill, dashed: it.dashed });
+        it.lines.forEach((l, j) => text(x + 14, y + 28 + j * 21, l.t, l.c || 't-hand', l.size || 15));
+        if (i < items.length - 1) arrow(`M${x + w + 2},${y + h / 2} L${x + w + gap - 4},${y + h / 2}`, [x + w + gap - 2, y + h / 2], [x + w + 2, y + h / 2]);
+      });
+    };
+    steps(70, 'posts job · r/iran', [
+      { lines: [{ t: 'newest post we have', size: 16 }, { t: 'from r/iran?', size: 16 }, { t: 'SELECT … ORDER BY', c: 't-mono t-muted' }, { t: 'published_at DESC LIMIT 1', c: 't-mono t-muted' }] },
+      { fill: '--f-api', lines: [{ t: 'GET /r/iran/new', c: 't-mono' }, { t: 'page back until a post', size: 16 }, { t: 'we already have', size: 16 }, { t: 'max 5 pages · first poll: 1', c: 't-mono t-muted' }] },
+      { fill: '--f-table', lines: [{ t: 'insert new posts', size: 16 }, { t: 'snapshot EVERY post seen', size: 16 }, { t: 'score history for free', c: 't-hand t-muted', size: 14 }] },
+      { lines: [{ t: 'adapt the interval', size: 16 }, { t: 'target 25–50 new per poll', size: 15 }, { t: '3 new → slower', c: 't-hand t-muted', size: 14 }, { t: '100 new → faster', c: 't-hand t-muted', size: 14 }] },
+      { lines: [{ t: 'reschedule', size: 16 }, { t: 'next_posts_at =', c: 't-mono' }, { t: '  now + interval', c: 't-mono' }, { t: 'lease cleared', c: 't-hand t-accent', size: 15 }] }
+    ]);
+    steps(320, 'comments job · same sub, its own rhythm', [
+      { lines: [{ t: 'newest comment we', size: 16 }, { t: 'have from r/iran?', size: 16 }] },
+      { fill: '--f-api', lines: [{ t: 'GET /r/iran/comments', c: 't-mono' }, { t: 'page back until a', size: 16 }, { t: 'comment we have', size: 16 }, { t: 'max 5 pages', c: 't-mono t-muted' }] },
+      { fill: '--f-api', dashed: true, lines: [{ t: 'comment on a post we', size: 16 }, { t: 'never stored?', size: 16 }, { t: 'GET /api/info?id=t3_…', c: 't-mono' }, { t: '100 posts per request', c: 't-mono t-muted' }] },
+      { fill: '--f-table', lines: [{ t: 'insert comments', size: 16 }, { t: 'post_id +', size: 16 }, { t: 'parent_external_id', c: 't-mono' }, { t: 't3_… post · t1_… comment', c: 't-mono t-muted' }] },
+      { lines: [{ t: 'adapt + reschedule', size: 16 }, { t: 'next_comments_at =', c: 't-mono' }, { t: '  now + interval', c: 't-mono' }, { t: 'lease cleared', c: 't-hand t-accent', size: 15 }] }
+    ]);
+  }
+
+  function fig3(svg) {
+    const { rc, S, add, C, ink, muted, accent, text, box, arrow } = kit(svg);
+    // log time axis, minutes
+    const X0 = 160, X1 = 900, lo = Math.log10(1.5), hi = Math.log10(1600);
+    const sx = m => X0 + (Math.log10(m) - lo) / (hi - lo) * (X1 - X0);
+    text(40, 40, 'interval range per tier', 't-hand t-muted', 18);
+    const axisY = 330;
+    add(rc.line(X0, axisY, X1, axisY, S({ stroke: ink, strokeWidth: 1.3, roughness: 0.8 })));
+    [[2, '2m'], [10, '10m'], [60, '1h'], [360, '6h'], [1440, '24h']].forEach(([m, l]) => {
+      add(rc.line(sx(m), axisY - 5, sx(m), axisY + 5, S({ stroke: ink, strokeWidth: 1.2, roughness: 0.6 })));
+      add(rc.line(sx(m), 70, sx(m), axisY - 8, S({ stroke: muted, strokeWidth: 0.6, roughness: 0.5, strokeLineDash: [3, 7] })));
+      text(sx(m), axisY + 24, l, 't-mono', 12, 'middle');
+    });
+    const tiers = [[0, 2, 10, 'tier 0', 'critical'], [1, 10, 60, 'tier 1', 'core watch list'], [2, 60, 360, 'tier 2', 'wide coverage'], [3, 360, 1440, 'tier 3', 'long tail']];
+    tiers.forEach(([t, a, b, label, n], i) => {
+      const y = 80 + i * 58;
+      text(40, y + 24, label, 't-hand', 17);
+      text(40, y + 42, n, 't-hand t-muted', 13);
+      add(rc.rectangle(sx(a), y + 6, sx(b) - sx(a), 30, S({ stroke: ink, strokeWidth: 1.2, fill: C(i === 1 ? '--f-worker' : '--f-registry'), fillStyle: 'hachure', hachureGap: 5, roughness: 1.2 })));
+    });
+    // example on tier 1
+    const ty = 80 + 58 + 21;
+    const dot = (m, label) => {
+      add(rc.ellipse(sx(m), ty, 12, 12, S({ stroke: accent, strokeWidth: 1.6, fill: C('--accent'), fillStyle: 'solid', roughness: 0.6 })));
+      text(sx(m), ty - 24, label, 't-hand t-accent', 14, 'middle');
+    };
+    dot(15, '15m');
+    dot(30, '30m');
+    dot(60, '60m');
+    text(X0, axisY + 62, 'tier 1 example: starts at 30m · a poll with 3 new posts → 60m · a poll with 100 new → 15m', 't-hand t-accent', 15);
+
+    // failure table
+    const tx = 980, ty0 = 60;
+    text(tx, 40, 'when something fails', 't-hand t-muted', 18);
+    const rows = [
+      ['403 from Reddit', 'status → private, stop polling', 't-bad'],
+      ['404 / banned', 'status → banned, stop polling', 't-bad'],
+      ['429 · 5xx', 'client waits and retries', 't-good'],
+      ['any other error', 'retry after interval × 2^errors', 't-muted'],
+      ['', '(capped at 24 h)', 't-muted'],
+      ['worker crashes', 'lease expires in 5 min,', 't-good'],
+      ['', 'another worker takes it', 't-good'],
+      ['key stops working', 'pool drops it, others carry on', 't-good']
+    ];
+    box(tx, ty0, 490, 30 + rows.length * 32 + 10, {});
+    rows.forEach(([a, b, c], i) => {
+      const y = ty0 + 34 + i * 32;
+      if (a) text(tx + 16, y, a, 't-hand', 15);
+      text(tx + 190, y, b, 't-hand ' + c, 15);
+      if (i > 0 && a) add(rc.line(tx + 8, y - 22, tx + 482, y - 22, S({ stroke: muted, strokeWidth: 0.6, roughness: 0.6 })));
+    });
+  }
+
+  function draw() {
+    try { fig1(document.getElementById('fig1')); } catch (e) { console.error(e); }
+    try { fig2(document.getElementById('fig2')); } catch (e) { console.error(e); }
+    try { fig3(document.getElementById('fig3')); } catch (e) { console.error(e); }
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
+  draw();
+  try {
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+    new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>

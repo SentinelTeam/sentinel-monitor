@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { client as sql } from '../../store/db';
 import { resetData } from '../../test/db';
 import { LlmError } from '../lib/llm-error';
-import { dbResearch } from '../../api/research';
+import { dbResearch } from '../../api/research/store';
 import { RESEARCH } from '../config';
 import type { ToolCall, ToolTurn } from '../lib/openrouter';
 import type { LoopDeps } from '../research/loop';

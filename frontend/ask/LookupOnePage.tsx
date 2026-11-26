@@ -4,7 +4,6 @@ import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { getLookup } from '../lib/api';
 import { requireRole } from '../lib/session';
-import { reportLinks } from '../lib/urls';
 import { Header } from '../reader/Header';
 import { LookupDetail } from './LookupDetail';
 
@@ -15,7 +14,7 @@ export async function LookupOnePage({ id }: { id: number }) {
   if (!lookup) notFound();
   return (
     <>
-      <Header place={{ section: 'research' }} reportLinks={reportLinks({})} />
+      <Header place={{ section: 'research' }} />
       <div className="head">
         <div className="head-title">
           <h1>Quick lookup</h1>

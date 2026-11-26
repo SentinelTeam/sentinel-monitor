@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The store</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Assistant:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a whiteboard. Three wide hand-drawn boards that scroll inside their own frames, short notes between them. */
+:root {
+  --paper: #f7f8fa;
+  --board: #ffffff;
+  --ink: #1e1e1e;
+  --muted: #646a73;
+  --grid: #dfe3e8;
+  --accent: #d6336c;
+  --f-registry: #ffc078;
+  --f-worker: #b197fc;
+  --f-key: #8ce99a;
+  --f-api: #ffe066;
+  --f-table: #74c0fc;
+  --f-note: #fff3bf;
+  --f-story: #fcc2d7;
+  --f-news: #8ce99a;
+  --f-reddit: #ffc078;
+  --c-good: #2b8a3e;
+  --c-bad: #c92a2a;
+  --hand: "Kalam", "Comic Neue", "Segoe Print", cursive;
+  --body: "Assistant", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #111316; --board: #16181c; --ink: #e4e6ea; --muted: #9aa1ab; --grid: #2a2e35; --accent: #f06595;
+    --f-registry: #b8641c; --f-worker: #6e52c4; --f-key: #2f8a45; --f-api: #a8901c; --f-table: #2c7cb8; --f-note: #4a4320; --f-story: #a63a6a; --f-news: #2f8a45; --f-reddit: #b8641c;
+    --c-good: #8ce99a; --c-bad: #ff8787;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #111316; --board: #16181c; --ink: #e4e6ea; --muted: #9aa1ab; --grid: #2a2e35; --accent: #f06595;
+  --f-registry: #b8641c; --f-worker: #6e52c4; --f-key: #2f8a45; --f-api: #a8901c; --f-table: #2c7cb8; --f-note: #4a4320; --f-story: #a63a6a; --f-news: #2f8a45; --f-reddit: #b8641c;
+  --c-good: #8ce99a; --c-bad: #ff8787;
+  color-scheme: dark;
+}
+body { background: var(--paper); color: var(--ink); font: 16px/1.55 var(--body); }
+.wrap { max-width: 1240px; margin: 0 auto; padding-inline: 20px; padding-block: 28px 48px; display: grid; gap: 22px; }
+header { display: grid; gap: 4px; }
+h1 { font: 700 2.1rem/1.1 var(--hand); margin: 0; text-wrap: balance; }
+h2 { font: 700 1.55rem/1.2 var(--hand); margin: 10px 0 0; }
+.sub { color: var(--muted); margin: 0; max-width: 72ch; }
+.board {
+  overflow-x: auto; border: 1.5px solid var(--grid); border-radius: 12px;
+  background-color: var(--board);
+  background-image: radial-gradient(var(--grid) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+}
+.board svg { display: block; width: 100%; min-width: 1150px; height: auto; color: var(--ink); }
+figure { margin: 0; display: grid; gap: 8px; }
+figcaption { color: var(--muted); font-size: 0.93rem; max-width: 80ch; }
+code { font-family: var(--mono); font-size: 0.86em; }
+.t-hand { font-family: var(--hand); fill: var(--ink); }
+.t-mono { font-family: var(--mono); font-size: 12px; fill: var(--ink); }
+.t-muted { fill: var(--muted); }
+.t-accent { fill: var(--accent); }
+.t-good { fill: var(--c-good); }
+.t-bad { fill: var(--c-bad); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>The store</h1>
+  </header>
+
+  <figure>
+    <div class="board"><svg id="fig1" viewBox="0 0 1500 560" role="img"
+      aria-label="Four families of source tables, each with the same core columns, point at analyzable_items, which holds the state of every item and points at exactly one of them; the tables the pipeline adds to an item, the reports, the asks and research, the bookkeeping and the login sit around it"></svg></div>
+  </figure>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/roughjs@4.6.6/bundled/rough.js"></script>
+<script>
+(function () {
+  const NS = 'http://www.w3.org/2000/svg';
+  function el(name, attrs) {
+    const n = document.createElementNS(NS, name);
+    for (const k in attrs) if (attrs[k] !== null && attrs[k] !== undefined) n.setAttribute(k, attrs[k]);
+    return n;
+  }
+  const plain = {
+    rectangle(x, y, w, h, o) { return el('rect', { x, y, width: w, height: h, rx: 4, fill: o.fill || 'none', 'fill-opacity': o.fill ? 0.55 : null, stroke: o.stroke === 'none' ? 'none' : o.stroke, 'stroke-width': o.strokeWidth || 1, 'stroke-dasharray': o.strokeLineDash ? o.strokeLineDash.join(' ') : null }); },
+    line(x1, y1, x2, y2, o) { return el('line', { x1, y1, x2, y2, stroke: o.stroke, 'stroke-width': o.strokeWidth || 1, 'stroke-dasharray': o.strokeLineDash ? o.strokeLineDash.join(' ') : null }); },
+    path(d, o) { return el('path', { d, fill: 'none', stroke: o.stroke, 'stroke-width': o.strokeWidth || 1, 'stroke-dasharray': o.strokeLineDash ? o.strokeLineDash.join(' ') : null }); },
+    ellipse(cx, cy, w, h, o) { return el('ellipse', { cx, cy, rx: w / 2, ry: h / 2, fill: o.fill || 'none', 'fill-opacity': o.fill ? 0.55 : null, stroke: o.stroke, 'stroke-width': o.strokeWidth || 1 }); }
+  };
+
+  function kit(svg) {
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    const cs = getComputedStyle(document.documentElement);
+    const C = k => cs.getPropertyValue(k).trim();
+    const ink = C('--ink'), muted = C('--muted'), accent = C('--accent');
+    const rc = window.rough ? rough.svg(svg) : plain;
+    let seed = 11;
+    const S = o => Object.assign({ seed: seed++ }, o);
+    const add = n => svg.appendChild(n);
+    function text(x, y, s, cls, size, anchor) {
+      const t = el('text', { x, y, class: cls, 'font-size': size || null, 'text-anchor': anchor || null });
+      t.textContent = s; add(t); return t;
+    }
+    function box(x, y, w, h, o) {
+      o = o || {};
+      if (o.fill) add(rc.rectangle(x + 2, y + 2, w - 4, h - 4, S({ stroke: 'none', fill: C(o.fill), fillStyle: o.solid ? 'solid' : 'hachure', hachureGap: 6, fillWeight: 1.2, roughness: 1.4 })));
+      const st = { stroke: o.color || ink, strokeWidth: o.w || 1.5, roughness: 1.15 };
+      if (o.dashed) st.strokeLineDash = [8, 6];
+      add(rc.rectangle(x, y, w, h, S(st)));
+    }
+    function table(x, y, w, title, rows, o) {
+      o = o || {};
+      const h = 30 + rows.length * 18 + 8;
+      add(rc.rectangle(x + 2, y + 2, w - 4, 27, S({ stroke: 'none', fill: C(o.fill || '--f-table'), fillStyle: 'hachure', hachureGap: 5, fillWeight: 1.3, roughness: 1.5 })));
+      const st = { stroke: ink, strokeWidth: 1.5, roughness: 1.1 };
+      add(rc.rectangle(x, y, w, h, S(st)));
+      add(rc.line(x, y + 30, x + w, y + 30, S({ stroke: ink, strokeWidth: 1, roughness: 0.8 })));
+      text(x + 12, y + 21, title, 't-hand', 17);
+      if (o.tag) text(x + w - 12, y + 20, o.tag, 't-mono t-muted', 11, 'end');
+      rows.forEach((r, i) => {
+        const v = typeof r === 'string' ? { t: r } : r;
+        text(x + 12, y + 30 + 14 + i * 18, v.t, 't-mono' + (v.c ? ' ' + v.c : ''));
+      });
+      return h;
+    }
+    function arrow(d, tip, from, o) {
+      o = o || {};
+      const st = { stroke: o.color || ink, strokeWidth: o.w || 1.5, roughness: 1, bowing: 1.2 };
+      if (o.dash) st.strokeLineDash = o.dash;
+      add(rc.path(d, S(st)));
+      const a = Math.atan2(tip[1] - from[1], tip[0] - from[0]);
+      const hs = { stroke: o.color || ink, strokeWidth: o.w || 1.5, roughness: 1 };
+      [-0.42, 0.42].forEach(s => add(rc.line(tip[0], tip[1], tip[0] - 12 * Math.cos(a + s), tip[1] - 12 * Math.sin(a + s), S(hs))));
+    }
+    function note(x, y, w, h, lines) {
+      add(rc.rectangle(x, y, w, h, S({ stroke: muted, strokeWidth: 1.1, fill: C('--f-note'), fillStyle: 'solid', roughness: 1.6 })));
+      lines.forEach((l, i) => text(x + 14, y + 26 + i * 21, l.t, l.c || 't-hand', l.size || 15));
+    }
+    return { rc, S, add, C, ink, muted, accent, text, box, table, arrow, note };
+  }
+
+
+  function fig1(svg) {
+    const { rc, S, add, C, ink, muted, accent, text, box, table, arrow, note } = kit(svg);
+    text(40, 44, 'sources: one typed table each', 't-hand t-muted', 18);
+    table(40, 60, 300, 'reddit', ['reddit_posts · reddit_comments', 'snapshots of both over time', 'queue: reddit_subreddits'], { fill: '--f-registry' });
+    table(40, 170, 300, 'twitter', ['tweets', 'queue: twitter_accounts'], { fill: '--f-registry' });
+    table(40, 262, 300, 'news and forums', ['news_articles', 'forum_comments (LessWrong, EA Forum)'], { fill: '--f-registry' });
+    table(40, 354, 300, '4chan', ['chan_posts', 'ledger: chan_threads'], { fill: '--f-registry' });
+    note(40, 455, 340, 70, [{ t: 'all source tables share core columns:', size: 15 }, { t: 'id · external_id · url · author · body', size: 14 }, { t: 'published_at · collected_at · embedding', size: 14 }]);
+
+    text(520, 44, 'one row per item', 't-hand t-muted', 18);
+    table(520, 60, 380, 'analyzable_items', ['kind', 'exactly one item id (a CHECK):', '  news_article · reddit_post · reddit_comment', '  tweet · chan_post · forum_comment', 'state · skip_reason · scores · summary', 'lease_owner · lease_expires_at', { t: 'report_id → digests', c: 't-accent' }], { fill: '--f-worker' });
+    arrow('M342,106 C430,106 430,100 516,100', [518, 100], [430, 100]);
+    arrow('M342,207 C430,207 430,130 516,130', [518, 130], [430, 130]);
+    arrow('M342,299 C430,299 430,160 516,160', [518, 160], [430, 160]);
+    arrow('M342,391 C430,391 430,190 516,190', [518, 190], [430, 190]);
+    arrow('M710,226 L710,296', [710, 298], [710, 226], { color: accent, w: 1.8 });
+    text(722, 266, 'report_id', 't-hand t-accent', 15);
+    table(520, 300, 380, 'reports', ['digests (daily)', 'weekly_digests', 'country_leads · country_lead_runs'], { fill: '--f-key' });
+
+    text(1100, 44, 'around the items', 't-hand t-muted', 18);
+    table(1100, 60, 370, 'added to an item', ['item_places', 'item_originals · resolved_links', 'item_embeddings', 'item_novelty · item_novelty_feedback', 'filter_scores'], { fill: '--f-api' });
+    arrow('M1098,124 L904,124', [902, 124], [1098, 124], { color: accent, w: 1.8 });
+    text(918, 112, 'item_id →', 't-hand t-accent', 15);
+    table(1100, 230, 370, 'asks and research', ['ask_jobs · ask_items (asks over tweets)', 'lookups (event lookups)', 'research_runs, with what hangs off a run'], { fill: '--f-table' });
+    table(1100, 350, 370, 'bookkeeping', ['llm_spend: every call and its cost', 'analysis_leases · analysis_settings'], { fill: '--f-worker' });
+    table(1100, 442, 370, 'login', ['auth_user · auth_session', 'auth_account · auth_verification'], { fill: '--f-note' });
+  }
+
+  function draw() {
+    ['fig1'].forEach((id, i) => {
+      try { [fig1][i](document.getElementById(id)); } catch (e) { console.error(id, e); }
+    });
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
+  draw();
+  try {
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+    new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>

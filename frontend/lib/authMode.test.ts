@@ -14,7 +14,7 @@ describe('authDisabled', () => {
 
 describe('safeNext', () => {
   it('keeps a path of this site', () => {
-    expect(safeNext('/ask/14?x=1')).toBe('/ask/14?x=1');
+    expect(safeNext('/research/14?x=1')).toBe('/research/14?x=1');
   });
   it('drops anything that leaves it', () => {
     for (const n of [
