@@ -158,6 +158,12 @@ const KEY = /\[([ncptxwd]\d+)\]/g;
 // A searcher with nothing to follow sometimes still writes the line ("Worth following: None from these results ..."): that is not a lead.
 const NO_LEAD = /^(none|nothing|no\s+(lead|leads|further|new|other)|n\/a|not applicable)\b/i;
 
+// Keys a searcher wrote in place of a name, at the start or after a preposition ("The claim in [w17] that ..."): dropping them would break the
+// sentence, so they become "the source". The lead shows which source it is under its text.
+const KEYS_AS_NAME = /(^|\b(?:in|from|by|of|on|per|as|at|via|to)\s+)((?:\[[ncptxwd]\d+\]\s*)+)/gi;
+const asName = (_: string, before: string, keys: string) =>
+  `${before}${before ? 'the' : 'The'} source${(keys.match(KEY) ?? []).length > 1 ? 's' : ''} `;
+
 // The "Worth following:" lines of a searcher's findings, as leads: the sentence, and the keys it names.
 export function parseLeads(findings: string): { text: string; keys: string[] }[] {
   const out: { text: string; keys: string[] }[] = [];
@@ -165,6 +171,7 @@ export function parseLeads(findings: string): { text: string; keys: string[] }[]
     const line = m[1]!.trim();
     const text = line
       .replace(/^[-*•\s]+/, '')
+      .replace(KEYS_AS_NAME, asName)
       .replace(KEY, '')
       .replace(/\s{2,}/g, ' ')
       .replace(/\s+([.,;:])/g, '$1')

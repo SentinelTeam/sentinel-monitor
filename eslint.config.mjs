@@ -25,6 +25,6 @@ export default tseslint.config(
     settings: { next: { rootDir: 'frontend' } },
     rules: { ...nextPlugin.configs['core-web-vitals'].rules },
   },
-  { ...reactHooks.configs.flat.recommended, files: ['frontend/**/*.{ts,tsx}'] },
+  { ...reactHooks.configs.flat.recommended, files: ['frontend/**/*.{ts,tsx}', 'tui/**/*.{ts,tsx}'] },
   prettier,
 );

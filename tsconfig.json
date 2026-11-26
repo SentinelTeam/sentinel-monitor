@@ -9,6 +9,7 @@
     "esModuleInterop": true,
     "skipLibCheck": true,
     "noEmit": true,
+    "jsx": "react-jsx",
     "types": ["node"]
   },
   "include": [
@@ -17,6 +18,8 @@
     "collect/**/*.ts",
     "analyze/**/*.ts",
     "test/**/*.ts",
+    "tui/**/*.ts",
+    "tui/**/*.tsx",
     "drizzle.config.ts",
     "vitest.config.ts"
   ]

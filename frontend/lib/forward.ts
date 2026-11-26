@@ -9,11 +9,19 @@
 //   /api/users        → the API's /users (the Users screen: administrators only, the API says so)
 //   /api/models       → the API's /models (the model list of Settings → Analysis: administrators only)
 //   /api/analysis-settings → the API's /analysis-settings (changing a model there: administrators only)
+//   /api/digests, /api/weekly-digests, /api/map, /api/possibly-new, /api/me → the same of the API: what the terminal reader reads (tui/).
+//       The pages do not use these (their server asks the API itself); a terminal that has signed in does (see below).
 // Anything else is a 404. The answer comes back as it came, including every Set-Cookie and a redirect (the Google callback ends in one):
 // a redirect is passed on, not followed, because the browser has to follow it with the cookie it was just given.
 
-// What goes from the browser to the API. Not `authorization`: a person's request cannot bring a credential of its own.
+// What goes from the browser to the API. A request cannot bring a credential of its own, with one exception, `authorization` when it is a
+// bearer token (bearerOf): the session of a terminal that signed in with a code (pnpm tui login), which the API checks as it checks a cookie.
 const REQUEST_HEADERS = ['cookie', 'content-type', 'origin', 'user-agent', 'x-forwarded-for'];
+
+// The `Authorization: Bearer <token>` of a request, as it came, or null: any other kind (Basic, a made-up scheme) is not passed on.
+export function bearerOf(authorization: string | null): string | null {
+  return authorization && /^Bearer [A-Za-z0-9._~+/%=-]+$/.test(authorization) ? authorization : null;
+}
 // What comes back. Set-Cookie is separate, as there can be several.
 const RESPONSE_HEADERS = ['content-type', 'location', 'cache-control'];
 
@@ -28,7 +36,12 @@ export function upstream(apiUrl: string, path: string[], search: string): string
     first === 'research' ||
     first === 'users' ||
     first === 'models' ||
-    first === 'analysis-settings'
+    first === 'analysis-settings' ||
+    first === 'digests' ||
+    first === 'weekly-digests' ||
+    first === 'map' ||
+    first === 'possibly-new' ||
+    first === 'me'
   )
     return `${apiUrl}/${enc(path)}${search}`;
   return null;
@@ -48,6 +61,8 @@ export async function forward(
     const value = req.headers.get(name);
     if (value) headers[name] = value;
   }
+  const bearer = bearerOf(req.headers.get('authorization'));
+  if (bearer) headers.authorization = bearer;
   const hasBody = !['GET', 'HEAD', 'DELETE'].includes(req.method);
   try {
     const res = await doFetch(url, {

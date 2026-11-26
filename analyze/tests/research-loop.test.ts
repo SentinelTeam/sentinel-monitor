@@ -555,6 +555,13 @@ describe('leads', () => {
       { text: 'a commenter says the task selection changed between the reports.', keys: ['d2'] },
       { text: 'METR’s funders', keys: ['n3', 'd4'] },
     ]);
+    // A key written in place of a name stays a word, so the sentence still reads.
+    expect(
+      parseLeads('Worth following: The claim in [w17] that "the canal again trimmed limits" is outdated.'),
+    ).toEqual([{ text: 'The claim in the source that "the canal again trimmed limits" is outdated.', keys: ['w17'] }]);
+    expect(parseLeads('Worth following: [w2] says the limit is 32, as reported in [w3][w4].')).toEqual([
+      { text: 'The source says the limit is 32, as reported in the sources.', keys: ['w2', 'w3', 'w4'] },
+    ]);
     expect(parseLeads('Nothing to follow here.')).toEqual([]);
     expect(parseLeads('Worth following: x')).toEqual([]); // too short to be a lead
     expect(parseLeads('**Worth following:** None from these results that could change the answer.')).toEqual([]); // a line that says there is none

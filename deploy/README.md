@@ -101,6 +101,13 @@ It says which database it worked on. It is also the way back in if the last admi
 LLM money) are for analysts and above, not for readers: be careful whom you promote, and ban abuse in Settings → Users. Readers see the Digest and the Weekly.
 A change made from a browser must come from `BETTER_AUTH_URL` (the `Origin` header), as a second lock besides the cookie's `SameSite=Lax`.
 
+**A terminal can sign in too** (`pnpm tui login https://<the site>`, the terminal reader: `tui/README.md`), without a browser of its own, the way
+`gh auth login` does: it shows a code, a person who is signed in opens `<BETTER_AUTH_URL>/device`, sees the same code and approves it, and the terminal
+gets a session of that person, which it sends as `Authorization: Bearer <token>` (Better Auth's `deviceAuthorization` and `bearer` plugins, table
+`auth_device_code`, migration `0032_auth_device_code`). It is the person's own session: their role holds, a ban ends it, and `pnpm tui logout` ends it.
+For such a terminal `report` passes on the reads the reader makes (`/api/digests`, `/api/weekly-digests`, `/api/map`, `/api/possibly-new`, `/api/me`)
+and the bearer token; without a cookie or a token `/api` still answers 401.
+
 The settings, in the `.env` that `api` reads (all secrets or addresses, none about who):
 
 | Variable | |
