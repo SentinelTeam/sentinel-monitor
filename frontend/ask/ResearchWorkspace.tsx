@@ -1,5 +1,5 @@
 'use client';
-// The workspace of a research run (docs/designs/research-workspace.md): the views of the run on the left (the report, the evidence, the leads, the
+// The workspace of a research run (docs/designs/research-session.md): the views of the run on the left (the report, the evidence, the leads, the
 // search, the search flow: each is a component the classic page has too), and on the right the conversation, drawn from what is stored
 // (threadOf in research.ts) with the box to tell the agent what to do next. The classic page stays one switch away.
 import Link from 'next/link';

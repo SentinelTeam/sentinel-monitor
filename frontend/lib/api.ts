@@ -59,7 +59,7 @@ export async function getWeekly(date: string, topic?: string): Promise<WeeklyDig
   return res.json();
 }
 
-// The Twitter accounts and lists we follow (the settings page). Changes go through the browser, by the proxy in app/settings/api.
+// The Twitter accounts and lists we follow (the settings page). Changes go through the browser, by the proxy in app/api (lib/forward.ts).
 export async function getTwitterAccounts(): Promise<TwitterAccount[]> {
   const res = await call('/twitter/accounts');
   if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);

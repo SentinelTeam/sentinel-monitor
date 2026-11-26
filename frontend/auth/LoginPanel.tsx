@@ -1,5 +1,5 @@
 'use client';
-// The sign-in page: one button. Who may come in is decided on the server (lib/authPolicy.ts), so the page does not ask for anything else.
+// The sign-in page: one button. Who may come in is decided by the API (api/auth/auth.ts), so the page does not ask for anything else.
 import { useState } from 'react';
 import { authClient } from '../lib/authClient';
 

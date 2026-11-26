@@ -1,6 +1,6 @@
 'use client';
-// A supervised research session that has finished a round and waits (docs/designs/research-session.md, direction B "The order"): one column
-// (what the agent found, the leads to decide, the evidence) and a right rail, "Round N", that lists what the next round will do and has the buttons.
+// A supervised research session that has finished a round and waits (docs/designs/research-session.md): the leads to decide and the search by
+// hand on the left, the evidence beside them, and under them a box, "Next round", that says what the next round will do and has the buttons.
 // A choice is a command to the API; nothing runs until the person starts the round.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Research, ResearchSearchResult, ResearchSession } from '../../api/schemas';

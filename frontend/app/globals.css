@@ -1,5 +1,4 @@
-/* The reading pages. Tokens, type scale and layout from the design handoff (since deleted; see docs/designs/reader-design.html).
-   Light theme only for now. */
+/* The one stylesheet of the pages: the tokens (colours, typefaces, gutter), then the rules of each page in turn. Light theme only. */
 :root {
   --bg: oklch(0.985 0.003 90);
   --panel: oklch(0.962 0.004 90);
@@ -460,7 +459,7 @@ a.st-cite:hover { text-decoration: underline; }
 .st-found-body { margin: 2px 0 0; overflow-wrap: anywhere; text-wrap: pretty; }
 .st-more > summary { cursor: pointer; }
 .st-lookup-row { grid-template-columns: 48px minmax(0, 3fr) 120px 110px; }
-/* The research pages use the whole width: the report, the trace, the sources and the form (the other Ask pages keep a reading width). */
+/* The research pages use the whole width: the report, the trace, the sources and the form (the pages of a lookup and of a tweet list keep a reading width). */
 .st-wide { max-width: none; }
 .st-ask-form.st-wide textarea, .st-wide .st-found, .st-wide .st-trace-plan, .st-wide .st-trace-search { max-width: none; }
 .st-meter-row { display: flex; align-items: center; gap: 12px; margin: 10px 0; font-size: 12px; }

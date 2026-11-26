@@ -1,4 +1,4 @@
-// The root layout of the reading pages.
+// The root layout of every page: the typefaces, the stylesheet, and the bar of marked items at the bottom.
 import type { Metadata } from 'next';
 import { IBM_Plex_Mono, IBM_Plex_Sans, Source_Serif_4 } from 'next/font/google';
 import './globals.css';
