@@ -115,10 +115,6 @@ SELECT id, date, jsonb_path_query(content, '$.counts') FROM digests ORDER BY id 
 SELECT last_error, count(*) FROM analyzable_items WHERE state = 'failed' GROUP BY 1;
 ```
 
-## The stories pipeline (built earlier, not run)
-
-Everything in [stories/](stories/) (`pipeline.ts`, `attach.ts`, `update.ts`, their tests) and the `stories` tables is an earlier design. Nothing starts it now. Its tests still run. Not inside the folder, because other code uses them: the prompts (`prompts/attach.*`, `prompts/update.*`), `priorLabels`/`attachedKeys` in `items.ts` and the `LIMITS`/`MODELS.attach`/`MODELS.update` settings in `config.ts`. `lib/triage.ts` is shared with stage 1 (its prompt, batching and rendering).
-
 ## Tests
 
 `analyze/tests/`: unit tests for the rules, the report's window and desk assignment; integration tests (a local Postgres, `pnpm test:db`) with a fake LLM (`test/fake-llm.ts`) for the queue, enqueue, both stages, the report and all the loops together.

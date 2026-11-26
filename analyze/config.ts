@@ -4,8 +4,6 @@ import type { Effort } from './lib/openrouter';
 
 export const MODELS = {
   triage: process.env.MODEL_TRIAGE ?? 'deepseek/deepseek-v4-flash', // cheap: sees every item (DeepSeek on pinned hosts: analyze/lib/routing.ts)
-  attach: process.env.MODEL_ATTACH ?? 'openai/gpt-6-sol', // judgement: same story or not
-  update: process.env.MODEL_UPDATE ?? 'openai/gpt-6-sol', // writes titles and summaries
   // The item-by-item pipeline (docs/designs/analysis-pipeline.md): stage 1 uses `triage`.
   review: process.env.MODEL_REVIEW ?? 'openai/gpt-6-sol', // stage 2: reads the full text
   report: process.env.MODEL_REPORT ?? 'openai/gpt-6-sol', // writes the daily report
@@ -26,8 +24,6 @@ export const MODELS = {
 
 export const EFFORT: Record<keyof typeof MODELS, Effort> = {
   triage: 'low',
-  attach: 'low',
-  update: 'low',
   review: 'low',
   report: 'medium',
   askFilter: 'low',
@@ -43,8 +39,6 @@ export const PROMPTS = {
   triageChan: 'triage-chan.v1',
   reviewChan: 'review-chan.v1',
   triage: 'triage.v1',
-  attach: 'attach.v1',
-  update: 'update.v2',
   review: 'review.v2',
   reportSection: 'report-section.v1',
   reportSummary: 'report-summary.v1',
@@ -68,7 +62,7 @@ export const PROMPTS = {
   researchAnswer: 'research-answer.v1',
 };
 
-// Desks. Every relevant item is tagged with one or more of these; each desk groups its own stories.
+// Desks. Every relevant item is tagged with one or more of these; the daily report has a section per desk.
 export const TOPIC_SCOPES: Record<string, string> = {
   ai: 'AI capabilities, labs and model releases, AI safety and governance, compute and chips, AI misuse',
   military: 'armed conflict, military movements and exercises, weapons and arms transfers',
@@ -159,9 +153,6 @@ export const isValidScope = (s: string) => s in TOPIC_SCOPES || COUNTRY_SCOPE.te
 
 export const LIMITS = {
   triageBatch: 25, // items per triage call
-  attachBatch: 25, // items per attach call
-  maxStoryCards: 300, // open stories shown to one attach call
-  openStoryDays: 7, // a story is offered to attach while it was seen in the last N days
   itemChars: 600, // text per item sent to a model
   concurrency: 6, // LLM calls in flight
 };

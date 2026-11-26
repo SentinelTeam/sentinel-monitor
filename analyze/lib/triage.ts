@@ -152,7 +152,7 @@ export interface TriageResult {
   unlabeled: number; // items the model skipped, or batches not sent because of the cost cap
 }
 
-// The triage prompt with the desks filled in. Shared by the stories pipeline and stage 1 of the item pipeline. A batch is of one
+// The triage prompt with the desks filled in. Used by stage 1. A batch is of one
 // kind, so a kind can add its own paragraph (4chan: what these posts are and how much to trust them) without touching the others.
 export const triageSystem = (kind?: ItemKind) =>
   loadPrompt(PROMPTS.triage, {

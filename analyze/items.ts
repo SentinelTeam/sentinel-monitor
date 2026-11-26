@@ -25,7 +25,7 @@ export interface Item {
   unwatched?: boolean; // Reddit posts: from a 'sampled' subreddit, read for the novelty flag only (ruleOut: 'unwatched')
 }
 
-// Which column of an exclusive arc (story_items, item_labels) points at this kind of item.
+// Which column of an exclusive arc (one nullable column per kind of item, as in analyzable_items) points at this kind of item.
 export const ARC_COLUMN: Record<
   ItemKind,
   'news_article_id' | 'reddit_post_id' | 'reddit_comment_id' | 'tweet_id' | 'chan_post_id' | 'forum_comment_id'
@@ -75,38 +75,6 @@ interface Row {
   unwatched?: boolean | null; // only the Reddit post query has it
 }
 
-// Everything collected in (since, until], oldest first, at most `limit` items.
-export async function readItems(since: Date, until: Date, limit: number): Promise<Item[]> {
-  const rows = await sql<Row[]>`
-    SELECT * FROM (
-      SELECT 'news_article' AS kind, id::text, origin AS source, title, body, author, lang,
-             published_at::text, collected_at::text, NULL AS post_id, NULL AS post_title, NULL AS original
-      FROM news_articles
-      -- A news row is read once the text service has looked at it, and counts from that moment, not from collection.
-      WHERE text_status <> 'pending'
-        AND coalesce(text_ready_at, collected_at) > ${since.toISOString()}::timestamptz AND coalesce(text_ready_at, collected_at) <= ${until.toISOString()}::timestamptz
-      UNION ALL
-      SELECT 'reddit_post', p.id::text, 'r/' || s.name, p.title, p.body, p.author, s.lang,
-             p.published_at::text, p.collected_at::text, NULL, NULL, NULL
-      FROM reddit_posts p JOIN reddit_subreddits s ON s.id = p.subreddit_id
-      WHERE p.collected_at > ${since.toISOString()}::timestamptz AND p.collected_at <= ${until.toISOString()}::timestamptz
-      UNION ALL
-      SELECT 'reddit_comment', c.id::text, 'r/' || s.name, NULL, c.body, c.author, s.lang,
-             c.published_at::text, c.collected_at::text, p.id::text, p.title, NULL
-      FROM reddit_comments c JOIN reddit_posts p ON p.id = c.post_id JOIN reddit_subreddits s ON s.id = p.subreddit_id
-      WHERE c.collected_at > ${since.toISOString()}::timestamptz AND c.collected_at <= ${until.toISOString()}::timestamptz
-      UNION ALL
-      SELECT 'tweet', t.id::text, '@' || t.author, NULL, t.body, t.author, t.lang,
-             t.published_at::text, t.collected_at::text, NULL, NULL, coalesce(t.retweeted_external_id, t.external_id)
-      FROM tweets t
-      WHERE t.collected_at > ${since.toISOString()}::timestamptz AND t.collected_at <= ${until.toISOString()}::timestamptz
-    ) items
-    ORDER BY collected_at, kind, id
-    LIMIT ${limit}`;
-  return rows.map(rowToItem);
-}
-
-// The key letter of the post a comment hangs from: a 4chan thread's first post, a news article (a forum's post), or a Reddit post.
 const postKeyPrefix = (kind: ItemKind) =>
   kind === 'chan_post'
     ? KEY_PREFIX.chan_post
@@ -310,7 +278,7 @@ const MIN_CHARS = 25;
 
 // Why an item is skipped before any LLM sees it, or null to keep it.
 // `seenOriginals` collects the original tweet of every tweet kept so far in this run: several accounts
-// retweeting one tweet would otherwise be triaged and attached once per retweet.
+// retweeting one tweet would otherwise be judged once per retweet.
 export function ruleOut(item: Item, seenOriginals: Set<string> = new Set(), now: Date = new Date()): string | null {
   if (item.author && SKIP_AUTHORS.has(item.author)) return 'bot author';
   const body = item.text.trim();
@@ -336,53 +304,4 @@ export function ruleOut(item: Item, seenOriginals: Set<string> = new Set(), now:
   // (analyze/steps/novelty.ts) embeds it and hands the most novel ones to stage 1 (docs/designs/unwatched-subreddits.md).
   if (item.unwatched) return 'unwatched';
   return null;
-}
-
-// ── work earlier runs already did ───────────────────────────────────────
-// A failed run leaves labels and attachments behind and doesn't move the window, so the next run
-// reads the same items again. These let it reuse that work instead of paying for it twice.
-
-interface PriorLabel {
-  relevant: boolean;
-  score: number;
-  scopes: string[];
-  reason: string;
-}
-
-const byKind = (items: Item[]) => {
-  const m = new Map<ItemKind, Item[]>();
-  for (const i of items) m.set(i.kind, [...(m.get(i.kind) ?? []), i]);
-  return m;
-};
-
-// The most recent label of each item, from any earlier run.
-export async function priorLabels(items: Item[]): Promise<Map<string, PriorLabel>> {
-  const out = new Map<string, PriorLabel>();
-  for (const [kind, list] of byKind(items)) {
-    const col = ARC_COLUMN[kind];
-    const rows = await sql<(PriorLabel & { item_id: string })[]>`
-      SELECT DISTINCT ON (${sql(col)}) ${sql(col)}::text AS item_id, relevant, score, scopes, reason
-      FROM item_labels WHERE ${sql(col)} = ANY(${list.map((i) => i.id)}::bigint[])
-      ORDER BY ${sql(col)}, labeled_at DESC`;
-    for (const r of rows)
-      out.set(`${KEY_PREFIX[kind]}${r.item_id}`, {
-        relevant: r.relevant,
-        score: r.score,
-        scopes: r.scopes,
-        reason: r.reason,
-      });
-  }
-  return out;
-}
-
-// Keys of the items that are already in a story.
-export async function attachedKeys(items: Item[]): Promise<Set<string>> {
-  const out = new Set<string>();
-  for (const [kind, list] of byKind(items)) {
-    const col = ARC_COLUMN[kind];
-    const rows = await sql<{ item_id: string }[]>`
-      SELECT DISTINCT ${sql(col)}::text AS item_id FROM story_items WHERE ${sql(col)} = ANY(${list.map((i) => i.id)}::bigint[])`;
-    for (const r of rows) out.add(`${KEY_PREFIX[kind]}${r.item_id}`);
-  }
-  return out;
 }

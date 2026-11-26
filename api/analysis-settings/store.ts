@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '../../store/db';
 import { analysisSettings } from '../../store/schema';
 
-// The settings of config.ts's MODELS that run today. (attach and update belong to the stories design, which nothing runs.)
+// The settings of config.ts's MODELS that run today.
 export const MODEL_KEYS = ['triage', 'review', 'report', 'askFilter', 'askSummary', 'places', 'original'] as const;
 export type ModelKey = (typeof MODEL_KEYS)[number];
 export const isModelKey = (k: string): k is ModelKey => (MODEL_KEYS as readonly string[]).includes(k);
