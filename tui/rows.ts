@@ -1,5 +1,5 @@
 // What the TUI lists: every screen is a list of rows, and a row opens into a page of lines. These functions turn the API's responses
-// (api/contract.ts) into rows. Pure: no network, no terminal.
+// (api/schemas.ts) into rows. Pure: no network, no terminal.
 import type {
   Digest,
   MapCountryItem,
@@ -7,7 +7,7 @@ import type {
   MapResponse,
   PossiblyNewResponse,
   WeeklyDigest,
-} from '../api/contract';
+} from '../api/schemas';
 import type { Marked } from '../frontend/reader/marked';
 import { markdownFileName, pointMarkdown, storylineMarkdown } from '../frontend/reader/markdown';
 

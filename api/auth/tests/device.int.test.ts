@@ -3,14 +3,13 @@
 import { toNodeHandler } from 'better-auth/node';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { client as sql } from '../../store/db';
-import { signedToken } from '../../test/auth';
-import { resetData } from '../../test/db';
-import { createApp } from '../app';
-import { mockSource } from '../mock/source';
-import { createAuth } from './auth';
-import { betterAuthenticate } from './better';
-import { TUI_CLIENT_ID } from './tui-client';
+import { client as sql } from '../../../store/db';
+import { signedToken } from '../../../test/auth';
+import { resetData } from '../../../test/db';
+import { createApp } from '../../app';
+import { createAuth } from '../auth';
+import { betterAuthenticate } from '../better';
+import { TUI_CLIENT_ID } from '../tui-client';
 
 const SECRET = 'a-secret-for-the-tests-only-0123456789abcdef';
 const ORIGIN = 'http://localhost:3105';
@@ -27,7 +26,7 @@ let base = '';
 let ctx: Awaited<typeof auth.$context>;
 beforeAll(async () => {
   ctx = await auth.$context;
-  server = createApp(mockSource, {
+  server = createApp({
     authenticate: betterAuthenticate(auth),
     authRoutes: toNodeHandler(auth),
     allowedOrigins: [ORIGIN],

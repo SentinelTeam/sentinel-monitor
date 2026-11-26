@@ -136,4 +136,4 @@ Read from the environment, or from the repo's `.env`.
 | `login.ts` | `pnpm tui login` and `logout` |
 | `rows.ts` | turns the API's answers into rows and pages; the text of the export comes from `frontend/reader/` |
 | `local.ts` | the files of this machine, the minutes file, the export, the clipboard, the browser |
-| `fixtures.ts` | small answers of the API, checked against `api/contract.ts`, for the tests |
+| `fixtures.ts` | small answers of the API, checked against `api/schemas.ts`, for the tests |

@@ -12,7 +12,7 @@ import type {
   PossiblyNewResponse,
   WeeklyDigest,
   WeeklyDigestSummary,
-} from '../api/contract';
+} from '../api/schemas';
 import {
   countryItemRows,
   countryRows,
