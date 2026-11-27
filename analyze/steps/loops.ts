@@ -1,15 +1,15 @@
 // The pipeline's loops (docs/designs/analysis-pipeline.md): enqueue, stage 1 workers, stage 2 workers, the report.
 // Each loop works until it finds nothing to do, then waits. A loop that fails logs and tries again; one loop failing
 // never stops the others. stop() lets every loop finish the batch it holds.
-import { errorText, exitIfHung } from '../collect/_shared/util';
-import { client as sql } from '../store/db';
-import { PIPELINE } from './config';
-import { workerName } from './lib/queue';
-import { enqueue } from './steps/enqueue';
-import { reportDue, reportOnce, reportWindow } from './steps/report';
-import { stage1Once } from './steps/stage1';
-import { stage2Once } from './steps/stage2';
-import { weeklyDue, weeklyOnce } from './steps/weekly';
+import { errorText, exitIfHung } from '../../collect/_shared/util';
+import { client as sql } from '../../store/db';
+import { PIPELINE } from '../config';
+import { workerName } from '../lib/queue';
+import { enqueue } from './enqueue';
+import { reportDue, reportOnce, reportWindow } from './report';
+import { stage1Once } from './stage1';
+import { stage2Once } from './stage2';
+import { weeklyDue, weeklyOnce } from './weekly';
 
 export interface PipelineOptions {
   dailyCapUsd?: number; // no value = no cap

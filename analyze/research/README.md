@@ -12,7 +12,7 @@ A question that needs several searches, answered with a sourced report: a main m
 | `answer.ts` | Answers a question a person asked about a run, from the report and the sources the run already holds: one model turn, no tools, no new search. Pure but for the model turn, which is passed in; the worker (`workQuestion`) calls it |
 | `cite.ts` | Takes out citations of sources the run never retrieved |
 | `worker.ts` | Takes a queued run from `research_runs`, runs the loop with the real models, keeps the row up to date (trace, cost, lease), handles cancel and retries |
-| `../research-run.ts` | The entry point of the worker: `pnpm analyze:research` |
+| `../commands/research.ts` | The entry point of the worker: `pnpm analyze:research` |
 | `../prompts/research-*.v1.md` | The prompts (prompts are versioned; `analyze/config.ts` points at the current ones) |
 
 ## Add a tool

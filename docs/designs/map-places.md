@@ -46,7 +46,7 @@ One item has zero or more places. They are **stored per item**, so that every co
 
 ### The worker
 
-- **A service of its own**, `places`, like `asks`: `analyze/places-run.ts` (the loop, as [asks-run.ts](../../analyze/asks-run.ts)) and `analyze/steps/places.ts` (one slice). Command `pnpm analyze:places`; compose service `places`. It does not touch the stage 1 and stage 2 workers, which are the bottleneck.
+- **A service of its own**, `places`, like `asks`: `analyze/commands/places.ts` (the loop, as [asks.ts](../../analyze/commands/asks.ts)) and `analyze/steps/places.ts` (one slice). Command `pnpm analyze:places`; compose service `places`. It does not touch the stage 1 and stage 2 workers, which are the bottleneck.
 - **What it reads**: kept items (`ready` or `reported`) with `places_at IS NULL`, **newest first**, in the lookback window (D3). The text is the item's **title and summary**, already stored, up to 900 characters, not the full text (D5). 10 items per call, a few calls in parallel.
 - **What it writes**, in one transaction per batch: the places (`ON CONFLICT DO NOTHING`), and `places_at` on every item of the batch, whether or not it had places. No lease: the insert is idempotent, so two workers racing would only do the work twice (D4). One worker is the setting.
 - **The call**: `MODELS.places` (default `MODELS.triage`), effort low, prompt `analyze/prompts/places.v1.md` (the sample's prompt, tuned), the answer validated with zod and **every id answered**: an item the model skipped is a bad answer for that item, retried, and the last attempt leaves it unmarked rather than saying "no places". The same error rules as stage 1 ([triage.ts](../../analyze/lib/triage.ts)): the provider failing counts nothing.

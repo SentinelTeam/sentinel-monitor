@@ -38,7 +38,7 @@ The whole thing in one paragraph (to say out loud): an analyst asks a question; 
 | ☐ | File | Look at | You can answer |
 |---|---|---|---|
 | ☐ | [analyze/research/worker.ts](../../analyze/research/worker.ts) (143) | `claim` (23); `researchOnce` (70); `work` (82) | How does a run get claimed, and what if the worker dies? How does the trace reach the page? What counts as a bad answer, and what does not? |
-| ☐ | [analyze/research-run.ts](../../analyze/research-run.ts) (58) | The loop and `stop` | Why is this a separate process from the asks worker? |
+| ☐ | [analyze/commands/research.ts](../../analyze/commands/research.ts) (58) | The loop and `stop` | Why is this a separate process from the asks worker? |
 | ☐ | [store/schema/asks.ts](../../store/schema/asks.ts) | The `research_runs` table, from line 115 | Which column holds the trace, and which says the report was cut short? |
 | ☐ | [analyze/lib/find-items.ts](../../analyze/lib/find-items.ts) (193) | `SearchDetail` (88); `findItems` (104) | How are our items found (vectors and words, merged)? What does each stage report for the trace (the bar, the copies collapsed, how each item was found)? Why is it shared with Event lookup? |
 | ☐ | [analyze/lib/find-talk.ts](../../analyze/lib/find-talk.ts) (435) | `searchTalk` (214); `bounded` (78, the time limit); `readThread` (262) and its three cases: `redditThread` (268), `tweetThread` (369), `chanThread` (395) | How are posts nobody reviewed found (words only, no vectors), and why is Reddit searched by subreddit ids and 4chan only in opening posts? What does a thread give for each source, and what is missing for tweets? Why does a slow source not fail the search? |

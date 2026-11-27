@@ -42,7 +42,7 @@ summary, why it matters, the report items it adds to (links) and, behind a fold 
 
 ## The daily job
 
-`analyze/early-signals-run.ts` (service `signals`, `pnpm analyze:signals`), off unless `EARLY_SIGNALS=on`; steps in `analyze/steps/early-signals.ts`, settings in `SIGNALS` (analyze/config.ts).
+`analyze/commands/signals.ts` (service `signals`, `pnpm analyze:signals`), off unless `EARLY_SIGNALS=on`; steps in `analyze/steps/early-signals.ts`, settings in `SIGNALS` (analyze/config.ts).
 Once a day, after 06:00 UTC, for each country with a subreddit scoped `country:XXX`, for the last two days that have ended: if the day had at least 500 comments of 40 characters or more, the
 model reads the same sample as the test run (150 highest stage 1 score and 150 by id hash) and the country's kept items, and writes up to 5 leads; a quieter day is marked and skipped.
 `country_lead_runs` has one row per window and prompt (the window is not looked at twice; cost and counts are kept), `country_leads` one row per lead with the ids of the comments and the report items.

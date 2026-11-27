@@ -4,10 +4,10 @@
 // WATCH_MIN_RUNWAY_DAYS (2), WATCH_LOW_CREDIT_USD (25, the floor when little was spent lately), WATCH_SILENCE_MINUTES (60) and
 // WATCH_REMIND_HOURS (6) change the limits. It only reads, and has no other effect.
 // WATCH_EXTRA=on adds a check of each source on its own and that the daily and weekly reports are made (analyze/lib/watch-extra.ts); off by default.
-import { errorText } from '../collect/_shared/util';
-import { client as sql } from '../store/db';
-import { lookOnce, messagesFor, say, WATCH } from './lib/watch';
-import { extraOn } from './lib/watch-extra';
+import { errorText } from '../../collect/_shared/util';
+import { client as sql } from '../../store/db';
+import { lookOnce, messagesFor, say, WATCH } from '../lib/watch';
+import { extraOn } from '../lib/watch-extra';
 
 let stopping = false;
 let wake: () => void = () => {};

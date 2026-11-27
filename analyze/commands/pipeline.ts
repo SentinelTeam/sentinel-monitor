@@ -1,9 +1,9 @@
 // Analysis: starts the pipeline's loops and runs until stopped. What it does and how: analyze/README.md.
 // Run: pnpm analyze
 // Daily budget: ANALYSIS_DAILY_CAP_USD, in USD (default 20); "none" lifts it.
-import { client as sql } from '../store/db';
-import { startOverrides } from './lib/overrides';
-import { startPipeline } from './runner';
+import { client as sql } from '../../store/db';
+import { startOverrides } from '../lib/overrides';
+import { startPipeline } from '../steps/loops';
 
 const raw = process.env.ANALYSIS_DAILY_CAP_USD;
 const cap = raw === 'none' ? undefined : Number(raw ?? 20);

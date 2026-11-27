@@ -5,10 +5,10 @@
 // A week that already has a report is stored as one more row; the newest counts. It reads the daily reports, so make those first.
 // The daily budget (ANALYSIS_DAILY_CAP_USD, "none" lifts it) applies. Safe to run while `analyze` is running: only one weekly is made
 // at a time (a lease).
-import { client as sql } from '../store/db';
-import { startOverrides } from './lib/overrides';
-import { workerName } from './lib/queue';
-import { weeklyOnce } from './steps/weekly';
+import { client as sql } from '../../store/db';
+import { startOverrides } from '../lib/overrides';
+import { workerName } from '../lib/queue';
+import { weeklyOnce } from '../steps/weekly';
 
 await startOverrides(); // the models chosen on Settings → Analysis
 

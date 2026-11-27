@@ -1,6 +1,6 @@
 // The filter in front of stage 1, live (docs/designs/comment-prefilter.md): takes the Reddit comments that WAIT for stage 1 and have no score yet, newest first, asks
 // the filter endpoint (serve/sentinel_modal.py in the custos repo) for P(stage 1 passes it) in one big request, saves the scores in filter_scores, and skips the
-// comments below the cut. It runs in the filter-shadow worker (analyze/filter-shadow-run.ts) when COMMENT_FILTER=on, in batches and every few minutes: a request per
+// comments below the cut. It runs in the filter-shadow worker (analyze/commands/comment-filter.ts) when COMMENT_FILTER=on, in batches and every few minutes: a request per
 // stage 1 claim would keep the GPU on all day.
 //   judged post only  the model reads the post's verdict (as in training and in the tests of the cut); a comment whose post has none yet is not scored. Stage 1 holds a
 //                     comment back until it has a score or has waited COMMENT_FILTER.holdMinutes, so those wait and are then asked as before.

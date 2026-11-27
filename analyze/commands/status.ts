@@ -1,8 +1,8 @@
 // How analysis is going, in a few lines: the queue by state, what it spent, the latest digests, what failed.
 // Run: pnpm analyze:status   (on the server: make status)
-import { client as sql } from '../store/db';
-import { COLLECTORS, describe, lastCollected } from './lib/collect-health';
-import { describeAsks } from './lib/ask';
+import { client as sql } from '../../store/db';
+import { COLLECTORS, describe, lastCollected } from '../lib/collect-health';
+import { describeAsks } from '../lib/ask';
 
 const n = (x: number) => x.toLocaleString('en-US');
 const usd = (x: number | string | null) => `$${Number(x ?? 0).toFixed(2)}`;

@@ -2,10 +2,10 @@
 // Run: pnpm analyze:novelty
 // Off unless NOVELTY=on in .env (it starts and waits). Its cost counts toward the same daily budget as the pipeline:
 // ANALYSIS_DAILY_CAP_USD, in USD (default 20); "none" lifts it. One worker only: see the header of the step.
-import { errorText, exitIfHung } from '../collect/_shared/util';
-import { client as sql } from '../store/db';
-import { NOVELTY } from './config';
-import { noveltyOnce } from './steps/novelty';
+import { errorText, exitIfHung } from '../../collect/_shared/util';
+import { client as sql } from '../../store/db';
+import { NOVELTY } from '../config';
+import { noveltyOnce } from '../steps/novelty';
 
 const raw = process.env.ANALYSIS_DAILY_CAP_USD;
 const cap = raw === 'none' ? undefined : Number(raw ?? 20);

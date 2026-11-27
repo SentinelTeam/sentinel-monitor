@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { client as sql } from '../../store/db';
 import { resetData } from '../../test/db';
 import { calls, fake, resetFake } from '../../test/fake-llm';
-import { startPipeline } from '../runner';
+import { startPipeline } from '../steps/loops';
 import { ReportContent } from '../steps/report-schema';
 
 vi.mock('../lib/openrouter', () => import('../../test/fake-llm'));

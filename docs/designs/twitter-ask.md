@@ -39,7 +39,7 @@ api/twitter/asks-store.ts              making an ask: picks its tweets, refuses 
 api/twitter/routes.ts                   the routes
 analyze/steps/ask.ts             one slice of work: a few filter batches, or the summary
 analyze/lib/ask.ts               the answers' shapes, the citations, the cost estimate
-analyze/asks-run.ts              the worker's loop
+analyze/commands/asks.ts         the worker's loop
 analyze/prompts/ask-filter.v1.md, ask-summary.v1.md
 store/schema/asks.ts             ask_jobs, ask_items
 frontend/ask/                    the Tweet lists tab of Research

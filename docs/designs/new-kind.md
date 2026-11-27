@@ -32,7 +32,7 @@ Only new tables; `analyzable_items` is not touched, so there is no lock on the h
 
 ## The worker
 
-A service of its own, `novelty`, like `places` ([analyze/places-run.ts](../../analyze/places-run.ts)): reads the kept items with no embedding yet, **oldest first by `published_at`** (so the first run builds the history in order), embeds them in batches of 100, decides the language, and scores each English one against the English rows published before it. Off unless `NOVELTY=on`. The embedding client is new: `analyze/lib/openrouter.ts` has only the chat call. Its cost is recorded in `llm_spend` and counts toward `ANALYSIS_DAILY_CAP_USD`. One worker, idempotent inserts, as places.
+A service of its own, `novelty`, like `places` ([analyze/commands/places.ts](../../analyze/commands/places.ts)): reads the kept items with no embedding yet, **oldest first by `published_at`** (so the first run builds the history in order), embeds them in batches of 100, decides the language, and scores each English one against the English rows published before it. Off unless `NOVELTY=on`. The embedding client is new: `analyze/lib/openrouter.ts` has only the chat call. Its cost is recorded in `llm_spend` and counts toward `ANALYSIS_DAILY_CAP_USD`. One worker, idempotent inserts, as places.
 
 The first run is the backfill: the whole kept history, about $0.06.
 

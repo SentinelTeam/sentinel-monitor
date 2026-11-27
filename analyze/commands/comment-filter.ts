@@ -2,11 +2,11 @@
 // Run: pnpm analyze:filter-shadow
 // Off unless FILTER_SHADOW=on in .env (it starts and waits). Needs FILTER_URL and FILTER_KEY (the Modal endpoint and its secret) and migration 0018.
 // One worker only. It costs GPU time on Modal, not OpenRouter credit: the cap is FILTER_SHADOW_PER_DAY scores in 24 hours (default 100,000).
-import { errorText, exitIfHung } from '../collect/_shared/util';
-import { client as sql } from '../store/db';
-import { COMMENT_FILTER, FILTER_SHADOW } from './config';
-import { filterLiveOnce } from './steps/filter-live';
-import { filterShadowOnce } from './steps/filter-shadow';
+import { errorText, exitIfHung } from '../../collect/_shared/util';
+import { client as sql } from '../../store/db';
+import { COMMENT_FILTER, FILTER_SHADOW } from '../config';
+import { filterLiveOnce } from '../steps/filter-live';
+import { filterShadowOnce } from '../steps/filter-shadow';
 
 const LIVE = COMMENT_FILTER.enabled; // the filter in front of stage 1 is on: this worker scores the waiting comments (analyze/steps/filter-live.ts), not the judged ones
 const IDLE_MS = (LIVE ? COMMENT_FILTER.everyMinutes : 10) * 60_000; // nothing to do: the GPU on Modal starts cold for each wake-up and is billed while it waits to scale down, so wake rarely and score the lot

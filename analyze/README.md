@@ -29,6 +29,8 @@ Run by hand, when needed:
 | `pnpm analyze:report` | A daily report now, or for a past day |
 | `pnpm analyze:weekly` | A weekly report now, or for a past week or a topic |
 
+Each command is one small file in [commands/](commands/), named after it: `pnpm analyze:asks` is `commands/asks.ts`. The two exceptions are `pnpm analyze`, which is `commands/pipeline.ts`, and `pnpm analyze:filter-shadow`, which is `commands/comment-filter.ts` because it runs the live filter too. The work itself is in [steps/](steps/), [lib/](lib/) and [research/](research/).
+
 Every call to a model is recorded in `llm_spend` with its stage and cost, and all of them count toward one daily budget, `ANALYSIS_DAILY_CAP_USD`.
 
 ## Run
@@ -54,7 +56,7 @@ It starts the loops and runs until stopped (`Ctrl-C` or `docker stop`): each loo
 
 Thresholds, batch sizes and the number of workers are in `PIPELINE` in [config.ts](config.ts). They are first guesses. The models can also be changed from the site, in Settings → Analysis.
 
-## The loops ([runner.ts](runner.ts))
+## The loops ([steps/loops.ts](steps/loops.ts))
 
 | Loop | Does | Code |
 |---|---|---|

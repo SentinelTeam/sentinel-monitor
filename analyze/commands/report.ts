@@ -6,10 +6,10 @@
 // A report for a date that already has one is stored as one more row; the reading pages show the newest.
 // The daily budget (ANALYSIS_DAILY_CAP_USD, "none" lifts it) applies. Safe to run while `analyze` is running: only one
 // report is made at a time (a lease), and one that is busy says so.
-import { client as sql } from '../store/db';
-import { startOverrides } from './lib/overrides';
-import { workerName } from './lib/queue';
-import { reportOnce, reportWindow, windowOfDate } from './steps/report';
+import { client as sql } from '../../store/db';
+import { startOverrides } from '../lib/overrides';
+import { workerName } from '../lib/queue';
+import { reportOnce, reportWindow, windowOfDate } from '../steps/report';
 
 await startOverrides(); // the models chosen on Settings → Analysis
 

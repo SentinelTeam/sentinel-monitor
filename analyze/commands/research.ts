@@ -3,11 +3,11 @@
 // that someone is waiting for must not wait behind it.
 // Run: pnpm analyze:research
 // Its cost counts toward the same daily budget as the pipeline: ANALYSIS_DAILY_CAP_USD, in USD (default 20); "none" lifts it.
-import { errorText, exitIfHung } from '../collect/_shared/util';
-import { client as sql } from '../store/db';
-import { workerName } from './lib/queue';
-import { startOverrides } from './lib/overrides';
-import { researchOnce } from './research/worker';
+import { errorText, exitIfHung } from '../../collect/_shared/util';
+import { client as sql } from '../../store/db';
+import { workerName } from '../lib/queue';
+import { startOverrides } from '../lib/overrides';
+import { researchOnce } from '../research/worker';
 
 const raw = process.env.ANALYSIS_DAILY_CAP_USD;
 const cap = raw === 'none' ? undefined : Number(raw ?? 20);
