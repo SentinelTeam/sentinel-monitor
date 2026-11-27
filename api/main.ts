@@ -37,6 +37,7 @@ createApp({
   authRoutes: auth ? toNodeHandler(auth) : undefined,
   // With the login on, a change from a browser must come from our own address.
   allowedOrigins: auth ? (publicUrl ? [new URL(publicUrl).origin] : []) : undefined,
+  showErrors: process.env.NODE_ENV === 'development', // pnpm api:dev; the services on the server set no NODE_ENV
   digests: dbDigests,
   weekly: dbWeeklyDigests,
   twitter: dbTwitter,

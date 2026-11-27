@@ -47,6 +47,9 @@ export interface AppOptions {
   // The origins a browser may make changes from (BETTER_AUTH_URL). An empty list: no change from a browser. Left out: no check (a developer's
   // machine with the login off, and tests).
   allowedOrigins?: string[];
+  // What a failed request answers. Left out or false: "internal error", and the error itself only in the log, so a database message never
+  // reaches a caller (some routes are open to people who are not signed in). True, on a developer's machine: the error's text.
+  showErrors?: boolean;
   digests?: DigestStore;
   weekly?: WeeklyDigestStore;
   twitter?: TwitterStore;
@@ -136,12 +139,13 @@ export function createApp(options: AppOptions) {
     res.status(404).json({ error: 'not found' });
   });
 
-  // A response that does not match its schema (or any other failure) is a server bug: say so plainly.
+  // A response that does not match its schema (or any other failure) is a server bug. The log always has it in full; the caller gets it
+  // only where showErrors says so.
   const onError: ErrorRequestHandler = (err, req, res, _next) => {
     console.error(`${req.method} ${req.originalUrl} failed:`, err);
     const detail =
-      err instanceof z.ZodError ? `response does not match the contract: ${z.prettifyError(err)}` : String(err);
-    res.status(500).json({ error: detail });
+      err instanceof z.ZodError ? `response does not match its schema: ${z.prettifyError(err)}` : String(err);
+    res.status(500).json({ error: options.showErrors ? detail : 'internal error' });
   };
   app.use(onError);
 
