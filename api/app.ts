@@ -54,8 +54,8 @@ export interface AppOptions {
   weekly?: WeeklyDigestStore;
   twitter?: TwitterStore;
   asks?: AskStore;
-  lookups?: LookupStore; // Ask's event lookups (api/lookups/)
-  research?: ResearchStore; // Ask's research runs (api/research/)
+  lookups?: LookupStore; // Research's quick lookups (api/lookups/)
+  research?: ResearchStore; // Research's runs (api/research/)
   items?: ItemStore;
   map?: MapStore; // the map: countries over the last days
   novelty?: NoveltyStore; // possibly new: the kept items that nothing earlier resembles

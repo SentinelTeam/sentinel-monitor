@@ -12,7 +12,7 @@ export const ResearchSummary = z.strictObject({
   createdAt: Time,
   question: z.string(),
   days: z.number().int(),
-  capUsd: z.number().nullable(), // the most the run may spend; null: no limit (new runs have none, the earlier ones keep theirs)
+  capUsd: z.number().nullable(), // the most the run may spend; null: no limit
   mode: ResearchMode, // auto goes from round to round to the report; supervised waits after every round
   round: z.number().int(), // rounds done
   createdByName: z.string().nullable(), // who asked (null for runs made before this was kept)

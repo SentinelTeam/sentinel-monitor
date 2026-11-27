@@ -1,4 +1,4 @@
-// Set the role of a person, or list the people. Run: pnpm user:role jcambrac@gmail.com admin   ·   pnpm user:role (no arguments: the list)
+// Set the role of a person, or list the people. Run: pnpm user:role you@example.com admin   ·   pnpm user:role (no arguments: the list)
 // It works on the database in DATABASE_URL, and says which. On the server: docker compose -f deploy/docker-compose.yml run --rm api pnpm user:role <email> <role>
 import 'dotenv/config';
 import { client } from '../../store/db';

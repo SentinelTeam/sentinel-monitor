@@ -36,7 +36,7 @@ export const toWeeklySummary = (
   summary: d.report.summary,
 });
 
-// The kinds of the distinct items behind a daily point. Only the five counts: the contract is strict.
+// The kinds of the distinct items behind a daily point. Only the five counts: the schema is strict.
 export function pointSources(items: DailyItem[]): {
   news: number;
   tweets: number;

@@ -32,8 +32,8 @@ const sources = sql`
   LEFT JOIN chan_posts ch ON ch.id = q.chan_post_id`;
 const published = sql`coalesce(n.published_at, p.published_at, c.published_at, t.published_at, ch.published_at)`;
 
-// The places need migration 0011 (docs/designs/map-places.md). Until it is run, the map still works and names no places, instead of every click
-// on a country failing: a deploy of the API before `db:migrate`, or a developer's machine on an older database. Only this error (42P01,
+// The places are in a table of their own (docs/designs/map-places.md). When the API runs before the migration that creates it
+// (`db:migrate`), the map still works and names no places, instead of every click on a country failing. Only that error (42P01,
 // undefined_table) is taken: anything else is a real failure.
 let warned = false;
 export async function orNoPlaces<T>(run: () => Promise<T[]>): Promise<T[]> {
@@ -41,7 +41,7 @@ export async function orNoPlaces<T>(run: () => Promise<T[]>): Promise<T[]> {
     return await run();
   } catch (e) {
     if ((e as { code?: string }).code !== '42P01') throw e;
-    if (!warned) console.warn('map: the table item_places does not exist yet (migration 0011): no places are named');
+    if (!warned) console.warn('map: the table item_places does not exist yet (run db:migrate): no places are named');
     warned = true;
     return [];
   }

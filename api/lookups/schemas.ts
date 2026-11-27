@@ -1,4 +1,4 @@
-// The shapes of /lookups: an event lookup, its answer and the items found.
+// The shapes of /lookups: a quick lookup, its answer and the items found.
 import { z } from 'zod';
 import { Count, ItemKind, Time } from '../lib/schemas';
 

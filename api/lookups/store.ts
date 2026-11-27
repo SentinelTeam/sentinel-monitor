@@ -1,4 +1,4 @@
-// Where the event lookups are kept: the lookups table. This file queues, lists and cancels them; the worker that answers them is
+// Where the quick lookups are kept: the lookups table. This file queues, lists and cancels them; the worker that answers them is
 // analyze/steps/lookup.ts.
 import { client as sql } from '../../store/db';
 import { Lookup, type LookupSummary } from './schemas';

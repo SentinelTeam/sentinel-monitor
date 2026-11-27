@@ -91,8 +91,8 @@ administrator left.
 their row), and then, with access to the database:
 
 ```bash
-pnpm user:role jcambrac@gmail.com admin          # on your machine, against the database in your .env
-docker compose -f deploy/docker-compose.yml run --rm api pnpm user:role jcambrac@gmail.com admin     # on the server
+pnpm user:role you@example.com admin             # on your machine, against the database in your .env
+docker compose -f deploy/docker-compose.yml run --rm api pnpm user:role you@example.com admin     # on the server
 pnpm user:role                                   # no arguments: who has signed in, with their roles
 ```
 It says which database it worked on. It is also the way back in if the last administrator is ever lost.
