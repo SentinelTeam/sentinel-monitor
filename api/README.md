@@ -19,12 +19,12 @@ flowchart LR
 ```
 
 - **The gate decides who may call what, in one place.** [auth/access.ts](auth/access.ts) maps a method and a path to the least role allowed. A route never checks a role itself, and a new kind of change is refused until it is opened there.
-- **Every answer is checked against its schema before it is sent.** A wrong shape is a 500 that says which field, so the API and the pages cannot drift apart quietly.
+- **Every answer is checked against its schema before it is sent.** A wrong shape is a 500, and the log says which field, so the API and the pages cannot drift apart quietly.
 - **A store is an interface.** [main.ts](main.ts) passes the database ones; a test passes a fake. A store left out is an empty one, so the route still answers.
 
 ## Layout
 
-One folder per address, each with the same four files:
+One folder per address, each with the same four files. A feature may add files for logic of its own (`map/level.ts`, `models/hosts.ts`), and `twitter/` has two stores, one for the accounts and one for the asks.
 
 | File            | What it holds                                                              |
 | --------------- | -------------------------------------------------------------------------- |
@@ -62,12 +62,14 @@ Outside the features:
 | `/analysis-settings`                  | [analysis-settings/](analysis-settings/) | Settings, Analysis   | admin                                   | yes          |
 | `/users`                              | [users/](users/)                         | Settings, Users      | admin                                   | yes          |
 | `/me`                                 | [auth/](auth/)                           | every page           | reader                                  | no           |
-| `/api/auth/...`                       | Better Auth's own handler                | sign in, sign out    | nobody: open                            | yes          |
+| `/api/auth/...`                       | Better Auth's own handler                | sign in, sign out, a terminal's code | nobody: open                            | yes          |
 | `/health`                             | [app.ts](app.ts)                         |                      | nobody: open                            | no           |
 
 The roles, from least to most, are reader, analyst and admin ([auth/roles.ts](auth/roles.ts)). The exact routes of a feature are listed at the top of its `routes.ts`.
 
 Lookups, research and asks only queue the work and show its progress. The workers that do it are in [analyze/](../analyze/).
+
+The API is not a package of its own: it imports the settings and a few helpers from `analyze/`, and the database client from `store/`.
 
 ## Running it
 
@@ -77,6 +79,10 @@ pnpm api:start    # as the server runs it
 ```
 
 It needs `DATABASE_URL` in `.env`. The login is on unless `AUTH_MODE=off` on a machine that also says `NODE_ENV=development` (`pnpm api:dev` does): then everyone is an administrator. With the login on it needs `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and the Google settings; see [Login](../deploy/README.md#login). `API_PORT` and `API_HOST` change where it listens.
+
+Everyone who signs in starts as a reader. The first administrator is made by hand, with `pnpm user:role you@example.com admin`; after that, roles are changed in Settings → Users.
+
+A request that fails answers `500` with "internal error", and the error itself is in the log. Under `pnpm api:dev` the answer carries the error's text.
 
 ## Tests
 
