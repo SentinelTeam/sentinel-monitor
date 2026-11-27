@@ -11,7 +11,7 @@ import { createApp } from './app';
 import { dbSpend } from './analysis-settings/settings';
 import { dbUsage } from './analysis-settings/usage';
 import { dbSettings } from './analysis-settings/store';
-import { dbCountryLeads, fileCountryLeads } from './country-leads/store';
+import { dbCountryLeads } from './country-leads/store';
 import { dbDigests } from './digests/store';
 import { dbItems } from './items/store';
 import { dbMap } from './map/store';
@@ -47,8 +47,7 @@ createApp({
   items: dbItems,
   map: dbMap,
   novelty: dbNovelty,
-  // The Countries page: the leads the daily job stored; COUNTRY_LEADS_FILE (made by analyze/experiments/early-signals-export.ts) shows a file instead.
-  countryLeads: process.env.COUNTRY_LEADS_FILE ? fileCountryLeads(process.env.COUNTRY_LEADS_FILE) : dbCountryLeads,
+  countryLeads: dbCountryLeads,
   spend: dbSpend,
   usage: dbUsage,
   settings: dbSettings,

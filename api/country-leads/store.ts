@@ -1,8 +1,5 @@
-// Countries: the leads of a day (docs/designs/early-signals.md). dbCountryLeads reads what analyze/steps/early-signals.ts stored; fileCountryLeads reads a file
-// instead (COUNTRY_LEADS_FILE), one list of {date, country, lead}, for a machine without the database's leads.
-import { readFileSync } from 'node:fs';
+// Countries: the leads of a day (docs/designs/early-signals.md). dbCountryLeads reads what analyze/steps/early-signals.ts stored.
 import countries from 'i18n-iso-countries';
-import { z } from 'zod';
 import { client as sql } from '../../store/db';
 import { SIGNALS } from '../../analyze/config';
 import { CountryEvidence, CountryLead, CountryLeadRelated, CountryLeadsResponse } from './schemas';
@@ -12,12 +9,15 @@ export interface CountryLeadsStore {
   day(date?: string): Promise<CountryLeadsResponse>;
 }
 
-const Row = z.strictObject({ date: z.string(), country: z.string(), lead: CountryLead });
-const File = z.array(Row);
+interface Row {
+  date: string;
+  country: string;
+  lead: CountryLead;
+}
 
 const nameOf = (code: string): string => countries.getName(countries.alpha3ToAlpha2(code) ?? '', 'en') ?? code;
 
-export function groupLeads(rows: z.infer<typeof File>, date?: string, allDates?: string[]): CountryLeadsResponse {
+export function groupLeads(rows: Row[], date?: string, allDates?: string[]): CountryLeadsResponse {
   const dates = allDates ?? [...new Set(rows.map((r) => r.date))].sort();
   const day = date ?? dates.at(-1) ?? '';
   const byCountry = new Map<string, CountryLead[]>();
@@ -37,12 +37,7 @@ export function groupLeads(rows: z.infer<typeof File>, date?: string, allDates?:
   };
 }
 
-// Reads the file at every request, so a new export shows without a restart.
-export const fileCountryLeads = (path: string): CountryLeadsStore => ({
-  day: async (date) => groupLeads(File.parse(JSON.parse(readFileSync(path, 'utf8'))), date),
-});
-
-// For a server with no file and for tests that do not care.
+// For tests that do not care.
 export const noCountryLeads: CountryLeadsStore = {
   day: async (date) => ({ date: date ?? '', dates: [], countries: [] }),
 };

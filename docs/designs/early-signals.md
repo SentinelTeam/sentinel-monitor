@@ -49,7 +49,7 @@ model reads the same sample as the test run (150 highest stage 1 score and 150 b
 Leads the model calls `covered`, or whose ids it was not shown, are dropped. Cost: about $0.075 a window at the test run's prices, so about $1 a day for the 14 countries over 500 comments a day;
 recorded in `llm_spend` as stage `signals` and counted toward `ANALYSIS_DAILY_CAP_USD`. Settings → Analysis has no row for it yet.
 
-`api/country-leads/store.ts` reads the tables (`dbCountryLeads`); `COUNTRY_LEADS_FILE` makes the API read a file instead (`analyze/experiments/early-signals-export.ts`, for the first test run).
+`api/country-leads/store.ts` reads the tables (`dbCountryLeads`).
 
 ## Open
 
