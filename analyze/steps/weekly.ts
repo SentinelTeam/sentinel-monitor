@@ -138,13 +138,6 @@ async function readWeek(dates: string[], log: (m: string) => void): Promise<Week
   return pointsOf(rows, log);
 }
 
-// Those exact daily digests, by id: the ones a weekly that is already stored was built from.
-export async function readDigests(ids: number[], log: (m: string) => void = () => {}): Promise<Week> {
-  const rows = await sql<{ id: number; date: string; content: unknown }[]>`
-    SELECT id::int, date::text, content FROM digests WHERE id = ANY(${ids}::bigint[]) ORDER BY date, id`;
-  return pointsOf(rows, log);
-}
-
 // ── what the items say about a storyline (plain code, no model) ─────────
 
 export interface Facts {
