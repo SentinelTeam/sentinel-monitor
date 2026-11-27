@@ -10,7 +10,7 @@
 //   daily cap         at most COMMENT_FILTER.perDay scores in any 24 hours.
 import { client as sql } from '../../store/db';
 import { COMMENT_FILTER, FILTER_SHADOW, PIPELINE } from '../config';
-import { FILTER_REASON, type FilterConfig } from '../lib/comment-filter';
+import { dropsComment, FILTER_REASON, type FilterConfig } from '../lib/comment-filter';
 import { scoreRemote } from './filter-shadow';
 
 interface Row {
@@ -54,7 +54,7 @@ export async function filterLiveOnce(
     INSERT INTO filter_scores (item_id, model, score)
     SELECT * FROM unnest(${ids}::bigint[], ${rows.map(() => FILTER_SHADOW.model)}::text[], ${scores}::double precision[])
     ON CONFLICT DO NOTHING`;
-  const below = ids.filter((id, n) => scores[n]! < cfg.cut && !(cfg.auditEvery > 0 && id % cfg.auditEvery === 0));
+  const below = ids.filter((id, n) => dropsComment({ queueId: id, score: scores[n]! }, cfg));
   if (below.length)
     await sql`
       UPDATE analyzable_items
