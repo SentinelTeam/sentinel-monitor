@@ -32,7 +32,7 @@ const off = authDisabled();
 const auth = off ? null : createAuth(); // throws without BETTER_AUTH_SECRET in production: the API does not start open
 const publicUrl = process.env.BETTER_AUTH_URL;
 
-createApp({
+const server = createApp({
   authenticate: auth ? betterAuthenticate(auth) : everyone,
   authRoutes: auth ? toNodeHandler(auth) : undefined,
   // With the login on, a change from a browser must come from our own address.
@@ -58,3 +58,8 @@ createApp({
   else if (!publicUrl)
     console.log('BETTER_AUTH_URL is not set: the Google sign-in cannot work, and no change from a browser is accepted');
 });
+
+// Node closes an idle connection after 5 s by default. The pages' server reuses its connections to the API, and a request it sends just
+// as the API closes one fails with "other side closed". With a long time here, that moment is rare.
+server.keepAliveTimeout = 65_000;
+server.headersTimeout = 66_000;
