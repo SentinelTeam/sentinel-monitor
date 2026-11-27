@@ -4,7 +4,7 @@
 // BASELINE_DAYS days, are ranked by novelty (one minus the similarity) and the top SHARE of them is flagged. The baseline is fixed, so the same
 // item is flagged or not whatever period the page asks for.
 import { client as sql } from '../../store/db';
-import { itemLinks } from '../../analyze/steps/report';
+import { itemLinks } from '../../analyze/lib/links';
 import type { ChanNewItem, PossiblyNewItem } from './schemas';
 import type { MapCountryItem } from '../map/schemas';
 

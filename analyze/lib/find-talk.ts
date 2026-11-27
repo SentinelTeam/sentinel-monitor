@@ -13,7 +13,7 @@
 import { client as sql } from '../../store/db';
 type Db = typeof sql;
 import { RESEARCH } from '../config';
-import { itemLinks } from '../steps/report';
+import { itemLinks } from './links';
 import { searchTerms, termsIn } from './lookup';
 
 export type TalkKind = 'reddit_post' | 'reddit_comment' | 'tweet' | 'chan_post';

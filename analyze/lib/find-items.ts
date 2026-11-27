@@ -2,7 +2,7 @@
 // merged. Used by the event lookup (analyze/steps/lookup.ts) and by deep research (analyze/research/tools.ts).
 import { client as sql } from '../../store/db';
 import { LOOKUP, NOVELTY } from '../config';
-import { itemLinks } from '../steps/report';
+import { itemLinks } from './links';
 import { embedTexts } from './embed';
 import { type Found, type Hit, collapseCopies, mergeHits, searchTerms, similarityBar, termsIn } from './lookup';
 

@@ -6,7 +6,7 @@
 // before the publication) bounds how many are read.
 import countries from 'i18n-iso-countries';
 import { client as sql } from '../../store/db';
-import { itemLinks } from '../../analyze/steps/report';
+import { itemLinks } from '../../analyze/lib/links';
 import type { MapCountry, MapCountryItem, MapPlace } from './schemas';
 import { levelOf, recentDays } from './level';
 import { placeKey, splitPlaceKey } from './place';

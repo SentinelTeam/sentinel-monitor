@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { assignDesks, cleanLink, cleanPoints, itemLinks, reportWindow, windowOfDate } from '../steps/report';
+import { cleanLink, itemLinks } from '../lib/links';
+import { assignDesks, cleanPoints, reportWindow, windowOfDate } from '../steps/report';
 import { firstLink, firstOutsideLink, isOutside } from '../lib/links';
 
 describe('reportWindow', () => {

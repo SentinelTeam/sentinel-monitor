@@ -9,22 +9,12 @@ import { client as sql } from '../../store/db';
 import { EFFORT, MODELS, PIPELINE, PROMPTS, TOPIC_SCOPES } from '../config';
 import { clip, loadPrompt } from '../items';
 import { isAnswerError } from '../lib/llm-error';
-import {
-  cleanLink,
-  firstLink,
-  firstOutsideLink,
-  isOutside,
-  isReddit,
-  isTwitterAddress,
-  resolveLinks,
-} from '../lib/links';
+import { firstLink, firstOutsideLink, isOutside, itemLinks, resolveLinks } from '../lib/links';
 import { callJson } from '../lib/openrouter';
 import { dropLease, takeLease } from '../lib/queue';
 import { overBudget, recordSpend } from '../lib/spend';
 import { ReportContent, type ReportItem } from './report-schema';
 import { findOriginals } from './originals';
-
-export { cleanLink }; // moved to lib/links.ts; the tests import it from here
 
 const LEASE_NAME = 'report';
 const LEASE_SECONDS = 30 * 60;
@@ -62,36 +52,6 @@ export async function reportDue(now = new Date()): Promise<boolean> {
 
 interface Ready extends ReportItem {
   id: number;
-}
-
-// Links a reader can click. A Reddit post's `url` is what it links to (usually an article, sometimes a relative path for a
-// crosspost: "/r/x/comments/…"); its `permalink` is its own page. The link to the source is the first, the discussion the second.
-const absolute = (u: string | null | undefined): string | null =>
-  !u ? null : u.startsWith('/') ? `https://www.reddit.com${u}` : /^https?:\/\//.test(u) ? cleanLink(u) : null;
-
-// `linkedUrl` is what an item points at outside its own site: for a comment, what the post it was made under links to, or else where a
-// link in its own text leads; for a tweet, where the link in its text leads; for a text post, where a link in its text leads. Such an
-// item stands for that link (the article is the source, the item's own page the discussion). With none, or with a link that leads
-// back to Reddit (or, for a tweet, Twitter), it has nothing outside and keeps its own page.
-export function itemLinks(
-  kind: string,
-  url: string | null,
-  permalink: string | null,
-  linkedUrl?: string | null,
-): { url: string | null; discussionUrl: string | null } {
-  if (kind === 'reddit_comment' || kind === 'tweet') {
-    const own = absolute(url);
-    const linked = absolute(linkedUrl);
-    const outside = linked && !(kind === 'tweet' ? isTwitterAddress(linked) : isReddit(linked));
-    return outside ? { url: linked, discussionUrl: own } : { url: own, discussionUrl: null };
-  }
-  if (kind !== 'reddit_post') return { url: absolute(url), discussionUrl: null };
-  const link = absolute(url) ?? absolute(permalink);
-  const own = absolute(permalink);
-  // A text post (its link is its own page) that links to an article in its text stands for the article.
-  const linked = absolute(linkedUrl);
-  if (linked && !isReddit(linked) && (!link || isReddit(link))) return { url: linked, discussionUrl: own };
-  return { url: link, discussionUrl: own && own !== link ? own : null };
 }
 
 // Without a window: every item that is 'ready'. With one (a report made for a past day): the items published in it that
