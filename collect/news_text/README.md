@@ -33,7 +33,15 @@ Run: `pnpm collect:text` (compose service `text`). Settings: [config.ts](config.
 - lynx follows redirects itself, so a page that redirects to a private address is not stopped there (it is for the Readability download).
 
 - If the service is stopped, news rows pile up as `pending` and analysis does not see them (Reddit and Twitter are not affected). Check with `SELECT count(*) FROM news_articles WHERE text_status = 'pending'`.
-- `failed` is final: nothing retries it. A timeout counts the same as a paywall. Look at the log lines `failed <origin> #<id>: <reason>`.
+- `failed` is final: nothing retries it. A timeout counts the same as a paywall. The reason is in the log (`failed <origin> #<id>: <reason>`) and in the row (`news_articles.text_error`), so failures can be counted by feed and by cause:
+
+  ```sql
+  SELECT origin, text_error, count(*) FROM news_articles
+  WHERE text_status = 'failed' AND text_ready_at > now() - interval '1 day'
+  GROUP BY origin, text_error ORDER BY count(*) DESC;
+  ```
+
+  Rows that failed before the column existed have no reason. The column needs migration 0033; on a database without it the service keeps working and stores no reason.
 - Only public http(s) addresses are fetched (a feed must not point the service at our own network).
 - Not done: one request at a time per site (8 pages at once rarely hit the same site), `robots.txt`, a retry for timeouts, JavaScript-only pages, PDFs.
 - **The page's own date (GDELT only).** The same Readability pass returns the date the page states (`article:published_time`, JSON-LD `datePublished` or `parsely-pub-date`). For a GDELT row, a date at least 1 day older than GDELT's replaces `published_at` ([decide.ts](decide.ts) `olderPageDate`, settings in `TEXT_CONFIG.pageDate`), because GDELT's date is only when it crawled the page. `collected_at` keeps the crawl time. Added 2026-10-21 after a February story showed as 10 Oct.

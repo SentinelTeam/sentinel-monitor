@@ -232,6 +232,13 @@
       "when": 1795637989290,
       "tag": "0032_auth_device_code",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1795837462732,
+      "tag": "0033_news_text_error",
+      "breakpoints": true
     }
   ]
 }

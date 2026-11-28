@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decide, olderPageDate } from '../decide';
+import { decide, failureReason, olderPageDate, TEXT_ERROR_MAX } from '../decide';
 import { extractPage, extractText } from '../extract';
 import { isPublicHttpUrl } from '../fetch';
 
@@ -113,6 +113,23 @@ describe('decide', () => {
     expect(decide(row, long, '2026-02-28T09:00:00Z')).not.toHaveProperty('publishedAt');
     const gdeltKept = { ...row, origin: 'gdelt', body: 'y'.repeat(2000) };
     expect(decide(gdeltKept, long, '2026-02-28T09:00:00Z')).toEqual({ status: 'kept' });
+  });
+});
+
+describe('failureReason', () => {
+  it('is what the fetch said, on one line', () => {
+    expect(failureReason('HTTP 403; lynx: text too short')).toBe('HTTP 403; lynx: text too short');
+    expect(failureReason('no article found\n  in the page')).toBe('no article found in the page');
+  });
+
+  it('says the text was too short when the fetch gave a text and no reason', () => {
+    expect(failureReason('')).toBe('text too short');
+  });
+
+  it('cuts a long reason', () => {
+    const cut = failureReason('x'.repeat(1000));
+    expect(cut).toHaveLength(TEXT_ERROR_MAX);
+    expect(cut.endsWith('…')).toBe(true);
   });
 });
 

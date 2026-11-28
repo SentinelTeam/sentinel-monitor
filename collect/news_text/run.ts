@@ -4,7 +4,7 @@ import { db } from '../../store/db';
 import { newsArticles } from '../../store/schema';
 import { mapLimited } from '../_shared/util';
 import { TEXT_CONFIG } from './config';
-import { decide, type Row } from './decide';
+import { decide, failureReason, type Row } from './decide';
 import { getArticleText } from './article';
 
 const FIELDS = {
@@ -14,6 +14,13 @@ const FIELDS = {
   body: newsArticles.body,
   publishedAt: newsArticles.publishedAt,
 };
+
+// news_articles.text_error arrived with migration 0033. Until a database has it, the service must keep marking rows (the analysis
+// waits for it on every news item): a write that fails for the missing column is done again without the reason, and the reason is
+// left out from then on in this process. After `pnpm db:migrate`, a restart starts storing it.
+let storesReason = true;
+const missingColumn = (e: unknown) =>
+  (e as { code?: string })?.code === '42703' || (e as { cause?: { code?: string } })?.cause?.code === '42703';
 
 // Returns how many rows it handled, so the caller knows whether to go straight on.
 export async function runOnce(): Promise<number> {
@@ -42,17 +49,30 @@ export async function runOnce(): Promise<number> {
     const outcome = decide(row, extracted, publishedTime);
     counts[outcome.status]++;
     if (outcome.status === 'failed') console.log(`  failed ${row.origin} #${row.id}: ${why || 'text too short'}`);
-    await db
-      .update(newsArticles)
-      .set({
-        textStatus: outcome.status,
-        textReadyAt: new Date(),
-        ...(outcome.body !== undefined && { body: outcome.body }),
-        // The page proved the article older than the date GDELT gave it; collected_at still says when we saw it.
-        ...(outcome.publishedAt && { publishedAt: outcome.publishedAt }),
-      })
-      // Only if still pending: a second copy of the service must not undo a result.
-      .where(and(eq(newsArticles.id, row.id), eq(newsArticles.textStatus, 'pending')));
+    const reason = outcome.status === 'failed' ? failureReason(why) : null;
+    const write = (withReason: boolean) =>
+      db
+        .update(newsArticles)
+        .set({
+          textStatus: outcome.status,
+          textReadyAt: new Date(),
+          ...(withReason && { textError: reason }),
+          ...(outcome.body !== undefined && { body: outcome.body }),
+          // The page proved the article older than the date GDELT gave it; collected_at still says when we saw it.
+          ...(outcome.publishedAt && { publishedAt: outcome.publishedAt }),
+        })
+        // Only if still pending: a second copy of the service must not undo a result.
+        .where(and(eq(newsArticles.id, row.id), eq(newsArticles.textStatus, 'pending')));
+    try {
+      await write(storesReason);
+    } catch (e) {
+      if (!storesReason || !missingColumn(e)) throw e;
+      storesReason = false;
+      console.warn(
+        'news_articles.text_error is missing: run pnpm db:migrate, then restart. Reasons are not stored until then.',
+      );
+      await write(false);
+    }
   });
   console.log(
     `${new Date().toISOString()} ${rows.length} rows · ${counts.fetched} fetched · ${counts.kept} kept · ${counts.failed} failed`,
