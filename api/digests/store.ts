@@ -2,6 +2,7 @@
 // A date can have several rows (a report made again for a past day); the newest is the one shown.
 import { client as sql } from '../../store/db';
 import { itemLinks } from '../../analyze/lib/links';
+import { tagLabel } from '../lib/tags';
 import type { Digest, DigestKept, DigestSummary, KeptItem } from './schemas';
 
 export interface DigestStore {
@@ -23,7 +24,17 @@ interface Row {
 
 const iso = (t: string) => new Date(t).toISOString();
 
-const toDigest = (r: Row): Digest => ({ id: r.id, date: r.date, createdAt: iso(r.created_at), report: r.content });
+// The names of the scopes a list of items carries.
+export const scopeLabels = (items: { scopes: string[] }[]): Record<string, string> =>
+  Object.fromEntries([...new Set(items.flatMap((i) => i.scopes))].map((s) => [s, tagLabel(s)]));
+
+const toDigest = (r: Row): Digest => ({
+  id: r.id,
+  date: r.date,
+  createdAt: iso(r.created_at),
+  report: r.content,
+  scopeLabels: scopeLabels(Object.values(r.content.items)),
+});
 
 export const toSummary = (d: Digest): DigestSummary => ({
   id: d.id,
@@ -107,6 +118,7 @@ export const dbDigests: DigestStore = {
       LIMIT ${KEPT_MAX}`;
     return {
       date: d.date,
+      scopeLabels: scopeLabels(rows),
       items: rows.map(({ url, permalink, published_at, report_date, summary, reason, ...r }) => ({
         ...r,
         ...itemLinks(r.kind, url, permalink),

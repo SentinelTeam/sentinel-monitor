@@ -44,7 +44,13 @@ const store: DigestStore = {
   get: async (date) => (date === 'latest' ? stored[0]! : stored.find((d) => d.date === date)) ?? null,
   kept: async (date) => {
     const d = date === 'latest' ? stored[0]! : stored.find((x) => x.date === date);
-    return d ? { date: d.date, items: [{ ...d.report.items['1']!, id: '7', reportDate: null }] } : null;
+    return d
+      ? {
+          date: d.date,
+          items: [{ ...d.report.items['1']!, id: '7', reportDate: null }],
+          scopeLabels: { military: 'Military' },
+        }
+      : null;
   },
 };
 
@@ -83,6 +89,7 @@ describe('digest routes', () => {
   it('returns the kept items a report left out, by date and as "latest"; 404 and 400 as for the report', async () => {
     const kept = DigestKept.parse((await get('/digests/2026-10-08/kept')).body);
     expect(kept).toMatchObject({ date: '2026-10-08', items: [{ id: '7', source: 'rss:bbc', reportDate: null }] });
+    expect(kept.scopeLabels).toEqual({ military: 'Military' });
     expect(DigestKept.parse((await get('/digests/latest/kept')).body).date).toBe('2026-10-09');
     expect((await get('/digests/2026-01-01/kept')).status).toBe(404);
     expect((await get('/digests/yesterday/kept')).status).toBe(400);

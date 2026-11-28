@@ -85,6 +85,7 @@ describe('digests: the kept items a report left out', () => {
     const kept = await dbDigests.kept('latest');
     expect(kept?.date).toBe('2026-11-26');
     expect(kept?.items.map((i) => i.id)).toEqual([high, mid, low]);
+    expect(kept?.scopeLabels).toEqual({ ai: 'AI' }); // the names of the scopes its items carry
   });
 
   it('uses the newest report of a date that has two', async () => {
