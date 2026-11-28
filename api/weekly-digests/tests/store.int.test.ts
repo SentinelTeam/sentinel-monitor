@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { client as sql } from '../../../store/db';
 import { insertWeekly } from '../../../store/weekly-topic';
 import { resetData } from '../../../test/db';
-import { WeeklyDigest, WeeklyDigestList } from '../schemas';
+import { WeeklyDigest, WeeklyDigestList, WeeklySourceItems } from '../schemas';
 import { dbWeeklyDigests } from '../store';
 
 const run = async (): Promise<number> =>
@@ -153,5 +153,25 @@ describe('weekly digests store', () => {
       [expect.any(Number), '2026-11-20'],
     ]);
     expect(await dbWeeklyDigests.list('ai')).toEqual([]);
+  });
+
+  it('gives the items of one source with what the daily report knows of them and their storyline', async () => {
+    const a = await daily('2026-11-25');
+    const b = await daily('2026-11-26');
+    await weekly('2026-11-27', [
+      { date: '2026-11-25', digestId: a },
+      { date: '2026-11-26', digestId: b },
+    ]);
+    const got = WeeklySourceItems.parse(await dbWeeklyDigests.items('2026-11-27', 'rss:x'));
+    expect(got).toMatchObject({ weekEnd: '2026-11-27', source: 'rss:x', scopeLabels: { 'country:IRN': 'Iran' } });
+    expect(got.items.map((i) => i.key)).toEqual([`${b}/1`, `${a}/1`]); // the same importance: the newest first
+    expect(got.items[0]).toMatchObject({
+      title: 'Title',
+      summary: 's',
+      scopes: ['country:IRN'],
+      storyline: { id: 'military.1', headline: 'A storyline', desk: 'Military' },
+    });
+    expect((await dbWeeklyDigests.items('2026-11-27', 'X'))?.items).toEqual([]); // a source the week does not have
+    expect(await dbWeeklyDigests.items('2026-11-20', 'rss:x')).toBeNull(); // no such week
   });
 });

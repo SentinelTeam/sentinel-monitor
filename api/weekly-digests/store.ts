@@ -10,13 +10,26 @@ import { topicFilter } from '../../store/weekly-topic';
 import { ReportContent } from '../../analyze/steps/report-schema';
 import { factsOf, type DailyItem } from '../../analyze/steps/weekly';
 import { remember } from '../lib/remember';
-import type { WeeklyDigest, WeeklyDigestSummary } from './schemas';
+import { sourceGroupKey } from '../lib/source-group';
+import { tagLabel } from '../lib/tags';
+import { storylineItems } from './by-source';
+import type { WeeklyDigest, WeeklyDigestSummary, WeeklySourceItems } from './schemas';
 
 export interface WeeklyDigestStore {
   // `topic`: a weekly about one topic ("ai"); without it, the general weekly only. A topic weekly is never returned as a general one.
   list(topic?: string, limit?: number): Promise<WeeklyDigestSummary[]>;
   // `date` is YYYY-MM-DD (the date of the week's last daily report), or "latest". Null when there is none.
   get(date: string, topic?: string): Promise<WeeklyDigest | null>;
+  // The items of one source in that weekly (`source` is a group: api/lib/source-group.ts), most important first. Null when there
+  // is no such weekly; no items when the weekly has none of that source.
+  items(date: string, source: string, topic?: string): Promise<WeeklySourceItems | null>;
+}
+
+// What the daily report knows of an item and the weekly's answer leaves out, by the item's key ("<digestId>/<item key>").
+type Details = Map<string, { summary: string; reason?: string; scopes: string[] }>;
+interface Built {
+  weekly: WeeklyDigest;
+  details: Details;
 }
 
 interface Row {
@@ -57,16 +70,19 @@ export function pointSources(items: DailyItem[]): {
 // Keyed "<digestId>/<pointId>".
 async function readDailies(
   report: WeeklyDigest['report'],
-): Promise<{ points: WeeklyDigest['points']; items: Map<string, DailyItem[]> }> {
+): Promise<{ points: WeeklyDigest['points']; items: Map<string, DailyItem[]>; details: Details }> {
   const ids = report.days.map((d) => d.digestId);
   const rows = await sql<
     { id: number; date: string; content: unknown }[]
   >`SELECT id::int, date::text, content FROM digests WHERE id = ANY(${ids}::bigint[])`;
   const points: WeeklyDigest['points'] = {};
   const items = new Map<string, DailyItem[]>();
+  const details: Details = new Map();
   for (const row of rows) {
     const parsed = ReportContent.safeParse(row.content);
     if (!parsed.success) continue;
+    for (const [id, it] of Object.entries(parsed.data.items))
+      details.set(`${row.id}/${id}`, { summary: it.summary, reason: it.reason, scopes: it.scopes });
     for (const s of parsed.data.sections)
       for (const p of s.points) {
         const key = `${row.id}/${p.id}`;
@@ -111,7 +127,7 @@ async function readDailies(
         };
       }
   }
-  return { points, items };
+  return { points, items, details };
 }
 
 // A weekly made before severity, regions and sources were computed (the first one ever) gets them here, from the same items,
@@ -134,7 +150,7 @@ export function withFacts(report: WeeklyDigest['report'], items: Map<string, Dai
 }
 
 // Four weeklies: the newest general and AI ones, and two older ones somebody is reading. Each is a few MB of memory.
-const builtWeekly = remember<WeeklyDigest>(4);
+const builtWeekly = remember<Built>(4);
 const builtList = remember<WeeklyDigestSummary[]>(4);
 
 export const dbWeeklyDigests: WeeklyDigestStore = {
@@ -159,31 +175,67 @@ export const dbWeeklyDigests: WeeklyDigestStore = {
     });
   },
   async get(date, topic) {
-    // Which row is the current one: asked every time, and cheap (no report is read).
-    const [current] =
-      date === 'latest'
-        ? await sql<
-            { id: number; created_at: string }[]
-          >`SELECT id::int, created_at::text FROM weekly_digests WHERE true ${(await topicFilter(topic)).where} ORDER BY week_end DESC, id DESC LIMIT 1`
-        : await sql<
-            { id: number; created_at: string }[]
-          >`SELECT id::int, created_at::text FROM weekly_digests WHERE week_end = ${date}::date ${(await topicFilter(topic)).where} ORDER BY id DESC LIMIT 1`;
-    if (!current) return null;
-    return builtWeekly(`${current.id}|${current.created_at}`, async () => {
-      const [row] = await sql<
-        Row[]
-      >`SELECT id::int, week_end::text, created_at::text, content FROM weekly_digests WHERE id = ${current.id}`;
-      if (!row) throw new Error(`weekly digest ${current.id} is gone`);
-      const { points, items } = await readDailies(row.content);
-      return {
+    return (await built(date, topic))?.weekly ?? null;
+  },
+  async items(date, source, topic) {
+    const b = await built(date, topic);
+    if (!b) return null;
+    const items = storylineItems({ sections: b.weekly.report.sections, points: b.weekly.points })
+      .filter((x) => sourceGroupKey(x.item.source) === source)
+      .map(({ item: { urlFoundBy: _found, ...item }, storyline }) => {
+        const d = b.details.get(item.key);
+        return {
+          ...item,
+          summary: d?.summary ?? '',
+          ...(d?.reason ? { reason: d.reason } : {}),
+          scopes: d?.scopes ?? [],
+          storyline,
+        };
+      })
+      .sort((x, y) => y.importance - x.importance || Date.parse(y.publishedAt) - Date.parse(x.publishedAt));
+    const scopes = [...new Set(items.flatMap((i) => i.scopes))];
+    return {
+      weekEnd: b.weekly.weekEnd,
+      source,
+      items,
+      scopeLabels: Object.fromEntries(scopes.map((sc) => [sc, tagLabel(sc)])),
+    };
+  },
+};
+
+// The weekly of a week with what its daily reports say, built once and remembered (see the top of the file).
+async function built(date: string, topic?: string): Promise<Built | null> {
+  // Which row is the current one: asked every time, and cheap (no report is read).
+  const [current] =
+    date === 'latest'
+      ? await sql<
+          { id: number; created_at: string }[]
+        >`SELECT id::int, created_at::text FROM weekly_digests WHERE true ${(await topicFilter(topic)).where} ORDER BY week_end DESC, id DESC LIMIT 1`
+      : await sql<
+          { id: number; created_at: string }[]
+        >`SELECT id::int, created_at::text FROM weekly_digests WHERE week_end = ${date}::date ${(await topicFilter(topic)).where} ORDER BY id DESC LIMIT 1`;
+  if (!current) return null;
+  return builtWeekly(`${current.id}|${current.created_at}`, async () => {
+    const [row] = await sql<
+      Row[]
+    >`SELECT id::int, week_end::text, created_at::text, content FROM weekly_digests WHERE id = ${current.id}`;
+    if (!row) throw new Error(`weekly digest ${current.id} is gone`);
+    const { points, items, details } = await readDailies(row.content);
+    return {
+      weekly: {
         id: row.id,
         weekEnd: row.week_end,
         createdAt: iso(row.created_at),
         report: withFacts(row.content, items),
         points,
-      };
-    });
-  },
-};
+      },
+      details,
+    };
+  });
+}
 
-export const noWeeklyDigests: WeeklyDigestStore = { list: async () => [], get: async () => null };
+export const noWeeklyDigests: WeeklyDigestStore = {
+  list: async () => [],
+  get: async () => null,
+  items: async () => null,
+};

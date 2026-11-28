@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../../app';
 import { everyone } from '../../auth/access';
-import { WeeklyDigest, WeeklyDigestList, type WeeklyDigest as WeeklyType } from '../schemas';
+import { WeeklyDigest, WeeklyDigestList, WeeklySourceItems, type WeeklyDigest as WeeklyType } from '../schemas';
 import { pointSources, toWeeklySummary, withFacts, type WeeklyDigestStore } from '../store';
 
 const weekly = (id: number, weekEnd: string): WeeklyType => ({
@@ -62,6 +62,18 @@ const store: WeeklyDigestStore = {
   list: async (topic) => pick(topic).map(toWeeklySummary),
   get: async (date, topic) =>
     (date === 'latest' ? pick(topic)[0]! : pick(topic).find((d) => d.weekEnd === date)) ?? null,
+  items: async (date, source, topic) => {
+    const w = date === 'latest' ? pick(topic)[0]! : pick(topic).find((d) => d.weekEnd === date);
+    if (!w) return null;
+    const item = Object.values(w.points)[0]!.items[0]!;
+    const storyline = { id: 'military.1', headline: 'A storyline', desk: 'Military' };
+    return {
+      weekEnd: w.weekEnd,
+      source,
+      items: item.source === source ? [{ ...item, summary: 'S', scopes: ['military'], storyline }] : [],
+      scopeLabels: (item.source === source ? { military: 'Military' } : {}) as Record<string, string>,
+    };
+  },
 };
 
 let server: ReturnType<ReturnType<typeof createApp>['listen']>;
@@ -99,6 +111,18 @@ describe('weekly digest routes', () => {
     expect((await get('/weekly-digests?topic=ai')).body.digests.map((d: { id: number }) => d.id)).toEqual([3]);
     expect((await get('/weekly-digests?topic=cats')).status).toBe(400);
   });
+  it('returns the items of one source of a week; none for a source it does not have; 400 without a source', async () => {
+    const got = WeeklySourceItems.parse((await get('/weekly-digests/2026-10-09/items?source=rss%3Abbc')).body);
+    expect(got).toMatchObject({ weekEnd: '2026-10-09', source: 'rss:bbc', scopeLabels: { military: 'Military' } });
+    expect(got.items).toMatchObject([
+      { key: '7/1', summary: 'S', scopes: ['military'], storyline: { id: 'military.1' } },
+    ]);
+    expect(WeeklySourceItems.parse((await get('/weekly-digests/latest/items?source=X')).body).items).toEqual([]);
+    expect((await get('/weekly-digests/latest/items')).status).toBe(400);
+    expect((await get('/weekly-digests/2026-01-01/items?source=X')).status).toBe(404);
+    expect((await get('/weekly-digests/latest/items?source=X&topic=nope')).status).toBe(400);
+  });
+
   it('is empty without a store', async () => {
     const bare = createApp({ authenticate: everyone }).listen(0, '127.0.0.1');
     await new Promise((resolve) => bare.once('listening', resolve));
