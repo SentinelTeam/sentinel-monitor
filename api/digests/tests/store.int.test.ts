@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { client as sql } from '../../../store/db';
 import { resetData } from '../../../test/db';
+import { Digest } from '../schemas';
 import { dbDigests } from '../store';
 
 const WINDOW = { start: '2026-11-25T06:00:00.000Z', end: '2026-11-26T06:00:00.000Z' };
@@ -93,5 +94,56 @@ describe('digests: the kept items a report left out', () => {
     await digest('2026-11-26'); // made again: the one shown
     const inFirst = await news({ state: 'reported', reportId: first });
     expect((await dbDigests.kept('2026-11-26'))?.items.map((i) => i.id)).toEqual([inFirst]);
+  });
+
+  it('links a kept Hacker News item to its article, with the story’s page as the discussion', async () => {
+    await digest('2026-11-26');
+    const id = await news({ origin: 'hn' });
+    const [a] = await sql<{ external_id: string }[]>`
+      SELECT n.external_id FROM analyzable_items q JOIN news_articles n ON n.id = q.news_article_id WHERE q.id = ${id}`;
+    expect((await dbDigests.kept('2026-11-26'))?.items[0]).toMatchObject({
+      source: 'hn',
+      url: expect.stringContaining('https://site.example/'),
+      discussionUrl: `https://news.ycombinator.com/item?id=${a!.external_id}`,
+    });
+  });
+});
+
+describe('digests: a stored report read again', () => {
+  beforeEach(resetData);
+
+  it('gets the discussion link of its Hacker News items, which a report stored earlier does not have', async () => {
+    const hn = await news({ origin: 'hn', state: 'reported' });
+    const bbc = await news({ origin: 'rss:bbc', state: 'reported' });
+    const item = (source: string) => ({
+      kind: 'news_article',
+      source,
+      title: 'T',
+      url: 'https://blog.example/post',
+      publishedAt: '2026-11-25T12:00:00.000Z',
+      summary: 's',
+      importance: 7,
+      scopes: ['ai'],
+    });
+    const content = {
+      version: 1,
+      date: '2026-11-26',
+      window: WINDOW,
+      generatedAt: '2026-11-26T08:00:00.000Z',
+      summary: 'd',
+      top: [],
+      sections: [{ desk: 'ai', label: 'AI', points: [{ id: 'ai.1', headline: 'H', text: 'T', items: [hn, bbc] }] }],
+      items: { [hn]: item('hn'), [bbc]: item('rss:bbc') },
+      counts: { items: 2, points: 1, sections: 1 },
+    };
+    const [run] = await sql<{ id: number }[]>`
+      INSERT INTO runs (pipeline, window_start, window_end, status) VALUES ('report', now(), now(), 'done') RETURNING id::int`;
+    await sql`INSERT INTO digests (date, run_id, content) VALUES ('2026-11-26', ${run!.id}, ${JSON.stringify(content)}::jsonb)`;
+    const [a] = await sql<{ external_id: string }[]>`
+      SELECT n.external_id FROM analyzable_items q JOIN news_articles n ON n.id = q.news_article_id WHERE q.id = ${hn}`;
+
+    const got = Digest.parse(await dbDigests.get('2026-11-26'));
+    expect(got.report.items[hn]!.discussionUrl).toBe(`https://news.ycombinator.com/item?id=${a!.external_id}`);
+    expect(got.report.items[bbc]!.discussionUrl).toBeUndefined();
   });
 });

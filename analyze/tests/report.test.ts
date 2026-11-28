@@ -120,6 +120,22 @@ describe('itemLinks', () => {
   });
 });
 
+describe('itemLinks, Hacker News', () => {
+  const thread = 'https://news.ycombinator.com/item?id=42';
+
+  it('links to the article, with the story’s page as the discussion', () => {
+    expect(itemLinks('news_article', 'https://blog.example/post?utm_source=hn', thread)).toEqual({
+      url: 'https://blog.example/post',
+      discussionUrl: thread,
+    });
+  });
+
+  it('links an Ask HN, which has no article, to its page, with no second link', () => {
+    expect(itemLinks('news_article', thread, thread)).toEqual({ url: thread, discussionUrl: null });
+    expect(itemLinks('news_article', null, thread)).toEqual({ url: thread, discussionUrl: null });
+  });
+});
+
 describe('itemLinks, comments', () => {
   const own = 'https://www.reddit.com/r/law/comments/1x5st2k/tool_and_target/pgp3tvx/';
   const guardian = 'https://www.theguardian.com/technology/ng-interactive/2026/oct/14/ai-terror-plots-fbi-extremism';

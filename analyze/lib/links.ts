@@ -109,10 +109,17 @@ export const isOutside = (u: string | null | undefined): u is string =>
 const absolute = (u: string | null | undefined): string | null =>
   !u ? null : u.startsWith('/') ? `https://www.reddit.com${u}` : /^https?:\/\//.test(u) ? cleanLink(u) : null;
 
+// A Hacker News story's own page: the discussion of the article it submitted. The story's id is news_articles.external_id.
+export const HN_THREAD = 'https://news.ycombinator.com/item?id=';
+// In SQL, as the `permalink` of a news item: the Hacker News page of a story, null for every other feed. `n` is news_articles.
+export const HN_PERMALINK_SQL = `CASE WHEN n.origin = 'hn' THEN '${HN_THREAD}' || n.external_id END`;
+
 // `linkedUrl` is what an item points at outside its own site: for a comment, what the post it was made under links to, or else where a
 // link in its own text leads; for a tweet, where the link in its text leads; for a text post, where a link in its text leads. Such an
 // item stands for that link (the article is the source, the item's own page the discussion). With none, or with a link that leads
 // back to Reddit (or, for a tweet, Twitter), it has nothing outside and keeps its own page.
+// A news item has a `permalink` only when it came by Hacker News: the article is the source, the story's page the discussion (an Ask HN
+// has no article: its page is the source and there is no second link).
 export function itemLinks(
   kind: string,
   url: string | null,
@@ -124,6 +131,11 @@ export function itemLinks(
     const linked = absolute(linkedUrl);
     const outside = linked && !(kind === 'tweet' ? isTwitterAddress(linked) : isReddit(linked));
     return outside ? { url: linked, discussionUrl: own } : { url: own, discussionUrl: null };
+  }
+  if (kind === 'news_article') {
+    const own = absolute(permalink);
+    const link = absolute(url) ?? own;
+    return { url: link, discussionUrl: own && own !== link ? own : null };
   }
   if (kind !== 'reddit_post') return { url: absolute(url), discussionUrl: null };
   const link = absolute(url) ?? absolute(permalink);

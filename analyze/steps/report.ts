@@ -9,7 +9,7 @@ import { client as sql } from '../../store/db';
 import { EFFORT, MODELS, PIPELINE, PROMPTS, TOPIC_SCOPES } from '../config';
 import { clip, loadPrompt } from '../items';
 import { isAnswerError } from '../lib/llm-error';
-import { firstLink, firstOutsideLink, isOutside, itemLinks, resolveLinks } from '../lib/links';
+import { firstLink, firstOutsideLink, HN_PERMALINK_SQL, isOutside, itemLinks, resolveLinks } from '../lib/links';
 import { callJson } from '../lib/openrouter';
 import { dropLease, takeLease } from '../lib/queue';
 import { overBudget, recordSpend } from '../lib/spend';
@@ -76,7 +76,7 @@ async function readReady(limit: number, window?: { start: Date; end: Date }): Pr
              -- a 4chan post, first or reply, is titled by its thread's subject: the thread is what a reader opens; a forum comment, by its post's title
              CASE q.kind WHEN 'news_article' THEN n.title WHEN 'reddit_post' THEN p.title WHEN 'reddit_comment' THEN cp.title
                          WHEN 'chan_post' THEN ch.thread_subject WHEN 'forum_comment' THEN fp.title END AS title,
-             coalesce(n.url, p.url, c.url, t.url, ch.url, fc.url) AS url, p.permalink, cp.url AS thread_url, CASE q.kind WHEN 'tweet' THEN t.body WHEN 'reddit_comment' THEN c.body WHEN 'reddit_post' THEN p.body END AS text_body,
+             coalesce(n.url, p.url, c.url, t.url, ch.url, fc.url) AS url, coalesce(p.permalink, ${sql.unsafe(HN_PERMALINK_SQL)}) AS permalink, cp.url AS thread_url, CASE q.kind WHEN 'tweet' THEN t.body WHEN 'reddit_comment' THEN c.body WHEN 'reddit_post' THEN p.body END AS text_body,
              coalesce(n.published_at, p.published_at, c.published_at, t.published_at, ch.published_at, fc.published_at)::text AS published_at
       FROM analyzable_items q
       LEFT JOIN news_articles n ON n.id = q.news_article_id

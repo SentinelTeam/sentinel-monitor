@@ -9,6 +9,7 @@ import { client as sql } from '../../store/db';
 import { topicFilter } from '../../store/weekly-topic';
 import { ReportContent } from '../../analyze/steps/report-schema';
 import { factsOf, type DailyItem } from '../../analyze/steps/weekly';
+import { hnThreads, lackThread } from '../lib/hn-threads';
 import { remember } from '../lib/remember';
 import { sourceGroupKey } from '../lib/source-group';
 import { tagLabel } from '../lib/tags';
@@ -75,6 +76,13 @@ async function readDailies(
   const rows = await sql<
     { id: number; date: string; content: unknown }[]
   >`SELECT id::int, date::text, content FROM digests WHERE id = ANY(${ids}::bigint[])`;
+  // Daily reports stored before Hacker News items had a link to their discussion get it here (lib/hn-threads.ts): one query for the week.
+  const threads = await hnThreads(
+    rows.flatMap((row) => {
+      const parsed = ReportContent.safeParse(row.content);
+      return parsed.success ? lackThread(parsed.data.items) : [];
+    }),
+  );
   const points: WeeklyDigest['points'] = {};
   const items = new Map<string, DailyItem[]>();
   const details: Details = new Map();
@@ -111,7 +119,7 @@ async function readDailies(
                   source: it.source,
                   title: it.title || it.summary.slice(0, 120),
                   url: it.url,
-                  discussionUrl: it.discussionUrl ?? null,
+                  discussionUrl: it.discussionUrl ?? (it.url !== threads.get(id) ? threads.get(id) : undefined) ?? null,
                   urlFoundBy: it.urlFoundBy,
                   publishedAt: it.publishedAt,
                   importance: it.importance,

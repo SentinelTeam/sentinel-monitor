@@ -1,7 +1,8 @@
 // Where the digests (the daily reports of items) come from: the digests table, written by analyze/steps/report.ts.
 // A date can have several rows (a report made again for a past day); the newest is the one shown.
 import { client as sql } from '../../store/db';
-import { itemLinks } from '../../analyze/lib/links';
+import { HN_PERMALINK_SQL, itemLinks } from '../../analyze/lib/links';
+import { hnThreads, lackThread, withThread } from '../lib/hn-threads';
 import { tagLabel } from '../lib/tags';
 import type { Digest, DigestKept, DigestSummary, KeptItem } from './schemas';
 
@@ -67,7 +68,14 @@ export const dbDigests: DigestStore = {
         : await sql<
             Row[]
           >`SELECT id::int, date::text, created_at::text, content FROM digests WHERE date = ${date}::date ORDER BY id DESC LIMIT 1`;
-    return row ? toDigest(row) : null;
+    if (!row) return null;
+    // A report stored before Hacker News items had a link to their discussion gets it here (lib/hn-threads.ts).
+    const threads = await hnThreads(lackThread(row.content.items));
+    if (threads.size === 0) return toDigest(row);
+    const items = Object.fromEntries(
+      Object.entries(row.content.items).map(([id, it]) => [id, withThread(it, threads.get(id))]),
+    );
+    return toDigest({ ...row, content: { ...row.content, items } });
   },
   // "The day of the report" is its window, by when the analysis took the item in (enqueued_at): that is what the index
   // analyzable_items_claim_idx (state, kind, enqueued_at) reads, so the query touches a few hundred rows of a table of millions.
@@ -98,7 +106,7 @@ export const dbDigests: DigestStore = {
                          WHEN 'forum_comment' THEN fp.origin ELSE '@' || t.author END AS source,
              CASE q.kind WHEN 'news_article' THEN n.title WHEN 'reddit_post' THEN p.title WHEN 'reddit_comment' THEN cp.title
                          WHEN 'chan_post' THEN ch.thread_subject WHEN 'forum_comment' THEN fp.title END AS title,
-             coalesce(n.url, p.url, c.url, t.url, ch.url, fc.url) AS url, p.permalink,
+             coalesce(n.url, p.url, c.url, t.url, ch.url, fc.url) AS url, coalesce(p.permalink, ${sql.unsafe(HN_PERMALINK_SQL)}) AS permalink,
              coalesce(n.published_at, p.published_at, c.published_at, t.published_at, ch.published_at, fc.published_at)::text AS published_at
       FROM analyzable_items q
       LEFT JOIN digests r ON r.id = q.report_id
