@@ -10,7 +10,8 @@ import {
   toggleMarked,
   type Marked,
 } from '../frontend/reader/marked';
-import type { ExportFormat } from '../frontend/reader/markdown';
+import { markdownFileName, type ExportFormat } from '../frontend/reader/markdown';
+import { cardHtml, cardOf } from './card';
 import type { ReadMarks } from './local';
 import { filterRegex, wrapLines, type Line, type Row, type View } from './rows';
 import type { Loaded } from './views';
@@ -44,6 +45,7 @@ export const HELP: Line[] = [
   { text: 'Shift+Y: Copy all the marked        Shift+W: Write all the marked as one file' },
   { text: 'Shift+M: The marked ones: write all, weekly only, daily only, copy, clear' },
   { text: 'Shift+F: Plain text or markdown, for the copies and the files' },
+  { text: 'I: Write it as an image to share, the size of a phone screen (a .png; on an item alone, the item)' },
   { text: 'S: Append it to the minutes file (MINUTES_FOLDER)' },
   { text: '' },
   { text: 'Reading', tone: 'label' },
@@ -176,6 +178,7 @@ export interface Effects {
   save(text: string): string; // appends to the minutes; returns the file, throws when it cannot
   copy(text: string): string; // to the clipboard; returns how
   write(name: string, text: string): string; // a file of the export; returns the file
+  image(name: string, html: string): string; // draws a card (card.ts) as a .png of the export; returns what to say
   storeMarks(marks: ReadMarks): void;
   storeKept(kept: Marked[]): void;
   storeFormat(format: ExportFormat): void;
@@ -421,11 +424,28 @@ export function press(state: State, input: string, k: Partial<Key>, size: Size, 
     if (is('m')) {
       const kept = toggleMarked(s.kept, item);
       const on = kept.length > s.kept.length;
-      return keep(s, fx, kept, `${on ? 'Marked' : 'No longer marked'}: ${item.headline} (${kept.length} marked)`);
+      const marked = keep(
+        s,
+        fx,
+        kept,
+        `${on ? 'Marked' : 'No longer marked'}: ${item.headline} (${kept.length} marked)`,
+      );
+      // What is marked has been looked at: the item under the cursor becomes read too, and on the list the cursor moves on, as with x.
+      // Taking the mark away leaves it read.
+      if (!on) return marked;
+      const read = mark(marked, fx, [row.id], true);
+      return s.mode === 'list' && !s.hideRead && row.id
+        ? { ...read, selected: Math.min(d.list.length - 1, d.at + 1) }
+        : read;
     }
     const text = item.texts[s.format];
     if (is('y')) return attempt(s, () => `Copied as ${formatName(s.format)} (by ${fx.copy(text)}): ${item.headline}`);
     return attempt(s, () => `Written to ${fx.write(row.fileName ?? 'digest.md', text)}`);
+  }
+  if (is('i', 'I')) {
+    if (row.open) return { ...s, status: 'A country has no image: Enter opens its items' };
+    const name = `${(row.fileName ?? markdownFileName(row.title)).replace(/\.md$/, '')}.png`;
+    return attempt(s, () => fx.image(name, cardHtml(cardOf(row))));
   }
   if (is('s', 'S') && row.id) {
     // What the notes file takes: the point or storyline as plain text with its sources; for an item on its own, its title, summary and link.

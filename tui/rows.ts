@@ -9,7 +9,8 @@ import type {
   WeeklyDigest,
 } from '../api/schemas';
 import type { Marked } from '../frontend/reader/marked';
-import { markdownFileName, pointMarkdown, storylineMarkdown } from '../frontend/reader/markdown';
+import { markdownFileName, pointMarkdown, storylineMarkdown, topSources } from '../frontend/reader/markdown';
+import { sourceLine, type Card } from './card';
 
 // A screen and what it is asked with. `date` is YYYY-MM-DD or "latest".
 export type View =
@@ -46,6 +47,7 @@ export interface Row {
   // What M keeps for the export, as the reading pages do: a daily point or a weekly storyline, written in both formats when marked
   // (frontend/reader/marked.ts). The items of one point share it.
   keep?: Marked;
+  card?: Card; // what I draws as an image: the point or storyline, with its best sources (card.ts). The items of one point share it.
   fileName?: string; // of the .md that W writes for it alone
   cites?: string[]; // the links of the numbered markers on its page: the digit keys open them
 }
@@ -106,6 +108,12 @@ export function dailyRows(digest: Digest): Row[] {
       const sources = point.items
         .filter((key) => digest.report.items[key])
         .sort((a, b) => digest.report.items[b]!.importance - digest.report.items[a]!.importance);
+      const card: Card = {
+        kicker: section.label,
+        headline: point.headline,
+        text: point.text,
+        sources: topSources(sources.map((key) => digest.report.items[key]!)).map(sourceLine),
+      };
       for (const [n, key] of sources.entries()) {
         const item = digest.report.items[key];
         if (!item || seen.has(key)) continue; // an item behind two points is listed under the first
@@ -118,6 +126,7 @@ export function dailyRows(digest: Digest): Row[] {
           part: n < MAIN_SOURCES ? 'main' : 'more',
           section: section.label,
           keep,
+          card,
           fileName: markdownFileName(point.headline),
           color: colorOf(group),
           score: item.importance,
@@ -252,6 +261,12 @@ function storylineRow(weekly: WeeklyDigest, line: Storyline, desk: string, secti
         plain: storylineMarkdown(line, weekly.points, desk, 'plain'),
         markdown: storylineMarkdown(line, weekly.points, desk, 'markdown'),
       },
+    },
+    card: {
+      kicker: desk,
+      headline: line.headline,
+      text: line.text,
+      sources: topSources(items).map(sourceLine),
     },
     fileName: markdownFileName(line.headline),
     cites: citeLinks(cited),

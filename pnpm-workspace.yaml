@@ -2,3 +2,5 @@
 # `pnpm install` at the root installs both. https://pnpm.io/workspaces
 packages:
   - frontend
+allowBuilds:
+  esbuild: set this to true or false

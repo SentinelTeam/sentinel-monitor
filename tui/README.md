@@ -54,7 +54,7 @@ A row is `[x]` when read, `*` when marked for the export, then `group importance
 ## Two marks
 
 - **Read** (`[x]`, key `x`) is eye-of-sauron's "processed": it says an item has been looked at, and `r` hides those.
-- **Marked** (`*`, key `m`) is the reading pages' "mark": it keeps a point (Daily) or a storyline (Weekly) for the export. The items of one point share the mark.
+- **Marked** (`*`, key `m`) is the reading pages' "mark": it keeps a point (Daily) or a storyline (Weekly) for the export. The items of one point share the mark. Marking also reads the item under the cursor and, on the list, moves on to the next; taking the mark away leaves it read.
 
 ## Keys
 
@@ -88,6 +88,7 @@ Reviewing a report, as on the Daily and Weekly pages of the site. The text writt
 | `Shift+M` | the marked ones, by threat. There: `a` writes all, `w` the weekly ones only, `d` the daily ones only, `y` copies all, `x` clears (asks first) |
 | `Shift+F` | plain text or markdown, for the copies and the files (plain is how eye-of-sauron's notes file looked) |
 | `s` | append it, as plain text, to the minutes file |
+| `i` | write it as an image to share: a `.png` the size of a phone screen (4:5, what X shows whole on a phone), with the headline, the text, the best three sources and Sentinel's marks, in the style of the research briefs. On an item that is not a point or a storyline, the item itself. Drawn by a Chrome or Chromium on this machine (`SENTINEL_CHROME` names one if it is not found); with none, the page is written as `.html` to open and screenshot |
 
 Reading:
 
@@ -111,7 +112,7 @@ The API stores nothing about a person, so all of this is files on this machine, 
 
 What it writes elsewhere:
 
-- **`w`, `Shift+W`** write to `EXPORT_FOLDER`, else to `~/Downloads`, else to the home folder. A file of the same name is replaced.
+- **`w`, `Shift+W`, `i`** write to `EXPORT_FOLDER`, else to `~/Downloads`, else to the home folder. A file of the same name is replaced.
 - **`s`** appends to `<MINUTES_FOLDER>/<year>-<ISO week>/own.md`, the file eye-of-sauron's client writes to.
 - **`y`, `Shift+Y`** use the desktop's clipboard tool when there is one (`wl-copy`, `xclip`, `xsel`, `pbcopy`), else ask the terminal (OSC 52, which also works over ssh where the terminal allows it).
 
@@ -124,7 +125,8 @@ Read from the environment, or from the repo's `.env`.
 | `SENTINEL_API` | an API to read from directly, instead of the site signed in to: this machine's (`http://127.0.0.1:3006`, also the default when not signed in) or the server's through an ssh tunnel. |
 | `SENTINEL_COOKIE` | with `SENTINEL_API` only: the `Cookie` header of a signed-in browser, should a screen answer 401. |
 | `MINUTES_FOLDER` | where `s` saves. |
-| `EXPORT_FOLDER` | where `w` and `Shift+W` write. Default `~/Downloads`. |
+| `EXPORT_FOLDER` | where `w`, `Shift+W` and `i` write. Default `~/Downloads`. |
+| `SENTINEL_CHROME` | the Chrome or Chromium that `i` draws with, when it is not one of the usual names (`google-chrome`, `chromium`, …) or places. |
 
 ## Files
 
@@ -135,5 +137,6 @@ Read from the environment, or from the repo's `.env`.
 | `views.ts` | asks the API for a screen, directly or through the site signed in to |
 | `login.ts` | `pnpm tui login` and `logout` |
 | `rows.ts` | turns the API's answers into rows and pages; the text of the export comes from `frontend/reader/` |
-| `local.ts` | the files of this machine, the minutes file, the export, the clipboard, the browser |
+| `card.ts` | the image `i` writes: a point or storyline as a page in the style of the research briefs |
+| `local.ts` | the files of this machine, the minutes file, the export, the clipboard, the browser, the drawing of a card |
 | `fixtures.ts` | small answers of the API, checked against `api/schemas.ts`, for the tests |

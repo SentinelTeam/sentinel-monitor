@@ -13,6 +13,7 @@ import {
   loadLogin,
   loadMarks,
   openInBrowser,
+  renderCard,
   saveFormat,
   saveKept,
   saveLogin,
@@ -49,6 +50,7 @@ function App({ get }: { get: Get }) {
     save: (text) => saveToMinutes(text),
     copy: (text) => copyToClipboard(text),
     write: (name, text) => writeExport(name, text),
+    image: (name, html) => renderCard(name, html),
     storeMarks: saveMarks,
     storeKept: saveKept,
     storeFormat: saveFormat,
@@ -84,8 +86,8 @@ function App({ get }: { get: Get }) {
   else if (state.status) bottom = state.status;
   else if (mode === 'detail')
     bottom = d.row?.keep
-      ? 'ESC: Back | O: Open | M: Mark | Y: Copy | W: Write .md | S: Minutes | x: Read | <>: Previous/next | ^/v: Scroll'
-      : 'ESC: Back | O: Open in Browser | x: Read | S: Minutes | <>: Previous/next | ^/v: Scroll';
+      ? 'ESC: Back | O: Open | M: Mark | Y: Copy | W: Write .md | I: Image | S: Minutes | x: Read | <>: Previous/next | ^/v: Scroll'
+      : 'ESC: Back | O: Open in Browser | I: Image | x: Read | S: Minutes | <>: Previous/next | ^/v: Scroll';
   else if (mode === 'marked')
     bottom = `ESC: Back | A: Write all | W: Weekly only | D: Daily only | Y: Copy all | X: Clear | Shift+F: ${formatName(state.format)}`;
   else if (mode === 'brief' && d.cites.length > 0)

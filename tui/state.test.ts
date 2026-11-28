@@ -30,6 +30,10 @@ function setup(rows: Row[] = Array.from({ length: 12 }, (_, i) => row(i + 1)), m
     save: (text) => (done.push(`save ${text.split('\n')[0]}`), '/minutes/2026-48/own.md'),
     copy: (text) => (done.push(`copy ${text.split('\n')[0]}`), 'xclip'),
     write: (name, text) => (done.push(`write ${name}: ${text.split('\n')[0]}`), `/downloads/${name}`),
+    image: (name, html) => (
+      done.push(`image ${name}: ${/<h1[^>]*>(.*?)<\/h1>/.exec(html)?.[1]}`),
+      `Image written to /downloads/${name}`
+    ),
     storeMarks: (marks) => void done.push(`marks ${[...marks.keys()].join(',')}`),
     storeKept: (kept) => void done.push(`kept ${kept.map((m) => m.id).join(',')}`),
     storeFormat: (format) => void done.push(`format ${format}`),
@@ -224,24 +228,50 @@ const kept = (n: number, desk = 'Military', id = `day:2026-11-24:p${n}`) => ({
   texts: { plain: `Point ${n}\nplain`, markdown: `### Point ${n}\nmarkdown` },
 });
 // Daily rows: two items of point 1 (Military), one of point 2 (Military), one of point 3 (AI).
+const card = (n: number) => ({
+  kicker: 'Military · Daily digest · 24 Nov 2026',
+  headline: `Point ${n}`,
+  text: 'Text.',
+  sources: [],
+});
 const pointRows = () => [
-  row(1, { keep: kept(1), section: 'Military', fileName: 'point-1.md' }),
-  row(2, { keep: kept(1), section: 'Military', fileName: 'point-1.md' }),
-  row(3, { keep: kept(2), section: 'Military', fileName: 'point-2.md' }),
-  row(4, { keep: kept(3, 'AI'), section: 'AI', fileName: 'point-3.md' }),
+  row(1, { keep: kept(1), card: card(1), section: 'Military', fileName: 'point-1.md' }),
+  row(2, { keep: kept(1), card: card(1), section: 'Military', fileName: 'point-1.md' }),
+  row(3, { keep: kept(2), card: card(2), section: 'Military', fileName: 'point-2.md' }),
+  row(4, { keep: kept(3, 'AI'), card: card(3), section: 'AI', fileName: 'point-3.md' }),
 ];
 
-test('m marks the point of an item for the export, without marking it read; again takes the mark away', () => {
+test('m marks the point of an item for the export, the item as read, and moves on; again takes the mark away, and the item stays read', () => {
   const { keys, view, done } = setup(pointRows());
   let state = keys('m');
   expect(state.kept.map((m) => m.id)).toEqual(['day:2026-11-24:p1']);
-  expect(state.marks.size).toBe(0);
+  expect([...state.marks.keys()]).toEqual(['i1']);
   expect(state.status).toBe('Marked: Point 1 (1 marked)');
-  expect(view().at).toBe(0);
-  state = keys(down, 'm'); // the other item of the same point: the point was marked, so this takes the mark away
+  expect(view().at).toBe(1); // the cursor moved on, as with x
+  state = keys('m'); // the other item of the same point: the point was marked, so this takes the mark away, and the cursor stays
   expect(state.kept).toEqual([]);
+  expect([...state.marks.keys()]).toEqual(['i1']);
   expect(state.status).toBe('No longer marked: Point 1 (0 marked)');
-  expect(done).toEqual(['kept day:2026-11-24:p1', 'kept ']);
+  expect(view().at).toBe(1);
+  expect(done).toEqual(['kept day:2026-11-24:p1', 'marks i1', 'kept ']);
+});
+
+test("m on the last row and on an item's page marks without moving", () => {
+  const { keys, view } = setup(pointRows());
+  keys(down, down, down, 'm');
+  expect(view().at).toBe(3);
+  keys({ escape: true }, 'm'); // takes it away
+  const state = keys({ upArrow: true }, { return: true }, 'm');
+  expect(state.mode).toBe('detail');
+  expect(view().row?.id).toBe('i3');
+});
+
+test('with the read hidden, m marks and the next row comes to the cursor by itself', () => {
+  const { keys, view } = setup(pointRows());
+  const state = keys('r', 'm');
+  expect([...state.marks.keys()]).toEqual(['i1']);
+  expect(view().at).toBe(0);
+  expect(view().row?.id).toBe('i2');
 });
 
 test('y copies and w writes the point under the cursor, in the format chosen; Shift+F changes the format', () => {
@@ -260,13 +290,13 @@ test('Shift+W writes all the marked as one file, grouped by threat, and Shift+Y 
   keys(down, down, down, 'm', { upArrow: true }, 'm'); // the AI point, then a Military one
   expect(keys('W').status).toBe('2 marked written to /downloads/sentinel-marked-2026-11-25.md');
   expect(keys('Y').status).toBe('2 marked copied as plain text (by xclip)');
-  expect(done.slice(2)).toEqual(['write sentinel-marked-2026-11-25.md: # Marked items', 'copy # Marked items']);
+  expect(done.slice(4)).toEqual(['write sentinel-marked-2026-11-25.md: # Marked items', 'copy # Marked items']); // after the two marks and their two reads
 });
 
 test('Shift+M lists the marked by threat; there w and d write the weekly or the daily ones only, and x clears after asking', () => {
   const weeklyOne = kept(9, 'Nuclear', '/digest/week/2026-11-24:nuclear.1');
   const { keys, view, done } = setup([...pointRows(), row(5, { keep: weeklyOne })]);
-  keys('m', down, down, down, 'm', down, 'm');
+  keys('m', down, down, 'm', 'm'); // point 1, then the AI point, then the weekly one: each m moves the cursor on
   expect(keys('M').mode).toBe('marked');
   expect(view().lines.map((l) => l.text)).toEqual([
     'Marked: 3 (1 weekly · 2 daily) · written as plain text',
@@ -356,4 +386,14 @@ test('C takes one part of a point at a time: its main items, then on a + row the
   state = keys({ upArrow: true }, 'c'); // back on the rest: only that part is taken back
   expect([...state.marks.keys()]).toEqual(['i1', 'i2', 'i3']);
   expect(state.status).toBe('2 more items of a.1 not read any more');
+});
+
+test('i writes the point under the cursor as an image, named after it; an item alone is drawn as itself; a country is not', () => {
+  const { keys, done } = setup([...pointRows(), row(5)]);
+  expect(keys('i').status).toBe('Image written to /downloads/point-1.png');
+  keys(down, { return: true }, 'i'); // the other item of the same point, on its page
+  keys({ escape: true }, down, down, down, 'i'); // an item that is not of a point: its own title, cut to a file name
+  expect(done).toEqual(['image point-1.png: Point 1', 'image point-1.png: Point 1', 'image strike-5.png: Strike 5']);
+  const country = setup([row(1, { id: '', open: { tab: 'country', code: 'FR', days: 7 } })]);
+  expect(country.keys('i').status).toBe('A country has no image: Enter opens its items');
 });

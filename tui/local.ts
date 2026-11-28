@@ -1,9 +1,20 @@
 // What the TUI keeps on this machine, and what it does outside the terminal: the read marks, the minutes file, the browser.
 // The API stores nothing about what a person has read, so the marks are a file of this machine.
 import { spawn, spawnSync } from 'node:child_process';
-import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import {
+  appendFileSync,
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { CARD_HEIGHT, CARD_WIDTH } from './card';
 import { parseMarked, type Marked } from '../frontend/reader/marked';
 import { DEFAULT_FORMAT, isExportFormat, type ExportFormat } from '../frontend/reader/markdown';
 
@@ -62,6 +73,76 @@ export function writeExport(name: string, text: string, folder = exportFolder())
   const file = join(folder, name);
   writeFileSync(file, text);
   return file;
+}
+
+// A Chrome or Chromium to draw a card with (renderCard): SENTINEL_CHROME, else the usual names and places. Null when there is none.
+const BROWSERS = [
+  'google-chrome',
+  'google-chrome-stable',
+  'chromium',
+  'chromium-browser',
+  'chrome',
+  'brave-browser',
+  'microsoft-edge',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/Applications/Chromium.app/Contents/MacOS/Chromium',
+  '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser',
+];
+export function findBrowser(env: Record<string, string | undefined> = process.env): string | null {
+  for (const browser of [env.SENTINEL_CHROME, ...BROWSERS]) {
+    if (!browser) continue;
+    const probe = spawnSync(browser, ['--version'], { stdio: 'ignore', timeout: 10_000 });
+    if (!probe.error) return browser;
+  }
+  return null;
+}
+
+// Draws a card (card.ts) as a .png of the export folder, twice the card's size, with a headless Chrome of its own profile (so it runs
+// beside the browser the person has open). Returns what to say on the bottom line. With no browser to draw it, the page itself is
+// written instead, for the person to open and take a screenshot of.
+export function renderCard(
+  name: string,
+  html: string,
+  folder = exportFolder(),
+  env: Record<string, string | undefined> = process.env,
+): string {
+  if (name !== name.replace(/[/\\]/g, '') || name.startsWith('.') || !name.endsWith('.png'))
+    throw new Error(`"${name}" is not a name for an image`);
+  const browser = findBrowser(env);
+  if (!browser) {
+    const page = writeExport(name.replace(/\.png$/, '.html'), html, folder);
+    return `No Chrome or Chromium to draw the image (set SENTINEL_CHROME): the page is at ${page}, open it and take a screenshot`;
+  }
+  const work = mkdtempSync(join(tmpdir(), 'sentinel-card-'));
+  try {
+    const page = join(work, 'card.html');
+    writeFileSync(page, html);
+    mkdirSync(folder, { recursive: true });
+    const file = join(folder, name);
+    rmSync(file, { force: true });
+    const drawn = spawnSync(
+      browser,
+      [
+        '--headless=new',
+        '--disable-gpu',
+        '--hide-scrollbars',
+        '--no-first-run',
+        '--disable-extensions',
+        `--user-data-dir=${join(work, 'profile')}`,
+        '--force-device-scale-factor=2',
+        `--window-size=${CARD_WIDTH},${CARD_HEIGHT}`,
+        '--virtual-time-budget=6000', // lets the fonts arrive before the picture is taken
+        `--screenshot=${file}`,
+        pathToFileURL(page).href,
+      ],
+      { stdio: 'ignore', timeout: 90_000 },
+    );
+    if (drawn.error) throw drawn.error;
+    if (!existsSync(file)) throw new Error(`${browser} drew no image (exit code ${drawn.status})`);
+    return `Image written to ${file}`;
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
 }
 
 // Puts text on the clipboard: with the desktop's own tool when there is one, else by asking the terminal (OSC 52, which also works over
