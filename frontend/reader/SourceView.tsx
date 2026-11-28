@@ -4,12 +4,15 @@ import type { Digest } from '../../api/schemas';
 import * as f from '../lib/format';
 import { KIND_CLASS } from './kinds';
 
-// What a row shows: an item of the report, or a kept one the report left out.
-export type SourceItem = Omit<Digest['report']['items'][string], 'urlFoundBy'>;
+// What a row shows: an item of the daily report or a kept one it left out (both say why they are there), or an item of the weekly,
+// which knows only the title and the link.
+type DailyItem = Digest['report']['items'][string];
+export type SourceItem = Pick<DailyItem, 'kind' | 'source' | 'title' | 'url' | 'publishedAt' | 'importance'> &
+  Partial<Pick<DailyItem, 'discussionUrl' | 'summary' | 'reason' | 'scopes'>>;
 
 export function SourceView({ item }: { item: SourceItem }) {
   const name = f.sourceName(item.source);
-  const title = item.title || item.summary.slice(0, 100);
+  const title = item.title || (item.summary ?? '').slice(0, 100);
   return (
     <div className={`dg-source kind-${KIND_CLASS[item.kind]}`}>
       <div className="dg-source-line">
@@ -35,12 +38,14 @@ export function SourceView({ item }: { item: SourceItem }) {
           <span>{title}</span>
         )}
       </div>
-      <details className="dg-why">
-        <summary>Why it’s here</summary>
-        <p>{item.summary}</p>
-        {item.reason && <p className="muted">{item.reason}</p>}
-        {item.scopes.length > 0 && <p className="muted">Desks: {item.scopes.join(', ')}</p>}
-      </details>
+      {item.summary && (
+        <details className="dg-why">
+          <summary>Why it’s here</summary>
+          <p>{item.summary}</p>
+          {item.reason && <p className="muted">{item.reason}</p>}
+          {item.scopes && item.scopes.length > 0 && <p className="muted">Desks: {item.scopes.join(', ')}</p>}
+        </details>
+      )}
     </div>
   );
 }

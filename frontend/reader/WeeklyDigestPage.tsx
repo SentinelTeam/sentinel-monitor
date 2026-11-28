@@ -14,6 +14,8 @@ import { markdownFileName, storylineMarkdown } from './markdown';
 import { MarkdownActions } from './MarkdownActions';
 import { Shortcuts } from './Shortcuts';
 import { Sources } from './Sources';
+import { weeklyBySource } from './bySource';
+import { SourceSwitch } from './SourceSwitch';
 
 const ROWS_SHOWN = 15; // storylines of a desk listed before "Show all" (they come highest severity first)
 
@@ -99,6 +101,8 @@ function Body({ weekly, list, kind }: { weekly: WeeklyDigest; list: WeeklyDigest
   // Desks come in two kinds: the general topics (and "Other"), then the countries, which only get a desk when an item has no topic.
   const countries = r.sections.filter((s) => s.desk.startsWith('country:'));
   const topics = r.sections.filter((s) => !s.desk.startsWith('country:'));
+  // The week read by source: every source's list goes to the browser with the page, so choosing one is immediate.
+  const bySource = weeklyBySource({ sections: r.sections, points: weekly.points });
 
   return (
     <>
@@ -138,143 +142,149 @@ function Body({ weekly, list, kind }: { weekly: WeeklyDigest; list: WeeklyDigest
       <div className="page">
         <Shortcuts />
         <main className="dg-main wk-main">
-          <DeskIndex
-            unit="storyline"
-            groups={(r.topic
-              ? [{ title: 'By subcategory', list: r.sections }]
-              : [
-                  { title: 'Topics', list: topics },
-                  { title: 'Countries', list: countries },
-                ]
-            ).map((g) => ({
-              title: g.title,
-              desks: g.list.map((s) => ({ desk: s.desk, label: s.label, count: s.storylines.length })),
-            }))}
-          />
-
-          {r.summary && (
-            <section>
-              <div className="block-head summary-head">
-                <h2>{kind.brief}</h2>
-              </div>
-              <p className="summary-body wk-brief">
-                {r.summaryClaims ? <Claims claims={r.summaryClaims} items={items} /> : r.summary}
-              </p>
-            </section>
-          )}
-
-          {r.top.length > 0 && (
-            <section className="dg-top" data-nav-section>
-              <div className="block-head summary-head">
-                <h2>{kind.top}</h2>
-              </div>
-              <div className="wk-grid wk-top-grid">
-                {r.top.map((id) => {
-                  const hit = storylines.get(id);
-                  return (
-                    hit && (
-                      <article key={id} className="wk-card" data-nav id={`top-${id}`}>
-                        <h3 className="story-title">
-                          <Severity value={hit.storyline.severity} /> {hit.storyline.headline}
-                        </h3>
-                        <div className="dg-source-line">
-                          <span>{hit.desk}</span>
-                        </div>
-                        <StorylineBody
-                          storyline={hit.storyline}
-                          points={weekly.points}
-                          items={items}
-                          desk={hit.desk}
-                          scope={scope}
-                        />
-                      </article>
-                    )
-                  );
-                })}
-              </div>
-            </section>
-          )}
-
-          {r.themes && r.themes.length > 0 && (
-            <section className="dg-top">
-              <div className="block-head summary-head">
-                <h2>Key themes</h2>
-              </div>
-              <ul className="wk-themes">
-                {r.themes.map((t, i) => (
-                  <li key={i}>
-                    <Claims claims={[t]} items={items} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {[
-            ...(r.topic
-              ? [{ title: 'By subcategory', list: r.sections }]
-              : [
-                  { title: 'General topics', list: topics },
-                  { title: 'Countries', list: countries },
-                ]),
-          ]
-            .filter((g) => g.list.length > 0)
-            .map(({ title, list }) => (
-              <div key={title} className="wk-group">
-                <div className="wk-divider">
-                  <span>{title}</span>
+          <SourceSwitch
+            groups={bySource.groups}
+            lists={Object.fromEntries(Object.entries(bySource.lists).map(([key, items]) => [key, { items }]))}
+            index={
+              <DeskIndex
+                unit="storyline"
+                groups={(r.topic
+                  ? [{ title: 'By subcategory', list: r.sections }]
+                  : [
+                      { title: 'Topics', list: topics },
+                      { title: 'Countries', list: countries },
+                    ]
+                ).map((g) => ({
+                  title: g.title,
+                  desks: g.list.map((s) => ({ desk: s.desk, label: s.label, count: s.storylines.length })),
+                }))}
+              />
+            }
+          >
+            {r.summary && (
+              <section>
+                <div className="block-head summary-head">
+                  <h2>{kind.brief}</h2>
                 </div>
-                <div className="wk-grid">
-                  {list.map((s) => (
-                    <section key={s.desk} id={deskId(s.desk)} className="section wk-desk" data-nav-section>
-                      <div className="section-head dg-section-head">
-                        <h2 className="section-title label-caps">{s.label}</h2>
-                        <span className="section-count">{f.plural(s.storylines.length, 'storyline')}</span>
-                      </div>
-                      {s.storylines.slice(0, ROWS_SHOWN).map((l) => (
-                        <Row
-                          key={l.id}
-                          storyline={l}
-                          points={weekly.points}
-                          items={items}
-                          desk={s.label}
-                          scope={scope}
-                        />
-                      ))}
-                      {s.storylines.length > ROWS_SHOWN && (
-                        <details className="wk-rest">
-                          <summary>
-                            <span className="wk-rest-show">Show all {f.num(s.storylines.length)}</span>
-                            <span className="wk-rest-hide">Show fewer</span>
-                          </summary>
-                          {s.storylines.slice(ROWS_SHOWN).map((l) => (
-                            <Row
-                              key={l.id}
-                              storyline={l}
-                              points={weekly.points}
-                              items={items}
-                              desk={s.label}
-                              scope={scope}
-                            />
-                          ))}
-                        </details>
-                      )}
-                    </section>
+                <p className="summary-body wk-brief">
+                  {r.summaryClaims ? <Claims claims={r.summaryClaims} items={items} /> : r.summary}
+                </p>
+              </section>
+            )}
+
+            {r.top.length > 0 && (
+              <section className="dg-top" data-nav-section>
+                <div className="block-head summary-head">
+                  <h2>{kind.top}</h2>
+                </div>
+                <div className="wk-grid wk-top-grid">
+                  {r.top.map((id) => {
+                    const hit = storylines.get(id);
+                    return (
+                      hit && (
+                        <article key={id} className="wk-card" data-nav id={`top-${id}`}>
+                          <h3 className="story-title">
+                            <Severity value={hit.storyline.severity} /> {hit.storyline.headline}
+                          </h3>
+                          <div className="dg-source-line">
+                            <span>{hit.desk}</span>
+                          </div>
+                          <StorylineBody
+                            storyline={hit.storyline}
+                            points={weekly.points}
+                            items={items}
+                            desk={hit.desk}
+                            scope={scope}
+                          />
+                        </article>
+                      )
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {r.themes && r.themes.length > 0 && (
+              <section className="dg-top">
+                <div className="block-head summary-head">
+                  <h2>Key themes</h2>
+                </div>
+                <ul className="wk-themes">
+                  {r.themes.map((t, i) => (
+                    <li key={i}>
+                      <Claims claims={[t]} items={items} />
+                    </li>
                   ))}
-                </div>
-              </div>
-            ))}
+                </ul>
+              </section>
+            )}
 
-          {r.bottomLine && r.bottomLine.length > 0 && (
-            <section>
-              <div className="block-head summary-head">
-                <h2>Bottom line</h2>
-              </div>
-              <p className="summary-body wk-brief">
-                <Claims claims={r.bottomLine} items={items} />
-              </p>
-            </section>
-          )}
+            {[
+              ...(r.topic
+                ? [{ title: 'By subcategory', list: r.sections }]
+                : [
+                    { title: 'General topics', list: topics },
+                    { title: 'Countries', list: countries },
+                  ]),
+            ]
+              .filter((g) => g.list.length > 0)
+              .map(({ title, list }) => (
+                <div key={title} className="wk-group">
+                  <div className="wk-divider">
+                    <span>{title}</span>
+                  </div>
+                  <div className="wk-grid">
+                    {list.map((s) => (
+                      <section key={s.desk} id={deskId(s.desk)} className="section wk-desk" data-nav-section>
+                        <div className="section-head dg-section-head">
+                          <h2 className="section-title label-caps">{s.label}</h2>
+                          <span className="section-count">{f.plural(s.storylines.length, 'storyline')}</span>
+                        </div>
+                        {s.storylines.slice(0, ROWS_SHOWN).map((l) => (
+                          <Row
+                            key={l.id}
+                            storyline={l}
+                            points={weekly.points}
+                            items={items}
+                            desk={s.label}
+                            scope={scope}
+                          />
+                        ))}
+                        {s.storylines.length > ROWS_SHOWN && (
+                          <details className="wk-rest">
+                            <summary>
+                              <span className="wk-rest-show">Show all {f.num(s.storylines.length)}</span>
+                              <span className="wk-rest-hide">Show fewer</span>
+                            </summary>
+                            {s.storylines.slice(ROWS_SHOWN).map((l) => (
+                              <Row
+                                key={l.id}
+                                storyline={l}
+                                points={weekly.points}
+                                items={items}
+                                desk={s.label}
+                                scope={scope}
+                              />
+                            ))}
+                          </details>
+                        )}
+                      </section>
+                    ))}
+                  </div>
+                </div>
+              ))}
+
+            {r.bottomLine && r.bottomLine.length > 0 && (
+              <section>
+                <div className="block-head summary-head">
+                  <h2>Bottom line</h2>
+                </div>
+                <p className="summary-body wk-brief">
+                  <Claims claims={r.bottomLine} items={items} />
+                </p>
+              </section>
+            )}
+          </SourceSwitch>
         </main>
       </div>
     </>

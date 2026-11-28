@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { itemsOfSource, leftOut, leftOutOfSource, sourceGroup, sourceGroups } from './bySource';
+import { itemsOfSource, leftOut, leftOutOfSource, sourceGroup, sourceGroups, weeklyBySource } from './bySource';
 
 const item = (source: string, importance: number, publishedAt = '2026-11-25T10:00:00.000Z') => ({
   source,
@@ -99,5 +99,67 @@ describe('itemsOfSource', () => {
 
   it('gives nothing for a source the report does not have', () => {
     expect(itemsOfSource(report, 'rss:nowhere')).toEqual([]);
+  });
+});
+
+describe('weeklyBySource', () => {
+  const wk = (key: string, source: string, importance: number, publishedAt = '2026-11-25T10:00:00.000Z') => ({
+    key,
+    source,
+    importance,
+    publishedAt,
+  });
+  const weekly = {
+    sections: [
+      {
+        label: 'China',
+        storylines: [
+          {
+            id: 'chn.1',
+            headline: 'Export controls',
+            points: [
+              { digestId: 10, pointId: 'a.1' },
+              { digestId: 11, pointId: 'a.2' },
+            ],
+          },
+          { id: 'chn.2', headline: 'Carrier drills', points: [{ digestId: 11, pointId: 'b.1' }] },
+        ],
+      },
+      {
+        label: 'AI',
+        storylines: [{ id: 'ai.1', headline: 'A new model', points: [{ digestId: 12, pointId: 'gone' }] }],
+      },
+    ],
+    points: {
+      '10/a.1': { items: [wk('10/n1', 'gdelt', 9), wk('10/n2', 'rss:ecns', 6)] },
+      '11/a.2': { items: [wk('11/t1', '@Reuters', 7), wk('11/n3', 'rss:ecns', 8, '2026-11-26T08:00:00.000Z')] },
+      '11/b.1': {
+        items: [
+          wk('11/n3', 'rss:ecns', 8),
+          wk('11/n4', 'rss:ecns', 8, '2026-11-26T12:00:00.000Z'),
+          wk('11/t2', '@FT', 5),
+        ],
+      },
+    },
+  };
+
+  it('counts the items of the week by source, alphabetically', () => {
+    expect(weeklyBySource(weekly).groups.map((g) => [g.label, g.count, g.left])).toEqual([
+      ['ecns', 3, 0],
+      ['gdelt', 1, 0],
+      ['X', 2, 0],
+    ]);
+  });
+
+  it('lists a source’s items most important first and then newest, each with its storyline, and an item of two storylines once', () => {
+    expect(weeklyBySource(weekly).lists['rss:ecns']!.map((x) => [x.id, x.point.id, x.point.desk])).toEqual([
+      ['11/n4', 'chn.2', 'China'],
+      ['11/n3', 'chn.1', 'China'],
+      ['10/n2', 'chn.1', 'China'],
+    ]);
+  });
+
+  it('skips a daily point the weekly no longer knows', () => {
+    expect(Object.keys(weeklyBySource(weekly).lists).sort()).toEqual(['X', 'gdelt', 'rss:ecns']);
   });
 });

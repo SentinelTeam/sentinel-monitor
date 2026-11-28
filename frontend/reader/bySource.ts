@@ -42,6 +42,43 @@ export function sourceGroups<I extends ItemIn>(report: ReportIn<I>, left: { sour
 export const leftOutOfSource = <K extends { source: string }>(left: K[], key: string): K[] =>
   left.filter((k) => sourceGroup(k.source).key === key);
 
+const byImportance = <R extends { item: ItemIn }>(a: R, b: R) =>
+  b.item.importance - a.item.importance || Date.parse(b.item.publishedAt) - Date.parse(a.item.publishedAt);
+
+// The weekly report read by source. A weekly is made of storylines, each built from daily points, each with its items: this gives
+// the groups of the week and, for each, its items (most important first, then newest) with the storyline they sit in. An item
+// behind two storylines is listed once, under the first.
+type WeeklyIn<I> = {
+  sections: {
+    label: string;
+    storylines: { id: string; headline: string; points: { digestId: number; pointId: string }[] }[];
+  }[];
+  points: Record<string, { items: I[] } | undefined>;
+};
+export function weeklyBySource<I extends ItemIn & { key: string }>(
+  weekly: WeeklyIn<I>,
+): {
+  groups: SourceCount[];
+  lists: Record<string, { id: string; item: I; point: { id: string; headline: string; desk: string } }[]>;
+} {
+  const lists: Record<string, { id: string; item: I; point: { id: string; headline: string; desk: string } }[]> = {};
+  const labels = new Map<string, string>();
+  const seen = new Set<string>();
+  for (const s of weekly.sections)
+    for (const l of s.storylines)
+      for (const p of l.points)
+        for (const item of weekly.points[`${p.digestId}/${p.pointId}`]?.items ?? []) {
+          if (seen.has(item.key)) continue;
+          seen.add(item.key);
+          const g = sourceGroup(item.source);
+          labels.set(g.key, g.label);
+          (lists[g.key] ??= []).push({ id: item.key, item, point: { id: l.id, headline: l.headline, desk: s.label } });
+        }
+  for (const list of Object.values(lists)) list.sort(byImportance);
+  const groups = [...labels].map(([key, label]) => ({ key, label, count: lists[key]!.length, left: 0 }));
+  return { groups: groups.sort((a, b) => a.label.localeCompare(b.label, 'en', { sensitivity: 'base' })), lists };
+}
+
 // The items of one group, most important first (then newest), each with the point it sits in.
 export function itemsOfSource<I extends ItemIn>(
   report: ReportIn<I>,
@@ -57,7 +94,5 @@ export function itemsOfSource<I extends ItemIn>(
         seen.add(id);
         out.push({ id, item, point: { id: p.id, headline: p.headline, desk: s.label } });
       }
-  return out.sort(
-    (a, b) => b.item.importance - a.item.importance || Date.parse(b.item.publishedAt) - Date.parse(a.item.publishedAt),
-  );
+  return out.sort(byImportance);
 }

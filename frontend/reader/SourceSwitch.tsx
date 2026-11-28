@@ -1,7 +1,8 @@
 'use client';
-// The digest read by source: a row of the day's sources and, when one is chosen (?source=), its items instead of the points. The
-// lists of every source come with the page, so choosing one changes what is shown without asking the server again: the address is
-// changed with the browser's history, which Next keeps in step with useSearchParams (Back and a shared link both work).
+// A digest read by source, daily or weekly: a row of its sources and, when one is chosen (?source=), its items instead of the
+// points or storylines. The lists of every source come with the page, so choosing one changes what is shown without asking the
+// server again: the address is changed with the browser's history, which Next keeps in step with useSearchParams (Back and a
+// shared link both work).
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect } from 'react';
@@ -10,9 +11,14 @@ import * as f from '../lib/format';
 import type { SourceCount } from './bySource';
 import { Info, SourceView, type SourceItem } from './SourceView';
 
+// `point` is what the item sits in, and the id to go to on the page: a point of the daily, a storyline of the weekly.
+// `left`: the kept items the daily report left out (the weekly has none).
 type Lists = Record<
   string,
-  { items: { id: string; item: SourceItem; point: { id: string; headline: string; desk: string } }[]; left: KeptItem[] }
+  {
+    items: { id: string; item: SourceItem; point: { id: string; headline: string; desk: string } }[];
+    left?: KeptItem[];
+  }
 >;
 
 export function SourceSwitch({
@@ -23,16 +29,21 @@ export function SourceSwitch({
 }: {
   groups: SourceCount[];
   lists: Lists;
-  index: React.ReactNode; // the row of desks: only with the points
-  children: React.ReactNode; // the points
+  index: React.ReactNode; // the row of desks: only with the points or storylines
+  children: React.ReactNode; // the points or storylines
 }) {
   const source = useSearchParams().get('source');
   const chosen = groups.find((g) => g.key === source);
   const list = chosen && lists[chosen.key];
 
-  // After "in <point>" brought the points back, go to that point.
+  // After "in <point>" brought the points back, go to that point. In the weekly it is a closed line, perhaps under "Show all":
+  // open it and what holds it.
   useEffect(() => {
-    if (!chosen && window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
+    if (chosen || !window.location.hash) return;
+    const target = document.getElementById(window.location.hash.slice(1));
+    for (let el: HTMLElement | null = target; el; el = el.parentElement)
+      if (el instanceof HTMLDetailsElement) el.open = true;
+    target?.scrollIntoView();
   }, [chosen]);
 
   // A plain click changes the address in place; with a modifier key (a new tab) the link works as a link.
@@ -95,7 +106,7 @@ export function SourceSwitch({
               </div>
             ))}
           </div>
-          {list.left.length > 0 && (
+          {list.left && list.left.length > 0 && (
             <>
               <div className="section-head dg-section-head dg-left-head">
                 <h2 className="section-title label-caps">Not in the report</h2>
