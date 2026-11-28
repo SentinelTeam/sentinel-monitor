@@ -6,8 +6,8 @@ import type {
   ApiUser,
   CountryLeadsResponse,
   Digest,
+  DigestKept,
   DigestSummary,
-  KeptItem,
   MapCountryResponse,
   MapResponse,
   ChanNewResponse,
@@ -47,7 +47,7 @@ export async function getDigest(date: string): Promise<Digest | null> {
 
 // The items kept in the day of one report that the report left out (it takes only the most important of the day), with the date of
 // the report they belong to. They are an extra of the page that reads the digest by source: when they cannot be read, there are none.
-export async function getDigestKept(date: string): Promise<{ date: string; items: KeptItem[] } | null> {
+export async function getDigestKept(date: string): Promise<DigestKept | null> {
   try {
     const res = await call(`/digests/${date}/kept`);
     return res.ok ? await res.json() : null;

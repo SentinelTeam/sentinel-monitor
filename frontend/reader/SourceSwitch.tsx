@@ -26,12 +26,14 @@ export function SourceSwitch({
   groups,
   lists,
   desks,
+  labels = {},
   index,
   children,
 }: {
   groups: SourceCount[];
   lists: Lists;
   desks: string[]; // the labels of the page's desks, in its order: a source's items are shown under them
+  labels?: Record<string, string>; // the names of the items' scopes, for their tags
   index: React.ReactNode; // the row of desks: only with the points or storylines
   children: React.ReactNode; // the points or storylines
 }) {
@@ -108,7 +110,7 @@ export function SourceSwitch({
               <div className="dg-by-source">
                 {d.rows.map((x) => (
                   <div key={x.id} data-nav>
-                    <SourceView item={x.item} />
+                    <SourceView item={x.item} full={{ labels }} />
                     <div className="dg-in muted">
                       in{' '}
                       <a href={`#${x.point.id}`} onClick={(e) => go(`${all()}#${x.point.id}`)(e)}>
@@ -133,7 +135,7 @@ export function SourceSwitch({
               <div className="dg-by-source">
                 {list.left.map((x) => (
                   <div key={x.id} data-nav>
-                    <SourceView item={x} />
+                    <SourceView item={x} full={{ labels }} />
                     <div className="dg-in muted">
                       {x.reportDate ? (
                         <>

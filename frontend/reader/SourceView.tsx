@@ -10,7 +10,9 @@ type DailyItem = Digest['report']['items'][string];
 export type SourceItem = Pick<DailyItem, 'kind' | 'source' | 'title' | 'url' | 'publishedAt' | 'importance'> &
   Partial<Pick<DailyItem, 'discussionUrl' | 'summary' | 'reason' | 'scopes'>>;
 
-export function SourceView({ item }: { item: SourceItem }) {
+// `full`: the row stands alone (the view of one source), with no point's text above it to say what it is about. It then shows the
+// model's summary and the item's scopes as tags (their names in `full.labels`), and the fold keeps only why it got its importance.
+export function SourceView({ item, full }: { item: SourceItem; full?: { labels: Record<string, string> } }) {
   const name = f.sourceName(item.source);
   const title = item.title || (item.summary ?? '').slice(0, 100);
   return (
@@ -38,13 +40,34 @@ export function SourceView({ item }: { item: SourceItem }) {
           <span>{title}</span>
         )}
       </div>
-      {item.summary && (
-        <details className="dg-why">
-          <summary>Why it’s here</summary>
-          <p>{item.summary}</p>
-          {item.reason && <p className="muted">{item.reason}</p>}
-          {item.scopes && item.scopes.length > 0 && <p className="muted">Desks: {item.scopes.join(', ')}</p>}
-        </details>
+      {full ? (
+        <>
+          {item.summary && <p className="dg-source-summary">{item.summary}</p>}
+          {item.scopes && item.scopes.length > 0 && (
+            <div className="dg-tags">
+              {item.scopes.map((s) => (
+                <span key={s} className="wk-tag">
+                  {full.labels[s] ?? s.replace(/^country:/, '')}
+                </span>
+              ))}
+            </div>
+          )}
+          {item.reason && (
+            <details className="dg-why">
+              <summary>Why this importance</summary>
+              <p className="muted">{item.reason}</p>
+            </details>
+          )}
+        </>
+      ) : (
+        item.summary && (
+          <details className="dg-why">
+            <summary>Why it’s here</summary>
+            <p>{item.summary}</p>
+            {item.reason && <p className="muted">{item.reason}</p>}
+            {item.scopes && item.scopes.length > 0 && <p className="muted">Desks: {item.scopes.join(', ')}</p>}
+          </details>
+        )
       )}
     </div>
   );

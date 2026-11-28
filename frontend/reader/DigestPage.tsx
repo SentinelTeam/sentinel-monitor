@@ -34,12 +34,14 @@ export async function DigestPage({ date }: { date?: string }) {
     getDigestKept(date ?? 'latest'),
   ]);
   // "latest" is asked twice: should a report be made between the two answers, the kept items are of another day and are not shown.
-  const left = digest && kept?.date === digest.date ? leftOut(digest.report, kept.items) : [];
+  const ofDay = digest && kept?.date === digest.date ? kept : null;
+  const left = digest && ofDay ? leftOut(digest.report, ofDay.items) : [];
+  const labels = { ...digest?.scopeLabels, ...ofDay?.scopeLabels };
 
   return (
     <>
       <Header place={{ section: 'digest' }} />
-      {digest ? <Body digest={digest} list={list} left={left} /> : <Empty date={date} list={list} />}
+      {digest ? <Body digest={digest} list={list} left={left} labels={labels} /> : <Empty date={date} list={list} />}
     </>
   );
 }
@@ -75,7 +77,17 @@ function Empty({ date, list }: { date?: string; list: DigestSummary[] }) {
   );
 }
 
-function Body({ digest, list, left }: { digest: Digest; list: DigestSummary[]; left: KeptItem[] }) {
+function Body({
+  digest,
+  list,
+  left,
+  labels,
+}: {
+  digest: Digest;
+  list: DigestSummary[];
+  left: KeptItem[];
+  labels: Record<string, string>; // the names of the items' scopes
+}) {
   const r = digest.report;
   const groups = sourceGroups(r, left);
   // Every source's list goes to the browser with the page, so choosing one is immediate.
@@ -135,6 +147,7 @@ function Body({ digest, list, left }: { digest: Digest; list: DigestSummary[]; l
             groups={groups}
             lists={lists}
             desks={sections.map((s) => s.label)}
+            labels={labels}
             index={
               <DeskIndex
                 groups={[{ desks: sections.map((s) => ({ desk: s.desk, label: s.label, count: s.points.length })) }]}
