@@ -170,6 +170,16 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .wk-main { max-width: none; }
 .wk-main .story-summary { max-width: 110ch; }
 .wk-main .dg-point .story-summary { max-width: none; } /* the daily digest's points use the whole width */
+/* A daily point on a wide screen: the text on the left, its sources beside it on the right, so a point is a block and not a line
+   that runs the width of the screen. Below 1000px the sources go back under the text. */
+@media (min-width: 1000px) {
+  .wk-main .dg-point { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-areas: 'title sources' 'text sources' 'actions sources' '. sources';
+    grid-template-rows: auto auto auto 1fr; column-gap: 36px; }
+  .wk-main .dg-point > .story-title { grid-area: title; }
+  .wk-main .dg-point > .story-summary { grid-area: text; }
+  .wk-main .dg-point > .dg-actions { grid-area: actions; }
+  .wk-main .dg-point > .dg-sources { grid-area: sources; margin-top: 3px; }
+}
 .wk-main .summary-body { max-width: none; }
 
 /* Grid: the "Don't miss" cards and the desks sit side by side, as many columns as fit. */
