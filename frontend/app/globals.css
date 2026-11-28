@@ -259,7 +259,6 @@ a.wk-cite:hover { background: var(--kind, var(--rule)); color: var(--bg); }
 .dg-in a:hover { color: var(--accent); }
 /* "+4" after a source's count: items kept that day and left out of the report; and the head of their list. */
 .desk-index a .dg-left { margin-left: 3px; font-size: 11px; color: var(--ink3); }
-.dg-left-head { margin-top: 26px; }
 [id^='desk-'] { scroll-margin-top: 16px; }
 
 /* "also in AI" / "also in USA" on a point that is shown under two desks. */

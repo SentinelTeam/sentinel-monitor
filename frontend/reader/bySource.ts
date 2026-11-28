@@ -79,6 +79,18 @@ export function weeklyBySource<I extends ItemIn & { key: string }>(
   return { groups: groups.sort((a, b) => a.label.localeCompare(b.label, 'en', { sensitivity: 'base' })), lists };
 }
 
+// The items of one source under the desks of the page, as the page without a source is laid out: the desks in the page's order
+// (`order`, their labels), each with its items in the order they came. A desk the page does not name goes last.
+export function byDesk<R extends { point: { desk: string } }>(
+  rows: R[],
+  order: string[],
+): { desk: string; rows: R[] }[] {
+  const desks = new Map<string, R[]>();
+  for (const r of rows) desks.set(r.point.desk, [...(desks.get(r.point.desk) ?? []), r]);
+  const at = (desk: string) => (order.includes(desk) ? order.indexOf(desk) : order.length);
+  return [...desks].map(([desk, rows]) => ({ desk, rows })).sort((a, b) => at(a.desk) - at(b.desk));
+}
+
 // The items of one group, most important first (then newest), each with the point it sits in.
 export function itemsOfSource<I extends ItemIn>(
   report: ReportIn<I>,

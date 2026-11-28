@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { itemsOfSource, leftOut, leftOutOfSource, sourceGroup, sourceGroups, weeklyBySource } from './bySource';
+import { byDesk, itemsOfSource, leftOut, leftOutOfSource, sourceGroup, sourceGroups, weeklyBySource } from './bySource';
 
 const item = (source: string, importance: number, publishedAt = '2026-11-25T10:00:00.000Z') => ({
   source,
@@ -161,5 +161,23 @@ describe('weeklyBySource', () => {
 
   it('skips a daily point the weekly no longer knows', () => {
     expect(Object.keys(weeklyBySource(weekly).lists).sort()).toEqual(['X', 'gdelt', 'rss:ecns']);
+  });
+});
+
+describe('byDesk', () => {
+  const row = (id: string, desk: string) => ({ id, point: { desk } });
+  const rows = [row('a', 'China'), row('b', 'Military'), row('c', 'China'), row('d', 'Elsewhere'), row('e', 'AI')];
+
+  it('puts the items under their desks, the desks in the page’s order and the items in the order they came', () => {
+    expect(byDesk(rows, ['Military', 'AI', 'China']).map((d) => [d.desk, d.rows.map((r) => r.id)])).toEqual([
+      ['Military', ['b']],
+      ['AI', ['e']],
+      ['China', ['a', 'c']],
+      ['Elsewhere', ['d']], // a desk the page does not name: last
+    ]);
+  });
+
+  it('has no desk without items', () => {
+    expect(byDesk([row('a', 'China')], ['Military', 'China']).map((d) => d.desk)).toEqual(['China']);
   });
 });

@@ -134,6 +134,7 @@ function Body({ digest, list, left }: { digest: Digest; list: DigestSummary[]; l
           <SourceSwitch
             groups={groups}
             lists={lists}
+            desks={sections.map((s) => s.label)}
             index={
               <DeskIndex
                 groups={[{ desks: sections.map((s) => ({ desk: s.desk, label: s.label, count: s.points.length })) }]}

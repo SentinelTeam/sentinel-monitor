@@ -144,6 +144,7 @@ function Body({ weekly, list, kind }: { weekly: WeeklyDigest; list: WeeklyDigest
         <main className="dg-main wk-main">
           <SourceSwitch
             groups={bySource.groups}
+            desks={(r.topic ? r.sections : [...topics, ...countries]).map((s) => s.label)}
             lists={Object.fromEntries(Object.entries(bySource.lists).map(([key, items]) => [key, { items }]))}
             index={
               <DeskIndex

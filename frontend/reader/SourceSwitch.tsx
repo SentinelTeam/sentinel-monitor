@@ -1,6 +1,6 @@
 'use client';
 // A digest read by source, daily or weekly: a row of its sources and, when one is chosen (?source=), its items instead of the
-// points or storylines. The lists of every source come with the page, so choosing one changes what is shown without asking the
+// points or storylines, under the same desks as the page without a source. The lists of every source come with the page, so choosing one changes what is shown without asking the
 // server again: the address is changed with the browser's history, which Next keeps in step with useSearchParams (Back and a
 // shared link both work).
 import Link from 'next/link';
@@ -8,7 +8,8 @@ import { useSearchParams } from 'next/navigation';
 import { useEffect } from 'react';
 import type { KeptItem } from '../../api/schemas';
 import * as f from '../lib/format';
-import type { SourceCount } from './bySource';
+import { byDesk, type SourceCount } from './bySource';
+import { DeskIndex, deskId } from './DeskIndex';
 import { Info, SourceView, type SourceItem } from './SourceView';
 
 // `point` is what the item sits in, and the id to go to on the page: a point of the daily, a storyline of the weekly.
@@ -24,17 +25,20 @@ type Lists = Record<
 export function SourceSwitch({
   groups,
   lists,
+  desks,
   index,
   children,
 }: {
   groups: SourceCount[];
   lists: Lists;
+  desks: string[]; // the labels of the page's desks, in its order: a source's items are shown under them
   index: React.ReactNode; // the row of desks: only with the points or storylines
   children: React.ReactNode; // the points or storylines
 }) {
   const source = useSearchParams().get('source');
   const chosen = groups.find((g) => g.key === source);
   const list = chosen && lists[chosen.key];
+  const sections = list ? byDesk(list.items, desks) : [];
 
   // After "in <point>" brought the points back, go to that point. In the weekly it is a closed line, perhaps under "Show all":
   // open it and what holds it.
@@ -57,7 +61,14 @@ export function SourceSwitch({
 
   return (
     <>
-      {!chosen && index}
+      {chosen ? (
+        <DeskIndex
+          unit="item"
+          groups={[{ desks: sections.map((d) => ({ desk: d.desk, label: d.desk, count: d.rows.length })) }]}
+        />
+      ) : (
+        index
+      )}
       <nav className="desk-index" aria-label="Show one source">
         <div className="desk-index-group">
           <span className="desk-index-title">Sources</span>
@@ -87,28 +98,31 @@ export function SourceSwitch({
       </nav>
 
       {chosen && list ? (
-        <section className="section" data-nav-section>
-          <div className="section-head dg-section-head">
-            <h2 className="section-title label-caps">{chosen.label}</h2>
-            <span className="section-count">{f.plural(chosen.count, 'item')}</span>
-          </div>
-          <div className="dg-by-source">
-            {list.items.map((x) => (
-              <div key={x.id} data-nav>
-                <SourceView item={x.item} />
-                <div className="dg-in muted">
-                  in{' '}
-                  <a href={`#${x.point.id}`} onClick={(e) => go(`${all()}#${x.point.id}`)(e)}>
-                    {x.point.headline}
-                  </a>{' '}
-                  · {x.point.desk}
-                </div>
+        <>
+          {sections.map((d) => (
+            <section key={d.desk} id={deskId(d.desk)} className="section" data-nav-section>
+              <div className="section-head dg-section-head">
+                <h2 className="section-title label-caps">{d.desk}</h2>
+                <span className="section-count">{f.plural(d.rows.length, 'item')}</span>
               </div>
-            ))}
-          </div>
+              <div className="dg-by-source">
+                {d.rows.map((x) => (
+                  <div key={x.id} data-nav>
+                    <SourceView item={x.item} />
+                    <div className="dg-in muted">
+                      in{' '}
+                      <a href={`#${x.point.id}`} onClick={(e) => go(`${all()}#${x.point.id}`)(e)}>
+                        {x.point.headline}
+                      </a>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ))}
           {list.left && list.left.length > 0 && (
-            <>
-              <div className="section-head dg-section-head dg-left-head">
+            <section className="section" data-nav-section>
+              <div className="section-head dg-section-head">
                 <h2 className="section-title label-caps">Not in the report</h2>
                 <span className="section-count">{f.plural(list.left.length, 'item')}</span>
                 <Info>
@@ -132,9 +146,9 @@ export function SourceSwitch({
                   </div>
                 ))}
               </div>
-            </>
+            </section>
           )}
-        </section>
+        </>
       ) : (
         children
       )}
