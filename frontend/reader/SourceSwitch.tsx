@@ -1,0 +1,132 @@
+'use client';
+// The digest read by source: a row of the day's sources and, when one is chosen (?source=), its items instead of the points. The
+// lists of every source come with the page, so choosing one changes what is shown without asking the server again: the address is
+// changed with the browser's history, which Next keeps in step with useSearchParams (Back and a shared link both work).
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { useEffect } from 'react';
+import type { KeptItem } from '../../api/schemas';
+import * as f from '../lib/format';
+import type { SourceCount } from './bySource';
+import { Info, SourceView, type SourceItem } from './SourceView';
+
+type Lists = Record<
+  string,
+  { items: { id: string; item: SourceItem; point: { id: string; headline: string; desk: string } }[]; left: KeptItem[] }
+>;
+
+export function SourceSwitch({
+  groups,
+  lists,
+  index,
+  children,
+}: {
+  groups: SourceCount[];
+  lists: Lists;
+  index: React.ReactNode; // the row of desks: only with the points
+  children: React.ReactNode; // the points
+}) {
+  const source = useSearchParams().get('source');
+  const chosen = groups.find((g) => g.key === source);
+  const list = chosen && lists[chosen.key];
+
+  // After "in <point>" brought the points back, go to that point.
+  useEffect(() => {
+    if (!chosen && window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
+  }, [chosen]);
+
+  // A plain click changes the address in place; with a modifier key (a new tab) the link works as a link.
+  const go = (to: string) => (e: React.MouseEvent) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    window.history.pushState(null, '', to);
+    if (!to.includes('#')) window.scrollTo({ top: 0 });
+  };
+  const all = () => window.location.pathname;
+
+  return (
+    <>
+      {!chosen && index}
+      <nav className="desk-index" aria-label="Show one source">
+        <div className="desk-index-group">
+          <span className="desk-index-title">Sources</span>
+          {chosen && (
+            <a href="?" onClick={(e) => go(all())(e)}>
+              all
+            </a>
+          )}
+          {groups.map((g) => {
+            const to = `?source=${encodeURIComponent(g.key)}`;
+            return (
+              <a
+                key={g.key}
+                href={to}
+                onClick={go(to)}
+                aria-current={g.key === chosen?.key ? 'true' : undefined}
+                title={
+                  f.plural(g.count, 'item') + ' in the report' + (g.left ? `, ${g.left} more kept and left out` : '')
+                }
+              >
+                {g.label} <span className="mono muted">{g.count}</span>
+                {g.left > 0 && <span className="mono dg-left">+{g.left}</span>}
+              </a>
+            );
+          })}
+        </div>
+      </nav>
+
+      {chosen && list ? (
+        <section className="section" data-nav-section>
+          <div className="section-head dg-section-head">
+            <h2 className="section-title label-caps">{chosen.label}</h2>
+            <span className="section-count">{f.plural(chosen.count, 'item')}</span>
+          </div>
+          <div className="dg-by-source">
+            {list.items.map((x) => (
+              <div key={x.id} data-nav>
+                <SourceView item={x.item} />
+                <div className="dg-in muted">
+                  in{' '}
+                  <a href={`#${x.point.id}`} onClick={(e) => go(`${all()}#${x.point.id}`)(e)}>
+                    {x.point.headline}
+                  </a>{' '}
+                  · {x.point.desk}
+                </div>
+              </div>
+            ))}
+          </div>
+          {list.left.length > 0 && (
+            <>
+              <div className="section-head dg-section-head dg-left-head">
+                <h2 className="section-title label-caps">Not in the report</h2>
+                <span className="section-count">{f.plural(list.left.length, 'item')}</span>
+                <Info>
+                  These passed both checks that day, but the report only takes the 600 most important items. The rest
+                  wait for a later report.
+                </Info>
+              </div>
+              <div className="dg-by-source">
+                {list.left.map((x) => (
+                  <div key={x.id} data-nav>
+                    <SourceView item={x} />
+                    <div className="dg-in muted">
+                      {x.reportDate ? (
+                        <>
+                          in the report of <Link href={`/digest/${x.reportDate}`}>{f.dayMonth(x.reportDate)}</Link>
+                        </>
+                      ) : (
+                        'in no report yet'
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </section>
+      ) : (
+        children
+      )}
+    </>
+  );
+}

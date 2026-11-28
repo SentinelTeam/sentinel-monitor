@@ -7,6 +7,7 @@ import type {
   CountryLeadsResponse,
   Digest,
   DigestSummary,
+  KeptItem,
   MapCountryResponse,
   MapResponse,
   ChanNewResponse,
@@ -42,6 +43,17 @@ export async function getDigest(date: string): Promise<Digest | null> {
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
   return res.json();
+}
+
+// The items kept in the day of one report that the report left out (it takes only the most important of the day), with the date of
+// the report they belong to. They are an extra of the page that reads the digest by source: when they cannot be read, there are none.
+export async function getDigestKept(date: string): Promise<{ date: string; items: KeptItem[] } | null> {
+  try {
+    const res = await call(`/digests/${date}/kept`);
+    return res.ok ? await res.json() : null;
+  } catch {
+    return null;
+  }
 }
 
 // The weekly reports (made from the daily ones): one entry per week, newest first.

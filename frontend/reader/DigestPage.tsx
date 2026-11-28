@@ -2,37 +2,44 @@
 // groups the items about one development and links to every source, so a reader can go and check.
 import Link from 'next/link';
 import { connection } from 'next/server';
-import type { Digest, DigestSummary } from '../../api/schemas';
-import { getDigest, getDigestList } from '../lib/api';
+import type { Digest, DigestSummary, KeptItem } from '../../api/schemas';
+import { getDigest, getDigestKept, getDigestList } from '../lib/api';
 import * as f from '../lib/format';
 import { fileInBoth, type Shown } from './alsoFiled';
-import { itemsOfSource, sourceGroups } from './bySource';
+import { itemsOfSource, leftOut, leftOutOfSource, sourceGroups } from './bySource';
+import { Info, SourceView } from './SourceView';
+import { SourceSwitch } from './SourceSwitch';
 import { DeskIndex, deskId } from './DeskIndex';
 import { DigestToggle } from './DigestToggle';
 import { Header } from './Header';
 import { KeysInfo } from './KeysInfo';
-import { KIND_CLASS } from './kinds';
 import { markdownFileName, pointMarkdown } from './markdown';
 import { MarkdownActions } from './MarkdownActions';
 import { Shortcuts } from './Shortcuts';
 
 type Report = Digest['report'];
 type Point = Report['sections'][number]['points'][number];
-type Item = Report['items'][string];
 
 const SOURCES_SHOWN = 3; // sources listed under a point before "N more sources"
 
-// `source`: show only the items of that source (a key of sourceGroups), as a list, instead of the points.
-export async function DigestPage({ date, source }: { date?: string; source?: string }) {
+// `?source=` shows only the items of one source instead of the points: SourceSwitch reads it in the browser, so choosing a source
+// does not ask the server again.
+export async function DigestPage({ date }: { date?: string }) {
   // Render per request, never at build time: the data comes from the reading API, which does not exist while the image is built.
   // (The Daily and Weekly pages get this for free by reading searchParams.)
   await connection();
-  const [list, digest] = await Promise.all([getDigestList(), getDigest(date ?? 'latest')]);
+  const [list, digest, kept] = await Promise.all([
+    getDigestList(),
+    getDigest(date ?? 'latest'),
+    getDigestKept(date ?? 'latest'),
+  ]);
+  // "latest" is asked twice: should a report be made between the two answers, the kept items are of another day and are not shown.
+  const left = digest && kept?.date === digest.date ? leftOut(digest.report, kept.items) : [];
 
   return (
     <>
       <Header place={{ section: 'digest' }} />
-      {digest ? <Body digest={digest} list={list} source={source} /> : <Empty date={date} list={list} />}
+      {digest ? <Body digest={digest} list={list} left={left} /> : <Empty date={date} list={list} />}
     </>
   );
 }
@@ -68,10 +75,13 @@ function Empty({ date, list }: { date?: string; list: DigestSummary[] }) {
   );
 }
 
-function Body({ digest, list, source }: { digest: Digest; list: DigestSummary[]; source?: string }) {
+function Body({ digest, list, left }: { digest: Digest; list: DigestSummary[]; left: KeptItem[] }) {
   const r = digest.report;
-  const groups = sourceGroups(r);
-  const chosen = groups.find((g) => g.key === source);
+  const groups = sourceGroups(r, left);
+  // Every source's list goes to the browser with the page, so choosing one is immediate.
+  const lists = Object.fromEntries(
+    groups.map((g) => [g.key, { items: itemsOfSource(r, g.key), left: leftOutOfSource(left, g.key) }]),
+  );
   const points = new Map<string, { point: Point; desk: string }>();
   for (const s of r.sections) for (const p of s.points) points.set(p.id, { point: p, desk: s.label });
   // The sections as shown: a point about a topic (AI) that was filed under another desk is also in the topic's section.
@@ -121,96 +131,64 @@ function Body({ digest, list, source }: { digest: Digest; list: DigestSummary[];
       <div className="page">
         <Shortcuts />
         <main className="dg-main wk-main">
-          {!chosen && (
-            <DeskIndex
-              groups={[{ desks: sections.map((s) => ({ desk: s.desk, label: s.label, count: s.points.length })) }]}
-              unit="point"
-            />
-          )}
+          <SourceSwitch
+            groups={groups}
+            lists={lists}
+            index={
+              <DeskIndex
+                groups={[{ desks: sections.map((s) => ({ desk: s.desk, label: s.label, count: s.points.length })) }]}
+                unit="point"
+              />
+            }
+          >
+            {r.summary && (
+              <section>
+                <div className="block-head summary-head">
+                  <h2>The day in brief</h2>
+                </div>
+                <p className="summary-body">{r.summary}</p>
+              </section>
+            )}
 
-          <nav className="desk-index" aria-label="Show one source">
-            <div className="desk-index-group">
-              <span className="desk-index-title">Sources</span>
-              {chosen && <Link href={`/digest/${digest.date}`}>all</Link>}
-              {groups.map((g) => (
-                <Link
-                  key={g.key}
-                  href={`/digest/${digest.date}?source=${encodeURIComponent(g.key)}`}
-                  aria-current={g.key === chosen?.key ? 'true' : undefined}
-                  title={f.plural(g.count, 'item')}
-                >
-                  {g.label} <span className="mono muted">{g.count}</span>
-                </Link>
-              ))}
-            </div>
-          </nav>
+            {r.top.length > 0 && (
+              <section className="dg-top" data-nav-section>
+                <div className="block-head summary-head">
+                  <h2>Don’t miss</h2>
+                </div>
+                <ol>
+                  {r.top.map((id) => {
+                    const hit = points.get(id);
+                    return (
+                      hit && (
+                        <li key={id}>
+                          <a href={`#${id}`}>{hit.point.headline}</a>
+                          <span className="muted"> · {hit.desk}</span>
+                        </li>
+                      )
+                    );
+                  })}
+                </ol>
+              </section>
+            )}
 
-          {chosen && (
-            <section className="section" data-nav-section>
-              <div className="section-head dg-section-head">
-                <h2 className="section-title label-caps">{chosen.label}</h2>
-                <span className="section-count">{f.plural(chosen.count, 'item')}</span>
-              </div>
-              <div className="dg-sources dg-by-source">
-                {itemsOfSource(r, chosen.key).map((x) => (
-                  <div key={x.id} data-nav>
-                    <SourceView item={x.item} />
-                    <div className="dg-in muted">
-                      in <Link href={`/digest/${digest.date}#${x.point.id}`}>{x.point.headline}</Link> · {x.point.desk}
-                    </div>
-                  </div>
+            {sections.map((s) => (
+              <section key={s.desk} id={deskId(s.desk)} className="section" data-nav-section>
+                <div className="section-head dg-section-head">
+                  <h2 className="section-title label-caps">{s.label}</h2>
+                  <span className="section-count">{f.plural(s.points.length, 'point')}</span>
+                </div>
+                {s.points.map((p) => (
+                  <PointView
+                    key={p.home ? `${p.point.id}-copy` : p.point.id}
+                    filed={p}
+                    items={r.items}
+                    desk={s.label}
+                    date={digest.date}
+                  />
                 ))}
-              </div>
-            </section>
-          )}
-
-          {!chosen && r.summary && (
-            <section>
-              <div className="block-head summary-head">
-                <h2>The day in brief</h2>
-              </div>
-              <p className="summary-body">{r.summary}</p>
-            </section>
-          )}
-
-          {!chosen && r.top.length > 0 && (
-            <section className="dg-top" data-nav-section>
-              <div className="block-head summary-head">
-                <h2>Don’t miss</h2>
-              </div>
-              <ol>
-                {r.top.map((id) => {
-                  const hit = points.get(id);
-                  return (
-                    hit && (
-                      <li key={id}>
-                        <a href={`#${id}`}>{hit.point.headline}</a>
-                        <span className="muted"> · {hit.desk}</span>
-                      </li>
-                    )
-                  );
-                })}
-              </ol>
-            </section>
-          )}
-
-          {(chosen ? [] : sections).map((s) => (
-            <section key={s.desk} id={deskId(s.desk)} className="section" data-nav-section>
-              <div className="section-head dg-section-head">
-                <h2 className="section-title label-caps">{s.label}</h2>
-                <span className="section-count">{f.plural(s.points.length, 'point')}</span>
-              </div>
-              {s.points.map((p) => (
-                <PointView
-                  key={p.home ? `${p.point.id}-copy` : p.point.id}
-                  filed={p}
-                  items={r.items}
-                  desk={s.label}
-                  date={digest.date}
-                />
-              ))}
-            </section>
-          ))}
+              </section>
+            ))}
+          </SourceSwitch>
         </main>
       </div>
     </>
@@ -280,57 +258,5 @@ function PointView({
         )}
       </div>
     </article>
-  );
-}
-
-function SourceView({ item }: { item: Item }) {
-  const name = f.sourceName(item.source);
-  const title = item.title || item.summary.slice(0, 100);
-  return (
-    <div className={`dg-source kind-${KIND_CLASS[item.kind]}`}>
-      <div className="dg-source-line">
-        <span className="score" title="Importance, 1 to 10">
-          {item.importance}
-        </span>
-        <span className="src">{name}</span>
-        <span className="muted">
-          {f.ITEM_KIND_LABEL[item.kind]} · {f.dayMonthTime(item.publishedAt)}
-        </span>
-        {item.discussionUrl && (
-          <a className="dg-link" href={item.discussionUrl} target="_blank" rel="noopener noreferrer">
-            discussion ↗
-          </a>
-        )}
-      </div>
-      <div className="dg-source-title">
-        {item.url ? (
-          <a href={item.url} target="_blank" rel="noopener noreferrer">
-            {title} <span className="dg-arrow">↗</span>
-          </a>
-        ) : (
-          <span>{title}</span>
-        )}
-      </div>
-      <details className="dg-why">
-        <summary>Why it’s here</summary>
-        <p>{item.summary}</p>
-        {item.reason && <p className="muted">{item.reason}</p>}
-        {item.scopes.length > 0 && <p className="muted">Desks: {item.scopes.join(', ')}</p>}
-      </details>
-    </div>
-  );
-}
-
-// ⓘ with a tooltip on hover or keyboard focus (styles in globals.css).
-function Info({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="info">
-      <button type="button" className="info-icon" aria-label="About this digest">
-        i
-      </button>
-      <span className="info-tip" role="tooltip">
-        {children}
-      </span>
-    </span>
   );
 }

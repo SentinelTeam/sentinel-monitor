@@ -1,0 +1,60 @@
+// One source of a point, as the digest shows it: its importance, where it is from, its title as a link, and why it is there. Shown by
+// the page (under a point) and by the view of one source (SourceSwitch.tsx), so it has no state and runs in both places.
+import type { Digest } from '../../api/schemas';
+import * as f from '../lib/format';
+import { KIND_CLASS } from './kinds';
+
+// What a row shows: an item of the report, or a kept one the report left out.
+export type SourceItem = Omit<Digest['report']['items'][string], 'urlFoundBy'>;
+
+export function SourceView({ item }: { item: SourceItem }) {
+  const name = f.sourceName(item.source);
+  const title = item.title || item.summary.slice(0, 100);
+  return (
+    <div className={`dg-source kind-${KIND_CLASS[item.kind]}`}>
+      <div className="dg-source-line">
+        <span className="score" title="Importance, 1 to 10">
+          {item.importance}
+        </span>
+        <span className="src">{name}</span>
+        <span className="muted">
+          {f.ITEM_KIND_LABEL[item.kind]} · {f.dayMonthTime(item.publishedAt)}
+        </span>
+        {item.discussionUrl && (
+          <a className="dg-link" href={item.discussionUrl} target="_blank" rel="noopener noreferrer">
+            discussion ↗
+          </a>
+        )}
+      </div>
+      <div className="dg-source-title">
+        {item.url ? (
+          <a href={item.url} target="_blank" rel="noopener noreferrer">
+            {title} <span className="dg-arrow">↗</span>
+          </a>
+        ) : (
+          <span>{title}</span>
+        )}
+      </div>
+      <details className="dg-why">
+        <summary>Why it’s here</summary>
+        <p>{item.summary}</p>
+        {item.reason && <p className="muted">{item.reason}</p>}
+        {item.scopes.length > 0 && <p className="muted">Desks: {item.scopes.join(', ')}</p>}
+      </details>
+    </div>
+  );
+}
+
+// ⓘ with a tooltip on hover or keyboard focus (styles in globals.css).
+export function Info({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="info">
+      <button type="button" className="info-icon" aria-label="About this">
+        i
+      </button>
+      <span className="info-tip" role="tooltip">
+        {children}
+      </span>
+    </span>
+  );
+}

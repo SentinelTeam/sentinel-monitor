@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { itemsOfSource, sourceGroup, sourceGroups } from './bySource';
+import { itemsOfSource, leftOut, leftOutOfSource, sourceGroup, sourceGroups } from './bySource';
 
 const item = (source: string, importance: number, publishedAt = '2026-11-25T10:00:00.000Z') => ({
   source,
@@ -51,6 +51,36 @@ describe('sourceGroups', () => {
       ['Reddit', 1],
       ['X', 2],
     ]);
+  });
+
+  it('counts apart the items kept that day and left out of the report, and lists a source that has only those', () => {
+    const left = [{ source: 'rss:ecns' }, { source: 'wikinews' }, { source: 'wikinews' }, { source: '@FT' }];
+    expect(sourceGroups(report, left).map((g) => [g.label, g.count, g.left])).toEqual([
+      ['4chan', 1, 0],
+      ['ecns', 3, 1],
+      ['gdelt', 1, 0],
+      ['Reddit', 1, 0],
+      ['wikinews', 0, 2],
+      ['X', 2, 1],
+    ]);
+  });
+});
+
+describe('leftOut', () => {
+  const kept = [
+    { id: 'a', source: 'gdelt' },
+    { id: 'x', source: 'wikinews' },
+    { id: 'y', source: '@FT' },
+    { id: 'z', source: 'wikinews' },
+  ];
+
+  it('drops a kept item that the report has after all', () => {
+    expect(leftOut(report, kept).map((k) => k.id)).toEqual(['x', 'y', 'z']);
+  });
+
+  it('gives those of one source in the order they came', () => {
+    expect(leftOutOfSource(leftOut(report, kept), 'wikinews').map((k) => k.id)).toEqual(['x', 'z']);
+    expect(leftOutOfSource(leftOut(report, kept), 'X').map((k) => k.id)).toEqual(['y']);
   });
 });
 

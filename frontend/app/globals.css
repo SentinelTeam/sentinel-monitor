@@ -251,10 +251,15 @@ a.wk-cite:hover { background: var(--kind, var(--rule)); color: var(--bg); }
 .desk-index a .muted { font-size: 11px; }
 .desk-index a[aria-current] { border-color: var(--accent); color: var(--accent); }
 /* The digest read by source (?source=): each item, then the point it sits in. */
-.dg-by-source { gap: 14px; }
+.dg-by-source { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px 36px; margin-top: 14px; }
+@media (min-width: 1000px) { .dg-by-source { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1600px) { .dg-by-source { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .dg-in { margin-top: 3px; padding-left: 14px; font-size: 12px; }
 .dg-in a { color: var(--ink2); }
 .dg-in a:hover { color: var(--accent); }
+/* "+4" after a source's count: items kept that day and left out of the report; and the head of their list. */
+.desk-index a .dg-left { margin-left: 3px; font-size: 11px; color: var(--ink3); }
+.dg-left-head { margin-top: 26px; }
 [id^='desk-'] { scroll-margin-top: 16px; }
 
 /* "also in AI" / "also in USA" on a point that is shown under two desks. */
