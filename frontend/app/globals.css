@@ -239,6 +239,12 @@ a.wk-cite:hover { background: var(--kind, var(--rule)); color: var(--bg); }
 .desk-index a { padding: 2px 9px; border: 1px solid var(--rule); border-radius: 3px; font-size: 13px; color: var(--ink2); }
 .desk-index a:hover { border-color: var(--accent); color: var(--accent); }
 .desk-index a .muted { font-size: 11px; }
+.desk-index a[aria-current] { border-color: var(--accent); color: var(--accent); }
+/* The digest read by source (?source=): each item, then the point it sits in. */
+.dg-by-source { gap: 14px; }
+.dg-in { margin-top: 3px; padding-left: 14px; font-size: 12px; }
+.dg-in a { color: var(--ink2); }
+.dg-in a:hover { color: var(--accent); }
 [id^='desk-'] { scroll-margin-top: 16px; }
 
 /* "also in AI" / "also in USA" on a point that is shown under two desks. */

@@ -6,6 +6,7 @@ import type { Digest, DigestSummary } from '../../api/schemas';
 import { getDigest, getDigestList } from '../lib/api';
 import * as f from '../lib/format';
 import { fileInBoth, type Shown } from './alsoFiled';
+import { itemsOfSource, sourceGroups } from './bySource';
 import { DeskIndex, deskId } from './DeskIndex';
 import { DigestToggle } from './DigestToggle';
 import { Header } from './Header';
@@ -21,7 +22,8 @@ type Item = Report['items'][string];
 
 const SOURCES_SHOWN = 3; // sources listed under a point before "N more sources"
 
-export async function DigestPage({ date }: { date?: string }) {
+// `source`: show only the items of that source (a key of sourceGroups), as a list, instead of the points.
+export async function DigestPage({ date, source }: { date?: string; source?: string }) {
   // Render per request, never at build time: the data comes from the reading API, which does not exist while the image is built.
   // (The Daily and Weekly pages get this for free by reading searchParams.)
   await connection();
@@ -30,7 +32,7 @@ export async function DigestPage({ date }: { date?: string }) {
   return (
     <>
       <Header place={{ section: 'digest' }} />
-      {digest ? <Body digest={digest} list={list} /> : <Empty date={date} list={list} />}
+      {digest ? <Body digest={digest} list={list} source={source} /> : <Empty date={date} list={list} />}
     </>
   );
 }
@@ -66,8 +68,10 @@ function Empty({ date, list }: { date?: string; list: DigestSummary[] }) {
   );
 }
 
-function Body({ digest, list }: { digest: Digest; list: DigestSummary[] }) {
+function Body({ digest, list, source }: { digest: Digest; list: DigestSummary[]; source?: string }) {
   const r = digest.report;
+  const groups = sourceGroups(r);
+  const chosen = groups.find((g) => g.key === source);
   const points = new Map<string, { point: Point; desk: string }>();
   for (const s of r.sections) for (const p of s.points) points.set(p.id, { point: p, desk: s.label });
   // The sections as shown: a point about a topic (AI) that was filed under another desk is also in the topic's section.
@@ -117,12 +121,50 @@ function Body({ digest, list }: { digest: Digest; list: DigestSummary[] }) {
       <div className="page">
         <Shortcuts />
         <main className="dg-main wk-main">
-          <DeskIndex
-            groups={[{ desks: sections.map((s) => ({ desk: s.desk, label: s.label, count: s.points.length })) }]}
-            unit="point"
-          />
+          {!chosen && (
+            <DeskIndex
+              groups={[{ desks: sections.map((s) => ({ desk: s.desk, label: s.label, count: s.points.length })) }]}
+              unit="point"
+            />
+          )}
 
-          {r.summary && (
+          <nav className="desk-index" aria-label="Show one source">
+            <div className="desk-index-group">
+              <span className="desk-index-title">Sources</span>
+              {chosen && <Link href={`/digest/${digest.date}`}>all</Link>}
+              {groups.map((g) => (
+                <Link
+                  key={g.key}
+                  href={`/digest/${digest.date}?source=${encodeURIComponent(g.key)}`}
+                  aria-current={g.key === chosen?.key ? 'true' : undefined}
+                  title={f.plural(g.count, 'item')}
+                >
+                  {g.label} <span className="mono muted">{g.count}</span>
+                </Link>
+              ))}
+            </div>
+          </nav>
+
+          {chosen && (
+            <section className="section" data-nav-section>
+              <div className="section-head dg-section-head">
+                <h2 className="section-title label-caps">{chosen.label}</h2>
+                <span className="section-count">{f.plural(chosen.count, 'item')}</span>
+              </div>
+              <div className="dg-sources dg-by-source">
+                {itemsOfSource(r, chosen.key).map((x) => (
+                  <div key={x.id} data-nav>
+                    <SourceView item={x.item} />
+                    <div className="dg-in muted">
+                      in <Link href={`/digest/${digest.date}#${x.point.id}`}>{x.point.headline}</Link> · {x.point.desk}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {!chosen && r.summary && (
             <section>
               <div className="block-head summary-head">
                 <h2>The day in brief</h2>
@@ -131,7 +173,7 @@ function Body({ digest, list }: { digest: Digest; list: DigestSummary[] }) {
             </section>
           )}
 
-          {r.top.length > 0 && (
+          {!chosen && r.top.length > 0 && (
             <section className="dg-top" data-nav-section>
               <div className="block-head summary-head">
                 <h2>Don’t miss</h2>
@@ -152,7 +194,7 @@ function Body({ digest, list }: { digest: Digest; list: DigestSummary[] }) {
             </section>
           )}
 
-          {sections.map((s) => (
+          {(chosen ? [] : sections).map((s) => (
             <section key={s.desk} id={deskId(s.desk)} className="section" data-nav-section>
               <div className="section-head dg-section-head">
                 <h2 className="section-title label-caps">{s.label}</h2>
