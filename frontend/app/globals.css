@@ -260,6 +260,10 @@ a.wk-cite:hover { background: var(--kind, var(--rule)); color: var(--bg); }
 /* A source's row standing alone: the model's summary and the item's scopes as tags. */
 .dg-source-summary { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--ink2); max-width: 72ch; text-wrap: pretty; }
 .dg-asking { margin: 22px 0; font-size: 14px; }
+/* In a desk of smaller sources on the weekly: the items of those sources, first in an opened storyline. */
+.wk-lead { margin: 2px 0 12px; display: flex; flex-direction: column; gap: 8px; }
+/* In a desk of smaller sources on the daily: the kept items the report left out, after the desk's points. */
+.dg-niche-out { padding: 16px 0; border-bottom: 1px solid var(--rule2); }
 .dg-asking button.link { padding: 0; border: 0; background: none; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
 .dg-tags { display: flex; flex-wrap: wrap; gap: 4px 5px; margin-top: 5px; }
 /* "+4" after a source's count: items kept that day and left out of the report; and the head of their list. */

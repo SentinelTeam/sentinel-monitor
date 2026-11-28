@@ -75,10 +75,9 @@ export function byDesk<R extends { point: { desk: string } }>(
   return [...desks].map(([desk, rows]) => ({ desk, rows })).sort((a, b) => at(a.desk) - at(b.desk));
 }
 
-// The items of one group, most important first (then newest), each with the point it sits in.
-export function itemsOfSource<I extends ItemIn>(
+// Every item of a report once, with the point it sits in (an item behind two points goes to the first).
+export function reportItems<I extends ItemIn>(
   report: ReportIn<I>,
-  key: string,
 ): { id: string; item: I; point: { id: string; headline: string; desk: string } }[] {
   const out: { id: string; item: I; point: { id: string; headline: string; desk: string } }[] = [];
   const seen = new Set<string>();
@@ -86,9 +85,19 @@ export function itemsOfSource<I extends ItemIn>(
     for (const p of s.points)
       for (const id of p.items) {
         const item = report.items[id];
-        if (!item || seen.has(id) || sourceGroup(item.source).key !== key) continue;
+        if (!item || seen.has(id)) continue;
         seen.add(id);
         out.push({ id, item, point: { id: p.id, headline: p.headline, desk: s.label } });
       }
-  return out.sort(byImportance);
+  return out;
+}
+
+// The items of one group, most important first (then newest), each with the point it sits in.
+export function itemsOfSource<I extends ItemIn>(
+  report: ReportIn<I>,
+  key: string,
+): { id: string; item: I; point: { id: string; headline: string; desk: string } }[] {
+  return reportItems(report)
+    .filter((x) => sourceGroup(x.item.source).key === key)
+    .sort(byImportance);
 }

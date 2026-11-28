@@ -14,12 +14,25 @@ import { markdownFileName, storylineMarkdown } from './markdown';
 import { MarkdownActions } from './MarkdownActions';
 import { Shortcuts } from './Shortcuts';
 import { Sources } from './Sources';
+import { storylineItems } from '../../api/weekly-digests/by-source';
 import { weeklySources } from './bySource';
+import { byPlace, NICHE, nicheFamilies } from './niche';
+import { SourceView } from './SourceView';
 import { SourceSwitch } from './SourceSwitch';
 
 const ROWS_SHOWN = 15; // storylines of a desk listed before "Show all" (they come highest severity first)
 
 type Storyline = WeeklyDigest['report']['sections'][number]['storylines'][number];
+// A desk as the page shows it: a section of the report, or a desk of smaller sources (niche.ts), whose storylines are copies of ones
+// that sit under their own desk: `homes` says which, `notes` which sources stand behind each.
+type DeskBox = {
+  desk: string;
+  label: string;
+  storylines: Storyline[];
+  homes?: Record<string, string>;
+  notes?: Record<string, string>;
+  lead?: Record<string, SourceItem[]>; // the items of the smaller sources behind each storyline: shown first when it is opened
+};
 
 // What differs between the weeklies: the general one and the ones about a topic.
 const KINDS = {
@@ -101,6 +114,28 @@ function Body({ weekly, list, kind }: { weekly: WeeklyDigest; list: WeeklyDigest
   // Desks come in two kinds: the general topics (and "Other"), then the countries, which only get a desk when an item has no topic.
   const countries = r.sections.filter((s) => s.desk.startsWith('country:'));
   const topics = r.sections.filter((s) => !s.desk.startsWith('country:'));
+  // The desks of the smaller sources: the storylines that a Chinese outlet, a board or a forum stands behind, highest severity first.
+  const niche: DeskBox[] = nicheFamilies(
+    storylineItems({ sections: r.sections, points: weekly.points }),
+    (x) => x.item,
+    NICHE.weekly,
+  ).map((fam) => {
+    const behind = byPlace(fam.rows, (x) => x.storyline.id).flatMap((p) => {
+      const hit = storylines.get(p.place);
+      const all = [...new Set(p.rows.map((x) => f.sourceName(x.item.source)))];
+      const names = all.slice(0, 2).join(', ') + (all.length > 2 ? ` +${all.length - 2}` : ''); // a line has room for two
+      return hit ? [{ ...hit, names, lead: p.rows.map((x) => x.item) }] : [];
+    });
+    behind.sort((a, b) => (b.storyline.severity ?? 0) - (a.storyline.severity ?? 0));
+    return {
+      desk: `sources ${fam.key}`,
+      label: fam.label,
+      storylines: behind.map((x) => x.storyline),
+      homes: Object.fromEntries(behind.map((x) => [x.storyline.id, x.desk])),
+      notes: Object.fromEntries(behind.map((x) => [x.storyline.id, x.names])),
+      lead: Object.fromEntries(behind.map((x) => [x.storyline.id, x.lead])),
+    };
+  });
   // The week read by source: the page carries only how many items each source has; the items of one are asked for when it is chosen.
   const sources = weeklySources({ sections: r.sections, points: weekly.points });
 
@@ -149,13 +184,15 @@ function Body({ weekly, list, kind }: { weekly: WeeklyDigest; list: WeeklyDigest
             index={
               <DeskIndex
                 unit="storyline"
-                groups={(r.topic
-                  ? [{ title: 'By subcategory', list: r.sections }]
-                  : [
-                      { title: 'Topics', list: topics },
-                      { title: 'Countries', list: countries },
-                    ]
-                ).map((g) => ({
+                groups={[
+                  ...(r.topic
+                    ? [{ title: 'By subcategory', list: r.sections as DeskBox[] }]
+                    : [
+                        { title: 'Topics', list: topics as DeskBox[] },
+                        { title: 'Countries', list: countries as DeskBox[] },
+                      ]),
+                  { title: 'Smaller sources', list: niche },
+                ].map((g) => ({
                   title: g.title,
                   desks: g.list.map((s) => ({ desk: s.desk, label: s.label, count: s.storylines.length })),
                 }))}
@@ -221,11 +258,13 @@ function Body({ weekly, list, kind }: { weekly: WeeklyDigest; list: WeeklyDigest
             )}
 
             {[
+              // First the desks by source, then the report's own desks.
+              { title: 'Smaller sources', list: niche },
               ...(r.topic
-                ? [{ title: 'By subcategory', list: r.sections }]
+                ? [{ title: 'By subcategory', list: r.sections as DeskBox[] }]
                 : [
-                    { title: 'General topics', list: topics },
-                    { title: 'Countries', list: countries },
+                    { title: 'General topics', list: topics as DeskBox[] },
+                    { title: 'Countries', list: countries as DeskBox[] },
                   ]),
             ]
               .filter((g) => g.list.length > 0)
@@ -247,8 +286,11 @@ function Body({ weekly, list, kind }: { weekly: WeeklyDigest; list: WeeklyDigest
                             storyline={l}
                             points={weekly.points}
                             items={items}
-                            desk={s.label}
+                            desk={s.homes?.[l.id] ?? s.label}
                             scope={scope}
+                            copyIn={s.homes ? deskId(s.desk) : undefined}
+                            note={s.notes?.[l.id]}
+                            lead={s.lead?.[l.id]}
                           />
                         ))}
                         {s.storylines.length > ROWS_SHOWN && (
@@ -263,8 +305,11 @@ function Body({ weekly, list, kind }: { weekly: WeeklyDigest; list: WeeklyDigest
                                 storyline={l}
                                 points={weekly.points}
                                 items={items}
-                                desk={s.label}
+                                desk={s.homes?.[l.id] ?? s.label}
                                 scope={scope}
+                                copyIn={s.homes ? deskId(s.desk) : undefined}
+                                note={s.notes?.[l.id]}
+                                lead={s.lead?.[l.id]}
                               />
                             ))}
                           </details>
@@ -299,23 +344,37 @@ function Row({
   items,
   desk,
   scope,
+  copyIn,
+  note,
+  lead,
 }: {
   storyline: Storyline;
   points: WeeklyDigest['points'];
   items: Map<string, SourceItem>;
   desk: string;
   scope: string;
+  copyIn?: string; // the desk of smaller sources this line is a copy in: its id must not be the original's
+  note?: string; // there: the smaller sources behind the storyline
+  lead?: SourceItem[]; // there: their items, shown first when the line is opened, before the storyline's text and all its sources
 }) {
   return (
-    <details className="wk-row" data-nav id={l.id}>
+    <details className="wk-row" data-nav id={copyIn ? `${l.id}-in-${copyIn}` : l.id}>
       <summary>
         <Severity value={l.severity} />
         <span className="wk-title">{l.headline}</span>
         <span className="muted wk-days">
+          {note && `${note} · `}
           {l.dates.length === 1 ? f.dayMonth(l.dates[0]!) : `${l.dates.length} days`}
         </span>
       </summary>
       <div className="wk-body">
+        {lead && lead.length > 0 && (
+          <div className="wk-point wk-lead">
+            {lead.map((it) => (
+              <SourceView key={it.key} item={it} />
+            ))}
+          </div>
+        )}
         <StorylineBody storyline={l} points={points} items={items} desk={desk} scope={scope} />
       </div>
     </details>
