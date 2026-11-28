@@ -138,13 +138,6 @@ async function readWeek(dates: string[], log: (m: string) => void): Promise<Week
   return pointsOf(rows, log);
 }
 
-// Those exact daily digests, by id: the ones a weekly that is already stored was built from.
-export async function readDigests(ids: number[], log: (m: string) => void = () => {}): Promise<Week> {
-  const rows = await sql<{ id: number; date: string; content: unknown }[]>`
-    SELECT id::int, date::text, content FROM digests WHERE id = ANY(${ids}::bigint[]) ORDER BY date, id`;
-  return pointsOf(rows, log);
-}
-
 // ── what the items say about a storyline (plain code, no model) ─────────
 
 export interface Facts {
@@ -345,7 +338,7 @@ const MONTHS = [
 ];
 
 // The days a sentence names ("October 29", "29 October", "Oct. 29") that come AFTER every source that backs it was published. A sentence cannot say that something
-// happened after all of its evidence existed: it is the label of a daily report taken for the day of the event (the 2026-10-30 weekly said "On October 30" of a
+// happened after all of its evidence existed: it is the label of a daily report taken for the day of the event (one weekly said "On October 30" of a
 // post published on the 29th). Days are read in the year of the latest source. Warn-only: the text is kept. A sentence about the future (a start date, a deadline,
 // "will", "expected") is left alone, which still lets some future days through as warnings ("to remediate by October 29").
 export function datesAfterSources(text: string, published: string[]): string[] {
@@ -415,7 +408,7 @@ export interface TopStoryline {
   points: DailyPoint[];
 }
 
-// Citations for the top storylines and the week in brief (the last step of the weekly, also run alone by weekly-cite.ts).
+// Citations for the top storylines and the week in brief (the last step of the weekly).
 //  - A top storyline: the model sees the storyline's daily points (the first PIPELINE.weeklyTextPoints, oldest day first), each
 //    with its weeklyCitedItemsPerPoint most important sources, and writes the storyline again, a source or more for each sentence.
 //  - The brief: the model sees each top storyline's headline and severity and its weeklyBriefItemsPerStoryline most important

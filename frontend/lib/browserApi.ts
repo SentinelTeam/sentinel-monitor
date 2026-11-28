@@ -14,6 +14,7 @@ import type {
   TwitterAsk,
   TwitterAskSummary,
   TwitterReplaceResult,
+  WeeklySourceItems,
 } from '../../api/schemas';
 import type { Account, AccountStatus, List } from '../settings/twitter';
 
@@ -40,6 +41,13 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   if (!res.ok) throw new ApiError(json?.error ?? res.statusText, res.status);
   return json as T;
 }
+
+// The items of one source in a weekly digest (the week by its last day; `topic` for a weekly about a topic), for the page read by source.
+export const getWeeklySourceItems = (weekEnd: string, source: string, topic?: string) =>
+  call<WeeklySourceItems>(
+    'GET',
+    `weekly-digests/${weekEnd}/items?source=${encodeURIComponent(source)}${topic ? `&topic=${encodeURIComponent(topic)}` : ''}`,
+  );
 
 const who = (username: string) => `twitter/accounts/${encodeURIComponent(username)}`;
 

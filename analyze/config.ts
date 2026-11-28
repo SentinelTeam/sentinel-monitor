@@ -4,8 +4,6 @@ import type { Effort } from './lib/openrouter';
 
 export const MODELS = {
   triage: process.env.MODEL_TRIAGE ?? 'deepseek/deepseek-v4-flash', // cheap: sees every item (DeepSeek on pinned hosts: analyze/lib/routing.ts)
-  attach: process.env.MODEL_ATTACH ?? 'openai/gpt-6-sol', // judgement: same story or not
-  update: process.env.MODEL_UPDATE ?? 'openai/gpt-6-sol', // writes titles and summaries
   // The item-by-item pipeline (docs/designs/analysis-pipeline.md): stage 1 uses `triage`.
   review: process.env.MODEL_REVIEW ?? 'openai/gpt-6-sol', // stage 2: reads the full text
   report: process.env.MODEL_REPORT ?? 'openai/gpt-6-sol', // writes the daily report
@@ -26,8 +24,6 @@ export const MODELS = {
 
 export const EFFORT: Record<keyof typeof MODELS, Effort> = {
   triage: 'low',
-  attach: 'low',
-  update: 'low',
   review: 'low',
   report: 'medium',
   askFilter: 'low',
@@ -43,8 +39,6 @@ export const PROMPTS = {
   triageChan: 'triage-chan.v1',
   reviewChan: 'review-chan.v1',
   triage: 'triage.v1',
-  attach: 'attach.v1',
-  update: 'update.v2',
   review: 'review.v2',
   reportSection: 'report-section.v1',
   reportSummary: 'report-summary.v1',
@@ -59,7 +53,7 @@ export const PROMPTS = {
   weeklyTopicBrief: 'weekly-topic-brief.v1',
   askFilter: 'ask-filter.v1',
   askSummary: 'ask-summary.v1',
-  lookup: 'lookup.v2', // v1 is kept: it said "place", drew gaps from summaries, and did not say whether the original source was among the items
+  lookup: 'lookup.v2',
   places: 'places.v1',
   original: 'original.v1',
   earlySignals: 'early-signals.v1',
@@ -68,7 +62,7 @@ export const PROMPTS = {
   researchAnswer: 'research-answer.v1',
 };
 
-// Desks. Every relevant item is tagged with one or more of these; each desk groups its own stories.
+// Desks. Every relevant item is tagged with one or more of these; the daily report has a section per desk.
 export const TOPIC_SCOPES: Record<string, string> = {
   ai: 'AI capabilities, labs and model releases, AI safety and governance, compute and chips, AI misuse',
   military: 'armed conflict, military movements and exercises, weapons and arms transfers',
@@ -116,7 +110,7 @@ export const WEEKLY_TOPICS: Record<
 };
 
 // Places (docs/designs/map-places.md). OFF unless PLACES=on in .env: the code and the migration can be deployed everywhere first and the switch
-// turned on after, and turned off again (what is stored stays). The numbers are first guesses, from a sample of 200 items on 2026-10-21.
+// turned on after, and turned off again (what is stored stays). The numbers are first guesses, from a sample of 200 items.
 export const PLACES = {
   enabled: process.env.PLACES === 'on',
   lookbackDays: Number(process.env.PLACES_LOOKBACK_DAYS ?? 30), // kept items that entered the analysis longer ago are left alone (about $4 to $5 for 30 days)
@@ -159,9 +153,6 @@ export const isValidScope = (s: string) => s in TOPIC_SCOPES || COUNTRY_SCOPE.te
 
 export const LIMITS = {
   triageBatch: 25, // items per triage call
-  attachBatch: 25, // items per attach call
-  maxStoryCards: 300, // open stories shown to one attach call
-  openStoryDays: 7, // a story is offered to attach while it was seen in the last N days
   itemChars: 600, // text per item sent to a model
   concurrency: 6, // LLM calls in flight
 };
@@ -178,7 +169,7 @@ export const PIPELINE = {
   answerTries: Number(process.env.ANALYSIS_ANSWER_TRIES ?? 1),
 
   // Which kind of item a worker takes next: the first kind in this list that has something waiting. By value, not by size:
-  // on 2026-10-09 workers took "the kind with the biggest backlog", which was always Reddit comments (93% of the volume,
+  // when workers took "the kind with the biggest backlog", it was always Reddit comments (93% of the volume,
   // 0.6% of the yield), so 8,000 news items and 10,000 tweets waited and the digest was 62 comments out of 67 items.
   // A 4chan post (the first of a thread, or a reply) goes before the Reddit comments: it is one item in many, like a post.
   kindPriority: ['news_article', 'tweet', 'reddit_post', 'forum_comment', 'chan_post', 'reddit_comment'] as const,
@@ -218,7 +209,7 @@ export const PIPELINE = {
   },
 
   stage1Pass: 5, // stage 1: a relevant item needs at least this score to go to stage 2
-  // A comment is 93% of the volume and 0.6% of what stage 2 passes (2026-10-09: ~$120 of $168 spent on comments for 4% of the
+  // A comment is 93% of the volume and 0.6% of what stage 2 passes (measured on one day: ~$120 of $168 spent on comments for 4% of the
   // ready items). So a comment scoring below this goes to stage 2 only if its post passed stage 1 (or is further on).
   commentOwnScore: 8,
   stage2Pass: 6, // stage 2: an item needs at least this importance to be in the report
@@ -250,17 +241,17 @@ export const PIPELINE = {
   weeklyListedPerDesk: 30, // storylines of a desk (the highest severity) shown to the call that writes the top
 };
 
-// Asks (docs/designs/twitter-ask.md). Built on 2026-10-16 with the design's suggested defaults, not reviewed: each number is open.
+// Asks (docs/designs/twitter-ask.md). The numbers are the design's suggested defaults: each one is open.
 export const ASK = {
   maxTweets: 10_000, // distinct tweets in one ask; more is refused when it is made (about $0.74 at the limit)
   batch: 25, // tweets per filter call
   summaryMax: 400, // the newest passed tweets the one summary call reads
   defaultDays: 7,
-  maxDays: 30, // we hold tweets since 2026-10-01
+  maxDays: 30,
   leaseSeconds: 5 * 60, // a worker owns an ask this long; a dead worker's ask is taken over after it
   maxAttempts: 3, // bad answers (or steps that judged nothing) in a row before the ask fails
   tweetChars: 600, // text of one tweet sent to a model
-  // The estimate shown when an ask is made: measured over 89,046 stage 1 calls (2026-10-13 to 16) and the cost of the report's calls.
+  // The estimate shown when an ask is made: measured over 89,046 stage 1 calls and the cost of the report's calls.
   filterCallUsd: 0.00155,
   summaryUsd: 0.12,
 };
@@ -274,7 +265,7 @@ export const LOOKUP = {
   maxChars: 1_000,
   vectorTake: 60, // nearest items by meaning
   keywordTake: 40, // best items by words (names and places, which a vector can miss)
-  // How close (cosine) an item must be. Measured 2026-11-12 on the real vectors: an unrelated description scores 0.27 to 0.31 against the
+  // How close (cosine) an item must be. Measured on the real vectors: an unrelated description scores 0.27 to 0.31 against the
   // newest items, real matches 0.45 to 0.8. So an item needs at least minSimilarity, and to be within relativeBand of the best one found
   // (a precise description keeps only the close ones; a vague one, whose best is lower, keeps more). An item found by words may be wordSlack lower.
   minSimilarity: 0.35,
@@ -326,7 +317,7 @@ export const FILTER_SHADOW = {
 // and skips the ones below `cut` (reason 'filter-low'). Stage 1 does not take a comment of a Reddit post until it has a score, or has waited `holdMinutes` (then it is
 // asked as before: a dead worker or Modal never stops the pipeline). OFF unless COMMENT_FILTER=on, in the .env of BOTH the analyze service and the filter-shadow worker;
 // needs FILTER_URL and FILTER_KEY. Every `auditEvery`-th comment (by queue id) that would be skipped is kept for stage 1, to measure the loss (afterwards: score < cut and
-// id % auditEvery = 0). Cut 0.01 kept 99.7% of the comments that pass stage 1 and lost none of the 1,604 comments stage 2 approved between 2026-10-09 and 2026-11-06.
+// id % auditEvery = 0). Cut 0.01 kept 99.7% of the comments that pass stage 1 and lost none of the 1,604 comments stage 2 approved over four weeks.
 export const COMMENT_FILTER = {
   enabled: process.env.COMMENT_FILTER === 'on' && !!FILTER_SHADOW.url && !!FILTER_SHADOW.key,
   cut: Number(process.env.COMMENT_FILTER_CUT ?? 0.01), // a comment scoring below this is skipped
@@ -359,7 +350,6 @@ export const RESEARCH = {
   maxDays: 30,
   minChars: 10, // a question shorter than this says too little
   maxChars: 1_000,
-  defaultCap: 0.25, // for the trial and gold scripts, which run with a real budget; the page no longer has a limit (2026-11-16)
   minCapUsd: 0.03, // a run (or what is left of its cap after a failed attempt) below this cannot search and write
   leaseSeconds: 10 * 60, // a worker owns a run this long after its last step; a dead worker's run is taken over after it
   maxAttempts: 3, // bad answers in a row before the run fails
@@ -376,7 +366,7 @@ export const RESEARCH = {
   queryMaxChars: 300, // the longest search query a tool accepts
   // Discussions: raw posts nobody reviewed (analyze/lib/find-talk.ts), searched by words and read thread by thread.
   talkResults: 10, // posts one search_discussions call returns
-  talkTimeoutMs: 45_000, // the time one source's search may take; after it that source is left out of the result (measured 2026-11-16: the first search after a quiet hour reads a week of posts from disk, 10 to 30 s; the next ones are warm)
+  talkTimeoutMs: 45_000, // the time one source's search may take; after it that source is left out of the result (measured: the first search after a quiet hour reads a week of posts from disk, 10 to 30 s; the next ones are warm)
   talkTake: 40, // candidates per source, before the posts that match too few of the words are dropped
   talkChars: 400, // what the model reads of a post's text
   threadComments: 30, // the comments of a Reddit thread one read_thread returns (the best scored); 4chan posts and tweet replies likewise

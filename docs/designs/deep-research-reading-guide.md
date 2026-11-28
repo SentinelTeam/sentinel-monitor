@@ -26,7 +26,6 @@ The whole thing in one paragraph (to say out loud): an analyst asks a question; 
 | ☐ | [analyze/research/tools.ts](../../analyze/research/tools.ts) (353) | `defineTool` (43); `Evidence` (19); `ToolDetail` (27, what a tool tells the trace); `researchTools` (137), with its five tools: `search_items` (142), `web_search` (176), `search_discussions` (227), `read_thread` (284), `read_item` (320) | What is a tool here? What does the model see when it sends bad arguments? What is `Evidence` for? Why is a web search failure told to the model but a database error thrown? |
 | ☐ | [analyze/research/cite.ts](../../analyze/research/cite.ts) (92) | `cleanReport` (35) | What exactly is checked, and what is not (it checks that a key was retrieved, not that the source says what the sentence says)? Why may a `[d4]` stand only in the section for what people say? |
 | ☐ | [analyze/research/sources.ts](../../analyze/research/sources.ts) (73) | `describeKey` (27), `describeSources` (41), `keysListed` (63) | After each round the main model gets one line per key the findings name (kind, source, date, title). Why? (A searcher can put `[n12]` after something that came from a discussion `[d4]`, and the main model never sees the evidence.) What does it not catch? (A wrong news key on a claim.) Why does `keysListed` read the saved conversation? |
-| ☐ | [analyze/research/score.ts](../../analyze/research/score.ts) (59) | `scoreRun` (37) | What can be measured without a person, and what cannot? |
 
 ## 4. Talking to the model (20 min)
 
@@ -39,7 +38,7 @@ The whole thing in one paragraph (to say out loud): an analyst asks a question; 
 | ☐ | File | Look at | You can answer |
 |---|---|---|---|
 | ☐ | [analyze/research/worker.ts](../../analyze/research/worker.ts) (143) | `claim` (23); `researchOnce` (70); `work` (82) | How does a run get claimed, and what if the worker dies? How does the trace reach the page? What counts as a bad answer, and what does not? |
-| ☐ | [analyze/research-run.ts](../../analyze/research-run.ts) (58) | The loop and `stop` | Why is this a separate process from the asks worker? |
+| ☐ | [analyze/commands/research.ts](../../analyze/commands/research.ts) (58) | The loop and `stop` | Why is this a separate process from the asks worker? |
 | ☐ | [store/schema/asks.ts](../../store/schema/asks.ts) | The `research_runs` table, from line 115 | Which column holds the trace, and which says the report was cut short? |
 | ☐ | [analyze/lib/find-items.ts](../../analyze/lib/find-items.ts) (193) | `SearchDetail` (88); `findItems` (104) | How are our items found (vectors and words, merged)? What does each stage report for the trace (the bar, the copies collapsed, how each item was found)? Why is it shared with Event lookup? |
 | ☐ | [analyze/lib/find-talk.ts](../../analyze/lib/find-talk.ts) (435) | `searchTalk` (214); `bounded` (78, the time limit); `readThread` (262) and its three cases: `redditThread` (268), `tweetThread` (369), `chanThread` (395) | How are posts nobody reviewed found (words only, no vectors), and why is Reddit searched by subreddit ids and 4chan only in opening posts? What does a thread give for each source, and what is missing for tweets? Why does a slow source not fail the search? |
@@ -71,8 +70,6 @@ Read the **test names** first (they are sentences), then the bodies of the ones 
 
 | ☐ | File | You learn |
 |---|---|---|
-| ☐ | [analyze/experiments/research-trial.ts](../../analyze/experiments/research-trial.ts) (37) and [research-common.ts](../../analyze/experiments/research-common.ts) (50) | How one real run is made and printed; this is what produced the numbers for the blog |
-| ☐ | [analyze/experiments/research-gold.ts](../../analyze/experiments/research-gold.ts) (106), [research/README.md](../../analyze/experiments/research/README.md) | How questions are scored, and why a person has to write them |
 | ☐ | [analyze/research/README.md](../../analyze/research/README.md) (42) | How to add a tool, how to test |
 
 ## Questions that should be answerable at the end (for the blog and the team)

@@ -1,17 +1,36 @@
 // Where the weekly digests come from: the weekly_digests table, written by analyze/steps/weekly.ts.
 // A week can have several rows (made again); the newest is the one shown. Each storyline refers to daily points, so the
 // response also says what those points are (their day and headline), read from the daily digests the week was built from.
+//
+// Reading is costly: a weekly and its seven daily reports are several MB of JSON to fetch (21 s from a far database, measured). A
+// stored report is never changed, only made again as a new row, so a built answer is remembered in this process (lib/remember.ts)
+// under the row's id and creation time, and each request only asks the database which row is the current one.
 import { client as sql } from '../../store/db';
 import { topicFilter } from '../../store/weekly-topic';
 import { ReportContent } from '../../analyze/steps/report-schema';
 import { factsOf, type DailyItem } from '../../analyze/steps/weekly';
-import type { WeeklyDigest, WeeklyDigestSummary } from './schemas';
+import { hnThreads, lackThread } from '../lib/hn-threads';
+import { remember } from '../lib/remember';
+import { sourceGroupKey } from '../lib/source-group';
+import { tagLabel } from '../lib/tags';
+import { storylineItems } from './by-source';
+import type { WeeklyDigest, WeeklyDigestSummary, WeeklySourceItems } from './schemas';
 
 export interface WeeklyDigestStore {
   // `topic`: a weekly about one topic ("ai"); without it, the general weekly only. A topic weekly is never returned as a general one.
   list(topic?: string, limit?: number): Promise<WeeklyDigestSummary[]>;
   // `date` is YYYY-MM-DD (the date of the week's last daily report), or "latest". Null when there is none.
   get(date: string, topic?: string): Promise<WeeklyDigest | null>;
+  // The items of one source in that weekly (`source` is a group: api/lib/source-group.ts), most important first. Null when there
+  // is no such weekly; no items when the weekly has none of that source.
+  items(date: string, source: string, topic?: string): Promise<WeeklySourceItems | null>;
+}
+
+// What the daily report knows of an item and the weekly's answer leaves out, by the item's key ("<digestId>/<item key>").
+type Details = Map<string, { summary: string; reason?: string; scopes: string[] }>;
+interface Built {
+  weekly: WeeklyDigest;
+  details: Details;
 }
 
 interface Row {
@@ -36,7 +55,7 @@ export const toWeeklySummary = (
   summary: d.report.summary,
 });
 
-// The kinds of the distinct items behind a daily point. Only the five counts: the contract is strict.
+// The kinds of the distinct items behind a daily point. Only the five counts: the schema is strict.
 export function pointSources(items: DailyItem[]): {
   news: number;
   tweets: number;
@@ -52,16 +71,26 @@ export function pointSources(items: DailyItem[]): {
 // Keyed "<digestId>/<pointId>".
 async function readDailies(
   report: WeeklyDigest['report'],
-): Promise<{ points: WeeklyDigest['points']; items: Map<string, DailyItem[]> }> {
+): Promise<{ points: WeeklyDigest['points']; items: Map<string, DailyItem[]>; details: Details }> {
   const ids = report.days.map((d) => d.digestId);
   const rows = await sql<
     { id: number; date: string; content: unknown }[]
   >`SELECT id::int, date::text, content FROM digests WHERE id = ANY(${ids}::bigint[])`;
+  // Daily reports stored before Hacker News items had a link to their discussion get it here (lib/hn-threads.ts): one query for the week.
+  const threads = await hnThreads(
+    rows.flatMap((row) => {
+      const parsed = ReportContent.safeParse(row.content);
+      return parsed.success ? lackThread(parsed.data.items) : [];
+    }),
+  );
   const points: WeeklyDigest['points'] = {};
   const items = new Map<string, DailyItem[]>();
+  const details: Details = new Map();
   for (const row of rows) {
     const parsed = ReportContent.safeParse(row.content);
     if (!parsed.success) continue;
+    for (const [id, it] of Object.entries(parsed.data.items))
+      details.set(`${row.id}/${id}`, { summary: it.summary, reason: it.reason, scopes: it.scopes });
     for (const s of parsed.data.sections)
       for (const p of s.points) {
         const key = `${row.id}/${p.id}`;
@@ -90,7 +119,7 @@ async function readDailies(
                   source: it.source,
                   title: it.title || it.summary.slice(0, 120),
                   url: it.url,
-                  discussionUrl: it.discussionUrl ?? null,
+                  discussionUrl: it.discussionUrl ?? (it.url !== threads.get(id) ? threads.get(id) : undefined) ?? null,
                   urlFoundBy: it.urlFoundBy,
                   publishedAt: it.publishedAt,
                   importance: it.importance,
@@ -106,7 +135,7 @@ async function readDailies(
         };
       }
   }
-  return { points, items };
+  return { points, items, details };
 }
 
 // A weekly made before severity, regions and sources were computed (the first one ever) gets them here, from the same items,
@@ -128,34 +157,93 @@ export function withFacts(report: WeeklyDigest['report'], items: Map<string, Dai
   };
 }
 
+// Four weeklies: the newest general and AI ones, and two older ones somebody is reading. Each is a few MB of memory.
+const builtWeekly = remember<Built>(4);
+const builtList = remember<WeeklyDigestSummary[]>(4);
+
 export const dbWeeklyDigests: WeeklyDigestStore = {
   async list(topic, limit = 60) {
-    const rows = await sql<Row[]>`
-      SELECT DISTINCT ON (week_end) id::int, week_end::text, created_at::text, content
-      FROM weekly_digests WHERE true ${(await topicFilter(topic)).where} ORDER BY week_end DESC, id DESC LIMIT ${limit}`;
-    return rows.map((r) =>
-      toWeeklySummary({ id: r.id, weekEnd: r.week_end, createdAt: iso(r.created_at), report: r.content }),
-    );
+    const filter = await topicFilter(topic); // kept in its object: a query fragment that is awaited is run
+    // What the list depends on: it changes only when a weekly is made.
+    const [v] = await sql<{ n: number; newest: string | null }[]>`
+      SELECT count(*)::int AS n, max(created_at)::text AS newest FROM weekly_digests WHERE true ${filter.where}`;
+    return builtList(`${topic ?? ''}|${limit}|${v!.n}|${v!.newest}`, async () => {
+      // Only the counts and the summary are pulled out of the report in SQL: a whole report is hundreds of KB, and the list has up to 60.
+      const rows = await sql<
+        (Omit<WeeklyDigestSummary, 'createdAt' | 'weekEnd'> & { week_end: string; created_at: string })[]
+      >`
+        SELECT DISTINCT ON (week_end) id::int, week_end::text, created_at::text,
+          (content #>> '{counts,days}')::int AS days,
+          (content #>> '{counts,points}')::int AS points,
+          (content #>> '{counts,storylines}')::int AS storylines,
+          (content #>> '{counts,sections}')::int AS sections,
+          content ->> 'summary' AS summary
+        FROM weekly_digests WHERE true ${filter.where} ORDER BY week_end DESC, id DESC LIMIT ${limit}`;
+      return rows.map(({ week_end, created_at, ...r }) => ({ ...r, weekEnd: week_end, createdAt: iso(created_at) }));
+    });
   },
   async get(date, topic) {
-    const [row] =
-      date === 'latest'
-        ? await sql<
-            Row[]
-          >`SELECT id::int, week_end::text, created_at::text, content FROM weekly_digests WHERE true ${(await topicFilter(topic)).where} ORDER BY week_end DESC, id DESC LIMIT 1`
-        : await sql<
-            Row[]
-          >`SELECT id::int, week_end::text, created_at::text, content FROM weekly_digests WHERE week_end = ${date}::date ${(await topicFilter(topic)).where} ORDER BY id DESC LIMIT 1`;
-    if (!row) return null;
-    const { points, items } = await readDailies(row.content);
+    return (await built(date, topic))?.weekly ?? null;
+  },
+  async items(date, source, topic) {
+    const b = await built(date, topic);
+    if (!b) return null;
+    const items = storylineItems({ sections: b.weekly.report.sections, points: b.weekly.points })
+      .filter((x) => sourceGroupKey(x.item.source) === source)
+      .map(({ item: { urlFoundBy: _found, ...item }, storyline }) => {
+        const d = b.details.get(item.key);
+        return {
+          ...item,
+          summary: d?.summary ?? '',
+          ...(d?.reason ? { reason: d.reason } : {}),
+          scopes: d?.scopes ?? [],
+          storyline,
+        };
+      })
+      .sort((x, y) => y.importance - x.importance || Date.parse(y.publishedAt) - Date.parse(x.publishedAt));
+    const scopes = [...new Set(items.flatMap((i) => i.scopes))];
     return {
-      id: row.id,
-      weekEnd: row.week_end,
-      createdAt: iso(row.created_at),
-      report: withFacts(row.content, items),
-      points,
+      weekEnd: b.weekly.weekEnd,
+      source,
+      items,
+      scopeLabels: Object.fromEntries(scopes.map((sc) => [sc, tagLabel(sc)])),
     };
   },
 };
 
-export const noWeeklyDigests: WeeklyDigestStore = { list: async () => [], get: async () => null };
+// The weekly of a week with what its daily reports say, built once and remembered (see the top of the file).
+async function built(date: string, topic?: string): Promise<Built | null> {
+  // Which row is the current one: asked every time, and cheap (no report is read).
+  const [current] =
+    date === 'latest'
+      ? await sql<
+          { id: number; created_at: string }[]
+        >`SELECT id::int, created_at::text FROM weekly_digests WHERE true ${(await topicFilter(topic)).where} ORDER BY week_end DESC, id DESC LIMIT 1`
+      : await sql<
+          { id: number; created_at: string }[]
+        >`SELECT id::int, created_at::text FROM weekly_digests WHERE week_end = ${date}::date ${(await topicFilter(topic)).where} ORDER BY id DESC LIMIT 1`;
+  if (!current) return null;
+  return builtWeekly(`${current.id}|${current.created_at}`, async () => {
+    const [row] = await sql<
+      Row[]
+    >`SELECT id::int, week_end::text, created_at::text, content FROM weekly_digests WHERE id = ${current.id}`;
+    if (!row) throw new Error(`weekly digest ${current.id} is gone`);
+    const { points, items, details } = await readDailies(row.content);
+    return {
+      weekly: {
+        id: row.id,
+        weekEnd: row.week_end,
+        createdAt: iso(row.created_at),
+        report: withFacts(row.content, items),
+        points,
+      },
+      details,
+    };
+  });
+}
+
+export const noWeeklyDigests: WeeklyDigestStore = {
+  list: async () => [],
+  get: async () => null,
+  items: async () => null,
+};

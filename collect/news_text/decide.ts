@@ -24,6 +24,14 @@ export function olderPageDate(row: Row, publishedTime: string | null | undefined
   return row.publishedAt.getTime() - page.getTime() >= cfg.minGapDays * 86_400_000 ? page : null;
 }
 
+// What is stored as the reason of a failure (news_articles.text_error): what the fetch said, or that the text it got was too short
+// to be an article. One line, cut to a length that is still readable in a count by cause.
+export const TEXT_ERROR_MAX = 300;
+export function failureReason(why: string): string {
+  const line = (why || 'text too short').replace(/\s+/g, ' ').trim();
+  return line.length > TEXT_ERROR_MAX ? `${line.slice(0, TEXT_ERROR_MAX - 1)}…` : line;
+}
+
 // A body that is already an article is kept. Otherwise the page's text replaces the snippet, except for GDELT, whose
 // one-line casualty count is information the page doesn't have, so it stays as the first line.
 export function decide(row: Row, extracted: string | null, publishedTime?: string | null): Outcome {

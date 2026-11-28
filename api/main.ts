@@ -11,7 +11,7 @@ import { createApp } from './app';
 import { dbSpend } from './analysis-settings/settings';
 import { dbUsage } from './analysis-settings/usage';
 import { dbSettings } from './analysis-settings/store';
-import { dbCountryLeads, fileCountryLeads } from './country-leads/store';
+import { dbCountryLeads } from './country-leads/store';
 import { dbDigests } from './digests/store';
 import { dbItems } from './items/store';
 import { dbMap } from './map/store';
@@ -32,11 +32,12 @@ const off = authDisabled();
 const auth = off ? null : createAuth(); // throws without BETTER_AUTH_SECRET in production: the API does not start open
 const publicUrl = process.env.BETTER_AUTH_URL;
 
-createApp({
+const server = createApp({
   authenticate: auth ? betterAuthenticate(auth) : everyone,
   authRoutes: auth ? toNodeHandler(auth) : undefined,
   // With the login on, a change from a browser must come from our own address.
   allowedOrigins: auth ? (publicUrl ? [new URL(publicUrl).origin] : []) : undefined,
+  showErrors: process.env.NODE_ENV === 'development', // pnpm api:dev; the services on the server set no NODE_ENV
   digests: dbDigests,
   weekly: dbWeeklyDigests,
   twitter: dbTwitter,
@@ -46,8 +47,7 @@ createApp({
   items: dbItems,
   map: dbMap,
   novelty: dbNovelty,
-  // The Countries page: the leads the daily job stored; COUNTRY_LEADS_FILE (made by analyze/experiments/early-signals-export.ts) shows a file instead.
-  countryLeads: process.env.COUNTRY_LEADS_FILE ? fileCountryLeads(process.env.COUNTRY_LEADS_FILE) : dbCountryLeads,
+  countryLeads: dbCountryLeads,
   spend: dbSpend,
   usage: dbUsage,
   settings: dbSettings,
@@ -58,3 +58,8 @@ createApp({
   else if (!publicUrl)
     console.log('BETTER_AUTH_URL is not set: the Google sign-in cannot work, and no change from a browser is accepted');
 });
+
+// Node closes an idle connection after 5 s by default. The pages' server reuses its connections to the API, and a request it sends just
+// as the API closes one fails with "other side closed". With a long time here, that moment is rare.
+server.keepAliveTimeout = 65_000;
+server.headersTimeout = 66_000;

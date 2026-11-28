@@ -1,10 +1,10 @@
-// "Possibly new": the kept items that nothing earlier resembles (docs/designs/new-kind.md; GET /possibly-new in api/app.ts). The worker
+// "Possibly new": the kept items that nothing earlier resembles (docs/designs/new-kind.md; GET /possibly-new in routes.ts). The worker
 // (analyze/steps/novelty.ts) stores for each English kept item its closest earlier kept item and the similarity to it; what is *flagged* is
 // decided here, when it is read, so there is no threshold stored to go stale: the items rated MIN_IMPORTANCE or more, of the last
 // BASELINE_DAYS days, are ranked by novelty (one minus the similarity) and the top SHARE of them is flagged. The baseline is fixed, so the same
 // item is flagged or not whatever period the page asks for.
 import { client as sql } from '../../store/db';
-import { itemLinks } from '../../analyze/steps/report';
+import { itemLinks } from '../../analyze/lib/links';
 import type { ChanNewItem, PossiblyNewItem } from './schemas';
 import type { MapCountryItem } from '../map/schemas';
 
@@ -81,8 +81,8 @@ const like = (s: string) =>
     .replace(/\/$/, '')
     .replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
-// The tables need migration 0015. Until it is run, the page still works and lists nothing, instead of failing: a deploy of the API before
-// `db:migrate`, or a developer's machine on an older database. Only this error (42P01, undefined_table) is taken: anything else is real.
+// When the API runs before the migration that creates the novelty tables (`db:migrate`), the page still works and lists nothing, instead
+// of failing. Only that error (42P01, undefined_table) is taken: anything else is real.
 let warned = false;
 export async function orNone<T>(run: () => Promise<T>, none: T): Promise<T> {
   try {
@@ -90,7 +90,7 @@ export async function orNone<T>(run: () => Promise<T>, none: T): Promise<T> {
   } catch (e) {
     if ((e as { code?: string }).code !== '42P01') throw e;
     if (!warned)
-      console.warn('possibly new: the table item_novelty does not exist yet (migration 0015): nothing is listed');
+      console.warn('possibly new: the table item_novelty does not exist yet (run db:migrate): nothing is listed');
     warned = true;
     return none;
   }

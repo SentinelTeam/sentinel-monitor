@@ -1,6 +1,6 @@
 // The filter in front of stage 1, live (docs/designs/comment-prefilter.md): takes the Reddit comments that WAIT for stage 1 and have no score yet, newest first, asks
-// the filter endpoint (serve/sentinel_modal.py in the custos repo) for P(stage 1 passes it) in one big request, saves the scores in filter_scores, and skips the
-// comments below the cut. It runs in the filter-shadow worker (analyze/filter-shadow-run.ts) when COMMENT_FILTER=on, in batches and every few minutes: a request per
+// the filter endpoint (a classifier you host yourself: FILTER_URL) for P(stage 1 passes it) in one big request, saves the scores in filter_scores, and skips the
+// comments below the cut. It runs in the filter-shadow worker (analyze/commands/comment-filter.ts) when COMMENT_FILTER=on, in batches and every few minutes: a request per
 // stage 1 claim would keep the GPU on all day.
 //   judged post only  the model reads the post's verdict (as in training and in the tests of the cut); a comment whose post has none yet is not scored. Stage 1 holds a
 //                     comment back until it has a score or has waited COMMENT_FILTER.holdMinutes, so those wait and are then asked as before.
@@ -10,7 +10,7 @@
 //   daily cap         at most COMMENT_FILTER.perDay scores in any 24 hours.
 import { client as sql } from '../../store/db';
 import { COMMENT_FILTER, FILTER_SHADOW, PIPELINE } from '../config';
-import { FILTER_REASON, type FilterConfig } from '../lib/comment-filter';
+import { dropsComment, FILTER_REASON, type FilterConfig } from '../lib/comment-filter';
 import { scoreRemote } from './filter-shadow';
 
 interface Row {
@@ -54,7 +54,7 @@ export async function filterLiveOnce(
     INSERT INTO filter_scores (item_id, model, score)
     SELECT * FROM unnest(${ids}::bigint[], ${rows.map(() => FILTER_SHADOW.model)}::text[], ${scores}::double precision[])
     ON CONFLICT DO NOTHING`;
-  const below = ids.filter((id, n) => scores[n]! < cfg.cut && !(cfg.auditEvery > 0 && id % cfg.auditEvery === 0));
+  const below = ids.filter((id, n) => dropsComment({ queueId: id, score: scores[n]! }, cfg));
   if (below.length)
     await sql`
       UPDATE analyzable_items

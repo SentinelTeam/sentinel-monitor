@@ -1,4 +1,4 @@
-// What the watcher looks at and when it speaks (analyze/watch-run.ts). The analysis stopped for 37 hours on 2026-10-25 because the
+// What the watcher looks at and when it speaks (analyze/commands/watch.ts). The analysis once stopped for 37 hours because the
 // OpenRouter account ran out of credit, and nothing said so: every call failed, a provider failure is not counted against an item, and the
 // queue just stayed still. Three checks, so that this and any other cause of the same silence are caught: the credit (as days of runway at
 // the spend of the last 24 hours), the time since a call was paid for, and each collector storing something.

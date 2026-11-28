@@ -35,7 +35,7 @@ The list is by area. The definitions are in `schema/`; the count of tables on a 
 | Reports | `digests` (daily), `weekly_digests`, `country_lead_runs` and `country_leads` (the Countries page) |
 | Asks | `ask_jobs`, `ask_items`, `lookups` (event lookups), `research_runs` (deep research) |
 | Login | `auth_user`, `auth_session`, `auth_account`, `auth_verification` (Better Auth) |
-| Stories layer (built, no longer run; only `analyze/stories/` uses it) | `runs`, `item_labels`, `stories`, `story_items`, `story_scopes`, `entities`, `entity_mentions`, `events`, `event_entities`, `event_evidence`, `claims`, `claim_entities`, `claim_evidence`, and the view `desk_stories` |
+| Stories layer (no code reads or writes these tables, except `runs`, which the reports use) | `runs`, `item_labels`, `stories`, `story_items`, `story_scopes`, `entities`, `entity_mentions`, `events`, `event_entities`, `event_evidence`, `claims`, `claim_entities`, `claim_evidence`, and the view `desk_stories` |
 
 Every source table has the same core columns (`id`, `external_id`, `url`, `author`, `body`, `published_at`, `collected_at`, `embedding`), defined once in `schema/_shared.ts`. `analyzable_items` reads exactly those, so every collector must fill them ([collector guide](../collect/README.md#adding-a-collector)).
 

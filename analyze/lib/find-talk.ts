@@ -6,14 +6,14 @@
 //               thread's posts
 // No vectors here: a raw post has none, and the words are what this is asked for (a lead, a name, a claim). Everything returned is untrusted
 // text that a person wrote.
-// Measured on the real data (2026-11-16, over the network): a week has 144,000 Reddit posts (28,000 in the AI subreddits), 37,000 tweets and
+// Measured on the real data, over the network: a week has 144,000 Reddit posts (28,000 in the AI subreddits), 37,000 tweets and
 // 307,000 4chan posts, and a text search over all of Reddit takes about 10 s. So: Reddit is searched in the subreddits we have filed under a
 // topic (by their ids, which lets the database use its index on subreddit and date), 4chan only in the opening post of each thread (read_thread
 // gives the replies), and every search has a time limit, after which that source is left out and the model is told.
 import { client as sql } from '../../store/db';
 type Db = typeof sql;
 import { RESEARCH } from '../config';
-import { itemLinks } from '../steps/report';
+import { itemLinks } from './links';
 import { searchTerms, termsIn } from './lookup';
 
 export type TalkKind = 'reddit_post' | 'reddit_comment' | 'tweet' | 'chan_post';

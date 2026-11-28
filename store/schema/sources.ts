@@ -211,6 +211,9 @@ export const newsArticles = pgTable(
     // (body stays as the collector wrote it). Analysis skips 'pending' rows, so they are triaged on text.
     textStatus: text('text_status').notNull().default('pending'),
     textReadyAt: timestamp('text_ready_at', { withTimezone: true }), // when textStatus left 'pending'
+    // Why the text service marked the row 'failed' ("HTTP 403", "video or social page", "text too short"): null otherwise, and on rows
+    // that failed before this was stored. So the failures can be counted by cause and by feed.
+    textError: text('text_error'),
   },
   (t) => [
     index('news_articles_text_pending_idx')

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { assignDesks, cleanLink, cleanPoints, itemLinks, reportWindow, windowOfDate } from '../steps/report';
+import { cleanLink, itemLinks } from '../lib/links';
+import { assignDesks, cleanPoints, reportWindow, windowOfDate } from '../steps/report';
 import { firstLink, firstOutsideLink, isOutside } from '../lib/links';
 
 describe('reportWindow', () => {
@@ -116,6 +117,22 @@ describe('itemLinks', () => {
       discussionUrl: null,
     });
     expect(itemLinks('news_article', null, null)).toEqual({ url: null, discussionUrl: null });
+  });
+});
+
+describe('itemLinks, Hacker News', () => {
+  const thread = 'https://news.ycombinator.com/item?id=42';
+
+  it('links to the article, with the story’s page as the discussion', () => {
+    expect(itemLinks('news_article', 'https://blog.example/post?utm_source=hn', thread)).toEqual({
+      url: 'https://blog.example/post',
+      discussionUrl: thread,
+    });
+  });
+
+  it('links an Ask HN, which has no article, to its page, with no second link', () => {
+    expect(itemLinks('news_article', thread, thread)).toEqual({ url: thread, discussionUrl: null });
+    expect(itemLinks('news_article', null, thread)).toEqual({ url: thread, discussionUrl: null });
   });
 });
 

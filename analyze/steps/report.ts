@@ -9,22 +9,12 @@ import { client as sql } from '../../store/db';
 import { EFFORT, MODELS, PIPELINE, PROMPTS, TOPIC_SCOPES } from '../config';
 import { clip, loadPrompt } from '../items';
 import { isAnswerError } from '../lib/llm-error';
-import {
-  cleanLink,
-  firstLink,
-  firstOutsideLink,
-  isOutside,
-  isReddit,
-  isTwitterAddress,
-  resolveLinks,
-} from '../lib/links';
+import { firstLink, firstOutsideLink, HN_PERMALINK_SQL, isOutside, itemLinks, resolveLinks } from '../lib/links';
 import { callJson } from '../lib/openrouter';
 import { dropLease, takeLease } from '../lib/queue';
 import { overBudget, recordSpend } from '../lib/spend';
 import { ReportContent, type ReportItem } from './report-schema';
 import { findOriginals } from './originals';
-
-export { cleanLink }; // moved to lib/links.ts; the tests import it from here
 
 const LEASE_NAME = 'report';
 const LEASE_SECONDS = 30 * 60;
@@ -64,36 +54,6 @@ interface Ready extends ReportItem {
   id: number;
 }
 
-// Links a reader can click. A Reddit post's `url` is what it links to (usually an article, sometimes a relative path for a
-// crosspost: "/r/x/comments/…"); its `permalink` is its own page. The link to the source is the first, the discussion the second.
-const absolute = (u: string | null | undefined): string | null =>
-  !u ? null : u.startsWith('/') ? `https://www.reddit.com${u}` : /^https?:\/\//.test(u) ? cleanLink(u) : null;
-
-// `linkedUrl` is what an item points at outside its own site: for a comment, what the post it was made under links to, or else where a
-// link in its own text leads; for a tweet, where the link in its text leads; for a text post, where a link in its text leads. Such an
-// item stands for that link (the article is the source, the item's own page the discussion). With none, or with a link that leads
-// back to Reddit (or, for a tweet, Twitter), it has nothing outside and keeps its own page.
-export function itemLinks(
-  kind: string,
-  url: string | null,
-  permalink: string | null,
-  linkedUrl?: string | null,
-): { url: string | null; discussionUrl: string | null } {
-  if (kind === 'reddit_comment' || kind === 'tweet') {
-    const own = absolute(url);
-    const linked = absolute(linkedUrl);
-    const outside = linked && !(kind === 'tweet' ? isTwitterAddress(linked) : isReddit(linked));
-    return outside ? { url: linked, discussionUrl: own } : { url: own, discussionUrl: null };
-  }
-  if (kind !== 'reddit_post') return { url: absolute(url), discussionUrl: null };
-  const link = absolute(url) ?? absolute(permalink);
-  const own = absolute(permalink);
-  // A text post (its link is its own page) that links to an article in its text stands for the article.
-  const linked = absolute(linkedUrl);
-  if (linked && !isReddit(linked) && (!link || isReddit(link))) return { url: linked, discussionUrl: own };
-  return { url: link, discussionUrl: own && own !== link ? own : null };
-}
-
 // Without a window: every item that is 'ready'. With one (a report made for a past day): the items published in it that
 // passed stage 2, whether or not an earlier report already has them.
 async function readReady(limit: number, window?: { start: Date; end: Date }): Promise<(Ready & { state: string })[]> {
@@ -116,7 +76,7 @@ async function readReady(limit: number, window?: { start: Date; end: Date }): Pr
              -- a 4chan post, first or reply, is titled by its thread's subject: the thread is what a reader opens; a forum comment, by its post's title
              CASE q.kind WHEN 'news_article' THEN n.title WHEN 'reddit_post' THEN p.title WHEN 'reddit_comment' THEN cp.title
                          WHEN 'chan_post' THEN ch.thread_subject WHEN 'forum_comment' THEN fp.title END AS title,
-             coalesce(n.url, p.url, c.url, t.url, ch.url, fc.url) AS url, p.permalink, cp.url AS thread_url, CASE q.kind WHEN 'tweet' THEN t.body WHEN 'reddit_comment' THEN c.body WHEN 'reddit_post' THEN p.body END AS text_body,
+             coalesce(n.url, p.url, c.url, t.url, ch.url, fc.url) AS url, coalesce(p.permalink, ${sql.unsafe(HN_PERMALINK_SQL)}) AS permalink, cp.url AS thread_url, CASE q.kind WHEN 'tweet' THEN t.body WHEN 'reddit_comment' THEN c.body WHEN 'reddit_post' THEN p.body END AS text_body,
              coalesce(n.published_at, p.published_at, c.published_at, t.published_at, ch.published_at, fc.published_at)::text AS published_at
       FROM analyzable_items q
       LEFT JOIN news_articles n ON n.id = q.news_article_id

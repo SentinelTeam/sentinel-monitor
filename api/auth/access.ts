@@ -18,7 +18,7 @@ export type Verdict = 'ok' | 401 | 403;
 // without its query: /twitter/accounts/Alice. Reading is by page:
 //   reader   who is asking (/me), the Digest and the Weekly (the digests, the weekly digests), the Map and Possibly
 //            new (/possibly-new, read only)
-//   analyst  Browse (/items), Countries (/country-leads: what commenters say, not yet checked) and 4chan's unrated list in Possibly new (/possibly-new-chan, raw text), Ask (/twitter/asks, /lookups and /research: read, start, cancel) and the lists of Twitter accounts, which the pickers of Browse and Ask need
+//   analyst  Browse (/items), Countries (/country-leads: what commenters say, not yet checked) and 4chan's unrated list in Possibly new (/possibly-new-chan, raw text), Research (/twitter/asks, /lookups and /research: read, start, cancel) and the lists of Twitter accounts, which the pickers of Browse and Tweet lists need
 //   admin    Settings (the Twitter accounts, and changing the lists) and the Users screen (/users), and what the analysis runs with (/analysis-settings, /models)
 // Anything else that changes something is refused, so a new kind of change is closed until someone opens it here.
 export function requiredRole(method: string, path: string): Role | null {
@@ -30,8 +30,8 @@ export function requiredRole(method: string, path: string): Role | null {
     if (what === 'accounts') return 'admin';
     if (what === 'lists') return read ? 'analyst' : 'admin';
   }
-  if (area === 'lookups') return 'analyst'; // Ask's event lookup: read, start, cancel
-  if (area === 'research') return 'analyst'; // Ask's research: read, start, cancel (a run costs cents; the daily cap and the limit of runs at once bound it)
+  if (area === 'lookups') return 'analyst'; // Research's quick lookup: read, start, cancel
+  if (area === 'research') return 'analyst'; // Research's runs: read, start, cancel (a run costs cents; the daily cap and the limit of runs at once bound it)
   if (!read) return null;
   if (area === 'items' || area === 'possibly-new-chan' || area === 'country-leads') return 'analyst';
   return 'reader'; // /me, the digests, the map, possibly new; and whatever does not exist, which will answer 404

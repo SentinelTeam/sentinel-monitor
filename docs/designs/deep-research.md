@@ -56,9 +56,8 @@ The loop in `analyze/research/loop.ts` knows nothing about the network: the mode
 One folder for the feature, inside `analyze/` where the shared pieces (ledger, daily cap, model routing, embeddings) already are:
 
 ```
-analyze/research/   tools.ts, loop.ts, cite.ts, worker.ts (claim, lease, run); the entry point is analyze/research-run.ts, as the other workers'
+analyze/research/   tools.ts, loop.ts, cite.ts, worker.ts (claim, lease, run); the entry point is analyze/commands/research.ts, as the other workers'
 analyze/prompts/    research-orchestrator.v1.md, research-searcher.v1.md (loadPrompt reads only this folder, so the prompts stay with the others)
-analyze/experiments/ research-trial.ts (one real run, read only), later the gold questions
 analyze/lib/        openrouter.ts (+ callTools), find-items.ts (retrieval shared with lookup), spend.ts: shared, stay where they are
 store/schema/asks.ts   research_runs, next to lookups (migration 0021)
 api/research/, frontend/ask/Research*.tsx   follow the layer folders as lookups does

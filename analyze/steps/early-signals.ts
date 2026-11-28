@@ -3,7 +3,7 @@
 //   windows     every country that has a subreddit with scope country:XXX, for each of the last SIGNALS.lookbackDays days that has ended and whose report hour has passed.
 //               A window is looked at once per prompt: country_lead_runs says so, and a window with too few comments is marked as well (no model), so it is not counted again.
 //   sample      SIGNALS.perHalf comments with the highest stage 1 score (the near misses the pipeline did not pass on), then as many by a fixed hash of the id: the same
-//               rules as analyze/experiments/early-signals.ts, whose run they were frozen for.
+//               rules as the first test run, which they were frozen for (docs/designs/early-signals.md).
 //   a lead      with ids that are not in the input are kept without them; one with no comment of the input left, or that the model calls 'covered', is dropped.
 //   idempotent  the leads of a window are replaced in one transaction, and the run row is written with them.
 // A bad answer is set aside for this process (a restart tries again); the provider failing is thrown and nothing is saved.

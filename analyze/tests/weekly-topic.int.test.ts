@@ -4,7 +4,6 @@ import { resetData } from '../../test/db';
 import { resetFake } from '../../test/fake-llm';
 import { forgetWeeklyTopic } from '../../store/weekly-topic';
 import { dbWeeklyDigests } from '../../api/weekly-digests/store';
-import { citeWeekly } from '../steps/weekly-cite';
 import { weeklyDue, weeklyOnce } from '../steps/weekly';
 import { WeeklyContent } from '../steps/weekly-schema';
 
@@ -107,17 +106,6 @@ describe('a topic weekly (ai)', () => {
     expect(await weeklyDue(NOW)).toBe(false);
   });
 
-  it('the citation command looks only at general weeklies unless told a topic', async () => {
-    await daily('2026-10-09');
-    await weeklyOnce('w1', { now: NOW, topic: 'ai' });
-    expect(await citeWeekly('c1', { dryRun: true })).toEqual({ status: 'not-found' }); // only an AI weekly exists
-    expect(await citeWeekly('c1', { topic: 'ai', dryRun: true })).toMatchObject({ status: 'dry-run' });
-    await weeklyOnce('w1', { now: NOW });
-    const out = await citeWeekly('c1', { dryRun: true });
-    expect(out).toMatchObject({ status: 'dry-run' });
-    expect((await rows()).filter((r) => r.topic === null)).toHaveLength(1); // a dry run stored nothing
-  });
-
   it('an unknown topic fails without writing anything', async () => {
     await daily('2026-10-09');
     expect(await weeklyOnce('w1', { now: NOW, topic: 'cats' })).toMatchObject({ status: 'failed' });
@@ -148,8 +136,6 @@ describe('a topic weekly (ai)', () => {
       expect((await dbWeeklyDigests.get('latest'))?.weekEnd).toBe('2026-10-09');
       expect(await dbWeeklyDigests.list('ai')).toEqual([]); // never a general weekly passed off as the AI one
       expect(await dbWeeklyDigests.get('latest', 'ai')).toBeNull();
-      expect(await citeWeekly('c1', { dryRun: true })).toMatchObject({ status: 'dry-run' });
-      expect(await citeWeekly('c1', { topic: 'ai', dryRun: true })).toEqual({ status: 'not-found' });
     });
 
     it('a weekly about a topic fails with a clear message and writes nothing', async () => {

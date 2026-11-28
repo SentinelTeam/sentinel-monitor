@@ -49,5 +49,23 @@ export const WeeklyDigest = z.strictObject({
   ),
 });
 
+// The items of one source in a weekly (GET /weekly-digests/:date/items?source=), most important first: what the weekly says of each
+// item, with what the daily report knows more (the summary, why it got its importance, its scopes) and the storyline it sits in.
+// `source` is a group: a news feed, or "X", "Reddit", "4chan" (api/lib/source-group.ts).
+export const WeeklySourceItems = z.strictObject({
+  weekEnd: Day,
+  source: z.string(),
+  items: z.array(
+    WeeklyDigest.shape.points.valueType.shape.items.element.omit({ urlFoundBy: true }).extend({
+      summary: z.string(),
+      reason: z.string().optional(),
+      scopes: z.array(z.string()),
+      storyline: z.strictObject({ id: z.string(), headline: z.string(), desk: z.string() }), // desk: its label, as the page shows it
+    }),
+  ),
+  scopeLabels: z.record(z.string(), z.string()), // the readable name of each scope the items carry
+});
+
 export type WeeklyDigestSummary = z.infer<typeof WeeklyDigestSummary>;
+export type WeeklySourceItems = z.infer<typeof WeeklySourceItems>;
 export type WeeklyDigest = z.infer<typeof WeeklyDigest>;

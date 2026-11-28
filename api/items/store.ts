@@ -3,7 +3,7 @@
 // published_at index, then merged, so a day of Reddit comments (hundreds of thousands) is not read to show fifty.
 import { client as sql } from '../../store/db';
 import { KEY_PREFIX, type ItemKind } from '../../analyze/items';
-import { itemLinks } from '../../analyze/steps/report';
+import { itemLinks } from '../../analyze/lib/links';
 import type { BrowseItem } from './schemas';
 
 export interface ItemQuery {

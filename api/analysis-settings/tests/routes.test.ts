@@ -82,7 +82,7 @@ describe('PUT /analysis-settings/models/:key', () => {
 
   it('refuses a setting that is not a model, a model that is not offered, and a host the model lacks', async () => {
     expect((await put('stage1Pass', { model: 'acme/new', hosts: null })).status).toBe(404);
-    expect((await put('attach', { model: 'acme/new', hosts: null })).status).toBe(404); // the stories design: nothing runs it
+    expect((await put('attach', { model: 'acme/new', hosts: null })).status).toBe(404); // not a setting
     expect((await put('triage', { model: 'acme/gone', hosts: null })).status).toBe(400);
     expect((await put('triage', { model: 'acme/new', hosts: ['hostz'] })).status).toBe(400);
     expect((await put('triage', { model: 'acme/new' })).status).toBe(400);

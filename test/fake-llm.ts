@@ -7,7 +7,7 @@ export const spend = { usd: 0, calls: 0, inputTokens: 0, outputTokens: 0 };
 export const calls: Record<string, number> = {};
 export const last = { user: '', system: '', answerTries: undefined as number | undefined }; // the prompt and options of the most recent call
 
-// Behaviour tests can change: how the fake assigns items to stories.
+// What a test can change about the fake's answers.
 export const fake = {
   scopes: ['military'] as string[],
   relevant: true, // stage 1: the verdict for every item
@@ -31,8 +31,6 @@ export const fake = {
   signals: ((_user: string, _commentIds: number[]) => []) as (user: string, commentIds: number[]) => unknown[],
   // report_section: build the points from the item refs the model was given (default: one point with all of them).
   sectionPoints: null as null | ((refs: string[]) => { headline: string; text: string; items: string[] }[]),
-  // story_assignments: return a story ref ("S12" or "NEW-1") for each item key, given the desk and the cards.
-  assign: (_desk: string, _cards: string[], _key: string, _index: number): string => 'NEW-1',
 };
 
 const keysIn = (text: string, section?: string) => {
@@ -57,7 +55,6 @@ export function resetFake() {
   fake.signals = () => [];
   fake.lookupSummary = (keys) => `## What we have\nThe items say something [${keys[0] ?? 'n0'}][n999999].`;
   fake.askSummary = (keys) => `The tweets say something [${keys[0] ?? 't0'}][t999999]. A second sentence.`;
-  fake.assign = () => 'NEW-1';
 }
 
 export async function callJson(opts: CallOptions<never>): Promise<unknown> {
@@ -181,23 +178,6 @@ export async function callJson(opts: CallOptions<never>): Promise<unknown> {
         reason: 'test',
         old_news: fake.oldNews,
       })),
-    };
-  }
-  if (opts.schemaName === 'story_assignments') {
-    const desk = /for the "([^"]+)" desk/.exec(opts.system)?.[1] ?? '';
-    const cards = [...opts.user.matchAll(/^(S\d+) · /gm)].map((m) => m[1]!);
-    const assignments = keysIn(opts.user, 'NEW ITEMS').map((item, i) => ({
-      item,
-      story: fake.assign(desk, cards, item, i),
-    }));
-    const news = [...new Set(assignments.map((a) => a.story).filter((s) => s.startsWith('NEW-')))];
-    return { assignments, new_stories: news.map((id) => ({ id, title: `Story ${id}` })) };
-  }
-  if (opts.schemaName === 'story_update') {
-    return {
-      title: 'Updated title',
-      summary: 'Summary.',
-      items: keysIn(opts.user, 'NEW ITEMS').map((item) => ({ item, kind: 'evidence', note: 'n' })),
     };
   }
   throw new Error(`fake-llm: no answer for ${opts.schemaName}`);

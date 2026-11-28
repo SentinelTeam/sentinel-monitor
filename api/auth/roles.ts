@@ -1,6 +1,6 @@
 // The roles of the login, from the least to the most:
-//   reader   anyone who signed in and nobody has said otherwise about: the Digest and the Weekly
-//   analyst  also Browse and Ask
+//   reader   anyone who signed in and nobody has said otherwise about: the Digest, the Weekly, the Map and Possibly new
+//   analyst  also Research (with Browse), Countries and 4chan's unrated list
 //   admin    also Settings (the Twitter accounts and lists) and the Users screen (who has which role)
 // A role is a word stored on the user (auth_user.role): the only place roles live. An administrator changes them in Settings → Users; the first one is made
 // with `pnpm user:role` (set-role-cli.ts).

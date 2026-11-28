@@ -1,4 +1,4 @@
-// Event lookups: an analyst describes an event and gets what the kept items say about it (analyze/steps/lookup.ts does the work).
+// Quick lookups: an analyst describes an event and gets what the kept items say about it (analyze/steps/lookup.ts does the work).
 //   POST   /lookups        { description, days? }   queue a lookup; the worker takes it within seconds
 //   GET    /lookups        the lookups made, newest first
 //   GET    /lookups/:id    one lookup: its status, and the answer and the items found when done

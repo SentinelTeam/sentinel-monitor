@@ -170,6 +170,16 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .wk-main { max-width: none; }
 .wk-main .story-summary { max-width: 110ch; }
 .wk-main .dg-point .story-summary { max-width: none; } /* the daily digest's points use the whole width */
+/* A daily point on a wide screen: the text on the left, its sources beside it on the right, so a point is a block and not a line
+   that runs the width of the screen. Below 1000px the sources go back under the text. */
+@media (min-width: 1000px) {
+  .wk-main .dg-point { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-areas: 'title sources' 'text sources' 'actions sources' '. sources';
+    grid-template-rows: auto auto auto 1fr; column-gap: 36px; }
+  .wk-main .dg-point > .story-title { grid-area: title; }
+  .wk-main .dg-point > .story-summary { grid-area: text; }
+  .wk-main .dg-point > .dg-actions { grid-area: actions; }
+  .wk-main .dg-point > .dg-sources { grid-area: sources; margin-top: 3px; }
+}
 .wk-main .summary-body { max-width: none; }
 
 /* Grid: the "Don't miss" cards and the desks sit side by side, as many columns as fit. */
@@ -239,6 +249,25 @@ a.wk-cite:hover { background: var(--kind, var(--rule)); color: var(--bg); }
 .desk-index a { padding: 2px 9px; border: 1px solid var(--rule); border-radius: 3px; font-size: 13px; color: var(--ink2); }
 .desk-index a:hover { border-color: var(--accent); color: var(--accent); }
 .desk-index a .muted { font-size: 11px; }
+.desk-index a[aria-current] { border-color: var(--accent); color: var(--accent); }
+/* The digest read by source (?source=): each item, then the point it sits in. */
+.dg-by-source { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px 36px; margin-top: 14px; }
+@media (min-width: 1000px) { .dg-by-source { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1600px) { .dg-by-source { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.dg-in { margin-top: 3px; padding-left: 14px; font-size: 12px; }
+.dg-in a { color: var(--ink2); }
+.dg-in a:hover { color: var(--accent); }
+/* A source's row standing alone: the model's summary and the item's scopes as tags. */
+.dg-source-summary { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--ink2); max-width: 72ch; text-wrap: pretty; }
+.dg-asking { margin: 22px 0; font-size: 14px; }
+/* In a desk of smaller sources on the weekly: the items of those sources, first in an opened storyline. */
+.wk-lead { margin: 2px 0 12px; display: flex; flex-direction: column; gap: 8px; }
+/* In a desk of smaller sources on the daily: the kept items the report left out, after the desk's points. */
+.dg-niche-out { padding: 16px 0; border-bottom: 1px solid var(--rule2); }
+.dg-asking button.link { padding: 0; border: 0; background: none; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
+.dg-tags { display: flex; flex-wrap: wrap; gap: 4px 5px; margin-top: 5px; }
+/* "+4" after a source's count: items kept that day and left out of the report; and the head of their list. */
+.desk-index a .dg-left { margin-left: 3px; font-size: 11px; color: var(--ink3); }
 [id^='desk-'] { scroll-margin-top: 16px; }
 
 /* "also in AI" / "also in USA" on a point that is shown under two desks. */
