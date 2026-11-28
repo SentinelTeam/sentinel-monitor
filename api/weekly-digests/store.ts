@@ -1,10 +1,15 @@
 // Where the weekly digests come from: the weekly_digests table, written by analyze/steps/weekly.ts.
 // A week can have several rows (made again); the newest is the one shown. Each storyline refers to daily points, so the
 // response also says what those points are (their day and headline), read from the daily digests the week was built from.
+//
+// Reading is costly: a weekly and its seven daily reports are several MB of JSON to fetch (21 s from a far database, measured). A
+// stored report is never changed, only made again as a new row, so a built answer is remembered in this process (lib/remember.ts)
+// under the row's id and creation time, and each request only asks the database which row is the current one.
 import { client as sql } from '../../store/db';
 import { topicFilter } from '../../store/weekly-topic';
 import { ReportContent } from '../../analyze/steps/report-schema';
 import { factsOf, type DailyItem } from '../../analyze/steps/weekly';
+import { remember } from '../lib/remember';
 import type { WeeklyDigest, WeeklyDigestSummary } from './schemas';
 
 export interface WeeklyDigestStore {
@@ -128,33 +133,56 @@ export function withFacts(report: WeeklyDigest['report'], items: Map<string, Dai
   };
 }
 
+// Four weeklies: the newest general and AI ones, and two older ones somebody is reading. Each is a few MB of memory.
+const builtWeekly = remember<WeeklyDigest>(4);
+const builtList = remember<WeeklyDigestSummary[]>(4);
+
 export const dbWeeklyDigests: WeeklyDigestStore = {
   async list(topic, limit = 60) {
-    const rows = await sql<Row[]>`
-      SELECT DISTINCT ON (week_end) id::int, week_end::text, created_at::text, content
-      FROM weekly_digests WHERE true ${(await topicFilter(topic)).where} ORDER BY week_end DESC, id DESC LIMIT ${limit}`;
-    return rows.map((r) =>
-      toWeeklySummary({ id: r.id, weekEnd: r.week_end, createdAt: iso(r.created_at), report: r.content }),
-    );
+    const filter = await topicFilter(topic); // kept in its object: a query fragment that is awaited is run
+    // What the list depends on: it changes only when a weekly is made.
+    const [v] = await sql<{ n: number; newest: string | null }[]>`
+      SELECT count(*)::int AS n, max(created_at)::text AS newest FROM weekly_digests WHERE true ${filter.where}`;
+    return builtList(`${topic ?? ''}|${limit}|${v!.n}|${v!.newest}`, async () => {
+      // Only the counts and the summary are pulled out of the report in SQL: a whole report is hundreds of KB, and the list has up to 60.
+      const rows = await sql<
+        (Omit<WeeklyDigestSummary, 'createdAt' | 'weekEnd'> & { week_end: string; created_at: string })[]
+      >`
+        SELECT DISTINCT ON (week_end) id::int, week_end::text, created_at::text,
+          (content #>> '{counts,days}')::int AS days,
+          (content #>> '{counts,points}')::int AS points,
+          (content #>> '{counts,storylines}')::int AS storylines,
+          (content #>> '{counts,sections}')::int AS sections,
+          content ->> 'summary' AS summary
+        FROM weekly_digests WHERE true ${filter.where} ORDER BY week_end DESC, id DESC LIMIT ${limit}`;
+      return rows.map(({ week_end, created_at, ...r }) => ({ ...r, weekEnd: week_end, createdAt: iso(created_at) }));
+    });
   },
   async get(date, topic) {
-    const [row] =
+    // Which row is the current one: asked every time, and cheap (no report is read).
+    const [current] =
       date === 'latest'
         ? await sql<
-            Row[]
-          >`SELECT id::int, week_end::text, created_at::text, content FROM weekly_digests WHERE true ${(await topicFilter(topic)).where} ORDER BY week_end DESC, id DESC LIMIT 1`
+            { id: number; created_at: string }[]
+          >`SELECT id::int, created_at::text FROM weekly_digests WHERE true ${(await topicFilter(topic)).where} ORDER BY week_end DESC, id DESC LIMIT 1`
         : await sql<
-            Row[]
-          >`SELECT id::int, week_end::text, created_at::text, content FROM weekly_digests WHERE week_end = ${date}::date ${(await topicFilter(topic)).where} ORDER BY id DESC LIMIT 1`;
-    if (!row) return null;
-    const { points, items } = await readDailies(row.content);
-    return {
-      id: row.id,
-      weekEnd: row.week_end,
-      createdAt: iso(row.created_at),
-      report: withFacts(row.content, items),
-      points,
-    };
+            { id: number; created_at: string }[]
+          >`SELECT id::int, created_at::text FROM weekly_digests WHERE week_end = ${date}::date ${(await topicFilter(topic)).where} ORDER BY id DESC LIMIT 1`;
+    if (!current) return null;
+    return builtWeekly(`${current.id}|${current.created_at}`, async () => {
+      const [row] = await sql<
+        Row[]
+      >`SELECT id::int, week_end::text, created_at::text, content FROM weekly_digests WHERE id = ${current.id}`;
+      if (!row) throw new Error(`weekly digest ${current.id} is gone`);
+      const { points, items } = await readDailies(row.content);
+      return {
+        id: row.id,
+        weekEnd: row.week_end,
+        createdAt: iso(row.created_at),
+        report: withFacts(row.content, items),
+        points,
+      };
+    });
   },
 };
 
