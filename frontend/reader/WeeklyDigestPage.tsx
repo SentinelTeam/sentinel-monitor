@@ -14,7 +14,7 @@ import { markdownFileName, storylineMarkdown } from './markdown';
 import { MarkdownActions } from './MarkdownActions';
 import { Shortcuts } from './Shortcuts';
 import { Sources } from './Sources';
-import { weeklyBySource } from './bySource';
+import { weeklySources } from './bySource';
 import { SourceSwitch } from './SourceSwitch';
 
 const ROWS_SHOWN = 15; // storylines of a desk listed before "Show all" (they come highest severity first)
@@ -101,8 +101,8 @@ function Body({ weekly, list, kind }: { weekly: WeeklyDigest; list: WeeklyDigest
   // Desks come in two kinds: the general topics (and "Other"), then the countries, which only get a desk when an item has no topic.
   const countries = r.sections.filter((s) => s.desk.startsWith('country:'));
   const topics = r.sections.filter((s) => !s.desk.startsWith('country:'));
-  // The week read by source: every source's list goes to the browser with the page, so choosing one is immediate.
-  const bySource = weeklyBySource({ sections: r.sections, points: weekly.points });
+  // The week read by source: the page carries only how many items each source has; the items of one are asked for when it is chosen.
+  const sources = weeklySources({ sections: r.sections, points: weekly.points });
 
   return (
     <>
@@ -143,9 +143,9 @@ function Body({ weekly, list, kind }: { weekly: WeeklyDigest; list: WeeklyDigest
         <Shortcuts />
         <main className="dg-main wk-main">
           <SourceSwitch
-            groups={bySource.groups}
+            groups={sources}
+            load={{ weekEnd: weekly.weekEnd, topic: r.topic }}
             desks={(r.topic ? r.sections : [...topics, ...countries]).map((s) => s.label)}
-            lists={Object.fromEntries(Object.entries(bySource.lists).map(([key, items]) => [key, { items }]))}
             index={
               <DeskIndex
                 unit="storyline"

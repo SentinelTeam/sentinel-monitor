@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { byDesk, itemsOfSource, leftOut, leftOutOfSource, sourceGroup, sourceGroups, weeklyBySource } from './bySource';
+import { byDesk, itemsOfSource, leftOut, leftOutOfSource, sourceGroup, sourceGroups, weeklySources } from './bySource';
 
 const item = (source: string, importance: number, publishedAt = '2026-11-25T10:00:00.000Z') => ({
   source,
@@ -102,7 +102,7 @@ describe('itemsOfSource', () => {
   });
 });
 
-describe('weeklyBySource', () => {
+describe('weeklySources', () => {
   const wk = (key: string, source: string, importance: number, publishedAt = '2026-11-25T10:00:00.000Z') => ({
     key,
     source,
@@ -143,24 +143,12 @@ describe('weeklyBySource', () => {
     },
   };
 
-  it('counts the items of the week by source, alphabetically', () => {
-    expect(weeklyBySource(weekly).groups.map((g) => [g.label, g.count, g.left])).toEqual([
+  it('counts the items of the week by source, alphabetically; an item behind two storylines counts once', () => {
+    expect(weeklySources(weekly).map((g) => [g.label, g.count, g.left])).toEqual([
       ['ecns', 3, 0],
       ['gdelt', 1, 0],
       ['X', 2, 0],
     ]);
-  });
-
-  it('lists a source’s items most important first and then newest, each with its storyline, and an item of two storylines once', () => {
-    expect(weeklyBySource(weekly).lists['rss:ecns']!.map((x) => [x.id, x.point.id, x.point.desk])).toEqual([
-      ['11/n4', 'chn.2', 'China'],
-      ['11/n3', 'chn.1', 'China'],
-      ['10/n2', 'chn.1', 'China'],
-    ]);
-  });
-
-  it('skips a daily point the weekly no longer knows', () => {
-    expect(Object.keys(weeklyBySource(weekly).lists).sort()).toEqual(['X', 'gdelt', 'rss:ecns']);
   });
 });
 
