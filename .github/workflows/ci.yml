@@ -1,6 +1,6 @@
-# Checks every push to main and every pull request: lint, format, types, migrations vs schema, frontend build, unit tests, integration tests.
+# Checks every push to main and every pull request: no secrets in the history, lint, format, types, migrations vs schema, frontend build, unit tests, integration tests.
 # Integration tests use a throwaway Postgres started by GitHub (same image as deploy/test-db.yml),
-# never the shared cluster. Nothing here needs secrets or calls an outside API.
+# never the shared cluster. Nothing here needs secrets or calls an outside API (the secrets check downloads its scanner from GitHub).
 name: CI
 
 on:
@@ -27,6 +27,20 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # every commit, for the secrets check below
+      # No key or password in any commit. gitleaks (https://github.com/gitleaks/gitleaks) reads the whole history, about a second.
+      # A finding that is not a secret goes in .gitleaksignore, by the fingerprint gitleaks prints. A real one: change the key first,
+      # it stays in the history whatever is committed after.
+      - name: No secrets in the history
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          curl -fsSL -o /tmp/gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  /tmp/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          /tmp/gitleaks git --redact --no-banner .
       - uses: pnpm/action-setup@v6
         with:
           version: 10.12.4
