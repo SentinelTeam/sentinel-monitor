@@ -88,7 +88,8 @@ Reviewing a report, as on the Daily and Weekly pages of the site. The text writt
 | `Shift+M` | the marked ones, by threat. There: `a` writes all, `w` the weekly ones only, `d` the daily ones only, `y` copies all, `x` clears (asks first) |
 | `Shift+F` | plain text or markdown, for the copies and the files (plain is how eye-of-sauron's notes file looked) |
 | `s` | append it, as plain text, to the minutes file |
-| `i` | write it as an image to share: a `.png` the size of a phone screen (4:5, what X shows whole on a phone), with the headline, the text, the best three sources and Sentinel's marks, in the style of the research briefs. On an item that is not a point or a storyline, the item itself. Drawn by a Chrome or Chromium on this machine (`SENTINEL_CHROME` names one if it is not found); with none, the page is written as `.html` to open and screenshot |
+| `i` | write it as an image to share: a `.png` the size of a phone screen (4:5, what X shows whole on a phone), with the headline, the text, the best three sources and Sentinel's marks, in the style of the research briefs, and copies it to the clipboard to paste into a post. No date on it, so it can be posted whenever it fits. On an item that is not a point or a storyline, the item itself. Drawn by a Chrome or Chromium on this machine (`SENTINEL_CHROME` names one if it is not found); with none, the page is written as `.html` to open and screenshot |
+| `Shift+I` | the same, after editing its text: the headline, the text and the sources open as a text file in the editor (`VISUAL`, else `EDITOR`, else `nvim`), and the image is drawn from what is saved when the editor is quit. The first paragraph is the headline, the rest up to `Sources:` the text, and each line after it a source, as `label \| address`. Quit with an error (`:cq` in nvim) and nothing is drawn |
 
 Reading:
 
@@ -114,7 +115,7 @@ What it writes elsewhere:
 
 - **`w`, `Shift+W`, `i`** write to `EXPORT_FOLDER`, else to `~/Downloads`, else to the home folder. A file of the same name is replaced.
 - **`s`** appends to `<MINUTES_FOLDER>/<year>-<ISO week>/own.md`, the file eye-of-sauron's client writes to.
-- **`y`, `Shift+Y`** use the desktop's clipboard tool when there is one (`wl-copy`, `xclip`, `xsel`, `pbcopy`), else ask the terminal (OSC 52, which also works over ssh where the terminal allows it).
+- **`y`, `Shift+Y`** use the desktop's clipboard tool when there is one (`wl-copy`, `xclip`, `xsel`, `pbcopy`), else ask the terminal (OSC 52, which also works over ssh where the terminal allows it). The image `i` writes is copied with `wl-copy`, `xclip` or, on a Mac, `osascript`; the terminal cannot take an image, so over ssh it is only written.
 
 ## Settings
 
@@ -127,6 +128,7 @@ Read from the environment, or from the repo's `.env`.
 | `MINUTES_FOLDER` | where `s` saves. |
 | `EXPORT_FOLDER` | where `w`, `Shift+W` and `i` write. Default `~/Downloads`. |
 | `SENTINEL_CHROME` | the Chrome or Chromium that `i` draws with, when it is not one of the usual names (`google-chrome`, `chromium`, …) or places. |
+| `VISUAL`, `EDITOR` | the editor `Shift+I` opens the text in; `nvim` when neither is set. |
 
 ## Files
 
@@ -138,5 +140,5 @@ Read from the environment, or from the repo's `.env`.
 | `login.ts` | `pnpm tui login` and `logout` |
 | `rows.ts` | turns the API's answers into rows and pages; the text of the export comes from `frontend/reader/` |
 | `card.ts` | the image `i` writes: a point or storyline as a page in the style of the research briefs |
-| `local.ts` | the files of this machine, the minutes file, the export, the clipboard, the browser, the drawing of a card |
+| `local.ts` | the files of this machine, the minutes file, the export, the clipboard, the browser, the drawing of a card and the editing of its text |
 | `fixtures.ts` | small answers of the API, checked against `api/schemas.ts`, for the tests |

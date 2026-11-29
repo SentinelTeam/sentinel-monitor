@@ -5,8 +5,10 @@ import 'dotenv/config';
 import { Box, render, Text, useApp, useInput, useWindowSize } from 'ink';
 import { useEffect, useRef, useState } from 'react';
 import { WEEKLY_TOPICS } from '../analyze/config';
+import { cardHtml } from './card';
 import {
   copyToClipboard,
+  editCard,
   forgetLogin,
   loadFormat,
   loadKept,
@@ -22,7 +24,19 @@ import {
   writeExport,
 } from './local';
 import type { Row, Tone, View } from './rows';
-import { derive, formatName, initialState, press, requestKey, TABS, tabOf, type Effects, type State } from './state';
+import {
+  derive,
+  drawn,
+  formatName,
+  initialState,
+  press,
+  requestKey,
+  said,
+  TABS,
+  tabOf,
+  type Effects,
+  type State,
+} from './state';
 import { signIn, signOut } from './login';
 import { apiGet, load, whereFrom, type Get } from './views';
 
@@ -34,7 +48,7 @@ const TONE: Record<Tone, { color?: string; bold?: boolean }> = {
 };
 
 function App({ get }: { get: Get }) {
-  const { exit } = useApp();
+  const { exit, suspendTerminal } = useApp();
   const size = useWindowSize();
   // Several keys can arrive before a redraw (a held arrow, a paste), and each must see what the one before did: the handlers read and
   // write `live`, the newest state, and the screen draws `state`.
@@ -50,7 +64,25 @@ function App({ get }: { get: Get }) {
     save: (text) => saveToMinutes(text),
     copy: (text) => copyToClipboard(text),
     write: (name, text) => writeExport(name, text),
-    image: (name, html) => renderCard(name, html),
+    // The drawing runs beside the screen; its answer lands on the bottom line when it comes, whatever is on screen by then.
+    image: (name, html) =>
+      void renderCard(name, html).then(
+        (status) => set(drawn(live.current, status)),
+        (err: unknown) => set(drawn(live.current, said(err))),
+      ),
+    // The editor takes the terminal (Ink gives it up and redraws after); then the drawing goes as with `image`.
+    edit: (name, card) => {
+      let edited = card;
+      void suspendTerminal(async () => void (edited = await editCard(card, name)))
+        .then(() => {
+          set({ ...live.current, status: `Drawing ${name}… (a few seconds)` });
+          return renderCard(name, cardHtml(edited));
+        })
+        .then(
+          (status) => set(drawn(live.current, status)),
+          (err: unknown) => set(drawn(live.current, said(err))),
+        );
+    },
     storeMarks: saveMarks,
     storeKept: saveKept,
     storeFormat: saveFormat,
@@ -86,8 +118,8 @@ function App({ get }: { get: Get }) {
   else if (state.status) bottom = state.status;
   else if (mode === 'detail')
     bottom = d.row?.keep
-      ? 'ESC: Back | O: Open | M: Mark | Y: Copy | W: Write .md | I: Image | S: Minutes | x: Read | <>: Previous/next | ^/v: Scroll'
-      : 'ESC: Back | O: Open in Browser | I: Image | x: Read | S: Minutes | <>: Previous/next | ^/v: Scroll';
+      ? 'ESC: Back | O: Open | M: Mark | Y: Copy | W: Write .md | I: Image (Shift+I: edit first) | S: Minutes | x: Read | <>: Previous/next | ^/v: Scroll'
+      : 'ESC: Back | O: Open in Browser | I: Image (Shift+I: edit first) | x: Read | S: Minutes | <>: Previous/next | ^/v: Scroll';
   else if (mode === 'marked')
     bottom = `ESC: Back | A: Write all | W: Weekly only | D: Daily only | Y: Copy all | X: Clear | Shift+F: ${formatName(state.format)}`;
   else if (mode === 'brief' && d.cites.length > 0)

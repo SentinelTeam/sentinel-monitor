@@ -11,7 +11,7 @@ import {
   type Marked,
 } from '../frontend/reader/marked';
 import { markdownFileName, type ExportFormat } from '../frontend/reader/markdown';
-import { cardHtml, cardOf } from './card';
+import { cardHtml, cardOf, type Card } from './card';
 import type { ReadMarks } from './local';
 import { filterRegex, wrapLines, type Line, type Row, type View } from './rows';
 import type { Loaded } from './views';
@@ -46,6 +46,9 @@ export const HELP: Line[] = [
   { text: 'Shift+M: The marked ones: write all, weekly only, daily only, copy, clear' },
   { text: 'Shift+F: Plain text or markdown, for the copies and the files' },
   { text: 'I: Write it as an image to share, the size of a phone screen (a .png; on an item alone, the item)' },
+  {
+    text: 'Shift+I: The same, after editing its text in the editor (VISUAL, EDITOR, else nvim): saved and quit, it is drawn',
+  },
   { text: 'S: Append it to the minutes file (MINUTES_FOLDER)' },
   { text: '' },
   { text: 'Reading', tone: 'label' },
@@ -83,6 +86,7 @@ export interface State {
   format: ExportFormat;
   hideRead: boolean;
   status: string; // one message on the bottom line, until the next key
+  drawing: boolean; // an image is being drawn (I, Shift+I): the effect says when it is done (drawn)
 }
 
 export const initialState = (marks: ReadMarks, kept: Marked[] = [], format: ExportFormat = 'plain'): State => ({
@@ -98,6 +102,7 @@ export const initialState = (marks: ReadMarks, kept: Marked[] = [], format: Expo
   format,
   hideRead: false,
   status: '',
+  drawing: false,
 });
 
 export const requestKey = (s: State): string => `${JSON.stringify(s.stack.at(-1))}#${s.reloads}`;
@@ -178,7 +183,12 @@ export interface Effects {
   save(text: string): string; // appends to the minutes; returns the file, throws when it cannot
   copy(text: string): string; // to the clipboard; returns how
   write(name: string, text: string): string; // a file of the export; returns the file
-  image(name: string, html: string): string; // draws a card (card.ts) as a .png of the export; returns what to say
+  // Starts drawing a card (card.ts) as a .png of the export. It takes seconds, so this returns at once; what to say comes later,
+  // through `drawn`.
+  image(name: string, html: string): void;
+  // Opens the card's text in the editor, and draws what is saved when it is quit (Shift+I). As `image`, what to say comes through
+  // `drawn`; the screen is the editor's meanwhile.
+  edit(name: string, card: Card): void;
   storeMarks(marks: ReadMarks): void;
   storeKept(kept: Marked[]): void;
   storeFormat(format: ExportFormat): void;
@@ -187,7 +197,10 @@ export interface Effects {
   topics: string[]; // the topics that have a weekly of their own
 }
 
-const said = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+export const said = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+
+// The image asked for with I is done, or could not be drawn: the bottom line says so, and I is free again.
+export const drawn = (s: State, status: string): State => ({ ...s, drawing: false, status });
 // Does something outside the screen and says so on the bottom line, or says why it could not.
 function attempt(s: State, work: () => string): State {
   try {
@@ -444,8 +457,14 @@ export function press(state: State, input: string, k: Partial<Key>, size: Size, 
   }
   if (is('i', 'I')) {
     if (row.open) return { ...s, status: 'A country has no image: Enter opens its items' };
+    if (s.drawing) return { ...s, status: 'Still drawing the last image…' };
     const name = `${(row.fileName ?? markdownFileName(row.title)).replace(/\.md$/, '')}.png`;
-    return attempt(s, () => fx.image(name, cardHtml(cardOf(row))));
+    if (is('I')) {
+      fx.edit(name, cardOf(row));
+      return { ...s, drawing: true, status: `Editing the text of ${name}…` };
+    }
+    fx.image(name, cardHtml(cardOf(row)));
+    return { ...s, drawing: true, status: `Drawing ${name}… (a few seconds)` };
   }
   if (is('s', 'S') && row.id) {
     // What the notes file takes: the point or storyline as plain text with its sources; for an item on its own, its title, summary and link.

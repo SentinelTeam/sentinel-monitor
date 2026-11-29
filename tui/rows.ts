@@ -10,7 +10,7 @@ import type {
 } from '../api/schemas';
 import type { Marked } from '../frontend/reader/marked';
 import { markdownFileName, pointMarkdown, storylineMarkdown, topSources } from '../frontend/reader/markdown';
-import { sourceLine, type Card } from './card';
+import { cardSource, type Card } from './card';
 
 // A screen and what it is asked with. `date` is YYYY-MM-DD or "latest".
 export type View =
@@ -109,10 +109,9 @@ export function dailyRows(digest: Digest): Row[] {
         .filter((key) => digest.report.items[key])
         .sort((a, b) => digest.report.items[b]!.importance - digest.report.items[a]!.importance);
       const card: Card = {
-        kicker: section.label,
         headline: point.headline,
         text: point.text,
-        sources: topSources(sources.map((key) => digest.report.items[key]!)).map(sourceLine),
+        sources: topSources(sources.map((key) => digest.report.items[key]!)).map(cardSource),
       };
       for (const [n, key] of sources.entries()) {
         const item = digest.report.items[key];
@@ -263,10 +262,9 @@ function storylineRow(weekly: WeeklyDigest, line: Storyline, desk: string, secti
       },
     },
     card: {
-      kicker: desk,
       headline: line.headline,
       text: line.text,
-      sources: topSources(items).map(sourceLine),
+      sources: topSources(items).map(cardSource),
     },
     fileName: markdownFileName(line.headline),
     cites: citeLinks(cited),

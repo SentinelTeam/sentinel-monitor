@@ -1,8 +1,10 @@
-import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import {
+  editCard,
+  editorOf,
   exportFolder,
   forgetLogin,
   isoWeek,
@@ -89,4 +91,34 @@ test('the sign-in is kept in a file only its owner can read, read back, and forg
   forgetLogin(file); // nothing to forget: no error
   writeFileSync(file, '{"site":"https://m.example.org"}');
   expect(loadLogin(file)).toBeNull(); // no token: not a sign-in
+});
+
+test('the editor is VISUAL, else EDITOR, else nvim, with its arguments', () => {
+  expect(editorOf({ VISUAL: 'code  --wait', EDITOR: 'vim' })).toEqual(['code', ['--wait']]);
+  expect(editorOf({ EDITOR: 'vim' })).toEqual(['vim', []]);
+  expect(editorOf({ VISUAL: '' })).toEqual(['nvim', []]);
+});
+
+test('editCard gives the editor the card as text, named after the image, and reads back what was saved', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'editor-'));
+  const card = {
+    headline: 'Vessel boarded',
+    text: 'Off Palau.',
+    sources: [{ label: 'Reuters · news', url: 'https://r.com' }],
+  };
+  // An "editor" that keeps what it was given, and one that adds to the headline, as a person would.
+  const seen = join(dir, 'seen.txt');
+  const look = join(dir, 'look.sh');
+  writeFileSync(look, `#!/bin/sh\ncp "$1" ${seen}\nsed -i 's/^Vessel/Chinese-owned vessel/' "$1"\n`);
+  chmodSync(look, 0o755);
+  const edited = await editCard(card, 'vessel-boarded.png', { VISUAL: look });
+  expect(edited).toEqual({ ...card, headline: 'Chinese-owned vessel boarded' });
+  expect(readFileSync(seen, 'utf8')).toBe(
+    'Vessel boarded\n\nOff Palau.\n\nSources:\n- Reuters · news | https://r.com\n',
+  );
+  // The editor quit with an error (nvim's :cq), or not there at all: nothing is drawn.
+  await expect(editCard(card, 'x.png', { VISUAL: 'false' })).rejects.toThrow(
+    'false was quit with an error (exit code 1)',
+  );
+  await expect(editCard(card, 'x.png', { VISUAL: join(dir, 'no-such-editor') })).rejects.toThrow('could not be run');
 });

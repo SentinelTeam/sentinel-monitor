@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Row } from './rows';
-import { derive, initialState, press, requestKey, type Effects, type State } from './state';
+import { derive, drawn, initialState, press, requestKey, type Effects, type State } from './state';
 import type { Loaded } from './views';
 
 const size = { columns: 100, rows: 9 }; // five rows to a page
@@ -30,10 +30,8 @@ function setup(rows: Row[] = Array.from({ length: 12 }, (_, i) => row(i + 1)), m
     save: (text) => (done.push(`save ${text.split('\n')[0]}`), '/minutes/2026-48/own.md'),
     copy: (text) => (done.push(`copy ${text.split('\n')[0]}`), 'xclip'),
     write: (name, text) => (done.push(`write ${name}: ${text.split('\n')[0]}`), `/downloads/${name}`),
-    image: (name, html) => (
-      done.push(`image ${name}: ${/<h1[^>]*>(.*?)<\/h1>/.exec(html)?.[1]}`),
-      `Image written to /downloads/${name}`
-    ),
+    image: (name, html) => void done.push(`image ${name}: ${/<h1[^>]*>(.*?)<\/h1>/.exec(html)?.[1]}`),
+    edit: (name, card) => void done.push(`edit ${name}: ${card.headline}`),
     storeMarks: (marks) => void done.push(`marks ${[...marks.keys()].join(',')}`),
     storeKept: (kept) => void done.push(`kept ${kept.map((m) => m.id).join(',')}`),
     storeFormat: (format) => void done.push(`format ${format}`),
@@ -59,7 +57,9 @@ function setup(rows: Row[] = Array.from({ length: 12 }, (_, i) => row(i + 1)), m
   };
   // What the API answers to the screen now asked for.
   const answer = (rows: Row[]) => (state = { ...state, result: { key: requestKey(state), data: { ...data, rows } } });
-  return { keys, answer, done, view: () => derive(state, size) };
+  // The image asked for with I is done, as main.tsx tells the state.
+  const finish = (status: string) => (state = drawn(state, status));
+  return { keys, answer, done, finish, view: () => derive(state, size) };
 }
 
 const down = { downArrow: true };
@@ -229,7 +229,6 @@ const kept = (n: number, desk = 'Military', id = `day:2026-11-24:p${n}`) => ({
 });
 // Daily rows: two items of point 1 (Military), one of point 2 (Military), one of point 3 (AI).
 const card = (n: number) => ({
-  kicker: 'Military · Daily digest · 24 Nov 2026',
   headline: `Point ${n}`,
   text: 'Text.',
   sources: [],
@@ -389,11 +388,34 @@ test('C takes one part of a point at a time: its main items, then on a + row the
 });
 
 test('i writes the point under the cursor as an image, named after it; an item alone is drawn as itself; a country is not', () => {
-  const { keys, done } = setup([...pointRows(), row(5)]);
-  expect(keys('i').status).toBe('Image written to /downloads/point-1.png');
-  keys(down, { return: true }, 'i'); // the other item of the same point, on its page
+  const { keys, done, finish } = setup([...pointRows(), row(5)]);
+  let state = keys('i');
+  expect(state.status).toBe('Drawing point-1.png… (a few seconds)');
+  expect(state.drawing).toBe(true);
+  expect(keys(down, 'i').status).toBe('Still drawing the last image…'); // one at a time
+  state = finish('Image written to /downloads/point-1.png and copied (by wl-copy)');
+  expect(state).toMatchObject({
+    drawing: false,
+    status: 'Image written to /downloads/point-1.png and copied (by wl-copy)',
+  });
+  keys({ return: true }, 'i'); // the other item of the same point, on its page
+  finish('done');
   keys({ escape: true }, down, down, down, 'i'); // an item that is not of a point: its own title, cut to a file name
   expect(done).toEqual(['image point-1.png: Point 1', 'image point-1.png: Point 1', 'image strike-5.png: Strike 5']);
   const country = setup([row(1, { id: '', open: { tab: 'country', code: 'FR', days: 7 } })]);
   expect(country.keys('i').status).toBe('A country has no image: Enter opens its items');
+});
+
+test('Shift+I hands the card to the editor first, and holds I until the drawing is done', () => {
+  const { keys, done, finish } = setup([...pointRows(), row(5)]);
+  let state = keys('I');
+  expect(state).toMatchObject({ drawing: true, status: 'Editing the text of point-1.png…' });
+  expect(keys('i').status).toBe('Still drawing the last image…');
+  expect(keys('I').status).toBe('Still drawing the last image…');
+  state = finish('Image written to /downloads/point-1.png and copied (by wl-copy)');
+  expect(state.drawing).toBe(false);
+  keys(down, down, down, down, 'I'); // an item on its own: itself
+  expect(done).toEqual(['edit point-1.png: Point 1', 'edit strike-5.png: Strike 5']);
+  const country = setup([row(1, { id: '', open: { tab: 'country', code: 'FR', days: 7 } })]);
+  expect(country.keys('I').status).toBe('A country has no image: Enter opens its items');
 });

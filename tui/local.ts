@@ -14,7 +14,7 @@ import {
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { CARD_HEIGHT, CARD_WIDTH } from './card';
+import { CARD_HEIGHT, CARD_WIDTH, cardText, parseCardText, type Card } from './card';
 import { parseMarked, type Marked } from '../frontend/reader/marked';
 import { DEFAULT_FORMAT, isExportFormat, type ExportFormat } from '../frontend/reader/markdown';
 
@@ -88,27 +88,37 @@ const BROWSERS = [
   '/Applications/Chromium.app/Contents/MacOS/Chromium',
   '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser',
 ];
-export function findBrowser(env: Record<string, string | undefined> = process.env): string | null {
+export async function findBrowser(env: Record<string, string | undefined> = process.env): Promise<string | null> {
   for (const browser of [env.SENTINEL_CHROME, ...BROWSERS]) {
     if (!browser) continue;
-    const probe = spawnSync(browser, ['--version'], { stdio: 'ignore', timeout: 10_000 });
+    const probe = await run(browser, ['--version'], 10_000);
     if (!probe.error) return browser;
   }
   return null;
 }
 
+// Runs a program without waiting on the event loop, so the screen keeps answering keys meanwhile (a drawing takes seconds).
+function run(cmd: string, args: string[], timeout: number): Promise<{ error?: Error; status: number | null }> {
+  return new Promise((resolve) => {
+    const child = spawn(cmd, args, { stdio: 'ignore' });
+    const timer = setTimeout(() => child.kill(), timeout);
+    child.on('error', (error) => (clearTimeout(timer), resolve({ error, status: null })));
+    child.on('close', (status) => (clearTimeout(timer), resolve({ status })));
+  });
+}
+
 // Draws a card (card.ts) as a .png of the export folder, twice the card's size, with a headless Chrome of its own profile (so it runs
-// beside the browser the person has open). Returns what to say on the bottom line. With no browser to draw it, the page itself is
-// written instead, for the person to open and take a screenshot of.
-export function renderCard(
+// beside the browser the person has open), and puts it on the clipboard. Resolves to what to say on the bottom line. With no browser
+// to draw it, the page itself is written instead, for the person to open and take a screenshot of.
+export async function renderCard(
   name: string,
   html: string,
   folder = exportFolder(),
   env: Record<string, string | undefined> = process.env,
-): string {
+): Promise<string> {
   if (name !== name.replace(/[/\\]/g, '') || name.startsWith('.') || !name.endsWith('.png'))
     throw new Error(`"${name}" is not a name for an image`);
-  const browser = findBrowser(env);
+  const browser = await findBrowser(env);
   if (!browser) {
     const page = writeExport(name.replace(/\.png$/, '.html'), html, folder);
     return `No Chrome or Chromium to draw the image (set SENTINEL_CHROME): the page is at ${page}, open it and take a screenshot`;
@@ -120,7 +130,7 @@ export function renderCard(
     mkdirSync(folder, { recursive: true });
     const file = join(folder, name);
     rmSync(file, { force: true });
-    const drawn = spawnSync(
+    const drawn = await run(
       browser,
       [
         '--headless=new',
@@ -135,14 +145,78 @@ export function renderCard(
         `--screenshot=${file}`,
         pathToFileURL(page).href,
       ],
-      { stdio: 'ignore', timeout: 90_000 },
+      90_000,
     );
     if (drawn.error) throw drawn.error;
     if (!existsSync(file)) throw new Error(`${browser} drew no image (exit code ${drawn.status})`);
-    return `Image written to ${file}`;
+    const copied = copyImageToClipboard(file, env);
+    return `Image written to ${file}${copied ? ` and copied (by ${copied})` : ' (not copied: no clipboard tool for images here)'}`;
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
+}
+
+// The editor Shift+I opens a card's text in: VISUAL, else EDITOR, else nvim. A setting may carry arguments ("code --wait").
+export function editorOf(env: Record<string, string | undefined> = process.env): [string, string[]] {
+  const [cmd, ...args] = (env.VISUAL || env.EDITOR || 'nvim').trim().split(/\s+/);
+  return [cmd!, args];
+}
+
+// Lets the person edit a card's text (cardText) in the editor before it is drawn: the text goes to a file named after the image, the
+// editor takes the terminal until it is quit (the screen must be handed over first: main.tsx suspends Ink around this), and what was
+// saved is read back as the card. Throws when the editor fails or is quit with an error (:cq), or the text has no headline.
+export async function editCard(
+  card: Card,
+  name: string,
+  env: Record<string, string | undefined> = process.env,
+): Promise<Card> {
+  const work = mkdtempSync(join(tmpdir(), 'sentinel-card-'));
+  try {
+    const file = join(work, `${name.replace(/\.png$/, '')}.txt`);
+    writeFileSync(file, cardText(card));
+    const [cmd, args] = editorOf(env);
+    const edited = await new Promise<{ error?: Error; status: number | null }>((resolve) => {
+      const child = spawn(cmd, [...args, file], { stdio: 'inherit' });
+      child.on('error', (error) => resolve({ error, status: null }));
+      child.on('close', (status) => resolve({ status }));
+    });
+    if (edited.error) throw new Error(`${cmd} could not be run (${edited.error.message}): nothing drawn`);
+    if (edited.status !== 0)
+      throw new Error(`${cmd} was quit with an error (exit code ${edited.status}): nothing drawn`);
+    return parseCardText(readFileSync(file, 'utf8'));
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
+// Puts a .png on the clipboard, to paste into a post: with the desktop's tool, as copyToClipboard does for text (the terminal cannot
+// take an image). Returns how, or null when no tool could.
+export function copyImageToClipboard(
+  file: string,
+  env: Record<string, string | undefined> = process.env,
+): string | null {
+  if (process.platform === 'darwin') {
+    const script = `set the clipboard to (read (POSIX file ${JSON.stringify(file)}) as «class PNGf»)`;
+    const ran = spawnSync('osascript', ['-e', script], { stdio: 'ignore', timeout: 10_000 });
+    return !ran.error && ran.status === 0 ? 'osascript' : null;
+  }
+  if (process.platform === 'win32') return null;
+  const tools: [string, string[]][] = [
+    ...(env.WAYLAND_DISPLAY ? ([['wl-copy', ['--type', 'image/png']]] as [string, string[]][]) : []),
+    ...(env.DISPLAY
+      ? ([['xclip', ['-selection', 'clipboard', '-t', 'image/png', '-i', file]]] as [string, string[]][])
+      : []),
+  ];
+  const png = readFileSync(file);
+  for (const [cmd, args] of tools) {
+    const ran = spawnSync(cmd, args, {
+      input: cmd === 'wl-copy' ? png : undefined,
+      stdio: ['pipe', 'ignore', 'ignore'],
+      timeout: 10_000,
+    });
+    if (!ran.error && ran.status === 0) return cmd;
+  }
+  return null;
 }
 
 // Puts text on the clipboard: with the desktop's own tool when there is one, else by asking the terminal (OSC 52, which also works over
