@@ -62,6 +62,7 @@ async function ask(reasoning: unknown, user: string) {
     }),
     signal: AbortSignal.timeout(180_000),
   });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the provider's raw answer, read field by field by the caller
   const d: any = await res.json();
   if (!res.ok || d.error) throw new Error(`${res.status} ${d.error?.message ?? ''}`);
   return d;
