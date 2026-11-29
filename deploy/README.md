@@ -61,23 +61,29 @@ Don't point any of this at a database that other tools use. Migrations create ta
 | `places` | The places the kept items name below country level (`analyze/commands/places.ts`, [docs/designs/map-places.md](../docs/designs/map-places.md)): reads each item's title and summary, one call of the cheap model per 10 items (about $0.0001 an item), and stores them for the map's panel. Calls the LLM, so it costs money, counted toward the same daily cap as `analyze`. **Off unless `PLACES=on`** (it starts and waits). **Needs migration `0011_places` applied before it starts.** One instance only | `OPENROUTER_API_KEY`, `ANALYSIS_DAILY_CAP_USD`; `PLACES=on`; optional `PLACES_LOOKBACK_DAYS` (default 30), `MODEL_PLACES`. Built 2026-10-21, not deployed, and the prompt is not graded yet (the design doc says how) |
 | `filter-shadow` | Shadow mode of the filter in front of stage 1 (`analyze/commands/comment-filter.ts`): scores the Reddit comments stage 1 judged with sentinel_v2 on Modal and keeps the score in `filter_scores`; nothing is dropped. Off unless `FILTER_SHADOW=on`. **Needs migration `0018_filter_scores` applied before it starts**. Costs Modal GPU time, not OpenRouter credit | `FILTER_SHADOW`, `FILTER_URL`, `FILTER_KEY`; optional `FILTER_SHADOW_PER_DAY` (default 100000) |
 | `signals` | Early signals (`analyze/commands/signals.ts`): once a day, after 06:00 UTC, for each country with a tagged community and enough Reddit comments the day before, a model reads a sample of them and writes leads for the Countries page. Calls the LLM (about $1 a day), counted toward the same daily cap as `analyze`. Off unless `EARLY_SIGNALS=on`. **Needs migration `0019_country_leads` applied before it starts** | `OPENROUTER_API_KEY`, `ANALYSIS_DAILY_CAP_USD` (shared with `analyze`), `EARLY_SIGNALS`; optional `MODEL_SIGNALS` |
-| `api` | Reading API (`api/`): what the reading pages show, from the database. **It hosts the login** (Better Auth: sign in with Google, the sessions) and checks every request: no cookie of a person who is allowed in, no answer. Not published: only `report` reaches it, at `http://api:3006` | the database (global settings) and the login settings below (`BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `GOOGLE_*`, `AUTH_*`). Without the secret it does not start |
+| `api` | Reading API (`api/`): what the reading pages show, from the database. **It hosts the login** (Better Auth: sign in with Google, the sessions) and checks every request: what a person may read or change depends on who they are, and someone who is not signed in gets only the four open pages (see "Login"). Not published: only `report` reaches it, at `http://api:3006` | the database (global settings) and the login settings below (`BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `GOOGLE_*`, `AUTH_*`). Without the secret it does not start |
 | `report` | Reading pages (`frontend/`, `next start`): the Digest, the Map, Signals, Research and Settings, and the sign-in page. It has **no database and no secrets of its own**: it passes the browser's cookie to `api` and shows what comes back. Published on `127.0.0.1:3005` only, so it needs a reverse proxy for HTTPS (see "Login" below) | `API_URL` (compose sets it) and `BETTER_AUTH_URL`, the public address, to send people to the sign-in page. (It is also handed the whole `.env`, see "Login") |
 
 The same worker also runs the filter **live** in front of stage 1 when `COMMENT_FILTER=on`: it then scores the comments waiting for stage 1 in batches (every `COMMENT_FILTER_EVERY_MINUTES`, default 15) and skips those below `COMMENT_FILTER_CUT` (default 0.01). Put `COMMENT_FILTER=on` in the `.env` of **both** this worker and `analyze` (stage 1 waits for the score, at most `COMMENT_FILTER_HOLD_MINUTES`, default 120). Needs `FILTER_URL`, `FILTER_KEY` and migration `0018_filter_scores`. Off by default.
 
 ## Login
 
-Every page and every call to the API needs a person who signed in with Google ([Better Auth](https://better-auth.com)). The login lives in the
+**Four pages are open to anyone on the internet, with no account: the Digest, the Weekly, the Map and Possibly new.** Whoever can reach the
+address can read the reports. Everything else (Browse, Research, the other tabs of Signals, Settings, and every change) needs a person who signed
+in with Google ([Better Auth](https://better-auth.com)). There is no setting that closes the four pages: to keep the reports private, keep the
+address private (a VPN, or a password in the reverse proxy).
+
+The login lives in the
 **API** (`api/auth/`): `api` keeps the sessions and the roles in our database (tables `auth_*`, migrations `0009_auth` and `0010_roles`), reads the cookie of
 every request and decides what the person may do. `report` only passes the browser's requests and cookies on (`frontend/lib/forward.ts`), so it
-needs no database and no secrets, and the API refuses anything that arrives without a valid cookie, even from inside the network.
+needs no database and no secrets, and the API refuses anything but those four pages' data when it arrives without a valid cookie, even from inside the network.
 
 **Anyone with a Google account whose address Google has verified can sign in**, as a **reader**. What a person can do after that is their **role**, and roles
 live only in the database: there is nothing to list in `.env`.
 
 | Role | Can open |
 |---|---|
+| not signed in | the same as a reader |
 | `reader` | the Digest, the Weekly, the Map and Possibly new (the first tab of **Signals**) |
 | `analyst` | also the other tabs of **Signals** (4chan and Countries) and **Research** (with Quick lookup, Tweet lists and Browse) |
 | `admin` | everything: also **Settings**, under the initials at the end of the menu (the Twitter accounts and lists, the analysis) and **Users** (roles, bans) |
@@ -98,7 +104,7 @@ pnpm user:role                                   # no arguments: who has signed 
 It says which database it worked on. It is also the way back in if the last administrator is ever lost.
 
 **What strangers can do:** with open sign-in anyone in the world can make an account, so **Browse** (the raw text of every collected item) and **Research** (which spends
-LLM money) are for analysts and above, not for readers: be careful whom you promote, and ban abuse in Settings → Users. Readers see the Digest and the Weekly.
+LLM money) are for analysts and above, not for readers: be careful whom you promote, and ban abuse in Settings → Users. A reader sees what someone who is not signed in sees: the Digest, the Weekly, the Map and Possibly new.
 A change made from a browser must come from `BETTER_AUTH_URL` (the `Origin` header), as a second lock besides the cookie's `SameSite=Lax`.
 
 **A terminal can sign in too** (`pnpm tui login https://<the site>`, the terminal reader: `tui/README.md`), without a browser of its own, the way
@@ -123,7 +129,7 @@ ID → Web application*, with the authorised redirect URI `<BETTER_AUTH_URL>/api
 **The reverse proxy** (nginx) must pass the address and the scheme on, or the login redirects to the wrong place:
 `proxy_set_header Host $host; proxy_set_header X-Forwarded-Proto $scheme; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`
 
-**On a developer's machine** the login is on too: `pnpm api:dev` and `pnpm frontend:dev` need you signed in, like the server. Put the login settings
+**On a developer's machine** the login is on too: under `pnpm api:dev` and `pnpm frontend:dev` everything but the four open pages needs you signed in, like the server. Put the login settings
 (above) in your own `.env`, with `BETTER_AUTH_URL=http://localhost:3005` and the redirect URI `http://localhost:3005/api/auth/callback/google` in the
 Google client. To work without signing in, say so explicitly: `AUTH_MODE=off pnpm api:dev` and `AUTH_MODE=off pnpm frontend:dev`. It needs
 `NODE_ENV=development` as well, which both dev commands set, so an `AUTH_MODE=off` left in a server's `.env` changes nothing.
@@ -146,7 +152,7 @@ Built 2026-10-21; nothing of it is deployed. The order matters a little, and not
 1. **Migrations `0007_asks`, `0009_auth` and `0010_roles`** (new tables, and three new columns with defaults on the new `auth_user`; nothing existing is touched): `pnpm db:migrate` with the direct connection string, as in "Database" above. (`0008` is the analysis of 4chan.)
 2. **`.env`**: the three login settings above (`BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `GOOGLE_*`). There is no other secret to make: the pages prove nothing to the API but the person's cookie.
 3. **Start the services**: `docker compose -f deploy/docker-compose.yml up -d --build api report asks`. `api` now needs the secret to start; `report` carries the pages and the sign-in, so it must be rebuilt too.
-4. **Check**: open the address: it must send you to the sign-in page. Sign in with your Google account: you are a reader, and the menu shows the Digest, the Map and Signals. Make yourself the first administrator (`pnpm user:role <your email> admin`, above), reload: the menu now shows Research as well, and Settings under your initials; `/browse` (items must appear), `/settings` (the accounts and lists must load) and `/settings/users` (you) work. Sign in with a second Google account: it is a reader; make it an analyst from Settings → Users and reload. Then `docker compose -f deploy/docker-compose.yml logs asks` (it prints "Asks worker started", then stays quiet until an ask is made), and `... logs api` (it must not complain about `BETTER_AUTH_URL`).
+4. **Check**: open the address: the Digest shows without signing in, and the menu says "Sign in"; `/browse` must send you to the sign-in page. Sign in with your Google account: you are a reader, and the menu shows the Digest, the Map and Signals. Make yourself the first administrator (`pnpm user:role <your email> admin`, above), reload: the menu now shows Research as well, and Settings under your initials; `/browse` (items must appear), `/settings` (the accounts and lists must load) and `/settings/users` (you) work. Sign in with a second Google account: it is a reader; make it an analyst from Settings → Users and reload. Then `docker compose -f deploy/docker-compose.yml logs asks` (it prints "Asks worker started", then stays quiet until an ask is made), and `... logs api` (it must not complain about `BETTER_AUTH_URL`).
 
 The login was tested with real signed sessions on a test database, and end to end through both servers, but **not with a real Google sign-in** (that needs the client above).
 
