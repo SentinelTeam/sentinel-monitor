@@ -191,7 +191,8 @@ services:
   api:
     <<: *app
     command: ['pnpm', '-s', 'api:start']
-    environment: { API_HOST: 0.0.0.0 }
+    # NODE_ENV=production: Better Auth then limits how often one address may call the login.
+    environment: { API_HOST: 0.0.0.0, NODE_ENV: production }
     expose: ['3006']
 
   # The reading pages (frontend/), which get their data from `api`.

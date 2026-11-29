@@ -29,7 +29,7 @@ const port = Number(process.env.API_PORT ?? 3006);
 const host = process.env.API_HOST ?? '127.0.0.1';
 
 const off = authDisabled();
-const auth = off ? null : createAuth(); // throws without BETTER_AUTH_SECRET in production: the API does not start open
+const auth = off ? null : createAuth(); // throws without BETTER_AUTH_SECRET: the API does not start on the library's default secret
 const publicUrl = process.env.BETTER_AUTH_URL;
 
 const server = createApp({
@@ -37,7 +37,7 @@ const server = createApp({
   authRoutes: auth ? toNodeHandler(auth) : undefined,
   // With the login on, a change from a browser must come from our own address.
   allowedOrigins: auth ? (publicUrl ? [new URL(publicUrl).origin] : []) : undefined,
-  showErrors: process.env.NODE_ENV === 'development', // pnpm api:dev; the services on the server set no NODE_ENV
+  showErrors: process.env.NODE_ENV === 'development', // pnpm api:dev; on the server it is production
   digests: dbDigests,
   weekly: dbWeeklyDigests,
   twitter: dbTwitter,
