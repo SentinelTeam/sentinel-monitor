@@ -15,11 +15,25 @@ x-app: &app
   build: { context: .., dockerfile: deploy/Dockerfile, target: app }
   env_file: ../.env
   restart: unless-stopped
+  # Every service starts after `migrate` (the first service below) has looked at the database.
+  depends_on:
+    migrate: { condition: service_completed_successfully }
   logging:
     driver: json-file
     options: { max-size: 10m, max-file: '5' }
 
 services:
+  # Looks at the database before anything else starts, and says in its log which migrations are waiting (`logs migrate`). It changes nothing
+  # and never fails, so a database it cannot reach does not keep the others from starting. Applying them is a person's decision:
+  #   docker compose -f deploy/docker-compose.yml run --build --rm migrate pnpm -s db:migrate     (it lists them and asks; `make deploy` runs it)
+  # With the Postgres of the profile `db` it waits until that one is healthy.
+  migrate:
+    <<: *app
+    command: ['pnpm', '-s', 'db:migrate', '--check']
+    restart: 'no'
+    depends_on:
+      db: { condition: service_healthy, required: false }
+
   # Reddit collector: always on (collect/reddit/README.md). Stops cleanly: finishes jobs in progress.
   reddit:
     <<: *app
@@ -96,8 +110,8 @@ services:
 
   # 4chan collector (collect/chan), two tiers in one process that share the one-request-a-second limiter: the live tier (every 2.5 min,
   # the posts of /g/ /biz/ /his/ /k/ /int/ /news/ /sci/ threads that are alive) and the archive pass (every 30 min, each archived thread
-  # read once, forward only), both into chan_posts. It needs migrations 0005 and 0006
-  # (the chan_threads table, chan_posts.post_no) applied first. One database connection.
+  # read once, forward only), both into chan_posts. One database
+  # connection.
   chan:
     <<: *app
     profiles: [chan]
@@ -107,7 +121,7 @@ services:
     stop_grace_period: 2m
 
   # Forums collector: always on, every 30 min (collect/forums): the posts and comments of LessWrong and the EA Forum (the Alignment Forum
-  # is part of LessWrong). Needs migration 0025 (forum_comments) applied first. One database connection.
+  # is part of LessWrong). One database connection.
   forums:
     <<: *app
     profiles: [forums]
@@ -139,7 +153,7 @@ services:
 
   # Asks over a list of Twitter accounts (docs/designs/twitter-ask.md): works on the asks made through the API. Always on, idle
   # when there are none. It calls the LLM, so it costs money, counted toward the same daily cap as `analyze` (ANALYSIS_DAILY_CAP_USD).
-  # Needs migration 0007 (db:migrate). Built without review: see docs/status.md.
+  # Built without review: see docs/status.md.
   asks:
     <<: *app
     profiles: [research]
@@ -148,8 +162,8 @@ services:
 
   # Deep research (docs/designs/deep-research.md): works on the research runs made through the API. Separate from `asks` because a run lasts
   # minutes and a lookup that someone is waiting for must not wait behind it. It calls the LLM and Brave, so it costs money, counted toward the
-  # same daily cap as `analyze` (ANALYSIS_DAILY_CAP_USD); each run also has its own cap, chosen by whoever starts it. Needs migration 0021
-  # (db:migrate) and BRAVE_KEY for the web search. Built without review: see docs/status.md.
+  # same daily cap as `analyze` (ANALYSIS_DAILY_CAP_USD); each run also has its own cap, chosen by whoever starts it. Needs
+  # BRAVE_KEY for the web search. Built without review: see docs/status.md.
   research:
     <<: *app
     profiles: [research]
@@ -157,7 +171,7 @@ services:
     stop_grace_period: 10m
 
   # The places the kept items name below country level (docs/designs/map-places.md), for the map: reads each item's title and summary, one
-  # call of the cheap model per 10 items (about $0.0001 an item). Needs migration 0011 (db:migrate). Off unless PLACES=on in .env: it starts
+  # call of the cheap model per 10 items (about $0.0001 an item). Off unless PLACES=on in .env: it starts
   # and waits. One instance only. Its cost counts toward ANALYSIS_DAILY_CAP_USD.
   places:
     <<: *app
@@ -166,7 +180,7 @@ services:
     stop_grace_period: 5m
 
   # The novelty of the kept items (docs/designs/new-kind.md): embeds each kept item once (text-embedding-3-small through OpenRouter, about
-  # $0.06 for 27,000 items) and scores each English one against the English items published before it. Needs migration 0015 (db:migrate).
+  # $0.06 for 27,000 items) and scores each English one against the English items published before it.
   # Off unless NOVELTY=on in .env: it starts and waits. One instance only. Its cost counts toward ANALYSIS_DAILY_CAP_USD.
   novelty:
     <<: *app
@@ -175,7 +189,7 @@ services:
     stop_grace_period: 5m
 
   # Shadow mode of the filter in front of stage 1 (docs/designs/comment-prefilter.md): scores the Reddit comments that stage 1 judged with sentinel_v2
-  # (custos repo, serve/sentinel_modal.py, on Modal) and keeps the score in filter_scores. Nothing is dropped or changed. Needs migration 0018 (db:migrate).
+  # (custos repo, serve/sentinel_modal.py, on Modal) and keeps the score in filter_scores. Nothing is dropped or changed.
   # Off unless FILTER_SHADOW=on in .env, which also needs FILTER_URL and FILTER_KEY: it starts and waits. One instance only. Costs GPU time on
   # Modal (not OpenRouter credit): at most FILTER_SHADOW_PER_DAY scores in 24 hours (default 100000).
   filter-shadow:
@@ -186,7 +200,7 @@ services:
 
   # Early signals (docs/designs/early-signals.md): once a day, after 06:00 UTC, for each country with a tagged community that had enough Reddit comments the day
   # before, a model reads a sample of them and writes leads: what commenters report that the daily report does not have yet. Shown on the Countries page.
-  # Needs migration 0019 (db:migrate). Off unless EARLY_SIGNALS=on in .env: it starts and waits. One instance only. Calls the LLM (about $0.075 a country and
+  # Off unless EARLY_SIGNALS=on in .env: it starts and waits. One instance only. Calls the LLM (about $0.075 a country and
   # day, so about $1 a day): its cost counts toward ANALYSIS_DAILY_CAP_USD.
   signals:
     <<: *app
@@ -221,7 +235,9 @@ services:
     command: ['pnpm', '-s', 'frontend:start']
     environment: { API_URL: 'http://api:3006' }
     ports: ['127.0.0.1:3005:3005']
-    depends_on: [api]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      api: { condition: service_started }
 
   # A Postgres for someone who has none (deploy/README.md "Database", way A): the image the tests use, with pgvector and unaccent. Only with
   # `--profile db` or by its name (`up -d db`); the Makefile leaves it out. Its password is POSTGRES_PASSWORD in .env, read when the volume is

@@ -33,12 +33,13 @@ Run every command in this file from inside the `sentinel-monitor` directory.
    | `BETTER_AUTH_URL` | the address people will use, with `https://` |
 
    The Google client (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`) is needed only for signing in. The Digest, the Weekly and the Map show without it.
-3. **Create the tables:** "Database" below.
+3. **Create the tables:** "Database" below. The command lists the migrations that are waiting (all of them, on a new database) and asks before it applies them.
 4. **Start the core.** The first build takes several minutes.
    ```bash
    docker compose -f deploy/docker-compose.yml up -d --build
    docker compose -f deploy/docker-compose.yml ps        # 13 services, all "Up"
    ```
+   The first thing to start is `migrate`, which only looks: `docker compose -f deploy/docker-compose.yml logs migrate` must say "The database is up to date".
 5. **Put the reverse proxy in front** ("The reverse proxy" under "Login") and, to sign in, make the Google client and the first administrator (same section).
 6. **Wait for the first digest.** The collectors store items within minutes, and the analysis reads them as they arrive
    (`docker compose -f deploy/docker-compose.yml logs -f analyze`). The daily report is made once a day, after 06:00 UTC, from the items published in
@@ -52,15 +53,32 @@ Then add what you have keys for: "What starts".
 ## Deploying a new version
 
 ```bash
-git pull
-docker compose -f deploy/docker-compose.yml up -d --build     # with the same --profile groups as the first start; or: make deploy
+make deploy
 ```
 
-A new version may bring a migration (a new file in `store/migrations/`): apply it first, with the migrate command of "Database". It applies only what is new.
+It pulls, builds, and then looks at the database. If the new version brings migrations (new files in `store/migrations/`) it lists them and
+asks **"Apply them now? [y/N]"** before it restarts anything. Answer `y` and it applies them, then restarts the services. If one fails it
+says why, applies none, and stops there: the services keep running on the old version. Answer `N` and it restarts the services without them;
+what needs a new table fails until you apply them.
+
+Without `make`, the same by hand:
+
+```bash
+git pull
+docker compose -f deploy/docker-compose.yml run --build --rm migrate pnpm -s db:migrate     # lists, asks, applies
+docker compose -f deploy/docker-compose.yml up -d --build                                   # with the same --profile groups as the first start
+```
+
+A plain `up` never applies a migration: the `migrate` service that starts first only says in its log what is waiting, and the others start
+anyway. Deciding to change the database is left to a person at a terminal.
+
+**How it knows what is waiting.** The repo lists every migration in `store/migrations/meta/_journal.json`. The database keeps one row per
+migration applied, in the table `drizzle.__drizzle_migrations`. Those in the first list and not in the second are waiting. A new database has no
+such table, so all of them are.
 
 ## What starts
 
-A plain `up` starts the **core**: 13 services that need only the database, an OpenRouter key and the login settings. The other 10 are in groups
+A plain `up` starts the **core**: 13 services that need only the database, an OpenRouter key and the login settings. (Before them it runs `migrate` once, which looks at the database and exits.) The other 10 are in groups
 (compose calls them profiles), and a group starts only when you ask for it.
 
 | Group | Services | Needs |
@@ -89,8 +107,8 @@ This is step 3 of "First time". The system needs one Postgres database with two 
 Postgres 18. The migrations create both extensions. The owner of a database may create `unaccent`; `vector` takes a superuser. The role of way A
 is one. If yours is not, have an administrator run `CREATE EXTENSION vector;` in the database first: the migrations then go through.
 
-The migrate command says which database it worked on and how many migrations it applied. If one fails it says why, and none of the new ones is
-applied: fix the cause and run it again. What is in the database and how to
+The migrate command says which database it works on, lists what is waiting and asks before it applies anything. If a migration fails it says
+why, and none of them is applied: fix the cause and run it again. What is in the database and how to
 change it: [store/README.md](../store/README.md).
 
 There are two ways to have one.
@@ -109,9 +127,9 @@ The quickest: a container on the same server, with both extensions, that only th
    docker compose -f deploy/docker-compose.yml up -d db
    docker compose -f deploy/docker-compose.yml ps db
    ```
-3. **Create the tables** (this builds the image the first time, which takes several minutes):
+3. **Create the tables** (this builds the image the first time, which takes several minutes). It says that all the migrations are waiting and asks; answer `y`:
    ```bash
-   docker compose -f deploy/docker-compose.yml run --rm api pnpm -s db:migrate
+   docker compose -f deploy/docker-compose.yml run --build --rm migrate pnpm -s db:migrate
    ```
 
 What to know about it:
@@ -128,20 +146,20 @@ Any Postgres that the server can reach and that offers the two extensions. On a 
 1. **Create the cluster,** and a database named `sentinel_monitor` in it.
 2. **Trusted sources:** add the server. Add your laptop too if you'll run the migrations from it.
 3. **Connection pool:** create one for the app, in **transaction** mode. Its private (VPC) connection string is the `DATABASE_URL` in the server's `.env`, together with `DB_POOLER=true`.
-4. **Create the tables.** Use the cluster's **direct** connection string, not the pool's, from any machine that has the repo (after `pnpm install`) and can reach the cluster:
+4. **Create the tables.** Migrations use the cluster's **direct** connection string, not the pool's: put it in `.env` as `MIGRATE_DATABASE_URL`. Then, on the server (this builds the image the first time, which takes several minutes); it says that all the migrations are waiting and asks, answer `y`:
+   ```bash
+   docker compose -f deploy/docker-compose.yml run --build --rm migrate pnpm -s db:migrate
+   ```
+   Or from any machine that has the repo (after `pnpm install`) and can reach the cluster:
    ```bash
    DATABASE_URL=<direct connection string> pnpm db:migrate
-   ```
-   Or from the server (this builds the image if it is not built yet, which takes several minutes):
-   ```bash
-   docker compose -f deploy/docker-compose.yml run --rm -e DATABASE_URL=<direct connection string> api pnpm -s db:migrate
    ```
 
 Don't point any of this at a database that other tools use. Migrations create tables and views in the `public` schema.
 
 ### Then, for both
 
-The migrate command applies every file of `store/migrations/`, in order. Run it again after a new version: it applies only what is new.
+The migrate command applies every file of `store/migrations/`, in order, in one go. After a new version it applies only what is new ("Deploying a new version").
 
 - **Fill the poll queues** (subreddits and Twitter accounts), with the same `DATABASE_URL`. Only for the `reddit` and `twitter` groups; the core does not need it:
   ```bash
@@ -158,18 +176,20 @@ The migrate command applies every file of `store/migrations/`, in order. Run it 
 |---|---|
 | `DATABASE_URL` | the Postgres connection string |
 | `DB_POOLER` | `true` when `DATABASE_URL` points at DigitalOcean's connection pooler (transaction mode) |
+| `MIGRATE_DATABASE_URL` | optional: the database's direct address, for the migrations, when `DATABASE_URL` is a connection pool's |
 | `DB_POOL_MAX` | optional: connections per process, default 5. The cluster allows about 22 in total, shared with other tools |
 
 ## Services
 
 | Service | What | Needs, besides the global settings |
 |---|---|---|
+| `migrate` | Runs once, before every other service: says in its log which migrations are waiting, changes nothing, and exits ("Deploying a new version") | no keys |
 | `reddit` | Reddit collector | Reddit script-app keys `REDDIT_1_*`, `REDDIT_2_*` (client id and secret, username, password, user agent) |
 | `twitter` | Twitter collector (100k requests / 31 days; paces itself to last until the reset) | `RAPIDAPI_KEY`, subscribed to twitter-api45 |
 | `rss` | RSS collector (`collect/news/rss`): 53 enabled RSS/Atom feeds, 18 of them Google Alerts | no keys: the feeds are public |
 | `gdelt` | GDELT collector (`collect/news/gdelt`) | no keys: GDELT is public |
-| `chan` | 4chan collector (`collect/chan`), two tiers in one process (one rate limiter): the live tier (every 2.5 minutes, new posts of live threads on /g/, /biz/, /his/, /k/, /int/, /news/ and /sci/) and the archive pass (every 30 minutes, each archived thread read once, forward only). **Needs migrations `0005_chan_threads` and `0006_chan_posts_post_no` applied before it starts** (see "Database": the migrate command, run again on an existing database, applies only what is new) | no keys: 4chan's JSON API is public |
-| `forums` | Forums collector (`collect/forums`): the posts and comments of LessWrong and the EA Forum, every 30 minutes. **Needs migration `0025_forum_comments` applied before it starts** | no keys: both forums' GraphQL is public |
+| `chan` | 4chan collector (`collect/chan`), two tiers in one process (one rate limiter): the live tier (every 2.5 minutes, new posts of live threads on /g/, /biz/, /his/, /k/, /int/, /news/ and /sci/) and the archive pass (every 30 minutes, each archived thread read once, forward only). | no keys: 4chan's JSON API is public |
+| `forums` | Forums collector (`collect/forums`): the posts and comments of LessWrong and the EA Forum, every 30 minutes. | no keys: both forums' GraphQL is public |
 | `swpc` | NOAA space weather collector (`collect/news/swpc`): the alerts, watches and warnings of services.swpc.noaa.gov, every 15 minutes | no keys: a public JSON file |
 | `anthropic` | Anthropic collector (`collect/news/anthropic`): the news, research and engineering posts of anthropic.com, found through its sitemap, every 3 hours | no keys: a public site |
 | `gmw` | GMW military news collector (`collect/news/gmw`): the front page of mil.gmw.cn (Guangming Daily, in Chinese) every 6 hours | no keys: a public web page |
@@ -178,17 +198,17 @@ The migrate command applies every file of `store/migrations/`, in order. Run it 
 | `hn` | Hacker News collector (`collect/news/hackernews`): stories with 10+ points, once an hour | no keys: Algolia's HN search is public |
 | `text` | Article text service (`collect/news_text`): fetches the page of every news row that has only a snippet and stores its text. **The analysis waits for it:** a news row is not read until this service has looked at it | no keys |
 | `analyze` | Analysis pipeline (`analyze/`). Calls the LLM, so it costs money | `OPENROUTER_API_KEY`; optional `ANALYSIS_DAILY_CAP_USD` (default 20) and `ANALYSIS_CHAN=on` (4chan posts are analysed only with it; see [designs/analysis-chan.md](../docs/designs/analysis-chan.md)) |
-| `asks` | Asks over a list of Twitter accounts and event lookups (`analyze/commands/asks.ts`): judges the tweets of an ask with a cheap model and writes one answer; for a lookup, searches the kept items' vectors and writes one answer (needs migration `0020_lookups` as well). Calls the LLM, so it costs money, counted toward the same daily cap as `analyze`. **Needs migration `0007_asks` applied before it starts** | `OPENROUTER_API_KEY`, `ANALYSIS_DAILY_CAP_USD` (shared with `analyze`); optional `MODEL_ASK_FILTER`, `MODEL_ASK_SUMMARY`. Built without review (docs/status.md) |
-| `places` | The places the kept items name below country level (`analyze/commands/places.ts`, [docs/designs/map-places.md](../docs/designs/map-places.md)): reads each item's title and summary, one call of the cheap model per 10 items (about $0.0001 an item), and stores them for the map's panel. Calls the LLM, so it costs money, counted toward the same daily cap as `analyze`. **Off unless `PLACES=on`** (it starts and waits). **Needs migration `0011_places` applied before it starts.** One instance only | `OPENROUTER_API_KEY`, `ANALYSIS_DAILY_CAP_USD`; `PLACES=on`; optional `PLACES_LOOKBACK_DAYS` (default 30), `MODEL_PLACES`. The first start works through the kept items of the last 30 days (a few dollars), then about $0.15 a day. The prompt is not graded yet (the design doc says how) |
-| `research` | Deep research (`analyze/commands/research.ts`, [docs/designs/deep-research.md](../docs/designs/deep-research.md)): works on the runs started on the Research page. A worker of its own, apart from `asks`, because a run lasts minutes. Calls the LLM, so it costs money, counted toward the same daily cap as `analyze`; each run also has a cap, chosen by whoever starts it. **Needs migration `0021_research_runs` applied before it starts** | `OPENROUTER_API_KEY`, `ANALYSIS_DAILY_CAP_USD`; `BRAVE_KEY` for the web search (without it a run searches only what is stored); optional `MODEL_RESEARCH`, `MODEL_RESEARCH_SEARCH` |
-| `novelty` | Possibly new (`analyze/commands/novelty.ts`, [docs/designs/new-kind.md](../docs/designs/new-kind.md)): embeds each kept item once and scores it against the items published before it, for Signals → Possibly new; the quick lookups search the same vectors. Calls the embedding model (cents), counted toward the same daily cap. **Off unless `NOVELTY=on`** (it starts and waits). **Needs migration `0015_novelty` applied before it starts.** One instance only | `OPENROUTER_API_KEY`, `ANALYSIS_DAILY_CAP_USD`; `NOVELTY=on`; optional `MODEL_EMBED` |
-| `filter-shadow` | Shadow mode of the filter in front of stage 1 (`analyze/commands/comment-filter.ts`): scores the Reddit comments stage 1 judged with sentinel_v2 on Modal and keeps the score in `filter_scores`; nothing is dropped. Off unless `FILTER_SHADOW=on`. **Needs migration `0018_filter_scores` applied before it starts**. Costs Modal GPU time, not OpenRouter credit | `FILTER_SHADOW`, `FILTER_URL`, `FILTER_KEY`; optional `FILTER_SHADOW_PER_DAY` (default 100000) |
-| `signals` | Early signals (`analyze/commands/signals.ts`): once a day, after 06:00 UTC, for each country with a tagged community and enough Reddit comments the day before, a model reads a sample of them and writes leads for the Countries page. Calls the LLM (about $1 a day), counted toward the same daily cap as `analyze`. Off unless `EARLY_SIGNALS=on`. **Needs migration `0019_country_leads` applied before it starts** | `OPENROUTER_API_KEY`, `ANALYSIS_DAILY_CAP_USD` (shared with `analyze`), `EARLY_SIGNALS`; optional `MODEL_SIGNALS` |
+| `asks` | Asks over a list of Twitter accounts and event lookups (`analyze/commands/asks.ts`): judges the tweets of an ask with a cheap model and writes one answer; for a lookup, searches the kept items' vectors and writes one answer. Calls the LLM, so it costs money, counted toward the same daily cap as `analyze`. | `OPENROUTER_API_KEY`, `ANALYSIS_DAILY_CAP_USD` (shared with `analyze`); optional `MODEL_ASK_FILTER`, `MODEL_ASK_SUMMARY`. Built without review (docs/status.md) |
+| `places` | The places the kept items name below country level (`analyze/commands/places.ts`, [docs/designs/map-places.md](../docs/designs/map-places.md)): reads each item's title and summary, one call of the cheap model per 10 items (about $0.0001 an item), and stores them for the map's panel. Calls the LLM, so it costs money, counted toward the same daily cap as `analyze`. **Off unless `PLACES=on`** (it starts and waits). One instance only | `OPENROUTER_API_KEY`, `ANALYSIS_DAILY_CAP_USD`; `PLACES=on`; optional `PLACES_LOOKBACK_DAYS` (default 30), `MODEL_PLACES`. The first start works through the kept items of the last 30 days (a few dollars), then about $0.15 a day. The prompt is not graded yet (the design doc says how) |
+| `research` | Deep research (`analyze/commands/research.ts`, [docs/designs/deep-research.md](../docs/designs/deep-research.md)): works on the runs started on the Research page. A worker of its own, apart from `asks`, because a run lasts minutes. Calls the LLM, so it costs money, counted toward the same daily cap as `analyze`; each run also has a cap, chosen by whoever starts it. | `OPENROUTER_API_KEY`, `ANALYSIS_DAILY_CAP_USD`; `BRAVE_KEY` for the web search (without it a run searches only what is stored); optional `MODEL_RESEARCH`, `MODEL_RESEARCH_SEARCH` |
+| `novelty` | Possibly new (`analyze/commands/novelty.ts`, [docs/designs/new-kind.md](../docs/designs/new-kind.md)): embeds each kept item once and scores it against the items published before it, for Signals → Possibly new; the quick lookups search the same vectors. Calls the embedding model (cents), counted toward the same daily cap. **Off unless `NOVELTY=on`** (it starts and waits). One instance only | `OPENROUTER_API_KEY`, `ANALYSIS_DAILY_CAP_USD`; `NOVELTY=on`; optional `MODEL_EMBED` |
+| `filter-shadow` | Shadow mode of the filter in front of stage 1 (`analyze/commands/comment-filter.ts`): scores the Reddit comments stage 1 judged with sentinel_v2 on Modal and keeps the score in `filter_scores`; nothing is dropped. Off unless `FILTER_SHADOW=on`.. Costs Modal GPU time, not OpenRouter credit | `FILTER_SHADOW`, `FILTER_URL`, `FILTER_KEY`; optional `FILTER_SHADOW_PER_DAY` (default 100000) |
+| `signals` | Early signals (`analyze/commands/signals.ts`): once a day, after 06:00 UTC, for each country with a tagged community and enough Reddit comments the day before, a model reads a sample of them and writes leads for the Countries page. Calls the LLM (about $1 a day), counted toward the same daily cap as `analyze`. Off unless `EARLY_SIGNALS=on`. | `OPENROUTER_API_KEY`, `ANALYSIS_DAILY_CAP_USD` (shared with `analyze`), `EARLY_SIGNALS`; optional `MODEL_SIGNALS` |
 | `watch` | The watcher (`analyze/commands/watch.ts`): every 5 minutes checks the OpenRouter credit, that the analysis is still paying for calls and that each collector stores something, and says so in Slack when not. It only reads | `OPENROUTER_API_KEY`; `SLACK_WEBHOOK_URL` (without it the messages only go to its log); optional `WATCH_MIN_RUNWAY_DAYS`, `WATCH_LOW_CREDIT_USD`, `WATCH_SILENCE_MINUTES`, `WATCH_EXTRA` |
 | `api` | Reading API (`api/`): what the reading pages show, from the database. **It hosts the login** (Better Auth: sign in with Google, the sessions) and checks every request: what a person may read or change depends on who they are, and someone who is not signed in gets only the four open pages (see "Login"). Not published: only `report` reaches it, at `http://api:3006` | the database (global settings) and the login settings below (`BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `GOOGLE_*`, `AUTH_*`). Without the secret it does not start |
 | `report` | Reading pages (`frontend/`, `next start`): the Digest, the Map, Signals, Research and Settings, and the sign-in page. It has **no database and no secrets of its own**: it passes the browser's cookie to `api` and shows what comes back. Published on `127.0.0.1:3005` only, so it needs a reverse proxy for HTTPS (see "Login" below) | `API_URL` (compose sets it) and `BETTER_AUTH_URL`, the public address, to send people to the sign-in page. (It is also handed the whole `.env`, see "Login") |
 
-The same worker also runs the filter **live** in front of stage 1 when `COMMENT_FILTER=on`: it then scores the comments waiting for stage 1 in batches (every `COMMENT_FILTER_EVERY_MINUTES`, default 15) and skips those below `COMMENT_FILTER_CUT` (default 0.01). Put `COMMENT_FILTER=on` in the `.env` of **both** this worker and `analyze` (stage 1 waits for the score, at most `COMMENT_FILTER_HOLD_MINUTES`, default 120). Needs `FILTER_URL`, `FILTER_KEY` and migration `0018_filter_scores`. Off by default.
+The same worker also runs the filter **live** in front of stage 1 when `COMMENT_FILTER=on`: it then scores the comments waiting for stage 1 in batches (every `COMMENT_FILTER_EVERY_MINUTES`, default 15) and skips those below `COMMENT_FILTER_CUT` (default 0.01). Put `COMMENT_FILTER=on` in the `.env` of **both** this worker and `analyze` (stage 1 waits for the score, at most `COMMENT_FILTER_HOLD_MINUTES`, default 120). Needs `FILTER_URL` and `FILTER_KEY`. Off by default.
 
 ## Login
 
@@ -303,7 +323,8 @@ it would end that. Nothing in the app records who changed what. Roles cannot be 
 
 | To… | Run |
 |---|---|
-| deploy a new version | `git pull`, then `docker compose -f deploy/docker-compose.yml up -d --build`, with the `--profile` of each group you run ("What starts"); `make deploy` does both for every group |
+| deploy a new version | `make deploy` ("Deploying a new version") |
+| see which migrations are waiting, and apply them | `make migrate`, or `docker compose -f deploy/docker-compose.yml run --build --rm migrate pnpm -s db:migrate` |
 | start only one service | `docker compose -f deploy/docker-compose.yml up -d --build gdelt` (any service name; `report` needs `api` too: `… up -d --build api report`) |
 | see what's running | `docker compose -f deploy/docker-compose.yml ps` |
 | follow logs | `docker compose -f deploy/docker-compose.yml logs -f analyze` (any service name) |

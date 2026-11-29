@@ -4,7 +4,7 @@
 # Not the profile `db`, the Postgres for someone who has no database.
 C = docker compose -f deploy/docker-compose.yml --profile reddit --profile twitter --profile chan --profile forums --profile research
 .DEFAULT_GOAL := help
-.PHONY: help ps status logs errors deploy restart stop start down report report-date weekly weekly-date load
+.PHONY: help ps status logs errors migrate deploy restart stop start down report report-date weekly weekly-date load
 
 help: ## this list
 	@echo 'Sentinel. Usage: make <command>   (s=<service> picks one; services: reddit twitter rss gdelt hn arxiv wikinews gmw anthropic swpc chan text analyze filter-shadow signals api report)'
@@ -23,9 +23,14 @@ logs: ## follow a service's logs:  make logs s=analyze
 errors: ## the problems in a service's logs:  make errors s=analyze
 	$(C) logs --tail 2000 $(s) | grep -iE 'fail|error|429|released|bad answer' | tail -40
 
-deploy: ## git pull, then rebuild and restart:  make deploy s=analyze  (no s = everything)
+deploy: ## git pull, rebuild, ask about waiting migrations, restart:  make deploy s=analyze  (no s = everything)
 	git pull
+	$(C) build $(if $(s),migrate $(s))
+	$(C) run --rm --no-deps migrate pnpm -s db:migrate
 	$(C) up -d --build $(s)
+
+migrate: ## which migrations are waiting; asks before applying them
+	$(C) run --build --rm --no-deps migrate pnpm -s db:migrate
 
 restart: ## restart a service:  make restart s=rss
 	$(C) restart $(s)
