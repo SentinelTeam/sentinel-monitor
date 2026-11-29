@@ -14,15 +14,15 @@ beforeEach(resetData);
 
 describe('setRoleByEmail', () => {
   it('changes the role, whatever the capitalisation of the address, and says what it was', async () => {
-    await person('jcambrac@gmail.com');
-    expect(await setRoleByEmail('JCambrac@Gmail.com', 'admin')).toEqual({
+    await person('you@example.com');
+    expect(await setRoleByEmail('You@Example.com', 'admin')).toEqual({
       found: true,
-      email: 'jcambrac@gmail.com',
+      email: 'you@example.com',
       before: 'reader',
       after: 'admin',
     });
-    expect(await roleOf('jcambrac@gmail.com')).toBe('admin');
-    expect(await setRoleByEmail(' jcambrac@gmail.com ', 'analyst')).toMatchObject({
+    expect(await roleOf('you@example.com')).toBe('admin');
+    expect(await setRoleByEmail(' you@example.com ', 'analyst')).toMatchObject({
       before: 'admin',
       after: 'analyst',
     });
@@ -57,11 +57,11 @@ describe('pnpm user:role', () => {
     spawnSync('pnpm', ['-s', 'tsx', 'api/auth/set-role-cli.ts', ...args], { encoding: 'utf8', env: process.env });
 
   it('sets a role and says what it did, and where', async () => {
-    await person('jcambrac@gmail.com');
-    const r = run('jcambrac@gmail.com', 'admin');
+    await person('you@example.com');
+    const r = run('you@example.com', 'admin');
     expect(r.status).toBe(0);
-    expect(r.stdout).toMatch(/jcambrac@gmail\.com: reader → admin\s+\(127\.0\.0\.1\/sentinel_test\)/);
-    expect(await roleOf('jcambrac@gmail.com')).toBe('admin');
+    expect(r.stdout).toMatch(/you@example\.com: reader → admin\s+\(127\.0\.0\.1\/sentinel_test\)/);
+    expect(await roleOf('you@example.com')).toBe('admin');
   });
 
   it('says to sign in first when the person has not, and exits with an error', async () => {
@@ -72,11 +72,11 @@ describe('pnpm user:role', () => {
   });
 
   it('refuses a role that is not one, with the usage', async () => {
-    await person('jcambrac@gmail.com');
-    const r = run('jcambrac@gmail.com', 'superuser');
+    await person('you@example.com');
+    const r = run('you@example.com', 'superuser');
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('Usage: pnpm user:role <email> <reader|analyst|admin>');
-    expect(await roleOf('jcambrac@gmail.com')).toBe('reader');
+    expect(await roleOf('you@example.com')).toBe('reader');
   });
 
   it('with no arguments, lists the people', async () => {

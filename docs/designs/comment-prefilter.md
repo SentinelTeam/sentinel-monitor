@@ -1,6 +1,6 @@
 # A filter in front of stage 1, for Reddit comments
 
-**Written 2026-10-29. A rule with no model is built and ON by default (section "What is built"); the Custos model was tested and transfers only partly (section "The Custos test"); retraining it on our own labels is next.** The export script that made the data is [analyze/experiments/custos-export-comments.ts](../../analyze/experiments/custos-export-comments.ts).
+**Written 2026-10-29. A rule with no model is built and ON by default (section "What is built"); the Custos model was tested and transfers only partly (section "The Custos test"); retraining it on our own labels is next.**
 
 ## Why comments
 

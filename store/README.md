@@ -14,6 +14,7 @@ Each source has its own typed table, so each is indexed for its own shape and vo
 store/
   README.md            this file
   db.ts                database client
+  migrate.ts           applies the migrations (pnpm db:migrate is migrate-cli.ts)
   schema/              the tables and views as TypeScript
   migrations/          the history: one numbered SQL file per schema change, generated from schema/
   schema.int.test.ts   tests of the database rules. Uses a throwaway Postgres
@@ -21,7 +22,7 @@ store/
 
 `schema/` is the definition of what the database looks like **now**.
 
-`migrations/` is the history of how the database got that shape. You never write it by hand: `pnpm db:generate` compares `schema/` with the last snapshot kept in `migrations/meta/` and writes the next numbered SQL file. `pnpm db:migrate` applies the files a database has not seen yet and records each in `drizzle.__drizzle_migrations`. So `schema/` says what the database is, and `migrations/` says how to get there from any earlier state.
+`migrations/` is the history of how the database got that shape. You never write it by hand: `pnpm db:generate` compares `schema/` with the last snapshot kept in `migrations/meta/` and writes the next numbered SQL file. `pnpm db:migrate` (`migrate.ts`) lists the files a database has not seen yet, asks, applies them and records each in `drizzle.__drizzle_migrations`; if one fails it says why and applies none of them. `--yes` skips the question; `--check` only lists. So `schema/` says what the database is, and `migrations/` says how to get there from any earlier state.
 
 ## What's in the database
 
@@ -52,15 +53,16 @@ Every source table has the same core columns (`id`, `external_id`, `url`, `autho
 Rules:
 
 - **Never edit a migration after it has been applied anywhere.** Fix it with a new one.
-- **Never run `pnpm db:push` on a database that holds data.** It compares and rewrites, and can offer to drop tables. It's for a throwaway local database only.
+- **A migration only adds.** A new table or column, never a removal or a rename of something the running code uses: going back to an earlier version of the code (deploy/README.md, "Backups, and going back") must still work on the newer database. To remove or rename, add the new thing in one version and take the old one away in a later version, when no deployed code reads it.
+- **A schema change always goes through a migration.** `drizzle-kit push` (which changes a database straight from `schema/`, with no migration file, and can offer to drop tables) has no `pnpm` script on purpose.
 - **Hand-edit generated SQL only for what Drizzle can't express** (today: `CREATE EXTENSION IF NOT EXISTS vector`), and say so in a comment in the file.
 - Adding a source touches: its table with the core columns in `schema/sources.ts`; in `schema/analysis.ts`, a nullable foreign key column on `analyzable_items`, a unique index on it, and the `exactly_one_item` CHECK widened to count it (each row points at exactly one item); the same arc in `item_labels` and `story_items` if the old stories layer should know it (4chan was added there too); and the code that handles each kind of item (no list is kept: `grep -rl chan_post analyze api frontend` finds the places the last source added, about twenty files, in the queue, the stages, the reports and the API). `analyzable_items` is the hot table, with millions of rows and workers writing to it every few seconds, so hand-edit the generated SQL to add the foreign key and the CHECK as `NOT VALID`; migration `0008_analysis_chan_posts.sql` explains how and why.
 - Run migrations against the cluster's **direct** connection string, not the connection pool. (Recommended practice for schema changes)
 
 ## Setting up a new database
 
-1. Create the database, with the pgvector extension available on the cluster.
-2. `DATABASE_URL=<direct connection string> pnpm db:migrate`. The first migration creates the extension, the tables, the indexes and the views.
+1. Create the database, on a Postgres that offers the extensions `vector` (pgvector) and `unaccent`.
+2. `DATABASE_URL=<direct connection string> pnpm db:migrate`. The migrations create the two extensions, the tables, the indexes and the views. Creating `vector` takes a superuser: with another role, have an administrator run `CREATE EXTENSION vector;` in the database first.
 3. Fill the poll queues: `pnpm collect:reddit:seed` and `pnpm collect:twitter:seed`.
 
 The server side of this (cluster, pool, trusted sources, `.env`) is in [deploy/README.md](../deploy/README.md#database-first-time-only).
@@ -68,23 +70,15 @@ The server side of this (cluster, pool, trusted sources, `.env`) is in [deploy/R
 To check that it worked:
 
 ```sql
-SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE';  -- the number of tables in schema/
+SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE';  -- the tables of schema/ (51 after migration 0033)
 SELECT extversion FROM pg_extension WHERE extname = 'vector';                                               -- a version
 SELECT * FROM drizzle.__drizzle_migrations;                                                                  -- one row per applied migration
 ```
 
 ## Tests
 
-`pnpm test:db` starts a throwaway Postgres on this machine (`deploy/test-db.yml`), and `pnpm test:integration` runs the `*.int.test.ts` files against it. The test setup refuses to connect to any database that isn't on this machine.
+`pnpm test:db` starts a throwaway Postgres on this machine (`deploy/test-db.yml`), and `pnpm test:integration` runs the `*.int.test.ts` files against it. The test setup refuses to connect to any database that isn't on this machine. It builds the test database from `migrations/`, so the tests run the same SQL as a real database.
 
 ## Connections
 
-`db.ts` opens a pool of at most `DB_POOL_MAX` connections per process (default 5). Behind DigitalOcean's connection pooler (transaction mode) set `DB_POOLER=true`, because prepared statements don't work there.
-
-## Status
-
-Migrations `0000`–`0019` exist. `0000_init.sql` was generated from `schema/` for the production cluster, with `CREATE EXTENSION IF NOT EXISTS vector` added at the top by hand; the older database (`defaultdb`) was built with `db:push` and hand-picked SQL, so nothing records how it got its shape (see "Migration baseline" in [status.md](../docs/status.md)). The production cluster has a real history from the first day. Which migrations are applied on the real database, and which are waiting, is in [status.md](../docs/status.md) and [deploy-runbook.md](../docs/deploy-runbook.md), not here: it changes with every deploy.
-
-The integration tests build their database from `migrations/`, so tests run the same SQL as production.
-
-Not tried: running `db:migrate` through the connection pool, which is why the rule above says to use the direct connection.
+`db.ts` opens a pool of at most `DB_POOL_MAX` connections per process (default 5). Behind DigitalOcean's connection pooler (transaction mode) set `DB_POOLER=true`, because prepared statements don't work there. Running `db:migrate` through the pool was not tried, which is why the rule above says to use the direct connection.

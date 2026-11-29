@@ -64,7 +64,7 @@ Read the **test names** first (they are sentences), then the bodies of the ones 
 |---|---|---|
 | ☐ | [analyze/tests/research-loop.test.ts](../../analyze/tests/research-loop.test.ts) (323) | Every rule of the loop, run with a scripted model: money, limits, cancel, bad tool calls. How an agent is tested without paying |
 | ☐ | [analyze/tests/research.int.test.ts](../../analyze/tests/research.int.test.ts) (194) | The worker on a real database: lease, takeover, cancel, bad answers |
-| ☐ | [analyze/tests/research-tools.test.ts](../../analyze/tests/research-tools.test.ts), [research-cite.test.ts](../../analyze/tests/research-cite.test.ts), [research-score.test.ts](../../analyze/tests/research-score.test.ts), [api/research/tests/routes.test.ts](../../api/research/tests/routes.test.ts) | The tools, the citation check, the scoring, the routes |
+| ☐ | [analyze/tests/research-tools.test.ts](../../analyze/tests/research-tools.test.ts), [research-cite.test.ts](../../analyze/tests/research-cite.test.ts), [api/research/tests/routes.test.ts](../../api/research/tests/routes.test.ts) | The tools, the citation check, the routes |
 
 ## 8. Running it for real (15 min)
 

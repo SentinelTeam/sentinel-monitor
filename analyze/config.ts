@@ -288,6 +288,10 @@ export const LINKS = {
   userAgent: 'curl/8.5.0',
 };
 
+// What one web search costs (Brave, about $5 per 1,000, 2026-10). Brave bills it and does not report it per call, so this is our own figure:
+// every search writes it to the spend table, so the daily cap and Settings → Analysis see it.
+export const WEB_SEARCH_USD = 0.005;
+
 // The original source of an item that names an article but links to none (analyze/steps/originals.ts). Only runs when BRAVE_KEY is in .env.
 export const ORIGINALS = {
   maxPerReport: 100, // items searched in one report (a search costs about $0.005 and the model call about as much again)
@@ -371,7 +375,7 @@ export const RESEARCH = {
   talkChars: 400, // what the model reads of a post's text
   threadComments: 30, // the comments of a Reddit thread one read_thread returns (the best scored); 4chan posts and tweet replies likewise
   threadChars: 300, // what the model reads of each comment or reply
-  webSearchUsd: 0.005, // what one Brave search costs (about $5 per 1,000, 2026-10); counted against the run's cap
+  webSearchUsd: WEB_SEARCH_USD, // counted against the run's cap
   // The loop's limits. A run stops searching when its spend reaches cap minus a reserve for writing the report, so a run normally ends under its cap.
   maxRounds: 5, // times the main model is asked (the last one writes the report); one more than before, so a lead found in a discussion can be followed
   maxDelegates: 5, // searches the main model may start in one turn

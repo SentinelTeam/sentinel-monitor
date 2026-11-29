@@ -22,6 +22,21 @@ export async function spentToday(): Promise<number> {
   return Number(row?.spent ?? 0);
 }
 
+// The daily budget of the LLM calls, in dollars, from ANALYSIS_DAILY_CAP_USD: a number, or "none" for no cap (undefined). Not set, or
+// set to nothing: 20. Anything else is refused, because Number('20usd') is NaN and no spend is ever "at least NaN": a mistyped cap
+// used to mean no cap at all, with nothing said.
+export const DEFAULT_DAILY_CAP_USD = 20;
+export function dailyCapUsd(env: Record<string, string | undefined> = process.env): number | undefined {
+  const raw = env.ANALYSIS_DAILY_CAP_USD?.trim();
+  if (!raw) return DEFAULT_DAILY_CAP_USD;
+  if (raw.toLowerCase() === 'none') return undefined;
+  const cap = Number(raw);
+  if (!Number.isFinite(cap) || cap < 0) {
+    throw new Error(`ANALYSIS_DAILY_CAP_USD is "${raw}": write a number of dollars (20, 7.5) or "none" for no cap`);
+  }
+  return cap;
+}
+
 // True when today's budget is used up. `cap` undefined = no cap.
 export async function overBudget(cap: number | undefined): Promise<boolean> {
   return cap !== undefined && (await spentToday()) >= cap;

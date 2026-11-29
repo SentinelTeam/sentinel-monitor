@@ -5,13 +5,18 @@ FROM node:24-slim AS app
 ENV NEXT_TELEMETRY_DISABLED=1
 # lynx: the article text service's second reader (collect/news_text/lynx.ts)
 RUN apt-get update && apt-get install -y --no-install-recommends lynx && rm -rf /var/lib/apt/lists/*
-RUN corepack enable && corepack prepare pnpm@10.12.4 --activate
+RUN corepack enable && mkdir /app && chown node:node /app
+# Nothing runs as root from here on: the install, the build and every service run as `node`, the ordinary user the image comes with.
+# A service that is broken into then cannot change the system inside its container. The files are copied as that user, so it can
+# still write where it needs to (pnpm's and Next's caches).
+USER node
+RUN corepack prepare pnpm@10.12.4 --activate
 WORKDIR /app
 # The workspace manifests first, so the install layer is cached until a dependency changes.
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY frontend/package.json frontend/
+COPY --chown=node:node package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY --chown=node:node frontend/package.json frontend/
 RUN pnpm install --frozen-lockfile
-COPY . .
+COPY --chown=node:node . .
 
 FROM app AS report
 RUN pnpm frontend:build

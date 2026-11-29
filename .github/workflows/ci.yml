@@ -1,6 +1,8 @@
-# Checks every push to main and every pull request: lint, format, types, migrations vs schema, frontend build, unit tests, integration tests.
+# Checks every push to main and every pull request: no secrets in the history, the compose file, lint, format, types, migrations vs schema,
+# frontend build, unit tests (which include the links between the docs and .env.example against the code), integration tests. A second job
+# builds the image.
 # Integration tests use a throwaway Postgres started by GitHub (same image as deploy/test-db.yml),
-# never the shared cluster. Nothing here needs secrets or calls an outside API.
+# never the shared cluster. Nothing here needs secrets or calls an outside API (the secrets check downloads its scanner from GitHub).
 name: CI
 
 on:
@@ -27,6 +29,20 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # every commit, for the secrets check below
+      # No key or password in any commit. gitleaks (https://github.com/gitleaks/gitleaks) reads the whole history, about a second.
+      # A finding that is not a secret goes in .gitleaksignore, by the fingerprint gitleaks prints. A real one: change the key first,
+      # it stays in the history whatever is committed after.
+      - name: No secrets in the history
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          curl -fsSL -o /tmp/gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  /tmp/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          /tmp/gitleaks git --redact --no-banner .
       - uses: pnpm/action-setup@v6
         with:
           version: 10.12.4
@@ -34,6 +50,11 @@ jobs:
         with:
           node-version-file: .node-version
           cache: pnpm
+      # The compose file must parse, with every profile on, from nothing but .env.example (as someone who has just cloned the repo has it).
+      - name: The compose file is valid
+        run: |
+          cp .env.example .env
+          docker compose --env-file .env -f deploy/docker-compose.yml --profile '*' config --quiet
       - run: pnpm install --frozen-lockfile
       # Style first: the quickest checks, and no database or env vars.
       - run: pnpm lint
@@ -56,3 +77,19 @@ jobs:
       - run: pnpm frontend:build
       - run: pnpm test
       - run: pnpm test:integration
+
+  # The image every service runs from must build, and nothing in it may run as root (deploy/Dockerfile). Only the `app` stage: the pages'
+  # build is already checked above (pnpm frontend:build).
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: The image builds
+        run: docker build -f deploy/Dockerfile --target app -t sentinel-ci .
+      - name: Nothing in it runs as root, and a command starts
+        run: |
+          test "$(docker run --rm sentinel-ci id -un)" = node
+          docker run --rm sentinel-ci pnpm --version
+          # --check never fails, also with no database: this only proves that a command of ours starts as that user
+          docker run --rm -e DATABASE_URL=postgres://nobody@127.0.0.1:1/none sentinel-ci pnpm -s db:migrate --check
