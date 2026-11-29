@@ -1,8 +1,9 @@
 // A point or a storyline as an image to share: a page the size of a phone screen (4:5, what X shows whole on a phone), with the
 // headline, the text, the best sources and Sentinel's marks, in the style of the research briefs (cream, orange, a condensed black
 // headline). No date and no digest on it: a card is posted when it fits, not when it was written. This file writes the page's HTML;
-// local.ts has a browser draw it (renderCard). Pure: no files, no browser.
+// local.ts has a browser draw it (renderCard). No browser here, and no files but the faces (fonts.ts), embedded in the page.
 import * as f from '../frontend/lib/format';
+import { fontFaces } from './fonts';
 import type { Row } from './rows';
 
 export const CARD_WIDTH = 1080; // CSS pixels; drawn at twice that
@@ -257,7 +258,7 @@ export function textBudget(headline: string, size: number, sources: number): { l
   return { lines, chars: lines * 60 }; // about 60 letters to a line
 }
 
-// The page. The display face comes from Google Fonts when the machine is online, else the condensed sans the machine has.
+// The page. Its faces are embedded (fonts.ts), so it draws the same offline; the machine's own stand in should one fail to load.
 export function cardHtml(card: Card): string {
   const size = headlineSize(card.headline);
   const sources = card.sources
@@ -267,9 +268,8 @@ export function cardHtml(card: Card): string {
   const text = fitText(card.text, room.chars);
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>${escape(card.headline)}</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=block" rel="stylesheet">
 <style>
+${fontFaces()}
 :root { --bg: #FBF8F1; --orange: #FF5A36; --ink: #1B1B1B; --ink2: #4B4945; }
 html, body { margin: 0; width: ${CARD_WIDTH}px; height: ${CARD_HEIGHT}px; overflow: hidden; background: var(--bg); }
 body { position: relative; color: var(--ink); font-family: 'IBM Plex Sans', 'Ubuntu Sans', 'Liberation Sans', Arial, sans-serif; -webkit-font-smoothing: antialiased; }

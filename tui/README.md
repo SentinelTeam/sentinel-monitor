@@ -88,7 +88,7 @@ Reviewing a report, as on the Daily and Weekly pages of the site. The text writt
 | `Shift+M` | the marked ones, by threat. There: `a` writes all, `w` the weekly ones only, `d` the daily ones only, `y` copies all, `x` clears (asks first) |
 | `Shift+F` | plain text or markdown, for the copies and the files (plain is how eye-of-sauron's notes file looked) |
 | `s` | append it, as plain text, to the minutes file |
-| `i` | write it as an image to share: a `.png` the size of a phone screen (4:5, what X shows whole on a phone), with the headline, the text, the best three sources and Sentinel's marks, in the style of the research briefs, and copies it to the clipboard to paste into a post. No date on it, so it can be posted whenever it fits. On an item that is not a point or a storyline, the item itself. Drawn by a Chrome or Chromium on this machine (`SENTINEL_CHROME` names one if it is not found); with none, the page is written as `.html` to open and screenshot |
+| `i` | write it as an image to share: a `.png` the size of a phone screen (4:5, what X shows whole on a phone), with the headline, the text, the best three sources and Sentinel's marks, in the style of the research briefs, and copies it to the clipboard to paste into a post. No date on it, so it can be posted whenever it fits. On an item that is not a point or a storyline, the item itself. Drawn by a Chrome or Chromium on this machine (`SENTINEL_CHROME` names one if it is not found), in about a second and without the network; with none, the page is written as `.html` to open and screenshot |
 | `Shift+I` | the same, after editing its text: the headline, the text and the sources open as a text file in the editor (`VISUAL`, else `EDITOR`, else `nvim`), and the image is drawn from what is saved when the editor is quit. The first paragraph is the headline, the rest up to `Sources:` the text, and each line after it a source, as `label \| address`. Quit with an error (`:cq` in nvim) and nothing is drawn |
 
 Reading:
@@ -140,5 +140,6 @@ Read from the environment, or from the repo's `.env`.
 | `login.ts` | `pnpm tui login` and `logout` |
 | `rows.ts` | turns the API's answers into rows and pages; the text of the export comes from `frontend/reader/` |
 | `card.ts` | the image `i` writes: a point or storyline as a page in the style of the research briefs |
+| `fonts.ts`, `fonts/` | the card's faces (Bebas Neue, IBM Plex Sans and Mono, under the Open Font License), embedded in the page so it draws offline |
 | `local.ts` | the files of this machine, the minutes file, the export, the clipboard, the browser, the drawing of a card and the editing of its text |
 | `fixtures.ts` | small answers of the API, checked against `api/schemas.ts`, for the tests |

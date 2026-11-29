@@ -141,7 +141,6 @@ export async function renderCard(
         `--user-data-dir=${join(work, 'profile')}`,
         '--force-device-scale-factor=2',
         `--window-size=${CARD_WIDTH},${CARD_HEIGHT}`,
-        '--virtual-time-budget=6000', // lets the fonts arrive before the picture is taken
         `--screenshot=${file}`,
         pathToFileURL(page).href,
       ],

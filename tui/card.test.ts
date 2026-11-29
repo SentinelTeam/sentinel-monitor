@@ -40,6 +40,17 @@ test('the page escapes the text, carries the marks of the brief, and sizes the h
   expect(html).toContain('Sentinel <span>Research</span>');
   expect(html).not.toMatch(/2026|digest|brief|Military/i); // no date, and no desk
   expect(html).toContain('font-size: 112px');
+  // The faces travel in the page: nothing is fetched to draw it.
+  expect(html).not.toContain('googleapis');
+  expect(html.match(/@font-face \{ font-family: '([^']+)'/g)).toEqual([
+    "@font-face { font-family: 'Bebas Neue'",
+    "@font-face { font-family: 'Bebas Neue'",
+    "@font-face { font-family: 'IBM Plex Sans'",
+    "@font-face { font-family: 'IBM Plex Sans'",
+    "@font-face { font-family: 'IBM Plex Mono'",
+    "@font-face { font-family: 'IBM Plex Mono'",
+  ]);
+  expect(html).toContain('font-weight: 400 600; font-display: block; src: url(data:font/woff2;base64,d09GMg');
   expect(cardHtml({ ...cardOf(row), sources: [] })).not.toContain('class="sources"');
   expect(headlineSize('x'.repeat(80))).toBe(76);
   expect(headlineSize('x'.repeat(120))).toBe(64);
