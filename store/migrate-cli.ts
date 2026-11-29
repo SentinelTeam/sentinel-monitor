@@ -3,7 +3,7 @@
 //   pnpm db:migrate --yes     applies without asking (a script, CI).
 //   pnpm db:migrate --check   only lists. It changes nothing and never fails: the compose service `migrate` runs this before the others start,
 //                             and a database it cannot reach must not keep them from starting.
-// On the server: docker compose -f deploy/docker-compose.yml run --build --rm migrate pnpm -s db:migrate   (`make deploy` does it before it starts anything)
+// On the server: docker compose --env-file .env -f deploy/docker-compose.yml run --build --rm migrate pnpm -s db:migrate   (`make deploy` does it before it starts anything)
 // MIGRATE_DATABASE_URL, when set, is used in place of DATABASE_URL: the direct address of a database whose services go through a connection pool.
 // How it knows what is waiting: the header of store/migrate.ts.
 import 'dotenv/config';
@@ -33,7 +33,7 @@ const where = (() => {
   }
 })();
 const HOW =
-  'docker compose -f deploy/docker-compose.yml run --build --rm migrate pnpm -s db:migrate   (or: make migrate)';
+  'docker compose --env-file .env -f deploy/docker-compose.yml run --build --rm migrate pnpm -s db:migrate   (or: make migrate)';
 
 async function main(): Promise<number> {
   let state: Awaited<ReturnType<typeof waitingMigrations>>;

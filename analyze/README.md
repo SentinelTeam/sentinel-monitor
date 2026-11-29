@@ -93,7 +93,7 @@ Runs once per day, after 06:00 UTC (`PIPELINE.reportHourUtc`), over the items **
 pnpm analyze:report                                   # the report of the day that last ended, now, without waiting for the hour or the backlog
 pnpm analyze:report -- --date 2026-10-08              # the report of that day: items published from 06:00 UTC the day before to 06:00 UTC that date
 pnpm analyze:report -- --from 2026-10-03 --to 2026-10-08   # one for each day
-# on the server: docker compose -f deploy/docker-compose.yml exec analyze pnpm -s analyze:report -- --date 2026-10-08
+# on the server: docker compose --env-file .env -f deploy/docker-compose.yml exec analyze pnpm -s analyze:report -- --date 2026-10-08
 ```
 
 A report for a past day is made from the items **published** in its window that passed stage 2, so it is only as full as the analysis of that day: the oldest part of the backlog is analyzed last, and anything published more than 7 days ago is skipped as stale. It is stored as one more row for that date (the reading pages show the newest), and items an earlier report already has keep their first report. It costs a few cents. The daily budget applies.
@@ -111,7 +111,7 @@ A provider failure saves nothing and is tried again a minute later. By hand: `ma
 
 ### The AI weekly (a weekly about one topic)
 
-`PIPELINE.weeklyTopics` (`['ai']`) and `WEEKLY_TOPICS` in [config.ts](config.ts) define the topics that get a weekly of their own, made right after the general one on Friday night, or by hand: `pnpm analyze:weekly -- --topic ai` (on the server: `docker compose -f deploy/docker-compose.yml exec analyze pnpm -s analyze:weekly -- --topic ai`). It reads the same seven daily digests, keeps the daily points that have at least one item tagged `ai` (whatever desk the daily put them in), keeps only those items, files the storylines under AI subcategories (Capability, Safety, Governance, Misuse, Labor, Sentiment, Other) instead of desks, and writes the top developments, the summary, the **key themes** and the **bottom line**, each sentence with its sources. About $0.50–1. Stored in `weekly_digests` with `topic = 'ai'`; the page is `/digest/ai/week`; the API takes `?topic=ai`. To add a topic, add it to `WEEKLY_TOPICS` and `weeklyTopics`.
+`PIPELINE.weeklyTopics` (`['ai']`) and `WEEKLY_TOPICS` in [config.ts](config.ts) define the topics that get a weekly of their own, made right after the general one on Friday night, or by hand: `pnpm analyze:weekly -- --topic ai` (on the server: `docker compose --env-file .env -f deploy/docker-compose.yml exec analyze pnpm -s analyze:weekly -- --topic ai`). It reads the same seven daily digests, keeps the daily points that have at least one item tagged `ai` (whatever desk the daily put them in), keeps only those items, files the storylines under AI subcategories (Capability, Safety, Governance, Misuse, Labor, Sentiment, Other) instead of desks, and writes the top developments, the summary, the **key themes** and the **bottom line**, each sentence with its sources. About $0.50–1. Stored in `weekly_digests` with `topic = 'ai'`; the page is `/digest/ai/week`; the API takes `?topic=ai`. To add a topic, add it to `WEEKLY_TOPICS` and `weeklyTopics`.
 
 **It never touches the general weekly:** it only adds rows, every query for the general weekly ignores topic rows (and the other way round).
 

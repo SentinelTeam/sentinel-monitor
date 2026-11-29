@@ -3,7 +3,7 @@
 Everything runs on one machine from [docker-compose.yml](docker-compose.yml): the collectors, the analysis, the API and the pages, each a
 container built from the same image. The database is not part of it: you bring one.
 
-Run every command in this file from inside the `sentinel-monitor` directory.
+Run every command in this file from inside the `sentinel-monitor` directory. Every `docker compose` command carries `--env-file .env`; why is in "Which service gets which settings".
 
 ## What you need
 
@@ -36,16 +36,16 @@ Run every command in this file from inside the `sentinel-monitor` directory.
 3. **Create the tables:** "Database" below. The command lists the migrations that are waiting (all of them, on a new database) and asks before it applies them.
 4. **Start the core.** The first build takes several minutes.
    ```bash
-   docker compose -f deploy/docker-compose.yml up -d --build
-   docker compose -f deploy/docker-compose.yml ps        # 13 services, all "Up"
+   docker compose --env-file .env -f deploy/docker-compose.yml up -d --build
+   docker compose --env-file .env -f deploy/docker-compose.yml ps        # 13 services, all "Up"
    ```
-   The first thing to start is `migrate`, which only looks: `docker compose -f deploy/docker-compose.yml logs migrate` must say "The database is up to date".
+   The first thing to start is `migrate`, which only looks: `docker compose --env-file .env -f deploy/docker-compose.yml logs migrate` must say "The database is up to date".
 5. **Put the reverse proxy in front** ("The reverse proxy" under "Login") and, to sign in, make the Google client and the first administrator (same section).
 6. **Wait for the first digest.** The collectors store items within minutes, and the analysis reads them as they arrive
-   (`docker compose -f deploy/docker-compose.yml logs -f analyze`). The daily report is made once a day, after 06:00 UTC, from the items published in
+   (`docker compose --env-file .env -f deploy/docker-compose.yml logs -f analyze`). The daily report is made once a day, after 06:00 UTC, from the items published in
    the day that just ended, so the first one comes after the next 06:00 UTC. To make the report of the day that last ended now, from what has been analysed of it so far:
    ```bash
-   docker compose -f deploy/docker-compose.yml exec analyze pnpm -s analyze:report
+   docker compose --env-file .env -f deploy/docker-compose.yml exec analyze pnpm -s analyze:report
    ```
 
 Then add what you have keys for: "What starts".
@@ -65,8 +65,8 @@ Without `make`, the same by hand:
 
 ```bash
 git pull
-docker compose -f deploy/docker-compose.yml run --build --rm migrate pnpm -s db:migrate     # lists, asks, applies
-docker compose -f deploy/docker-compose.yml up -d --build                                   # with the same --profile groups as the first start
+docker compose --env-file .env -f deploy/docker-compose.yml run --build --rm migrate pnpm -s db:migrate     # lists, asks, applies
+docker compose --env-file .env -f deploy/docker-compose.yml up -d --build                                   # with the same --profile groups as the first start
 ```
 
 A plain `up` never applies a migration: the `migrate` service that starts first only says in its log what is waiting, and the others start
@@ -92,10 +92,10 @@ A plain `up` starts the **core**: 13 services that need only the database, an Op
 | `db` | `db`: a Postgres, for someone who has no database ("Database", way A) | `POSTGRES_PASSWORD` |
 
 ```bash
-docker compose -f deploy/docker-compose.yml up -d --build                                       # the core
-docker compose -f deploy/docker-compose.yml --profile reddit --profile twitter up -d --build    # the core and two groups
+docker compose --env-file .env -f deploy/docker-compose.yml up -d --build                                       # the core
+docker compose --env-file .env -f deploy/docker-compose.yml --profile reddit --profile twitter up -d --build    # the core and two groups
 make deploy                                                                                     # the core and the first five groups, never `db`
-docker compose -f deploy/docker-compose.yml up -d --build chan                                  # one service, by its name, whatever its group
+docker compose --env-file .env -f deploy/docker-compose.yml up -d --build chan                                  # one service, by its name, whatever its group
 ```
 
 A deploy must name the same groups as the first start: a plain `up` rebuilds the core and leaves the containers of the other groups running on
@@ -124,18 +124,18 @@ The quickest: a container on the same server, with both extensions, that only th
    ```
 2. **Start it,** and wait until `ps` says "healthy":
    ```bash
-   docker compose -f deploy/docker-compose.yml up -d db
-   docker compose -f deploy/docker-compose.yml ps db
+   docker compose --env-file .env -f deploy/docker-compose.yml up -d db
+   docker compose --env-file .env -f deploy/docker-compose.yml ps db
    ```
 3. **Create the tables** (this builds the image the first time, which takes several minutes). It says that all the migrations are waiting and asks; answer `y`:
    ```bash
-   docker compose -f deploy/docker-compose.yml run --build --rm migrate pnpm -s db:migrate
+   docker compose --env-file .env -f deploy/docker-compose.yml run --build --rm migrate pnpm -s db:migrate
    ```
 
 What to know about it:
 
 - **The data is in a docker volume** (`sentinel_db-data`) on the server's disk. `down` keeps it; `down -v` deletes it.
-- **Nothing backs it up.** A copy by hand: `docker compose -f deploy/docker-compose.yml exec db pg_dump -U sentinel sentinel_monitor | gzip > sentinel-$(date +%F).sql.gz`
+- **Nothing backs it up.** A copy by hand: `docker compose --env-file .env -f deploy/docker-compose.yml exec db pg_dump -U sentinel sentinel_monitor | gzip > sentinel-$(date +%F).sql.gz`
 - **The password is read once,** when the volume is first made. Changing `POSTGRES_PASSWORD` later does not change it.
 - A plain `up` does not start it, and neither does `make`: start it by its name, as above. It restarts by itself with the server.
 
@@ -148,7 +148,7 @@ Any Postgres that the server can reach and that offers the two extensions. On a 
 3. **Connection pool:** create one for the app, in **transaction** mode. Its private (VPC) connection string is the `DATABASE_URL` in the server's `.env`, together with `DB_POOLER=true`.
 4. **Create the tables.** Migrations use the cluster's **direct** connection string, not the pool's: put it in `.env` as `MIGRATE_DATABASE_URL`. Then, on the server (this builds the image the first time, which takes several minutes); it says that all the migrations are waiting and asks, answer `y`:
    ```bash
-   docker compose -f deploy/docker-compose.yml run --build --rm migrate pnpm -s db:migrate
+   docker compose --env-file .env -f deploy/docker-compose.yml run --build --rm migrate pnpm -s db:migrate
    ```
    Or from any machine that has the repo (after `pnpm install`) and can reach the cluster:
    ```bash
@@ -178,6 +178,23 @@ The migrate command applies every file of `store/migrations/`, in order, in one 
 | `DB_POOLER` | `true` when `DATABASE_URL` points at DigitalOcean's connection pooler (transaction mode) |
 | `MIGRATE_DATABASE_URL` | optional: the database's direct address, for the migrations, when `DATABASE_URL` is a connection pool's |
 | `DB_POOL_MAX` | optional: connections per process, default 5 ("Connections" below) |
+
+### Which service gets which settings
+
+There is one `.env`, but not every service is handed all of it. A service that is tricked or broken into can only give away what it holds.
+
+| Services | What they are given |
+|---|---|
+| the collectors: `rss`, `hn`, `arxiv`, `wikinews`, `gmw`, `anthropic`, `swpc`, `gdelt`, `chan`, `forums`, `text`, `reddit`, `twitter` | the database's address (`DATABASE_URL`, `DB_POOLER`, `DB_POOL_MAX`) and their own key: the Reddit keys for `reddit`, `RAPIDAPI_KEY` for `twitter`, `WIKIPEDIA_USER_AGENT` for `wikinews`. They read whatever the internet sends them, and hold no OpenRouter key and no login secret |
+| the pages: `report` | `API_URL` and `BETTER_AUTH_URL`. No secret and no database |
+| the analysis workers, `api`, `migrate` | the whole `.env` |
+| the Postgres of way A: `db` | `POSTGRES_PASSWORD` |
+
+The lists are in [docker-compose.yml](docker-compose.yml), under each service's `environment:`. A setting you add for a collector must be added there too, or
+the collector does not see it. `reddit` is given the keys `REDDIT_1_*` to `REDDIT_4_*`: a fifth key needs its five names added there.
+
+**Why every command has `--env-file .env`:** compose looks for these names in the file it is told about, and by default it looks next to the compose
+file, in `deploy/`, where there is none. A command without it stops at once and says so; nothing is started with settings missing. `make` adds it for you.
 
 ### Connections
 
@@ -219,7 +236,7 @@ When the limit is reached a service logs `too many clients` or `remaining connec
 | `signals` | Early signals (`analyze/commands/signals.ts`): once a day, after 06:00 UTC, for each country with a tagged community and enough Reddit comments the day before, a model reads a sample of them and writes leads for the Countries page. Calls the LLM (about $1 a day), counted toward the same daily cap as `analyze`. Off unless `EARLY_SIGNALS=on`. | `OPENROUTER_API_KEY`, `ANALYSIS_DAILY_CAP_USD` (shared with `analyze`), `EARLY_SIGNALS`; optional `MODEL_SIGNALS` |
 | `watch` | The watcher (`analyze/commands/watch.ts`): every 5 minutes checks the OpenRouter credit, that the analysis is still paying for calls and that each collector stores something, and says so in Slack when not. It only reads | `OPENROUTER_API_KEY`; `SLACK_WEBHOOK_URL` (without it the messages only go to its log); optional `WATCH_MIN_RUNWAY_DAYS`, `WATCH_LOW_CREDIT_USD`, `WATCH_SILENCE_MINUTES`, `WATCH_EXTRA` |
 | `api` | Reading API (`api/`): what the reading pages show, from the database. **It hosts the login** (Better Auth: sign in with Google, the sessions) and checks every request: what a person may read or change depends on who they are, and someone who is not signed in gets only the four open pages (see "Login"). Not published: only `report` reaches it, at `http://api:3006` | the database (global settings) and the login settings below (`BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `GOOGLE_*`, `AUTH_*`). Without the secret it does not start |
-| `report` | Reading pages (`frontend/`, `next start`): the Digest, the Map, Signals, Research and Settings, and the sign-in page. It has **no database and no secrets of its own**: it passes the browser's cookie to `api` and shows what comes back. Published on `127.0.0.1:3005` only, so it needs a reverse proxy for HTTPS (see "Login" below) | `API_URL` (compose sets it) and `BETTER_AUTH_URL`, the public address, to send people to the sign-in page. (It is also handed the whole `.env`, see "Login") |
+| `report` | Reading pages (`frontend/`, `next start`): the Digest, the Map, Signals, Research and Settings, and the sign-in page. It has **no database and no secrets of its own**: it passes the browser's cookie to `api` and shows what comes back. Published on `127.0.0.1:3005` only, so it needs a reverse proxy for HTTPS (see "Login" below) | `API_URL` (compose sets it) and `BETTER_AUTH_URL`, the public address, to send people to the sign-in page. It is given nothing else |
 
 The same worker also runs the filter **live** in front of stage 1 when `COMMENT_FILTER=on`: it then scores the comments waiting for stage 1 in batches (every `COMMENT_FILTER_EVERY_MINUTES`, default 15) and skips those below `COMMENT_FILTER_CUT` (default 0.01). It needs the same scoring service of your own. Put `COMMENT_FILTER=on` in the `.env` of **both** this worker and `analyze` (stage 1 waits for the score, at most `COMMENT_FILTER_HOLD_MINUTES`, default 120). Needs `FILTER_URL` and `FILTER_KEY`. Off by default.
 
@@ -255,7 +272,7 @@ their row), and then, with access to the database:
 
 ```bash
 pnpm user:role you@example.com admin             # on your machine, against the database in your .env
-docker compose -f deploy/docker-compose.yml run --rm api pnpm user:role you@example.com admin     # on the server
+docker compose --env-file .env -f deploy/docker-compose.yml run --rm api pnpm user:role you@example.com admin     # on the server
 pnpm user:role                                   # no arguments: who has signed in, with their roles
 ```
 It says which database it worked on. It is also the way back in if the last administrator is ever lost.
@@ -320,15 +337,14 @@ often one address may call the login counts by the first.
 "Sign in"; `/browse` must send you to the sign-in page. Sign in with your Google account: you are a reader, and the menu shows the Digest, the Map and
 Signals. Make yourself the first administrator (`pnpm user:role`, above) and reload: the menu now shows Research as well, and Settings under your
 initials. Sign in with a second Google account: it is a reader; make it an analyst in Settings → Users and reload. The log of `api`
-(`docker compose -f deploy/docker-compose.yml logs api`) must not complain about `BETTER_AUTH_URL`.
+(`docker compose --env-file .env -f deploy/docker-compose.yml logs api`) must not complain about `BETTER_AUTH_URL`.
 
 **On a developer's machine** the login is on too: under `pnpm api:dev` and `pnpm frontend:dev` everything but the four open pages needs you signed in, like the server. Put the login settings
 (above) in your own `.env`, with `BETTER_AUTH_URL=http://localhost:3005` and the redirect URI `http://localhost:3005/api/auth/callback/google` in the
 Google client. To work without signing in, say so explicitly: `AUTH_MODE=off pnpm api:dev` and `AUTH_MODE=off pnpm frontend:dev`. It needs
 `NODE_ENV=development` as well, which both dev commands set, so an `AUTH_MODE=off` left in a server's `.env` changes nothing.
 
-**Not done:** `report` is still handed the whole `.env` (compose's `env_file`), secrets it does not use included; a separate small env file for
-it would end that. Nothing in the app records who changed what. Roles cannot be given per page or per source, only the three above, and a person cannot be given a role before they sign in.
+**Not done:** the analysis workers and `api` are each handed the whole `.env`, not only what each one uses ("Which service gets which settings"). Nothing in the app records who changed what. Roles cannot be given per page or per source, only the three above, and a person cannot be given a role before they sign in.
 
 ## Commands
 
@@ -337,10 +353,10 @@ it would end that. Nothing in the app records who changed what. Roles cannot be 
 | To… | Run |
 |---|---|
 | deploy a new version | `make deploy` ("Deploying a new version") |
-| see which migrations are waiting, and apply them | `make migrate`, or `docker compose -f deploy/docker-compose.yml run --build --rm migrate pnpm -s db:migrate` |
-| start only one service | `docker compose -f deploy/docker-compose.yml up -d --build gdelt` (any service name; `report` needs `api` too: `… up -d --build api report`) |
-| see what's running | `docker compose -f deploy/docker-compose.yml ps` |
-| follow logs | `docker compose -f deploy/docker-compose.yml logs -f analyze` (any service name) |
-| restart one service | `docker compose -f deploy/docker-compose.yml restart rss` |
-| stop one service | `docker compose -f deploy/docker-compose.yml stop analyze` |
-| stop everything | `docker compose -f deploy/docker-compose.yml --profile '*' down` (ours only: the compose project is `sentinel`). Without `--profile '*'` only the core stops |
+| see which migrations are waiting, and apply them | `make migrate`, or `docker compose --env-file .env -f deploy/docker-compose.yml run --build --rm migrate pnpm -s db:migrate` |
+| start only one service | `docker compose --env-file .env -f deploy/docker-compose.yml up -d --build gdelt` (any service name; `report` needs `api` too: `… up -d --build api report`) |
+| see what's running | `docker compose --env-file .env -f deploy/docker-compose.yml ps` |
+| follow logs | `docker compose --env-file .env -f deploy/docker-compose.yml logs -f analyze` (any service name) |
+| restart one service | `docker compose --env-file .env -f deploy/docker-compose.yml restart rss` |
+| stop one service | `docker compose --env-file .env -f deploy/docker-compose.yml stop analyze` |
+| stop everything | `docker compose --env-file .env -f deploy/docker-compose.yml --profile '*' down` (ours only: the compose project is `sentinel`). Without `--profile '*'` only the core stops |
