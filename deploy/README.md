@@ -39,7 +39,7 @@ Run every command in this file from inside the `sentinel-monitor` directory.
    docker compose -f deploy/docker-compose.yml up -d --build
    docker compose -f deploy/docker-compose.yml ps        # 13 services, all "Up"
    ```
-5. **Put the reverse proxy in front** and, to sign in, make the Google client and the first administrator: "Login".
+5. **Put the reverse proxy in front** ("The reverse proxy" under "Login") and, to sign in, make the Google client and the first administrator (same section).
 6. **Wait for the first digest.** The collectors store items within minutes, and the analysis reads them as they arrive
    (`docker compose -f deploy/docker-compose.yml logs -f analyze`). The daily report is made once a day, after 06:00 UTC, from the items published in
    the day that just ended, so the first one comes after the next 06:00 UTC. To make the report of the day that last ended now, from what has been analysed of it so far:
@@ -207,8 +207,38 @@ The settings, in the `.env` that `api` reads (all secrets or addresses, none abo
 (type *Internal* if the team is a Workspace, so only the domain can ever sign in), then *Credentials → Create credentials → OAuth client
 ID → Web application*, with the authorised redirect URI `<BETTER_AUTH_URL>/api/auth/callback/google` (exactly that, with `https://`).
 
-**The reverse proxy** (nginx) must pass the address and the scheme on, or the login redirects to the wrong place:
-`proxy_set_header Host $host; proxy_set_header X-Forwarded-Proto $scheme; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`
+**The reverse proxy.** The pages listen on `127.0.0.1:3005`, so nobody outside the server reaches them until a proxy on the server passes requests
+on and adds HTTPS. With nginx and a certificate from Let's Encrypt (certbot), on Ubuntu or Debian: point the domain's DNS at the server, open ports 80
+and 443, then
+
+```bash
+sudo apt install nginx certbot python3-certbot-nginx
+```
+
+```nginx
+# /etc/nginx/sites-available/sentinel
+server {
+    listen 80;
+    server_name monitor.example.org;                    # the host of BETTER_AUTH_URL
+
+    location / {
+        proxy_pass http://127.0.0.1:3005;
+        proxy_set_header Host $host;                    # the address people use, not 127.0.0.1
+        proxy_set_header X-Forwarded-Proto $scheme;     # http or https
+        proxy_set_header X-Forwarded-For $remote_addr;  # the visitor's address, for the login's rate limit
+    }
+}
+```
+
+```bash
+sudo ln -s /etc/nginx/sites-available/sentinel /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d monitor.example.org     # gets the certificate, adds the HTTPS part to the file above, and renews it by itself
+```
+
+The three `proxy_set_header` lines matter. Without `Host` and `X-Forwarded-Proto` the login redirects to the wrong place. `X-Forwarded-For` is set
+to `$remote_addr`, not to `$proxy_add_x_forwarded_for`: that one keeps whatever address the visitor claims and puts it first, and the limit on how
+often one address may call the login counts by the first.
 
 **Check the login**, once the proxy and the Google client are in place. Open the address: the Digest shows without signing in, and the menu says
 "Sign in"; `/browse` must send you to the sign-in page. Sign in with your Google account: you are a reader, and the menu shows the Digest, the Map and
