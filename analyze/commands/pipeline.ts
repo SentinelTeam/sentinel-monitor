@@ -4,9 +4,9 @@
 import { client as sql } from '../../store/db';
 import { startOverrides } from '../lib/overrides';
 import { startPipeline } from '../steps/loops';
+import { dailyCapUsd } from '../lib/spend';
 
-const raw = process.env.ANALYSIS_DAILY_CAP_USD;
-const cap = raw === 'none' ? undefined : Number(raw ?? 20);
+const cap = dailyCapUsd(); // refuses a value that is not a number or "none": the command then does not start
 await startOverrides(); // the models chosen on Settings → Analysis, read now and every minute
 const pipeline = startPipeline({ dailyCapUsd: cap });
 console.log(`Analysis started · daily budget ${cap === undefined ? 'none' : `$${cap}`}`);

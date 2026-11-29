@@ -8,9 +8,9 @@ import { client as sql } from '../../store/db';
 import { workerName } from '../lib/queue';
 import { startOverrides } from '../lib/overrides';
 import { researchOnce } from '../research/worker';
+import { dailyCapUsd } from '../lib/spend';
 
-const raw = process.env.ANALYSIS_DAILY_CAP_USD;
-const cap = raw === 'none' ? undefined : Number(raw ?? 20);
+const cap = dailyCapUsd(); // refuses a value that is not a number or "none": the command then does not start
 const owner = workerName('research');
 const IDLE_MS = 5_000;
 const ERROR_MS = 30_000;

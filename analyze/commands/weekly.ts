@@ -9,6 +9,7 @@ import { client as sql } from '../../store/db';
 import { startOverrides } from '../lib/overrides';
 import { workerName } from '../lib/queue';
 import { weeklyOnce } from '../steps/weekly';
+import { dailyCapUsd as readDailyCap } from '../lib/spend';
 
 await startOverrides(); // the models chosen on Settings → Analysis
 
@@ -20,8 +21,7 @@ if (i > 0 && !(date && /^\d{4}-\d{2}-\d{2}$/.test(date))) {
 }
 const t = process.argv.indexOf('--topic');
 const topic = t > 0 ? process.argv[t + 1] : undefined;
-const raw = process.env.ANALYSIS_DAILY_CAP_USD;
-const dailyCapUsd = raw === 'none' ? undefined : Number(raw ?? 20);
+const dailyCapUsd = readDailyCap(); // refuses a value that is not a number or "none": the command then does not start
 
 try {
   const out = await weeklyOnce(workerName('weekly-cli'), {

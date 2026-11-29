@@ -10,7 +10,7 @@
 import { client as sql } from '../../store/db';
 import { FILTER_SHADOW, NOVELTY, PIPELINE, SIGNALS } from '../config';
 import { ageText } from './collect-health';
-import { overBudget } from './spend';
+import { dailyCapUsd, overBudget } from './spend';
 import type { Problem } from './watch';
 
 export const extraOn = (env: NodeJS.ProcessEnv = process.env) => env.WATCH_EXTRA === 'on';
@@ -257,10 +257,7 @@ export function workerProblems(
   return out;
 }
 
-const dailyCap = () => {
-  const cap = process.env.ANALYSIS_DAILY_CAP_USD;
-  return cap === 'none' ? undefined : Number(cap ?? 20);
-};
+const dailyCap = () => dailyCapUsd();
 
 // One look at all of it. Throws when the database does; the caller turns that into a problem of its own (never silence).
 export async function extraProblems(now = new Date(), env: NodeJS.ProcessEnv = process.env): Promise<Problem[]> {

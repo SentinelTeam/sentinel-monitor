@@ -7,9 +7,9 @@ import { client as sql } from '../../store/db';
 import { PLACES } from '../config';
 import { startOverrides } from '../lib/overrides';
 import { placesOnce } from '../steps/places';
+import { dailyCapUsd } from '../lib/spend';
 
-const raw = process.env.ANALYSIS_DAILY_CAP_USD;
-const cap = raw === 'none' ? undefined : Number(raw ?? 20);
+const cap = dailyCapUsd(); // refuses a value that is not a number or "none": the command then does not start
 const IDLE_MS = 60_000; // nothing to do: kept items arrive a few at a time
 const OFF_MS = 5 * 60_000;
 const ERROR_MS = 30_000;

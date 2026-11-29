@@ -8,9 +8,9 @@ import { workerName } from '../lib/queue';
 import { startOverrides } from '../lib/overrides';
 import { asksOnce } from '../steps/ask';
 import { lookupsOnce } from '../steps/lookup';
+import { dailyCapUsd } from '../lib/spend';
 
-const raw = process.env.ANALYSIS_DAILY_CAP_USD;
-const cap = raw === 'none' ? undefined : Number(raw ?? 20);
+const cap = dailyCapUsd(); // refuses a value that is not a number or "none": the command then does not start
 const owner = workerName('asks');
 const IDLE_MS = 5_000;
 const ERROR_MS = 30_000;

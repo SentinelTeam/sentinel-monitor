@@ -5,7 +5,7 @@
 import { client as sql } from '../../store/db';
 import { COLLECTORS, describe, lastCollected } from './collect-health';
 import { extraOn, extraProblems } from './watch-extra';
-import { overBudget } from './spend';
+import { dailyCapUsd, overBudget } from './spend';
 
 // `fixed` is what is said when the problem goes away. A key is one thing that can be wrong: credit, silence, watcher, or collector:<name>.
 export type Problem = { key: string; text: string; fixed: string };
@@ -93,11 +93,7 @@ export async function lookOnce(): Promise<Problem[]> {
     });
   }
   try {
-    const cap = process.env.ANALYSIS_DAILY_CAP_USD;
-    const p = silenceProblem(
-      await minutesSinceLastSpend(),
-      await overBudget(cap === 'none' ? undefined : Number(cap ?? 20)),
-    );
+    const p = silenceProblem(await minutesSinceLastSpend(), await overBudget(dailyCapUsd()));
     if (p) problems.push(p);
   } catch (e) {
     problems.push({

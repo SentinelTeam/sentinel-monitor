@@ -6,9 +6,9 @@ import { errorText, exitIfHung } from '../../collect/_shared/util';
 import { client as sql } from '../../store/db';
 import { MODELS, SIGNALS } from '../config';
 import { earlySignalsOnce } from '../steps/early-signals';
+import { dailyCapUsd } from '../lib/spend';
 
-const raw = process.env.ANALYSIS_DAILY_CAP_USD;
-const cap = raw === 'none' ? undefined : Number(raw ?? 20);
+const cap = dailyCapUsd(); // refuses a value that is not a number or "none": the command then does not start
 const IDLE_MS = 10 * 60_000; // nothing to do: a day is looked at once, after the report's hour
 const OFF_MS = 5 * 60_000;
 const ERROR_MS = 60_000;
