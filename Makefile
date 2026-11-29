@@ -8,7 +8,7 @@ C = docker compose --env-file .env -f deploy/docker-compose.yml --profile reddit
 .PHONY: help ps status logs errors migrate deploy restart stop start down report report-date weekly weekly-date load
 
 help: ## this list
-	@echo 'Sentinel. Usage: make <command>   (s=<service> picks one; services: reddit twitter rss gdelt hn arxiv wikinews gmw anthropic swpc chan text analyze filter-shadow signals api report)'
+	@echo 'Sentinel. Usage: make <command>   (s=<service> picks one; services: rss gdelt hn arxiv wikinews gmw anthropic swpc text analyze watch api report · reddit signals filter-shadow · twitter · chan · forums · asks research novelty places · migrate)'
 	@echo
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
 
@@ -42,7 +42,7 @@ stop: ## stop a service:  make stop s=analyze
 start: ## start a stopped service:  make start s=analyze
 	$(C) start $(s)
 
-down: ## stop everything of ours (not usul, portainer or the other tools)
+down: ## stop everything of ours (only the compose project `sentinel`; not the Postgres of the profile `db`)
 	$(C) down
 
 report: ## make the report of the day that last ended, now
