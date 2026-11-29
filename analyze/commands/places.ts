@@ -8,8 +8,10 @@ import { PLACES } from '../config';
 import { startOverrides } from '../lib/overrides';
 import { placesOnce } from '../steps/places';
 import { dailyCapUsd } from '../lib/spend';
+import { waitWithoutKey } from '../lib/openrouter';
 
 const cap = dailyCapUsd(); // refuses a value that is not a number or "none": the command then does not start
+if (PLACES.enabled) await waitWithoutKey('Places worker');
 const IDLE_MS = 60_000; // nothing to do: kept items arrive a few at a time
 const OFF_MS = 5 * 60_000;
 const ERROR_MS = 30_000;

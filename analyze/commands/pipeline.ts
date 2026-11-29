@@ -5,8 +5,10 @@ import { client as sql } from '../../store/db';
 import { startOverrides } from '../lib/overrides';
 import { startPipeline } from '../steps/loops';
 import { dailyCapUsd } from '../lib/spend';
+import { waitWithoutKey } from '../lib/openrouter';
 
 const cap = dailyCapUsd(); // refuses a value that is not a number or "none": the command then does not start
+await waitWithoutKey('Analysis');
 await startOverrides(); // the models chosen on Settings → Analysis, read now and every minute
 const pipeline = startPipeline({ dailyCapUsd: cap });
 console.log(`Analysis started · daily budget ${cap === undefined ? 'none' : `$${cap}`}`);

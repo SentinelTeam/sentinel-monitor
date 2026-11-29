@@ -9,8 +9,10 @@ import { workerName } from '../lib/queue';
 import { startOverrides } from '../lib/overrides';
 import { researchOnce } from '../research/worker';
 import { dailyCapUsd } from '../lib/spend';
+import { waitWithoutKey } from '../lib/openrouter';
 
 const cap = dailyCapUsd(); // refuses a value that is not a number or "none": the command then does not start
+await waitWithoutKey('Research worker');
 const owner = workerName('research');
 const IDLE_MS = 5_000;
 const ERROR_MS = 30_000;

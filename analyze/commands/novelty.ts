@@ -7,8 +7,10 @@ import { client as sql } from '../../store/db';
 import { NOVELTY } from '../config';
 import { noveltyOnce } from '../steps/novelty';
 import { dailyCapUsd } from '../lib/spend';
+import { waitWithoutKey } from '../lib/openrouter';
 
 const cap = dailyCapUsd(); // refuses a value that is not a number or "none": the command then does not start
+if (NOVELTY.enabled) await waitWithoutKey('Novelty worker');
 const IDLE_MS = 60_000; // nothing to do: kept items arrive a few at a time
 const OFF_MS = 5 * 60_000;
 const ERROR_MS = 30_000;
