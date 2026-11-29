@@ -304,6 +304,7 @@ a.wk-cite:hover { background: var(--kind, var(--rule)); color: var(--bg); }
 .st-views button.on { background: var(--ink); color: var(--bg); }
 .st-sample { margin: 14px 0 0; padding: 10px 12px; border: 1px solid var(--rule2); border-radius: 3px; font: 12px/1.5 var(--mono); color: var(--ink2); white-space: pre-wrap; overflow-wrap: anywhere; max-width: 640px; }
 .st-notice { min-height: 20px; margin: 8px 0 0; font-size: 13px; color: var(--ink2); }
+.st-notice.err { padding: 8px 12px; border-left: 3px solid oklch(0.5 0.15 25); background: oklch(0.96 0.02 25); font-size: 14px; color: var(--ink); } /* as .st-sess-banner.err */
 .st-label { display: block; margin-bottom: 5px; font-size: 13px; font-weight: 600; }
 .st-main input, .st-main textarea, .st-main select { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--rule); border-radius: 3px; padding: 6px 9px; }
 .st-main input:focus-visible, .st-main textarea:focus-visible, .st-main select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
