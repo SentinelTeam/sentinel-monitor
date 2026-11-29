@@ -5,6 +5,30 @@
 
 Run every command in this file from inside the `sentinel-monitor` directory.
 
+## What starts
+
+A plain `up` starts the **core**: 13 services that need only the database, an OpenRouter key and the login settings. The other 10 are in groups
+(compose calls them profiles), and a group starts only when you ask for it.
+
+| Group | Services | Needs |
+|---|---|---|
+| core (always) | `rss`, `hn`, `arxiv`, `wikinews`, `gmw`, `anthropic`, `swpc`, `gdelt`, `text`, `analyze`, `watch`, `api`, `report` | `DATABASE_URL`, `OPENROUTER_API_KEY`, the login settings |
+| `reddit` | `reddit`, `signals`, `filter-shadow` | the Reddit keys |
+| `twitter` | `twitter` | `RAPIDAPI_KEY` |
+| `chan` | `chan` | no keys |
+| `forums` | `forums` | no keys |
+| `research` | `asks`, `research`, `novelty`, `places` | `OPENROUTER_API_KEY`; `BRAVE_KEY` for the web search |
+
+```bash
+docker compose -f deploy/docker-compose.yml up -d --build                                       # the core
+docker compose -f deploy/docker-compose.yml --profile reddit --profile twitter up -d --build    # the core and two groups
+docker compose -f deploy/docker-compose.yml --profile '*' up -d --build                         # everything; `make deploy` does this
+docker compose -f deploy/docker-compose.yml up -d --build chan                                  # one service, by its name, whatever its group
+```
+
+A deploy must name the same groups as the first start: a plain `up` rebuilds the core and leaves the containers of the other groups running on
+the old version. The same goes for `down`: add `--profile '*'` to stop everything. The `make` shortcuts always act on every service.
+
 ## Database (first time only)
 
 Do this before the first deploy. The database is a Postgres cluster with the pgvector extension. What's in it and how to change it: [store/README.md](../store/README.md).
@@ -162,10 +186,10 @@ The login was tested with real signed sessions on a test database, and end to en
 
 | To… | Run |
 |---|---|
-| deploy a new version | `git pull`, then `docker compose -f deploy/docker-compose.yml up -d --build` |
+| deploy a new version | `git pull`, then `docker compose -f deploy/docker-compose.yml up -d --build`, with the `--profile` of each group you run ("What starts"); `make deploy` does both for everything |
 | start only one service | `docker compose -f deploy/docker-compose.yml up -d --build gdelt` (any service name; `report` needs `api` too: `… up -d --build api report`) |
 | see what's running | `docker compose -f deploy/docker-compose.yml ps` |
 | follow logs | `docker compose -f deploy/docker-compose.yml logs -f reddit` (or `twitter`, `rss`, `gdelt`, `hn`, `arxiv`, `wikinews`, `gmw`, `anthropic`, `swpc`, `chan`, `forums`, `analyze`, `asks`, `places`, `api`, `report`) |
 | restart one service | `docker compose -f deploy/docker-compose.yml restart rss` |
 | stop one service | `docker compose -f deploy/docker-compose.yml stop analyze` |
-| stop everything | `docker compose -f deploy/docker-compose.yml down` (ours only: the compose project is `sentinel`) |
+| stop everything | `docker compose -f deploy/docker-compose.yml --profile '*' down` (ours only: the compose project is `sentinel`). Without `--profile '*'` only the core stops |

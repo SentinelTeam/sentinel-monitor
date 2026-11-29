@@ -6,6 +6,10 @@ name: sentinel
 # purpose: when several services were built in one command and all tried to save the same name, the build failed with
 # "image already exists". Each service now gets its own image (sentinel-<service>); the layers are built once and shared.
 # Each can be built and started alone: `docker compose -f deploy/docker-compose.yml up -d --build <service>`.
+#
+# What starts (deploy/README.md "What starts"): a service with no `profiles:` line starts with a plain `up`. These are the collectors that need no key,
+# the article text service, the analysis, the watcher, the API and the pages. A service with `profiles: [name]` starts only when asked for:
+# `--profile name` (reddit, twitter, chan, forums, research), `--profile '*'` for everything (what the Makefile does), or by its own name.
 x-app: &app
   build: { context: .., dockerfile: deploy/Dockerfile, target: app }
   env_file: ../.env
@@ -18,12 +22,14 @@ services:
   # Reddit collector: always on (collect/reddit/README.md). Stops cleanly: finishes jobs in progress.
   reddit:
     <<: *app
+    profiles: [reddit]
     command: ['pnpm', '-s', 'collect:reddit', '--', '--workers', '12']
     stop_grace_period: 2m
 
   # Twitter collector: always on (collect/twitter/README.md). Stops cleanly: finishes polls in progress.
   twitter:
     <<: *app
+    profiles: [twitter]
     command: ['pnpm', '-s', 'collect:twitter']
     stop_grace_period: 2m
 
@@ -93,6 +99,7 @@ services:
   # (the chan_threads table, chan_posts.post_no) applied first. One database connection.
   chan:
     <<: *app
+    profiles: [chan]
     command: ['pnpm', '-s', 'collect:chan']
     environment:
       DB_POOL_MAX: '1'
@@ -102,6 +109,7 @@ services:
   # is part of LessWrong). Needs migration 0025 (forum_comments) applied first. One database connection.
   forums:
     <<: *app
+    profiles: [forums]
     command: ['pnpm', '-s', 'collect:forums']
     environment:
       DB_POOL_MAX: '1'
@@ -133,6 +141,7 @@ services:
   # Needs migration 0007 (db:migrate). Built without review: see docs/status.md.
   asks:
     <<: *app
+    profiles: [research]
     command: ['pnpm', '-s', 'analyze:asks']
     stop_grace_period: 5m
 
@@ -142,6 +151,7 @@ services:
   # (db:migrate) and BRAVE_KEY for the web search. Built without review: see docs/status.md.
   research:
     <<: *app
+    profiles: [research]
     command: ['pnpm', '-s', 'analyze:research']
     stop_grace_period: 10m
 
@@ -150,6 +160,7 @@ services:
   # and waits. One instance only. Its cost counts toward ANALYSIS_DAILY_CAP_USD.
   places:
     <<: *app
+    profiles: [research]
     command: ['pnpm', '-s', 'analyze:places']
     stop_grace_period: 5m
 
@@ -158,6 +169,7 @@ services:
   # Off unless NOVELTY=on in .env: it starts and waits. One instance only. Its cost counts toward ANALYSIS_DAILY_CAP_USD.
   novelty:
     <<: *app
+    profiles: [research]
     command: ['pnpm', '-s', 'analyze:novelty']
     stop_grace_period: 5m
 
@@ -167,6 +179,7 @@ services:
   # Modal (not OpenRouter credit): at most FILTER_SHADOW_PER_DAY scores in 24 hours (default 100000).
   filter-shadow:
     <<: *app
+    profiles: [reddit]
     command: ['pnpm', '-s', 'analyze:filter-shadow']
     stop_grace_period: 2m
 
@@ -176,6 +189,7 @@ services:
   # day, so about $1 a day): its cost counts toward ANALYSIS_DAILY_CAP_USD.
   signals:
     <<: *app
+    profiles: [reddit]
     command: ['pnpm', '-s', 'analyze:signals']
     stop_grace_period: 5m
 
