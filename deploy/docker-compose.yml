@@ -9,7 +9,8 @@ name: sentinel
 #
 # What starts (deploy/README.md "What starts"): a service with no `profiles:` line starts with a plain `up`. These are the collectors that need no key,
 # the article text service, the analysis, the watcher, the API and the pages. A service with `profiles: [name]` starts only when asked for:
-# `--profile name` (reddit, twitter, chan, forums, research), `--profile '*'` for everything (what the Makefile does), or by its own name.
+# `--profile name` (reddit, twitter, chan, forums, research; the Makefile passes these five), or by its own name. One more profile, `db`, is the
+# Postgres at the end of this file, for someone who has no database.
 x-app: &app
   build: { context: .., dockerfile: deploy/Dockerfile, target: app }
   env_file: ../.env
@@ -221,3 +222,26 @@ services:
     environment: { API_URL: 'http://api:3006' }
     ports: ['127.0.0.1:3005:3005']
     depends_on: [api]
+
+  # A Postgres for someone who has none (deploy/README.md "Database", way A): the image the tests use, with pgvector and unaccent. Only with
+  # `--profile db` or by its name (`up -d db`); the Makefile leaves it out. Its password is POSTGRES_PASSWORD in .env, read when the volume is
+  # first made, and DATABASE_URL then is postgres://sentinel:<that password>@db:5432/sentinel_monitor. Not published: only the services
+  # reach it. The data is in the volume `db-data` (docker names it sentinel_db-data): `down` keeps it, `down -v` deletes it.
+  db:
+    image: pgvector/pgvector:pg18
+    profiles: [db]
+    env_file: ../.env
+    environment: { POSTGRES_USER: sentinel, POSTGRES_DB: sentinel_monitor }
+    volumes: ['db-data:/var/lib/postgresql']
+    restart: unless-stopped
+    stop_grace_period: 1m
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'sentinel', '-d', 'sentinel_monitor']
+      interval: 5s
+      retries: 20
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: '5' }
+
+volumes:
+  db-data:

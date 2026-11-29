@@ -1,7 +1,8 @@
 # Shortcuts for running Sentinel on the server. `make` (no arguments) lists them.
 # Run from the repo folder. Needs `make` (sudo apt install make) and docker compose.
-# --profile '*': every service, also those that a plain `docker compose up` leaves out (deploy/README.md "What starts").
-C = docker compose -f deploy/docker-compose.yml --profile '*'
+# The five --profile: every service, also those that a plain `docker compose up` leaves out (deploy/README.md "What starts").
+# Not the profile `db`, the Postgres for someone who has no database.
+C = docker compose -f deploy/docker-compose.yml --profile reddit --profile twitter --profile chan --profile forums --profile research
 .DEFAULT_GOAL := help
 .PHONY: help ps status logs errors deploy restart stop start down report report-date weekly weekly-date load
 

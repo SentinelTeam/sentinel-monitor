@@ -8,7 +8,7 @@ Run every command in this file from inside the `sentinel-monitor` directory.
 ## What you need
 
 - **A Linux server with Docker** and its compose plugin (`docker compose version` must answer), and git. `make` is optional: it gives the shortcuts under "Commands".
-- **A Postgres database** that the server can reach: see "Database".
+- **A Postgres database.** Your own, or the one that comes with compose: see "Database".
 - **An OpenRouter key.** The analysis reads every item with a model through [OpenRouter](https://openrouter.ai), and that costs money: at most `ANALYSIS_DAILY_CAP_USD` a day (default 20).
 - **To let people read it:** an address (a domain) and a reverse proxy on the server that adds HTTPS, because the pages listen on `127.0.0.1:3005` only. **To let people sign in:** a Google OAuth client. Both are under "Login".
 
@@ -56,7 +56,7 @@ git pull
 docker compose -f deploy/docker-compose.yml up -d --build     # with the same --profile groups as the first start; or: make deploy
 ```
 
-A new version may bring a migration (a new file in `store/migrations/`): apply it first, with step 4 of "Database". It applies only what is new.
+A new version may bring a migration (a new file in `store/migrations/`): apply it first, with the migrate command of "Database". It applies only what is new.
 
 ## What starts
 
@@ -71,20 +71,55 @@ A plain `up` starts the **core**: 13 services that need only the database, an Op
 | `chan` | `chan` | no keys |
 | `forums` | `forums` | no keys |
 | `research` | `asks`, `research`, `novelty`, `places` | `OPENROUTER_API_KEY`; `BRAVE_KEY` for the web search |
+| `db` | `db`: a Postgres, for someone who has no database ("Database", way A) | `POSTGRES_PASSWORD` |
 
 ```bash
 docker compose -f deploy/docker-compose.yml up -d --build                                       # the core
 docker compose -f deploy/docker-compose.yml --profile reddit --profile twitter up -d --build    # the core and two groups
-docker compose -f deploy/docker-compose.yml --profile '*' up -d --build                         # everything; `make deploy` does this
+make deploy                                                                                     # the core and the first five groups, never `db`
 docker compose -f deploy/docker-compose.yml up -d --build chan                                  # one service, by its name, whatever its group
 ```
 
 A deploy must name the same groups as the first start: a plain `up` rebuilds the core and leaves the containers of the other groups running on
-the old version. The same goes for `down`: add `--profile '*'` to stop everything. The `make` shortcuts always act on every service.
+the old version. The same goes for `down`: add `--profile '*'` to stop everything, the database of way A included (its data stays). The `make` shortcuts act on every service except `db`.
 
 ## Database (first time only)
 
-This is step 3 of "First time". The database is a Postgres cluster with the pgvector extension. What's in it and how to change it: [store/README.md](../store/README.md).
+This is step 3 of "First time". The system needs one Postgres database with two extensions, `vector` (pgvector) and `unaccent`. The migrations
+create both, so the role in `DATABASE_URL` must be allowed to create extensions. It is tested on Postgres 18. What is in the database and how to
+change it: [store/README.md](../store/README.md).
+
+There are two ways to have one.
+
+### A. The Postgres that comes with compose
+
+The quickest: a container on the same server, with both extensions, that only the other services can reach.
+
+1. **In `.env`**, a password and the address that uses it:
+   ```bash
+   POSTGRES_PASSWORD=<openssl rand -hex 24>
+   DATABASE_URL=postgres://sentinel:<the same password>@db:5432/sentinel_monitor
+   ```
+2. **Start it,** and wait until `ps` says "healthy":
+   ```bash
+   docker compose -f deploy/docker-compose.yml up -d db
+   docker compose -f deploy/docker-compose.yml ps db
+   ```
+3. **Create the tables** (this builds the image the first time, which takes several minutes):
+   ```bash
+   docker compose -f deploy/docker-compose.yml run --rm api pnpm -s db:migrate
+   ```
+
+What to know about it:
+
+- **The data is in a docker volume** (`sentinel_db-data`) on the server's disk. `down` keeps it; `down -v` deletes it.
+- **Nothing backs it up.** A copy by hand: `docker compose -f deploy/docker-compose.yml exec db pg_dump -U sentinel sentinel_monitor | gzip > sentinel-$(date +%F).sql.gz`
+- **The password is read once,** when the volume is first made. Changing `POSTGRES_PASSWORD` later does not change it.
+- A plain `up` does not start it, and neither does `make`: start it by its name, as above. It restarts by itself with the server.
+
+### B. A database of your own
+
+Any Postgres that the server can reach and that offers the two extensions. On a managed cluster (the names here are DigitalOcean's):
 
 1. **Create the cluster,** and a database named `sentinel_monitor` in it.
 2. **Trusted sources:** add the server. Add your laptop too if you'll run the migrations from it.
@@ -97,15 +132,19 @@ This is step 3 of "First time". The database is a Postgres cluster with the pgve
    ```bash
    docker compose -f deploy/docker-compose.yml run --rm -e DATABASE_URL=<direct connection string> api pnpm -s db:migrate
    ```
-   This applies every file of `store/migrations/`, in order. Run it again after a new version: it applies only what is new.
-5. **Fill the poll queues** (subreddits and Twitter accounts), with the same `DATABASE_URL`. Only for the `reddit` and `twitter` groups; the core does not need it:
-   ```bash
-   pnpm collect:reddit:seed
-   pnpm collect:twitter:seed
-   ```
-6. **Check it:** run the three queries at the end of "Setting up a new database" in `store/README.md`. You should see the tables, a version of the `vector` extension, and one applied migration per file in `store/migrations/` (`ls store/migrations/*.sql | wc -l` counts them).
 
 Don't point any of this at a database that other tools use. Migrations create tables and views in the `public` schema.
+
+### Then, for both
+
+The migrate command applies every file of `store/migrations/`, in order. Run it again after a new version: it applies only what is new.
+
+- **Fill the poll queues** (subreddits and Twitter accounts), with the same `DATABASE_URL`. Only for the `reddit` and `twitter` groups; the core does not need it:
+  ```bash
+  pnpm collect:reddit:seed
+  pnpm collect:twitter:seed
+  ```
+- **Check it:** run the three queries at the end of "Setting up a new database" in `store/README.md`. You should see the tables, a version of the `vector` extension, and one applied migration per file in `store/migrations/` (`ls store/migrations/*.sql | wc -l` counts them).
 
 ## Settings
 
@@ -125,7 +164,7 @@ Don't point any of this at a database that other tools use. Migrations create ta
 | `twitter` | Twitter collector (100k requests / 31 days; paces itself to last until the reset) | `RAPIDAPI_KEY`, subscribed to twitter-api45 |
 | `rss` | RSS collector (`collect/news/rss`): 53 enabled RSS/Atom feeds, 18 of them Google Alerts | no keys: the feeds are public |
 | `gdelt` | GDELT collector (`collect/news/gdelt`) | no keys: GDELT is public |
-| `chan` | 4chan collector (`collect/chan`), two tiers in one process (one rate limiter): the live tier (every 2.5 minutes, new posts of live threads on /g/, /biz/, /his/, /k/, /int/, /news/ and /sci/) and the archive pass (every 30 minutes, each archived thread read once, forward only). **Needs migrations `0005_chan_threads` and `0006_chan_posts_post_no` applied before it starts** (see step 4 of "Database, first time only": run it again on an existing database, it applies only what is new) | no keys: 4chan's JSON API is public |
+| `chan` | 4chan collector (`collect/chan`), two tiers in one process (one rate limiter): the live tier (every 2.5 minutes, new posts of live threads on /g/, /biz/, /his/, /k/, /int/, /news/ and /sci/) and the archive pass (every 30 minutes, each archived thread read once, forward only). **Needs migrations `0005_chan_threads` and `0006_chan_posts_post_no` applied before it starts** (see "Database": the migrate command, run again on an existing database, applies only what is new) | no keys: 4chan's JSON API is public |
 | `forums` | Forums collector (`collect/forums`): the posts and comments of LessWrong and the EA Forum, every 30 minutes. **Needs migration `0025_forum_comments` applied before it starts** | no keys: both forums' GraphQL is public |
 | `swpc` | NOAA space weather collector (`collect/news/swpc`): the alerts, watches and warnings of services.swpc.noaa.gov, every 15 minutes | no keys: a public JSON file |
 | `anthropic` | Anthropic collector (`collect/news/anthropic`): the news, research and engineering posts of anthropic.com, found through its sitemap, every 3 hours | no keys: a public site |
@@ -260,7 +299,7 @@ it would end that. Nothing in the app records who changed what. Roles cannot be 
 
 | To… | Run |
 |---|---|
-| deploy a new version | `git pull`, then `docker compose -f deploy/docker-compose.yml up -d --build`, with the `--profile` of each group you run ("What starts"); `make deploy` does both for everything |
+| deploy a new version | `git pull`, then `docker compose -f deploy/docker-compose.yml up -d --build`, with the `--profile` of each group you run ("What starts"); `make deploy` does both for every group |
 | start only one service | `docker compose -f deploy/docker-compose.yml up -d --build gdelt` (any service name; `report` needs `api` too: `… up -d --build api report`) |
 | see what's running | `docker compose -f deploy/docker-compose.yml ps` |
 | follow logs | `docker compose -f deploy/docker-compose.yml logs -f analyze` (any service name) |
