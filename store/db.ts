@@ -11,10 +11,10 @@ if (process.env.VITEST && !/@(localhost|127\.0\.0\.1)(:\d+)?\//.test(url)) {
   throw new Error(`Refusing to connect to a non-local database during tests: ${url.replace(/:[^:@/]*@/, ':***@')}`);
 }
 
-// Small pool on purpose: the cluster allows ~22 connections in total, shared with the live tools
-// in defaultdb (usul, twitter, 4chan). Raise DB_POOL_MAX only if the cluster's limit goes up.
-// Behind DigitalOcean's connection pooler (PgBouncer, transaction mode) prepared statements
-// can't be used: set DB_POOLER=true there.
+// A small pool per process on purpose: there are 23 services, and a database allows only so many connections in all (deploy/README.md,
+// "Connections"). Raise DB_POOL_MAX for one service only when the database has room.
+// Behind a connection pooler in transaction mode (PgBouncer, DigitalOcean's connection pools) prepared statements can't be used: set
+// DB_POOLER=true there.
 //
 // Timeouts, because a connection can die without telling the client (the pooler or a firewall drops it) and then a query
 // on it waits for ever: seen on 2026-10-09, when the article text service logged one failed query and never did anything

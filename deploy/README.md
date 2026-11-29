@@ -177,7 +177,20 @@ The migrate command applies every file of `store/migrations/`, in order, in one 
 | `DATABASE_URL` | the Postgres connection string |
 | `DB_POOLER` | `true` when `DATABASE_URL` points at DigitalOcean's connection pooler (transaction mode) |
 | `MIGRATE_DATABASE_URL` | optional: the database's direct address, for the migrations, when `DATABASE_URL` is a connection pool's |
-| `DB_POOL_MAX` | optional: connections per process, default 5. The cluster allows about 22 in total, shared with other tools |
+| `DB_POOL_MAX` | optional: connections per process, default 5 ("Connections" below) |
+
+### Connections
+
+Each service keeps a few connections to the database open while it works and closes them after 20 seconds of doing nothing. At most: 5 for
+each of 14 services and 1 for each of 8 small collectors, so **up to 78 with everything running**, and 36 for the core alone. In practice
+far fewer are open at once.
+
+- **The Postgres that comes with compose** allows 100: nothing to do.
+- **A managed database** allows a number that depends on its size, and the smallest plans allow about 20. Look it up before starting
+  everything. If it is less than what you run can open, either put a **connection pool** in front (transaction mode, with `DB_POOLER=true`):
+  the services then share the pool's connections, and a pool of 30 carries all 23 services. Or lower `DB_POOL_MAX` in `.env`.
+
+When the limit is reached a service logs `too many clients` or `remaining connection slots are reserved` and tries again.
 
 ## Services
 
