@@ -1,9 +1,62 @@
 # Deploying to a server
 
-1. `cd sentinel-monitor && git pull`
-2. `docker compose -f deploy/docker-compose.yml up -d --build`
+Everything runs on one machine from [docker-compose.yml](docker-compose.yml): the collectors, the analysis, the API and the pages, each a
+container built from the same image. The database is not part of it: you bring one.
 
 Run every command in this file from inside the `sentinel-monitor` directory.
+
+## What you need
+
+- **A Linux server with Docker** and its compose plugin (`docker compose version` must answer), and git. `make` is optional: it gives the shortcuts under "Commands".
+- **A Postgres database** that the server can reach: see "Database".
+- **An OpenRouter key.** The analysis reads every item with a model through [OpenRouter](https://openrouter.ai), and that costs money: at most `ANALYSIS_DAILY_CAP_USD` a day (default 20).
+- **To let people read it:** an address (a domain) and a reverse proxy on the server that adds HTTPS, because the pages listen on `127.0.0.1:3005` only. **To let people sign in:** a Google OAuth client. Both are under "Login".
+
+## First time
+
+1. **Get the code.**
+   ```bash
+   git clone https://github.com/SentinelTeam/sentinel-monitor.git
+   cd sentinel-monitor
+   ```
+2. **Make `.env`.** Compose reads it for every service and does nothing without it.
+   ```bash
+   cp .env.example .env
+   ```
+   Four lines are enough for the core (the news collectors, the analysis and the pages). Everything else in the file can stay as it is.
+
+   | Variable | |
+   |---|---|
+   | `DATABASE_URL` | the database: "Database" below |
+   | `OPENROUTER_API_KEY` | the analysis |
+   | `BETTER_AUTH_SECRET` | `openssl rand -base64 32`. The API does not start without it |
+   | `BETTER_AUTH_URL` | the address people will use, with `https://` |
+
+   The Google client (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`) is needed only for signing in. The Digest, the Weekly and the Map show without it.
+3. **Create the tables:** "Database" below.
+4. **Start the core.** The first build takes several minutes.
+   ```bash
+   docker compose -f deploy/docker-compose.yml up -d --build
+   docker compose -f deploy/docker-compose.yml ps        # 13 services, all "Up"
+   ```
+5. **Put the reverse proxy in front** and, to sign in, make the Google client and the first administrator: "Login".
+6. **Wait for the first digest.** The collectors store items within minutes, and the analysis reads them as they arrive
+   (`docker compose -f deploy/docker-compose.yml logs -f analyze`). The daily report is made once a day, after 06:00 UTC, from the items published in
+   the day that just ended, so the first one comes after the next 06:00 UTC. To make the report of the day that last ended now, from what has been analysed of it so far:
+   ```bash
+   docker compose -f deploy/docker-compose.yml exec analyze pnpm -s analyze:report
+   ```
+
+Then add what you have keys for: "What starts".
+
+## Deploying a new version
+
+```bash
+git pull
+docker compose -f deploy/docker-compose.yml up -d --build     # with the same --profile groups as the first start; or: make deploy
+```
+
+A new version may bring a migration (a new file in `store/migrations/`): apply it first, with step 4 of "Database". It applies only what is new.
 
 ## What starts
 
@@ -31,7 +84,7 @@ the old version. The same goes for `down`: add `--profile '*'` to stop everythin
 
 ## Database (first time only)
 
-Do this before the first deploy. The database is a Postgres cluster with the pgvector extension. What's in it and how to change it: [store/README.md](../store/README.md).
+This is step 3 of "First time". The database is a Postgres cluster with the pgvector extension. What's in it and how to change it: [store/README.md](../store/README.md).
 
 1. **Create the cluster,** and a database named `sentinel_monitor` in it.
 2. **Trusted sources:** add the server. Add your laptop too if you'll run the migrations from it.
@@ -40,12 +93,12 @@ Do this before the first deploy. The database is a Postgres cluster with the pgv
    ```bash
    DATABASE_URL=<direct connection string> pnpm db:migrate
    ```
-   Or from the server, with the image already built:
+   Or from the server (this builds the image if it is not built yet, which takes several minutes):
    ```bash
-   docker compose -f deploy/docker-compose.yml run --rm -e DATABASE_URL=<direct connection string> news pnpm -s db:migrate
+   docker compose -f deploy/docker-compose.yml run --rm -e DATABASE_URL=<direct connection string> api pnpm -s db:migrate
    ```
    This applies `store/migrations/`. It hasn't been run on the real cluster yet; see "Status" in `store/README.md`.
-5. **Fill the poll queues** (subreddits and Twitter accounts), with the same `DATABASE_URL`:
+5. **Fill the poll queues** (subreddits and Twitter accounts), with the same `DATABASE_URL`. Only for the `reddit` and `twitter` groups; the core does not need it:
    ```bash
    pnpm collect:reddit:seed
    pnpm collect:twitter:seed
@@ -80,11 +133,15 @@ Don't point any of this at a database that other tools use. Migrations create ta
 | `wikinews` | Wikipedia current events collector (`collect/news/wikinews`): the events of the last 3 day pages, every 3 hours | no keys: the MediaWiki API is public. Optional `WIKIPEDIA_USER_AGENT`: Wikimedia asks API clients to say who they are |
 | `arxiv` | arXiv collector (`collect/news/arxiv`): the papers of cs.AI, cs.LG, cs.CL, cs.CV and stat.ML not stored yet, every 30 minutes | no keys: arXiv's API is public |
 | `hn` | Hacker News collector (`collect/news/hackernews`): stories with 10+ points, once an hour | no keys: Algolia's HN search is public |
+| `text` | Article text service (`collect/news_text`): fetches the page of every news row that has only a snippet and stores its text. **The analysis waits for it:** a news row is not read until this service has looked at it | no keys |
 | `analyze` | Analysis pipeline (`analyze/`). Calls the LLM, so it costs money | `OPENROUTER_API_KEY`; optional `ANALYSIS_DAILY_CAP_USD` (default 20) and `ANALYSIS_CHAN=on` (4chan posts are analysed only with it; see [designs/analysis-chan.md](../docs/designs/analysis-chan.md)) |
 | `asks` | Asks over a list of Twitter accounts and event lookups (`analyze/commands/asks.ts`): judges the tweets of an ask with a cheap model and writes one answer; for a lookup, searches the kept items' vectors and writes one answer (needs migration `0020_lookups` as well). Calls the LLM, so it costs money, counted toward the same daily cap as `analyze`. **Needs migration `0007_asks` applied before it starts** | `OPENROUTER_API_KEY`, `ANALYSIS_DAILY_CAP_USD` (shared with `analyze`); optional `MODEL_ASK_FILTER`, `MODEL_ASK_SUMMARY`. Built without review (docs/status.md) |
 | `places` | The places the kept items name below country level (`analyze/commands/places.ts`, [docs/designs/map-places.md](../docs/designs/map-places.md)): reads each item's title and summary, one call of the cheap model per 10 items (about $0.0001 an item), and stores them for the map's panel. Calls the LLM, so it costs money, counted toward the same daily cap as `analyze`. **Off unless `PLACES=on`** (it starts and waits). **Needs migration `0011_places` applied before it starts.** One instance only | `OPENROUTER_API_KEY`, `ANALYSIS_DAILY_CAP_USD`; `PLACES=on`; optional `PLACES_LOOKBACK_DAYS` (default 30), `MODEL_PLACES`. Built 2026-10-21, not deployed, and the prompt is not graded yet (the design doc says how) |
+| `research` | Deep research (`analyze/commands/research.ts`, [docs/designs/deep-research.md](../docs/designs/deep-research.md)): works on the runs started on the Research page. A worker of its own, apart from `asks`, because a run lasts minutes. Calls the LLM, so it costs money, counted toward the same daily cap as `analyze`; each run also has a cap, chosen by whoever starts it. **Needs migration `0021_research_runs` applied before it starts** | `OPENROUTER_API_KEY`, `ANALYSIS_DAILY_CAP_USD`; `BRAVE_KEY` for the web search (without it a run searches only what is stored); optional `MODEL_RESEARCH`, `MODEL_RESEARCH_SEARCH` |
+| `novelty` | Possibly new (`analyze/commands/novelty.ts`, [docs/designs/new-kind.md](../docs/designs/new-kind.md)): embeds each kept item once and scores it against the items published before it, for Signals → Possibly new; the quick lookups search the same vectors. Calls the embedding model (cents), counted toward the same daily cap. **Off unless `NOVELTY=on`** (it starts and waits). **Needs migration `0015_novelty` applied before it starts.** One instance only | `OPENROUTER_API_KEY`, `ANALYSIS_DAILY_CAP_USD`; `NOVELTY=on`; optional `MODEL_EMBED` |
 | `filter-shadow` | Shadow mode of the filter in front of stage 1 (`analyze/commands/comment-filter.ts`): scores the Reddit comments stage 1 judged with sentinel_v2 on Modal and keeps the score in `filter_scores`; nothing is dropped. Off unless `FILTER_SHADOW=on`. **Needs migration `0018_filter_scores` applied before it starts**. Costs Modal GPU time, not OpenRouter credit | `FILTER_SHADOW`, `FILTER_URL`, `FILTER_KEY`; optional `FILTER_SHADOW_PER_DAY` (default 100000) |
 | `signals` | Early signals (`analyze/commands/signals.ts`): once a day, after 06:00 UTC, for each country with a tagged community and enough Reddit comments the day before, a model reads a sample of them and writes leads for the Countries page. Calls the LLM (about $1 a day), counted toward the same daily cap as `analyze`. Off unless `EARLY_SIGNALS=on`. **Needs migration `0019_country_leads` applied before it starts** | `OPENROUTER_API_KEY`, `ANALYSIS_DAILY_CAP_USD` (shared with `analyze`), `EARLY_SIGNALS`; optional `MODEL_SIGNALS` |
+| `watch` | The watcher (`analyze/commands/watch.ts`): every 5 minutes checks the OpenRouter credit, that the analysis is still paying for calls and that each collector stores something, and says so in Slack when not. It only reads | `OPENROUTER_API_KEY`; `SLACK_WEBHOOK_URL` (without it the messages only go to its log); optional `WATCH_MIN_RUNWAY_DAYS`, `WATCH_LOW_CREDIT_USD`, `WATCH_SILENCE_MINUTES`, `WATCH_EXTRA` |
 | `api` | Reading API (`api/`): what the reading pages show, from the database. **It hosts the login** (Better Auth: sign in with Google, the sessions) and checks every request: what a person may read or change depends on who they are, and someone who is not signed in gets only the four open pages (see "Login"). Not published: only `report` reaches it, at `http://api:3006` | the database (global settings) and the login settings below (`BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `GOOGLE_*`, `AUTH_*`). Without the secret it does not start |
 | `report` | Reading pages (`frontend/`, `next start`): the Digest, the Map, Signals, Research and Settings, and the sign-in page. It has **no database and no secrets of its own**: it passes the browser's cookie to `api` and shows what comes back. Published on `127.0.0.1:3005` only, so it needs a reverse proxy for HTTPS (see "Login" below) | `API_URL` (compose sets it) and `BETTER_AUTH_URL`, the public address, to send people to the sign-in page. (It is also handed the whole `.env`, see "Login") |
 
@@ -189,7 +246,7 @@ The login was tested with real signed sessions on a test database, and end to en
 | deploy a new version | `git pull`, then `docker compose -f deploy/docker-compose.yml up -d --build`, with the `--profile` of each group you run ("What starts"); `make deploy` does both for everything |
 | start only one service | `docker compose -f deploy/docker-compose.yml up -d --build gdelt` (any service name; `report` needs `api` too: `… up -d --build api report`) |
 | see what's running | `docker compose -f deploy/docker-compose.yml ps` |
-| follow logs | `docker compose -f deploy/docker-compose.yml logs -f reddit` (or `twitter`, `rss`, `gdelt`, `hn`, `arxiv`, `wikinews`, `gmw`, `anthropic`, `swpc`, `chan`, `forums`, `analyze`, `asks`, `places`, `api`, `report`) |
+| follow logs | `docker compose -f deploy/docker-compose.yml logs -f analyze` (any service name) |
 | restart one service | `docker compose -f deploy/docker-compose.yml restart rss` |
 | stop one service | `docker compose -f deploy/docker-compose.yml stop analyze` |
 | stop everything | `docker compose -f deploy/docker-compose.yml --profile '*' down` (ours only: the compose project is `sentinel`). Without `--profile '*'` only the core stops |
