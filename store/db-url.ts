@@ -1,4 +1,4 @@
-// drizzle-kit (db:migrate, db:generate) connects with `pg`, which since 8.x reads sslmode=require as full certificate verification.
+// drizzle-kit (db:generate, db:studio) connects with `pg`, which since 8.x reads sslmode=require as full certificate verification.
 // DigitalOcean's databases are signed by their own authority, so that fails with SELF_SIGNED_CERT_IN_CHAIN (and drizzle-kit does not print it).
 // The rest of the repo (postgres.js, store/db.ts) treats sslmode=require as "encrypted, certificate not verified"; this gives drizzle-kit the same.
 // Verifying properly would take DigitalOcean's CA certificate: ssl: { ca }.

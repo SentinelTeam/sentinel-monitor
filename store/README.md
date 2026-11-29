@@ -14,6 +14,7 @@ Each source has its own typed table, so each is indexed for its own shape and vo
 store/
   README.md            this file
   db.ts                database client
+  migrate.ts           applies the migrations (pnpm db:migrate is migrate-cli.ts)
   schema/              the tables and views as TypeScript
   migrations/          the history: one numbered SQL file per schema change, generated from schema/
   schema.int.test.ts   tests of the database rules. Uses a throwaway Postgres
@@ -21,7 +22,7 @@ store/
 
 `schema/` is the definition of what the database looks like **now**.
 
-`migrations/` is the history of how the database got that shape. You never write it by hand: `pnpm db:generate` compares `schema/` with the last snapshot kept in `migrations/meta/` and writes the next numbered SQL file. `pnpm db:migrate` applies the files a database has not seen yet and records each in `drizzle.__drizzle_migrations`. So `schema/` says what the database is, and `migrations/` says how to get there from any earlier state.
+`migrations/` is the history of how the database got that shape. You never write it by hand: `pnpm db:generate` compares `schema/` with the last snapshot kept in `migrations/meta/` and writes the next numbered SQL file. `pnpm db:migrate` (`migrate.ts`) applies the files a database has not seen yet and records each in `drizzle.__drizzle_migrations`; it says how many it applied, and if one fails it says why and applies none of them. So `schema/` says what the database is, and `migrations/` says how to get there from any earlier state.
 
 ## What's in the database
 
