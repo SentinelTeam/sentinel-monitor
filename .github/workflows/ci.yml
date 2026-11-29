@@ -1,4 +1,6 @@
-# Checks every push to main and every pull request: no secrets in the history, lint, format, types, migrations vs schema, frontend build, unit tests, integration tests.
+# Checks every push to main and every pull request: no secrets in the history, the compose file, lint, format, types, migrations vs schema,
+# frontend build, unit tests (which include the links between the docs and .env.example against the code), integration tests. A second job
+# builds the image.
 # Integration tests use a throwaway Postgres started by GitHub (same image as deploy/test-db.yml),
 # never the shared cluster. Nothing here needs secrets or calls an outside API (the secrets check downloads its scanner from GitHub).
 name: CI
@@ -48,6 +50,11 @@ jobs:
         with:
           node-version-file: .node-version
           cache: pnpm
+      # The compose file must parse, with every profile on, from nothing but .env.example (as someone who has just cloned the repo has it).
+      - name: The compose file is valid
+        run: |
+          cp .env.example .env
+          docker compose --env-file .env -f deploy/docker-compose.yml --profile '*' config --quiet
       - run: pnpm install --frozen-lockfile
       # Style first: the quickest checks, and no database or env vars.
       - run: pnpm lint
@@ -70,3 +77,19 @@ jobs:
       - run: pnpm frontend:build
       - run: pnpm test
       - run: pnpm test:integration
+
+  # The image every service runs from must build, and nothing in it may run as root (deploy/Dockerfile). Only the `app` stage: the pages'
+  # build is already checked above (pnpm frontend:build).
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: The image builds
+        run: docker build -f deploy/Dockerfile --target app -t sentinel-ci .
+      - name: Nothing in it runs as root, and a command starts
+        run: |
+          test "$(docker run --rm sentinel-ci id -un)" = node
+          docker run --rm sentinel-ci pnpm --version
+          # --check never fails, also with no database: this only proves that a command of ours starts as that user
+          docker run --rm -e DATABASE_URL=postgres://nobody@127.0.0.1:1/none sentinel-ci pnpm -s db:migrate --check
