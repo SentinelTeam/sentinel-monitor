@@ -61,6 +61,13 @@ asks **"Apply them now? [y/N]"** before it restarts anything. Answer `y` and it 
 says why, applies none, and stops there: the services keep running on the old version. Answer `N` and it restarts the services without them;
 what needs a new table fails until you apply them.
 
+**Deploy one service when you changed one:** `make deploy s=analyze` (or `s="api report"`). Any change to the code changes the image of every
+service, so a plain `make deploy` restarts all of them, each finishing what it has in hand first. That is fine, and not needed for a change that
+touches one service.
+
+**Old images pile up.** Every build leaves the previous image on the disk. Once in a while: `docker image prune -f` (it removes only images that
+no container uses), and `docker system df` shows what docker takes.
+
 Without `make`, the same by hand:
 
 ```bash
@@ -163,8 +170,9 @@ The migrate command applies every file of `store/migrations/`, in order, in one 
 
 - **Fill the poll queues** (subreddits and Twitter accounts), with the same `DATABASE_URL`. Only for the `reddit` and `twitter` groups; the core does not need it:
   ```bash
-  pnpm collect:reddit:seed
-  pnpm collect:twitter:seed
+  docker compose --env-file .env -f deploy/docker-compose.yml run --rm reddit pnpm -s collect:reddit:seed     # on the server
+  docker compose --env-file .env -f deploy/docker-compose.yml run --rm twitter pnpm -s collect:twitter:seed
+  pnpm collect:reddit:seed && pnpm collect:twitter:seed                                              # or from a machine with the repo
   ```
 - **Check it:** run the three queries at the end of "Setting up a new database" in `store/README.md`. You should see the tables, a version of the `vector` extension, and one applied migration per file in `store/migrations/` (`ls store/migrations/*.sql | wc -l` counts them).
 
@@ -256,6 +264,41 @@ The same worker also runs the filter **live** in front of stage 1 when `COMMENT_
 Not covered by anything: nobody is told when a container keeps restarting, or when the server itself is down. For the second, use an outside
 check of the site's address (any uptime service).
 
+## Backups, and going back
+
+**What there is to lose.** Everything the system has collected and written is in the database. The server holds nothing else that cannot be
+made again, except `.env`: keep a copy of it somewhere safe, it is not in git.
+
+**Backing up the database.**
+
+- **The Postgres that comes with compose (way A): nothing backs it up unless you do.** A copy by hand, to a file on the server:
+  ```bash
+  docker compose --env-file .env -f deploy/docker-compose.yml exec -T db pg_dump -U sentinel -Fc sentinel_monitor > sentinel-$(date +%F).dump
+  ```
+  Run it from cron once a day and copy the file off the server: a backup on the same disk does not survive the disk. To put one back, into an
+  **empty** database (stop the services first, `make down`, and start only `db`):
+  ```bash
+  docker compose --env-file .env -f deploy/docker-compose.yml exec -T db pg_restore -U sentinel -d sentinel_monitor --clean --if-exists < sentinel-2026-01-31.dump
+  ```
+- **A database of your own (way B):** a managed cluster normally backs itself up every day. Look up what yours keeps and for how long, and
+  try a restore once, into a new cluster, before you need one. The `pg_dump` line above works against any Postgres, with its address in place
+  of `exec -T db`.
+
+**Going back to an earlier version.** A deploy has no "undo" button, but going back is the same as going forward:
+
+```bash
+git log --oneline -5              # find the commit that worked
+git checkout <that commit>
+docker compose --env-file .env -f deploy/docker-compose.yml up -d --build     # with the same --profile groups; not `make deploy`, which pulls the newest again
+```
+
+When the old version is right again, `git checkout main` and `make deploy` bring the newest back.
+
+- **The database does not go back.** A migration that was applied stays applied; there is no "down". This is safe because migrations only add
+  (a table, a column): the earlier code does not know the new things and ignores them. A migration that removes or renames something would
+  break this, so the rule for writing one is in [store/README.md](../store/README.md): add first, remove in a later version.
+- **Data that the newer version wrote stays too.** Going back does not un-collect or un-analyse anything.
+
 ## Login
 
 **Four pages are open to anyone on the internet, with no account: the Digest, the Weekly, the Map and Possibly new.** Whoever can reach the
@@ -308,7 +351,7 @@ The settings, in the `.env` that `api` reads (all secrets or addresses, none abo
 
 | Variable | |
 |---|---|
-| `BETTER_AUTH_URL` | the address people use, with `https://`: `https://monitor.sentinel-team.org`. The Google redirect, the cookies and the origin that may make changes depend on it. `report` needs it too (in the same `.env`) |
+| `BETTER_AUTH_URL` | the address people use, with `https://`: `https://monitor.example.org`. The Google redirect, the cookies and the origin that may make changes depend on it. `report` needs it too (in the same `.env`) |
 | `BETTER_AUTH_SECRET` | a secret for the session cookies: `openssl rand -base64 32`. Without it `api` does not start. Do not change it casually: everyone is signed out |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | the Google OAuth client, below |
 
