@@ -89,7 +89,12 @@ describe('findOriginals', () => {
       status: 'found',
       url: 'https://www.reuters.com/world/a/',
     });
-    expect(Number((await sql`SELECT count(*)::int AS n FROM llm_spend WHERE stage = 'original'`)[0]!.n)).toBe(1);
+    // two rows: the search (half a cent, under the model name 'web') and the model call that picked the result
+    const spend = await sql<{ model: string; cost: number }[]>`
+      SELECT model, cost_usd::float AS cost FROM llm_spend WHERE stage = 'original' ORDER BY (model = 'web') DESC`;
+    expect(spend).toHaveLength(2);
+    expect(spend[0]).toEqual({ model: 'web', cost: 0.005 });
+    expect(out.costUsd).toBeCloseTo(0.005 + spend[1]!.cost, 6);
   });
 
   it('leaves the item alone when the model says none, and remembers that', async () => {
@@ -124,6 +129,8 @@ describe('findOriginals', () => {
     expect(out.found).toBe(1);
     expect(log.join()).toContain('rate limited');
     expect(Number((await sql`SELECT count(*)::int AS n FROM item_originals`)[0]!.n)).toBe(1);
+    // the search that failed is not counted
+    expect(Number((await sql`SELECT count(*)::int AS n FROM llm_spend WHERE model = 'web'`)[0]!.n)).toBe(1);
   });
 
   it('shows the model no results from Reddit or Twitter, and records none when nothing is left', async () => {
@@ -135,7 +142,8 @@ describe('findOriginals', () => {
     const out = await findOriginals(contentOf(ids), { search: onlySocial });
     expect(out.found).toBe(0);
     expect((await sql`SELECT status FROM item_originals`)[0]!.status).toBe('none');
-    expect(Number((await sql`SELECT count(*)::int AS n FROM llm_spend WHERE stage = 'original'`)[0]!.n)).toBe(0); // no model call
+    // the search is counted, and there was no model call
+    expect((await sql`SELECT model FROM llm_spend WHERE stage = 'original'`).map((r) => r.model)).toEqual(['web']);
   });
 
   it('does nothing without a key or a search, and for items that already have an article or are not tweets or Reddit', async () => {
