@@ -83,7 +83,7 @@ SELECT * FROM drizzle.__drizzle_migrations;                                     
 
 ## Status
 
-Migrations `0000`–`0019` exist. `0000_init.sql` was generated from `schema/` for the production cluster, with `CREATE EXTENSION IF NOT EXISTS vector` added at the top by hand; the older database (`defaultdb`) was built with `db:push` and hand-picked SQL, so nothing records how it got its shape (see "Migration baseline" in [status.md](../docs/status.md)). The production cluster has a real history from the first day. Which migrations are applied on the real database, and which are waiting, is in [status.md](../docs/status.md) and [deploy-runbook.md](../docs/deploy-runbook.md), not here: it changes with every deploy.
+Migrations `0000`–`0019` exist. `0000_init.sql` was generated from `schema/` for the production cluster, with `CREATE EXTENSION IF NOT EXISTS vector` added at the top by hand; the older database (`defaultdb`) was built with `db:push` and hand-picked SQL, so nothing records how it got its shape (see "Migration baseline" in [status.md](../docs/status.md)). The production cluster has a real history from the first day. Which migrations are applied on the real database, and which are waiting, is in [status.md](../docs/status.md), not here: it changes with every deploy.
 
 The integration tests build their database from `migrations/`, so tests run the same SQL as production.
 

@@ -54,7 +54,7 @@ The above is in contrast with previous repos, which had their own analysis pipel
 | Add a source | [collect/README.md](collect/README.md) and [collect/new-collector-checklist.md](collect/new-collector-checklist.md) |
 | Change the database | [store/README.md](store/README.md) |
 | Run or tune the analysis, make a report by hand | [analyze/README.md](analyze/README.md) |
-| Set up or deploy the server | [deploy/README.md](deploy/README.md) and [docs/deploy-runbook.md](docs/deploy-runbook.md) |
+| Set up or deploy the server | [deploy/README.md](deploy/README.md) |
 
 
 ## License
