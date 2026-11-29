@@ -240,6 +240,22 @@ When the limit is reached a service logs `too many clients` or `remaining connec
 
 The same worker also runs the filter **live** in front of stage 1 when `COMMENT_FILTER=on`: it then scores the comments waiting for stage 1 in batches (every `COMMENT_FILTER_EVERY_MINUTES`, default 15) and skips those below `COMMENT_FILTER_CUT` (default 0.01). It needs the same scoring service of your own. Put `COMMENT_FILTER=on` in the `.env` of **both** this worker and `analyze` (stage 1 waits for the score, at most `COMMENT_FILTER_HOLD_MINUTES`, default 120). Needs `FILTER_URL` and `FILTER_KEY`. Off by default.
 
+## How to know it is working
+
+- **What is running.** `make ps` (or `docker compose --env-file .env -f deploy/docker-compose.yml ps`). Every service says "Up"; `api` and `report` also say
+  "(healthy)" once they answer. A service that says "Restarting" is failing at start: its last log lines say why (`make logs s=<service>`).
+- **Whether items arrive and are analysed.** `make status`: the queue of each stage, what was spent in the last hour and day, the latest digests, and a warning for
+  a collector that has stored nothing for too long.
+- **What went wrong.** `make errors s=analyze` picks the failures out of a service's log. The logs worth reading first: `migrate` (is the database
+  up to date), `analyze` (is it reading items), `api` (does the login complain).
+- **Being told, without looking.** The `watch` service checks every 5 minutes that the OpenRouter credit is not running out, that the analysis is
+  still paying for calls, and that each collector stores something. **It only speaks if you give it somewhere to speak:** put a Slack incoming
+  webhook in `.env` as `SLACK_WEBHOOK_URL` and recreate it (`make deploy s=watch`). Without it the same messages go to its log and nobody is told.
+  `WATCH_EXTRA=on` adds a check of each source on its own and that the daily and weekly reports are made.
+
+Not covered by anything: nobody is told when a container keeps restarting, or when the server itself is down. For the second, use an outside
+check of the site's address (any uptime service).
+
 ## Login
 
 **Four pages are open to anyone on the internet, with no account: the Digest, the Weekly, the Map and Possibly new.** Whoever can reach the

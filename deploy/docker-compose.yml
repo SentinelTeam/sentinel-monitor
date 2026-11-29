@@ -280,6 +280,19 @@ services:
     # NODE_ENV=production: Better Auth then limits how often one address may call the login.
     environment: { API_HOST: 0.0.0.0, NODE_ENV: production }
     expose: ['3006']
+    # `ps` shows "healthy" when it answers. Checked with node, which the image has (it has no curl).
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3006/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 30s
 
   # The reading pages (frontend/), which get their data from `api`.
   # The sign-in page and the login's pass-through: the login itself is in `api` (deploy/README.md "Login"). This service needs no database and no
@@ -294,9 +307,23 @@ services:
       API_URL: 'http://api:3006'
       BETTER_AUTH_URL:
     ports: ['127.0.0.1:3005:3005']
+    # It starts once the API answers, not only once it has started.
     depends_on:
       migrate: { condition: service_completed_successfully }
-      api: { condition: service_started }
+      api: { condition: service_healthy }
+    # `ps` shows "healthy" when the sign-in page answers. Checked with node, which the image has (it has no curl).
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3005/login').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 30s
 
   # A Postgres for someone who has none (deploy/README.md "Database", way A): the image the tests use, with pgvector and unaccent. Only with
   # `--profile db` or by its name (`up -d db`); the Makefile leaves it out. Its password is POSTGRES_PASSWORD in .env, read when the volume is
