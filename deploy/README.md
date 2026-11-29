@@ -23,7 +23,7 @@ Run every command in this file from inside the `sentinel-monitor` directory.
    ```bash
    cp .env.example .env
    ```
-   Four lines are enough for the core (the news collectors, the analysis and the pages). Everything else in the file can stay as it is.
+   Four lines are enough for the core (the news collectors, the analysis and the pages). They are section 1 of the file, the only lines in it that are not commented out. Everything else can stay as it is.
 
    | Variable | |
    |---|---|
