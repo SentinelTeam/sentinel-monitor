@@ -23,7 +23,7 @@ export function UsersTable({ initial, myEmail }: { initial: ApiUser[]; myEmail: 
     try {
       setUsers(await usersApi.list());
     } catch (err) {
-      changes.say(`Changed, but the page could not read the result: ${(err as Error).message}`);
+      changes.fail(`Changed, but the page could not read the result: ${(err as Error).message}`);
     }
     setBusy(false);
   }

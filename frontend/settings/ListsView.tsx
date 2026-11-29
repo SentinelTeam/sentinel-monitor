@@ -10,16 +10,16 @@ type Editing = { name: string; isNew: boolean; text: string } | null;
 
 const BY_TIER = [900, 3600, 21_600]; // what a list's tier means, for the label (the starting interval of each tier)
 
-export function ListsView({ lists, change, busy, say }: { lists: List[]; change: Change; busy: boolean; say: Say }) {
+export function ListsView({ lists, change, busy, fail }: { lists: List[]; change: Change; busy: boolean; fail: Say }) {
   const [editing, setEditing] = useState<Editing>(null);
   const [newName, setNewName] = useState('');
 
   function save() {
     if (!editing) return;
     const name = editing.isNew ? listNameOf(newName) : editing.name;
-    if (!name) return say('Give the list a name.');
+    if (!name) return fail('Give the list a name.');
     if (editing.isNew && lists.some((l) => l.name === name))
-      return say(`There is already a list called ${name}: edit that one.`);
+      return fail(`There is already a list called ${name}: edit that one.`);
     return change(async () => {
       const r = await twitterApi.replaceList(name, editing.text);
       setEditing(null);

@@ -155,7 +155,7 @@ export function ModelPicker({
                 ×
               </button>
             </div>
-            {error && <p className="muted">{error}</p>}
+            {error && <p className="st-notice err">{error}</p>}
             {!error && !models && <p className="muted">Reading the list…</p>}
             {choice ? (
               <div className="as-pick-confirm">

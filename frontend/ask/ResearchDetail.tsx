@@ -71,7 +71,7 @@ export function ResearchDetail({ initial, title }: { initial: Research; title: R
     }
   }
   const changes = useChanges();
-  const { say } = changes;
+  const { say, fail } = changes;
   const latest = useRef(0);
   const live = isLookupLive(run.status);
   const waiting = run.status === 'waiting';
@@ -101,7 +101,7 @@ export function ResearchDetail({ initial, title }: { initial: Research; title: R
           );
       } catch (err) {
         if (!stop) {
-          say(`Could not read the run: ${(err as Error).message}`);
+          fail(`Could not read the run: ${(err as Error).message}`);
           timer = setTimeout(tick, 5000);
         }
       }
@@ -111,7 +111,7 @@ export function ResearchDetail({ initial, title }: { initial: Research; title: R
       stop = true;
       clearTimeout(timer);
     };
-  }, [initial.id, poll, waiting, checking, asking, say]);
+  }, [initial.id, poll, waiting, checking, asking, fail]);
 
   async function restoreReport() {
     const done = await changes.run(() => researchApi.restoreReport(run.id));

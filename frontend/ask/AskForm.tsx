@@ -19,7 +19,7 @@ export function AskForm({ lists, changes }: { lists: List[]; changes: Changes })
   const [starting, setStarting] = useState(false);
 
   async function start() {
-    if (!list && !accounts.trim()) return changes.say('Choose a list, or give some accounts.');
+    if (!list && !accounts.trim()) return changes.fail('Choose a list, or give some accounts.');
     setStarting(true);
     const made = await changes.run(() =>
       twitterApi.startAsk({ filter, summary, days, ...(list ? { list } : { usernames: accounts }) }),
