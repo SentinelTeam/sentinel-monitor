@@ -97,13 +97,13 @@ This is step 3 of "First time". The database is a Postgres cluster with the pgve
    ```bash
    docker compose -f deploy/docker-compose.yml run --rm -e DATABASE_URL=<direct connection string> api pnpm -s db:migrate
    ```
-   This applies `store/migrations/`. It hasn't been run on the real cluster yet; see "Status" in `store/README.md`.
+   This applies every file of `store/migrations/`, in order. Run it again after a new version: it applies only what is new.
 5. **Fill the poll queues** (subreddits and Twitter accounts), with the same `DATABASE_URL`. Only for the `reddit` and `twitter` groups; the core does not need it:
    ```bash
    pnpm collect:reddit:seed
    pnpm collect:twitter:seed
    ```
-6. **Check it:** run the three queries at the end of "Setting up a new database" in `store/README.md`. You should see 28 tables, the `vector` extension, and one applied migration per file in `store/migrations/` (7 as of `0006_chan_posts_post_no`).
+6. **Check it:** run the three queries at the end of "Setting up a new database" in `store/README.md`. You should see the tables, a version of the `vector` extension, and one applied migration per file in `store/migrations/` (`ls store/migrations/*.sql | wc -l` counts them).
 
 Don't point any of this at a database that other tools use. Migrations create tables and views in the `public` schema.
 

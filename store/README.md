@@ -68,23 +68,15 @@ The server side of this (cluster, pool, trusted sources, `.env`) is in [deploy/R
 To check that it worked:
 
 ```sql
-SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE';  -- the number of tables in schema/
+SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE';  -- the tables of schema/ (about 50)
 SELECT extversion FROM pg_extension WHERE extname = 'vector';                                               -- a version
 SELECT * FROM drizzle.__drizzle_migrations;                                                                  -- one row per applied migration
 ```
 
 ## Tests
 
-`pnpm test:db` starts a throwaway Postgres on this machine (`deploy/test-db.yml`), and `pnpm test:integration` runs the `*.int.test.ts` files against it. The test setup refuses to connect to any database that isn't on this machine.
+`pnpm test:db` starts a throwaway Postgres on this machine (`deploy/test-db.yml`), and `pnpm test:integration` runs the `*.int.test.ts` files against it. The test setup refuses to connect to any database that isn't on this machine. It builds the test database from `migrations/`, so the tests run the same SQL as a real database.
 
 ## Connections
 
-`db.ts` opens a pool of at most `DB_POOL_MAX` connections per process (default 5). Behind DigitalOcean's connection pooler (transaction mode) set `DB_POOLER=true`, because prepared statements don't work there.
-
-## Status
-
-Migrations `0000`–`0019` exist. `0000_init.sql` was generated from `schema/` for the production cluster, with `CREATE EXTENSION IF NOT EXISTS vector` added at the top by hand; the older database (`defaultdb`) was built with `db:push` and hand-picked SQL, so nothing records how it got its shape (see "Migration baseline" in [status.md](../docs/status.md)). The production cluster has a real history from the first day. Which migrations are applied on the real database, and which are waiting, is in [status.md](../docs/status.md), not here: it changes with every deploy.
-
-The integration tests build their database from `migrations/`, so tests run the same SQL as production.
-
-Not tried: running `db:migrate` through the connection pool, which is why the rule above says to use the direct connection.
+`db.ts` opens a pool of at most `DB_POOL_MAX` connections per process (default 5). Behind DigitalOcean's connection pooler (transaction mode) set `DB_POOLER=true`, because prepared statements don't work there. Running `db:migrate` through the pool was not tried, which is why the rule above says to use the direct connection.
