@@ -85,8 +85,12 @@ the old version. The same goes for `down`: add `--profile '*'` to stop everythin
 
 ## Database (first time only)
 
-This is step 3 of "First time". The system needs one Postgres database with two extensions, `vector` (pgvector) and `unaccent`. The migrations
-create both, so the role in `DATABASE_URL` must be allowed to create extensions. It is tested on Postgres 18. What is in the database and how to
+This is step 3 of "First time". The system needs one Postgres database with two extensions, `vector` (pgvector) and `unaccent`. It is tested on
+Postgres 18. The migrations create both extensions. The owner of a database may create `unaccent`; `vector` takes a superuser. The role of way A
+is one. If yours is not, have an administrator run `CREATE EXTENSION vector;` in the database first: the migrations then go through.
+
+**If the migrate command stops after "applying migrations..." and says nothing more, it failed:** it prints no reason. The reason is in the
+database's log (for a role that may not create `vector`: `permission denied to create extension "vector"`). What is in the database and how to
 change it: [store/README.md](../store/README.md).
 
 There are two ways to have one.

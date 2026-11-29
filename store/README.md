@@ -59,8 +59,8 @@ Rules:
 
 ## Setting up a new database
 
-1. Create the database, with the pgvector extension available on the cluster.
-2. `DATABASE_URL=<direct connection string> pnpm db:migrate`. The first migration creates the extension, the tables, the indexes and the views.
+1. Create the database, on a Postgres that offers the extensions `vector` (pgvector) and `unaccent`.
+2. `DATABASE_URL=<direct connection string> pnpm db:migrate`. The migrations create the two extensions, the tables, the indexes and the views. Creating `vector` takes a superuser: with another role, have an administrator run `CREATE EXTENSION vector;` in the database first.
 3. Fill the poll queues: `pnpm collect:reddit:seed` and `pnpm collect:twitter:seed`.
 
 The server side of this (cluster, pool, trusted sources, `.env`) is in [deploy/README.md](../deploy/README.md#database-first-time-only).
@@ -68,7 +68,7 @@ The server side of this (cluster, pool, trusted sources, `.env`) is in [deploy/R
 To check that it worked:
 
 ```sql
-SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE';  -- the tables of schema/ (about 50)
+SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE';  -- the tables of schema/ (51 after migration 0033)
 SELECT extversion FROM pg_extension WHERE extname = 'vector';                                               -- a version
 SELECT * FROM drizzle.__drizzle_migrations;                                                                  -- one row per applied migration
 ```
