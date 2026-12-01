@@ -41,6 +41,7 @@ x-db-env: &db-env
 # searches of the Research page. A name with no value is taken from .env, and left out when .env does not have it.
 x-analysis-env: &analysis-env
   <<: *db-env
+  COMPOSE_PROFILES: # which collectors `watch` and `make status` expect to be storing (analyze/lib/collect-health.ts)
   OPENROUTER_API_KEY:
   BRAVE_KEY:
   ANALYSIS_DAILY_CAP_USD:
