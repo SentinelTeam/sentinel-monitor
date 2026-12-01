@@ -61,7 +61,7 @@ Both are run from the repository root. Next reads its own env files from this fo
 | `BETTER_AUTH_URL` | The public address of the site, to send a person to the login from behind a reverse proxy.         | the request's address   |
 | `AUTH_MODE`       | `off` turns the login off, on a developer's machine only (`next dev`). The API needs the same.     | on                      |
 
-With the login on, signing in needs the Google settings of the API: see [Login](../deploy/README.md#login). To look around without them, start both with `AUTH_MODE=off`, and everyone is an administrator.
+With the login on, signing in needs the Google settings of the API: see [Reverse proxy and login](../deploy/README.md#reverse-proxy-and-login). To look around without them, start both with `AUTH_MODE=off`, and everyone is an administrator.
 
 `pnpm frontend:build` and `pnpm frontend:start` are what the server runs. The build downloads the three typefaces from Google Fonts, so it needs the network.
 

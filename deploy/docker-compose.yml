@@ -1,5 +1,5 @@
 # Everything that runs on the server. Secrets come from ../.env (never in the image or git).
-# Deploy: make deploy   ·   Logs: make logs s=<service>   ·   The raw commands: deploy/README.md
+# Deploy: make deploy   ·   Logs: make logs s=<service>   ·   The guide: deploy/README.md
 name: sentinel
 
 # Every service is built from the same Dockerfile and only picks its command (`report` builds one stage more: the reading pages). There is no shared `image:` name on
@@ -7,7 +7,7 @@ name: sentinel
 # "image already exists". Each service now gets its own image (sentinel-<service>); the layers are built once and shared.
 # Each can be built and started alone: `docker compose --env-file .env -f deploy/docker-compose.yml up -d --build <service>`.
 #
-# What starts (deploy/README.md "What starts"): a service with no `profiles:` line starts with a plain `up`. These are the collectors that need no key,
+# What starts (deploy/README.md "Optional profiles"): a service with no `profiles:` line starts with a plain `up`. These are the collectors that need no key,
 # the article text service, the analysis, the watcher, the API and the pages. A service with `profiles: [name]` starts only when asked for:
 # by the line COMPOSE_PROFILES of .env (reddit, twitter, chan, forums, research, separated by commas), by `--profile name`, or by its own name. One more profile, `db`, is the
 # Postgres at the end of this file, for someone who has no database.
@@ -303,7 +303,7 @@ services:
 
   # Shadow mode of the filter in front of stage 1 (docs/designs/comment-prefilter.md): scores the Reddit comments that stage 1 judged with a small
   # classifier and keeps the score in filter_scores. Nothing is dropped or changed. The classifier is NOT in this repo: it needs a scoring service of
-  # your own (deploy/README.md, the `filter-shadow` row, says what it must answer). Off unless FILTER_SHADOW=on in .env, which also needs FILTER_URL and
+  # your own (scoreRemote in analyze/steps/filter-shadow.ts is what it must answer). Off unless FILTER_SHADOW=on in .env, which also needs FILTER_URL and
   # FILTER_KEY: it starts and waits. One instance only. Costs GPU time where the service runs (not OpenRouter credit): at most
   # FILTER_SHADOW_PER_DAY scores in 24 hours (default 100000).
   filter-shadow:
@@ -370,7 +370,7 @@ services:
       start_period: 30s
 
   # The reading pages (frontend/), which get their data from `api`.
-  # The sign-in page and the login's pass-through: the login itself is in `api` (deploy/README.md "Login"). This service needs no database and no
+  # The sign-in page and the login's pass-through: the login itself is in `api` (deploy/README.md "Reverse proxy and login"). This service needs no database and no
   # secrets, and gets none: only API_URL and BETTER_AUTH_URL (the public address).
   # Published on this machine only (127.0.0.1): a reverse proxy on the host (nginx on the shared server,
   # deploy/README.md) adds HTTPS.
@@ -400,7 +400,7 @@ services:
       retries: 4
       start_period: 30s
 
-  # A Postgres for someone who has none (deploy/README.md "Database", way A): the image the tests use, with pgvector and unaccent. Only with
+  # A Postgres for someone who has none (deploy/README.md "Bundled Postgres"): the image the tests use, with pgvector and unaccent. Only with
   # `make db`, or by its name (`up -d db`). Keep it out of COMPOSE_PROFILES, so that `down` leaves it running. Its password is POSTGRES_PASSWORD in .env, read when the volume is
   # first made, and DATABASE_URL then is postgres://sentinel:<that password>@db:5432/sentinel_monitor. Not published: only the services
   # reach it. The data is in the volume `db-data` (docker names it sentinel_db-data): `down` keeps it, `down -v` deletes it.
