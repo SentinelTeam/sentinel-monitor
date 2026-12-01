@@ -11,7 +11,7 @@ import { blocksOf, citationNumbers, isLive, partsOf, STATUS_TEXT } from './ask';
 export function AskDetail({ initial }: { initial: TwitterAsk }) {
   const [ask, setAsk] = useState(initial);
   const changes = useChanges();
-  const { say } = changes;
+  const { say, fail } = changes;
   const latest = useRef(0);
 
   useEffect(() => {
@@ -27,7 +27,7 @@ export function AskDetail({ initial }: { initial: TwitterAsk }) {
         if (isLive(got.status)) timer = setTimeout(tick, 2000);
       } catch (err) {
         if (!stop) {
-          say(`Could not read the ask: ${(err as Error).message}`);
+          fail(`Could not read the ask: ${(err as Error).message}`);
           timer = setTimeout(tick, 5000);
         }
       }
@@ -39,7 +39,7 @@ export function AskDetail({ initial }: { initial: TwitterAsk }) {
     };
     // Starts when the ask is live and stops when it is not; its own updates must not restart it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initial.id, isLive(ask.status), say]);
+  }, [initial.id, isLive(ask.status), fail]);
 
   async function cancel() {
     const done = await changes.run(() => twitterApi.cancelAsk(ask.id));

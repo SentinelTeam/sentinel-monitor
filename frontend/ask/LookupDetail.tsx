@@ -19,7 +19,7 @@ import {
 export function LookupDetail({ initial }: { initial: Lookup }) {
   const [lookup, setLookup] = useState(initial);
   const changes = useChanges();
-  const { say } = changes;
+  const { say, fail } = changes;
   const latest = useRef(0);
 
   useEffect(() => {
@@ -35,7 +35,7 @@ export function LookupDetail({ initial }: { initial: Lookup }) {
         if (isLookupLive(got.status)) timer = setTimeout(tick, 2000);
       } catch (err) {
         if (!stop) {
-          say(`Could not read the lookup: ${(err as Error).message}`);
+          fail(`Could not read the lookup: ${(err as Error).message}`);
           timer = setTimeout(tick, 5000);
         }
       }
@@ -47,7 +47,7 @@ export function LookupDetail({ initial }: { initial: Lookup }) {
     };
     // Starts when the lookup is live and stops when it is not; its own updates must not restart it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initial.id, isLookupLive(lookup.status), say]);
+  }, [initial.id, isLookupLive(lookup.status), fail]);
 
   async function cancel() {
     const done = await changes.run(() => lookupApi.cancel(lookup.id));
