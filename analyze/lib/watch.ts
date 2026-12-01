@@ -3,7 +3,7 @@
 // queue just stayed still. Three checks, so that this and any other cause of the same silence are caught: the credit (as days of runway at
 // the spend of the last 24 hours), the time since a call was paid for, and each collector storing something.
 import { client as sql } from '../../store/db';
-import { COLLECTORS, describe, lastCollected } from './collect-health';
+import { COLLECTORS, describe, expected, lastCollected } from './collect-health';
 import { extraOn, extraProblems } from './watch-extra';
 import { dailyCapUsd, overBudget } from './spend';
 
@@ -106,7 +106,7 @@ export async function lookOnce(): Promise<Problem[]> {
     const last = await lastCollected();
     const now = new Date();
     for (const { name } of COLLECTORS) {
-      const d = describe(last[name], now, name);
+      const d = describe(last[name], now, name, expected(name));
       if (d.stale)
         problems.push({
           key: `collector:${name}`,

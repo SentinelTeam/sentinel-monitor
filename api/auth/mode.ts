@@ -12,7 +12,7 @@ export function authSecret(env: Record<string, string | undefined> = process.env
   const secret = env.BETTER_AUTH_SECRET?.trim();
   if (!secret || secret === LIBRARY_DEFAULT) {
     throw new Error(
-      'BETTER_AUTH_SECRET is not set. Make one with `openssl rand -base64 32` and put it in .env (deploy/README.md, "Login"). The API does not start without it.',
+      'BETTER_AUTH_SECRET is not set. Make one with `openssl rand -base64 32` and put it in .env (deploy/README.md, "Quick start"). The API does not start without it.',
     );
   }
   return secret;

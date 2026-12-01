@@ -1,5 +1,5 @@
 # Everything that runs on the server. Secrets come from ../.env (never in the image or git).
-# Deploy: make deploy   ·   Logs: make logs s=<service>   ·   The raw commands: deploy/README.md
+# Deploy: make deploy   ·   Logs: make logs s=<service>   ·   The guide: deploy/README.md
 name: sentinel
 
 # Every service is built from the same Dockerfile and only picks its command (`report` builds one stage more: the reading pages). There is no shared `image:` name on
@@ -7,16 +7,19 @@ name: sentinel
 # "image already exists". Each service now gets its own image (sentinel-<service>); the layers are built once and shared.
 # Each can be built and started alone: `docker compose --env-file .env -f deploy/docker-compose.yml up -d --build <service>`.
 #
-# What starts (deploy/README.md "What starts"): a service with no `profiles:` line starts with a plain `up`. These are the collectors that need no key,
+# What starts (deploy/README.md "Optional profiles"): a service with no `profiles:` line starts with a plain `up`. These are the collectors that need no key,
 # the article text service, the analysis, the watcher, the API and the pages. A service with `profiles: [name]` starts only when asked for:
-# `--profile name` (reddit, twitter, chan, forums, research; the Makefile passes these five), or by its own name. One more profile, `db`, is the
+# by the line COMPOSE_PROFILES of .env (reddit, twitter, chan, forums, research, separated by commas), by `--profile name`, or by its own name. One more profile, `db`, is the
 # Postgres at the end of this file, for someone who has no database.
 #
 # Which service gets which settings. Not every service is handed the whole .env:
 #   - the collectors (they read whatever the internet sends them) get the database's address and their own key, nothing else: `*collector`
 #     and the names under `environment:`. A name with no value there is taken from .env, and left out when .env does not have it.
 #   - the pages (`report`, the one service the internet talks to) get two addresses and no secret.
-#   - the analysis workers, the API and `migrate` get the whole .env: `*app`.
+#   - the analysis workers get the database's address and the settings the analysis reads: `*app` and `*analysis-env`. No login secret and no
+#     collector's key. `watch` gets its own settings besides, and the API the login's.
+#   - `migrate` gets the database's addresses.
+# A setting the code reads and that is missing from these lists would silently keep its default: test/compose-env.test.ts fails when one is.
 # For the names to be found, every command needs `--env-file .env` (the Makefile adds it). Without it compose stops and says so.
 x-collector: &collector
   build: { context: .., dockerfile: deploy/Dockerfile, target: app }
@@ -28,15 +31,66 @@ x-collector: &collector
     driver: json-file
     options: { max-size: 10m, max-file: '5' }
 
-x-app: &app
-  <<: *collector
-  env_file: ../.env
-
 # What a collector needs to reach the database (store/db.ts).
 x-db-env: &db-env
   DATABASE_URL: ${DATABASE_URL:?add --env-file .env to the command, or use make (deploy/README.md "Which service gets which settings")}
   DB_POOLER:
   DB_POOL_MAX:
+
+# What the analysis reads (analyze/config.ts and analyze/lib/), for the analysis workers and for the API, which shows these settings and runs the
+# searches of the Research page. A name with no value is taken from .env, and left out when .env does not have it.
+x-analysis-env: &analysis-env
+  <<: *db-env
+  COMPOSE_PROFILES: # which collectors `watch` and `make status` expect to be storing (analyze/lib/collect-health.ts)
+  OPENROUTER_API_KEY:
+  BRAVE_KEY:
+  ANALYSIS_DAILY_CAP_USD:
+  ANALYSIS_STAGE1_WORKERS:
+  ANALYSIS_STAGE2_WORKERS:
+  ANALYSIS_ANSWER_TRIES:
+  ANALYSIS_CHAN:
+  ANALYSIS_FORUMS:
+  PROVIDER_ROUTES:
+  PROVIDER_DATA_COLLECTION:
+  MODEL_TRIAGE:
+  MODEL_REVIEW:
+  MODEL_REPORT:
+  MODEL_ORIGINAL:
+  MODEL_ASK_FILTER:
+  MODEL_ASK_SUMMARY:
+  MODEL_RESEARCH:
+  MODEL_RESEARCH_SEARCH:
+  MODEL_PLACES:
+  MODEL_EMBED:
+  MODEL_SIGNALS:
+  COMMENT_MAX_AGE_HOURS:
+  PREFILTER_COMMENTS:
+  PREFILTER_COMMENT_MAX_CHARS:
+  PREFILTER_AUDIT_EVERY:
+  PLACES:
+  PLACES_LOOKBACK_DAYS:
+  NOVELTY:
+  NOVELTY_UNWATCHED:
+  NOVELTY_UNWATCHED_PER_DAY:
+  NOVELTY_CHAN:
+  NOVELTY_CHAN_PER_DAY:
+  NOVELTY_PROMOTE_BELOW:
+  NOVELTY_PROMOTE_MAX_PER_BATCH:
+  EARLY_SIGNALS:
+  FILTER_SHADOW:
+  FILTER_URL:
+  FILTER_KEY:
+  FILTER_SHADOW_PER_DAY:
+  COMMENT_FILTER:
+  COMMENT_FILTER_CUT:
+  COMMENT_FILTER_AUDIT_EVERY:
+  COMMENT_FILTER_HOLD_MINUTES:
+  COMMENT_FILTER_EVERY_MINUTES:
+  COMMENT_FILTER_PER_DAY:
+
+x-app: &app
+  <<: *collector
+  environment: *analysis-env
 
 services:
   # Looks at the database before anything else starts, and says in its log which migrations are waiting (`logs migrate`). It changes nothing
@@ -44,8 +98,11 @@ services:
   #   docker compose --env-file .env -f deploy/docker-compose.yml run --build --rm migrate pnpm -s db:migrate     (it lists them and asks; `make deploy` runs it)
   # With the Postgres of the profile `db` it waits until that one is healthy.
   migrate:
-    <<: *app
+    <<: *collector
     command: ['pnpm', '-s', 'db:migrate', '--check']
+    environment:
+      <<: *db-env
+      MIGRATE_DATABASE_URL:
     restart: 'no'
     depends_on:
       db: { condition: service_healthy, required: false }
@@ -246,7 +303,7 @@ services:
 
   # Shadow mode of the filter in front of stage 1 (docs/designs/comment-prefilter.md): scores the Reddit comments that stage 1 judged with a small
   # classifier and keeps the score in filter_scores. Nothing is dropped or changed. The classifier is NOT in this repo: it needs a scoring service of
-  # your own (deploy/README.md, the `filter-shadow` row, says what it must answer). Off unless FILTER_SHADOW=on in .env, which also needs FILTER_URL and
+  # your own (scoreRemote in analyze/steps/filter-shadow.ts is what it must answer). Off unless FILTER_SHADOW=on in .env, which also needs FILTER_URL and
   # FILTER_KEY: it starts and waits. One instance only. Costs GPU time where the service runs (not OpenRouter credit): at most
   # FILTER_SHADOW_PER_DAY scores in 24 hours (default 100000).
   filter-shadow:
@@ -272,13 +329,31 @@ services:
   watch:
     <<: *app
     command: ['pnpm', '-s', 'analyze:watch']
+    environment:
+      <<: *analysis-env
+      SLACK_WEBHOOK_URL:
+      WATCH_MIN_RUNWAY_DAYS:
+      WATCH_LOW_CREDIT_USD:
+      WATCH_SILENCE_MINUTES:
+      WATCH_REMIND_HOURS:
+      WATCH_EXTRA:
+      WATCH_EXTRA_SKIP:
+      WATCH_DAILY_GRACE_MINUTES:
+      WATCH_WEEKLY_GRACE_MINUTES:
 
   # The reading API (api/): what the reading pages show, as JSON, from the database. Not published: only `report` reaches it, over the compose network (http://api:3006).
   api:
     <<: *app
     command: ['pnpm', '-s', 'api:start']
     # NODE_ENV=production: Better Auth then limits how often one address may call the login.
-    environment: { API_HOST: 0.0.0.0, NODE_ENV: production }
+    environment:
+      <<: *analysis-env
+      API_HOST: 0.0.0.0
+      NODE_ENV: production
+      BETTER_AUTH_SECRET:
+      BETTER_AUTH_URL:
+      GOOGLE_CLIENT_ID:
+      GOOGLE_CLIENT_SECRET:
     expose: ['3006']
     # `ps` shows "healthy" when it answers. Checked with node, which the image has (it has no curl).
     healthcheck:
@@ -295,7 +370,7 @@ services:
       start_period: 30s
 
   # The reading pages (frontend/), which get their data from `api`.
-  # The sign-in page and the login's pass-through: the login itself is in `api` (deploy/README.md "Login"). This service needs no database and no
+  # The sign-in page and the login's pass-through: the login itself is in `api` (deploy/README.md "Reverse proxy and login"). This service needs no database and no
   # secrets, and gets none: only API_URL and BETTER_AUTH_URL (the public address).
   # Published on this machine only (127.0.0.1): a reverse proxy on the host (nginx on the shared server,
   # deploy/README.md) adds HTTPS.
@@ -325,8 +400,8 @@ services:
       retries: 4
       start_period: 30s
 
-  # A Postgres for someone who has none (deploy/README.md "Database", way A): the image the tests use, with pgvector and unaccent. Only with
-  # `--profile db` or by its name (`up -d db`); the Makefile leaves it out. Its password is POSTGRES_PASSWORD in .env, read when the volume is
+  # A Postgres for someone who has none (deploy/README.md "Bundled Postgres"): the image the tests use, with pgvector and unaccent. Only with
+  # `make db`, or by its name (`up -d db`). Keep it out of COMPOSE_PROFILES, so that `down` leaves it running. Its password is POSTGRES_PASSWORD in .env, read when the volume is
   # first made, and DATABASE_URL then is postgres://sentinel:<that password>@db:5432/sentinel_monitor. Not published: only the services
   # reach it. The data is in the volume `db-data` (docker names it sentinel_db-data): `down` keeps it, `down -v` deletes it.
   db:
