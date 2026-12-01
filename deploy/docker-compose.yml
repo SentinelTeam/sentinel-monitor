@@ -9,7 +9,7 @@ name: sentinel
 #
 # What starts (deploy/README.md "What starts"): a service with no `profiles:` line starts with a plain `up`. These are the collectors that need no key,
 # the article text service, the analysis, the watcher, the API and the pages. A service with `profiles: [name]` starts only when asked for:
-# `--profile name` (reddit, twitter, chan, forums, research; the Makefile passes these five), or by its own name. One more profile, `db`, is the
+# by the line COMPOSE_PROFILES of .env (reddit, twitter, chan, forums, research, separated by commas), by `--profile name`, or by its own name. One more profile, `db`, is the
 # Postgres at the end of this file, for someone who has no database.
 #
 # Which service gets which settings. Not every service is handed the whole .env:
@@ -326,7 +326,7 @@ services:
       start_period: 30s
 
   # A Postgres for someone who has none (deploy/README.md "Database", way A): the image the tests use, with pgvector and unaccent. Only with
-  # `--profile db` or by its name (`up -d db`); the Makefile leaves it out. Its password is POSTGRES_PASSWORD in .env, read when the volume is
+  # `--profile db` or by its name (`up -d db`). Keep it out of COMPOSE_PROFILES, so that `down` leaves it running. Its password is POSTGRES_PASSWORD in .env, read when the volume is
   # first made, and DATABASE_URL then is postgres://sentinel:<that password>@db:5432/sentinel_monitor. Not published: only the services
   # reach it. The data is in the volume `db-data` (docker names it sentinel_db-data): `down` keeps it, `down -v` deletes it.
   db:

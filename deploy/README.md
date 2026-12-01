@@ -73,7 +73,7 @@ Without `make`, the same by hand:
 ```bash
 git pull
 docker compose --env-file .env -f deploy/docker-compose.yml run --build --rm migrate pnpm -s db:migrate     # lists, asks, applies
-docker compose --env-file .env -f deploy/docker-compose.yml up -d --build                                   # with the same --profile groups as the first start
+docker compose --env-file .env -f deploy/docker-compose.yml up -d --build
 ```
 
 A plain `up` never applies a migration: the `migrate` service that starts first only says in its log what is waiting, and the others start
@@ -86,7 +86,7 @@ such table, so all of them are.
 ## What starts
 
 A plain `up` starts the **core**: 13 services that need only the database, an OpenRouter key and the login settings. (Before them it runs `migrate` once, which looks at the database and exits.) The other 10 are in groups
-(compose calls them profiles), and a group starts only when you ask for it.
+(compose calls them profiles), and a group starts only when its name is in the line `COMPOSE_PROFILES` of `.env`.
 
 | Group | Services | Needs |
 |---|---|---|
@@ -99,14 +99,19 @@ A plain `up` starts the **core**: 13 services that need only the database, an Op
 | `db` | `db`: a Postgres, for someone who has no database ("Database", way A) | `POSTGRES_PASSWORD` |
 
 ```bash
-docker compose --env-file .env -f deploy/docker-compose.yml up -d --build                                       # the core
-docker compose --env-file .env -f deploy/docker-compose.yml --profile reddit --profile twitter up -d --build    # the core and two groups
-make deploy                                                                                     # the core and the first five groups, never `db`
-docker compose --env-file .env -f deploy/docker-compose.yml up -d --build chan                                  # one service, by its name, whatever its group
+# in .env
+COMPOSE_PROFILES=reddit,twitter        # the core and two groups. No such line: the core alone
 ```
 
-A deploy must name the same groups as the first start: a plain `up` rebuilds the core and leaves the containers of the other groups running on
-the old version. The same goes for `down`: add `--profile '*'` to stop everything, the database of way A included (its data stays). The `make` shortcuts act on every service except `db`.
+```bash
+make deploy                                                                             # the core and the groups of that line
+docker compose --env-file .env -f deploy/docker-compose.yml up -d --build               # the same, by hand
+docker compose --env-file .env -f deploy/docker-compose.yml up -d --build chan          # one service, by its name, whatever its group
+```
+
+Give a group its keys before its name goes in that line: `reddit` and `twitter` stop with an error without theirs, and compose starts them again for ever.
+Taking a name out of the line does not stop that group's containers: stop them by name (`make stop s=twitter`). Leave `db` out of the line, so that
+`make down` stops everything except the database of way A. `--profile '*' down` stops that one too (its data stays).
 
 ## Database (first time only)
 
@@ -289,7 +294,7 @@ made again, except `.env`: keep a copy of it somewhere safe, it is not in git.
 ```bash
 git log --oneline -5              # find the commit that worked
 git checkout <that commit>
-docker compose --env-file .env -f deploy/docker-compose.yml up -d --build     # with the same --profile groups; not `make deploy`, which pulls the newest again
+docker compose --env-file .env -f deploy/docker-compose.yml up -d --build     # not `make deploy`, which pulls the newest again
 ```
 
 When the old version is right again, `git checkout main` and `make deploy` bring the newest back.
