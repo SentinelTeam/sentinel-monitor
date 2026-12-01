@@ -110,8 +110,8 @@ docker compose --env-file .env -f deploy/docker-compose.yml up -d --build chan  
 ```
 
 Give a group its keys before its name goes in that line: `reddit` and `twitter` stop with an error without theirs, and compose starts them again for ever.
-Taking a name out of the line does not stop that group's containers: stop them by name (`make stop s=twitter`). Leave `db` out of the line, so that
-`make down` stops everything except the database of way A. `--profile '*' down` stops that one too (its data stays).
+Taking a name out of the line does not stop that group's containers: stop them by name (`make stop s=twitter`). Leave `db` out of the line: it starts
+with `make db`, and so `make down` stops everything except the database of way A. `--profile '*' down` stops that one too (its data stays).
 
 ## Database (first time only)
 

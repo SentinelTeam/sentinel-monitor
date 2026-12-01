@@ -326,7 +326,7 @@ services:
       start_period: 30s
 
   # A Postgres for someone who has none (deploy/README.md "Database", way A): the image the tests use, with pgvector and unaccent. Only with
-  # `--profile db` or by its name (`up -d db`). Keep it out of COMPOSE_PROFILES, so that `down` leaves it running. Its password is POSTGRES_PASSWORD in .env, read when the volume is
+  # `make db`, or by its name (`up -d db`). Keep it out of COMPOSE_PROFILES, so that `down` leaves it running. Its password is POSTGRES_PASSWORD in .env, read when the volume is
   # first made, and DATABASE_URL then is postgres://sentinel:<that password>@db:5432/sentinel_monitor. Not published: only the services
   # reach it. The data is in the volume `db-data` (docker names it sentinel_db-data): `down` keeps it, `down -v` deletes it.
   db:

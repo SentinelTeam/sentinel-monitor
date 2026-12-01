@@ -2,10 +2,10 @@
 # Run from the repo folder. Needs `make` (sudo apt install make) and docker compose.
 # --env-file .env: where compose finds the settings it hands to each service (deploy/README.md "Which service gets which settings").
 # Which groups of services run besides the core is the line COMPOSE_PROFILES of .env (deploy/README.md "What starts"): compose reads it itself,
-# so a command typed by hand acts on the same services as these shortcuts.
+# so a command typed by hand acts on the same services as these shortcuts. The Postgres for someone who has no database is `make db`.
 C = docker compose --env-file .env -f deploy/docker-compose.yml
 .DEFAULT_GOAL := help
-.PHONY: help ps status logs errors migrate deploy restart stop start down report report-date weekly weekly-date load
+.PHONY: help ps status logs errors db migrate deploy restart stop start down report report-date weekly weekly-date load
 
 help: ## this list
 	@echo 'Sentinel. Usage: make <command>   (s=<service> picks one; services: rss gdelt hn arxiv wikinews gmw anthropic swpc text analyze watch api report · reddit signals filter-shadow · twitter · chan · forums · asks research novelty places · migrate)'
@@ -30,6 +30,9 @@ deploy: ## git pull, rebuild, ask about waiting migrations, restart:  make deplo
 	$(C) run --rm --no-deps migrate pnpm -s db:migrate
 	$(C) up -d --build $(s)
 
+db: ## start the Postgres that comes with compose, and wait until it is ready (only if you have no database of your own)
+	$(C) up -d --wait db
+
 migrate: ## which migrations are waiting; asks before applying them
 	$(C) run --build --rm --no-deps migrate pnpm -s db:migrate
 
@@ -42,7 +45,7 @@ stop: ## stop a service:  make stop s=analyze
 start: ## start a stopped service:  make start s=analyze
 	$(C) start $(s)
 
-down: ## stop everything of ours (only the compose project `sentinel`; not the Postgres of the profile `db`)
+down: ## stop everything of ours (only the compose project `sentinel`; not the Postgres of `make db`)
 	$(C) down
 
 report: ## make the report of the day that last ended, now
