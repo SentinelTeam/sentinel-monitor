@@ -200,11 +200,13 @@ There is one `.env`, but not every service is handed all of it. A service that i
 |---|---|
 | the collectors: `rss`, `hn`, `arxiv`, `wikinews`, `gmw`, `anthropic`, `swpc`, `gdelt`, `chan`, `forums`, `text`, `reddit`, `twitter` | the database's address (`DATABASE_URL`, `DB_POOLER`, `DB_POOL_MAX`) and their own key: the Reddit keys for `reddit`, `RAPIDAPI_KEY` for `twitter`, `WIKIPEDIA_USER_AGENT` for `wikinews`. They read whatever the internet sends them, and hold no OpenRouter key and no login secret |
 | the pages: `report` | `API_URL` and `BETTER_AUTH_URL`. No secret and no database |
-| the analysis workers, `api`, `migrate` | the whole `.env` |
+| the analysis workers: `analyze`, `asks`, `research`, `places`, `novelty`, `filter-shadow`, `signals`, `watch` | the database's address and the settings the analysis reads (the OpenRouter key, `BRAVE_KEY`, the cap, the models, the switches, the filter's address and key); `watch` also its own and the Slack address. No login secret and no collector's key |
+| `api` | the same settings of the analysis (it shows them, and runs the searches of the Research page) and the login's (`BETTER_AUTH_*`, `GOOGLE_*`). No collector's key |
+| `migrate` | the database's addresses (`DATABASE_URL`, `MIGRATE_DATABASE_URL`) |
 | the Postgres of way A: `db` | `POSTGRES_PASSWORD` |
 
-The lists are in [docker-compose.yml](docker-compose.yml), under each service's `environment:`. A setting you add for a collector must be added there too, or
-the collector does not see it. `reddit` is given the keys `REDDIT_1_*` to `REDDIT_4_*`: a fifth key needs its five names added there.
+The lists are in [docker-compose.yml](docker-compose.yml), under each service's `environment:` (the analysis' is `x-analysis-env`). A setting you add must be added there too, or
+the service does not see it and keeps its default; a test (`test/compose-env.test.ts`) fails when the code reads one that is missing. `reddit` is given the keys `REDDIT_1_*` to `REDDIT_4_*`: a fifth key needs its five names added there.
 
 **Why every command has `--env-file .env`:** compose looks for these names in the file it is told about, and by default it looks next to the compose
 file, in `deploy/`, where there is none. A command without it stops at once and says so; nothing is started with settings missing. `make` adds it for you.
@@ -408,7 +410,7 @@ initials. Sign in with a second Google account: it is a reader; make it an analy
 Google client. To work without signing in, say so explicitly: `AUTH_MODE=off pnpm api:dev` and `AUTH_MODE=off pnpm frontend:dev`. It needs
 `NODE_ENV=development` as well, which both dev commands set, so an `AUTH_MODE=off` left in a server's `.env` changes nothing.
 
-**Not done:** the analysis workers and `api` are each handed the whole `.env`, not only what each one uses ("Which service gets which settings"). Nothing in the app records who changed what. Roles cannot be given per page or per source, only the three above, and a person cannot be given a role before they sign in.
+**Not done:** the analysis workers are all handed the same settings, the OpenRouter key included, not each one only what it uses ("Which service gets which settings"). Nothing in the app records who changed what. Roles cannot be given per page or per source, only the three above, and a person cannot be given a role before they sign in.
 
 ## Commands
 
