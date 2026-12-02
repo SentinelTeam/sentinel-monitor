@@ -97,6 +97,14 @@ There are also plenty of keyboard shortcuts to make your life easier: move betwe
 
 How the reports are built is in [analysis-pipeline.md](docs/designs/analysis-pipeline.md#the-report), and the commands are in [analyze/README.md](analyze/README.md#the-report).
 
+### TUI
+
+In practice, the website is slow for navigating items, so an experienced operator can review items faster with a TUI (a terminal interface). This provides a similar interface but allows for faster movement between items, and for greater interaction with the filesystem, although it is less accessible to the public. Shortcuts can be seen with `?`; e.g., `O` opens a source, `I` creates an image to be shared on twitter, etc.
+
+![](docs/img/tui.png)
+
+![](docs/img/china.png)
+
 ### Map
 
 Sometimes we want to go in a more visual manner. The [map](https://monitor.sentinel-team.org/map) is for that: one glance shows which parts of the world produce more items worth our attention right now.
