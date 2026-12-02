@@ -84,6 +84,10 @@ export const analyzableItems = pgTable(
     placesPrompt: text('places_prompt'),
     placesAttempts: smallint('places_attempts').notNull().default(0),
 
+    // Novelty (analyze/steps/novelty.ts): when a vector of the item was saved in item_embeddings. Null: none yet. It is here so that
+    // "the kept items without a vector" is a small index (below) and not a join over every kept item; item_embeddings stays the truth.
+    embeddedAt: timestamp('embedded_at', { withTimezone: true }),
+
     // Work bookkeeping. A worker owns the item while lease_expires_at is in the future.
     attempts: smallint('attempts').notNull().default(0), // bad answers; the provider failing does not count
     lastError: text('last_error'),
@@ -116,6 +120,12 @@ export const analyzableItems = pgTable(
     index('analyzable_items_places_idx')
       .on(t.id)
       .where(sql`state IN ('ready','reported') AND places_at IS NULL AND places_attempts < 3`),
+    // Items in a state, of one kind, by id: the comment filter's "newest waiting comments", and the count by state from the index alone.
+    index('analyzable_items_state_kind_id_idx').on(t.state, t.kind, t.id),
+    // What the novelty worker looks for: kept items without a vector yet (a small slice of the table).
+    index('analyzable_items_embed_idx')
+      .on(t.id)
+      .where(sql`state IN ('ready','reported') AND summary IS NOT NULL AND embedded_at IS NULL`),
   ],
 );
 

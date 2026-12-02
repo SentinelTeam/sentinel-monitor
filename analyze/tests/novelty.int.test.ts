@@ -153,6 +153,20 @@ describe('novelty worker', () => {
     expect((await vectors()).map((v) => v.item_id)).toEqual([ready, reported]);
   });
 
+  it('marks each embedded item (embedded_at), which is what the next read goes by', async () => {
+    const ids = await kept([
+      { title: 'A', summary: TANKER },
+      { title: 'B', summary: OTHER },
+    ]);
+    const marked = () =>
+      sql<
+        { n: number }[]
+      >`SELECT count(*)::int AS n FROM analyzable_items WHERE id = ANY(${ids}::bigint[]) AND embedded_at IS NOT NULL`;
+    expect((await marked())[0]!.n).toBe(0);
+    expect(await noveltyOnce()).toBe(2);
+    expect((await marked())[0]!.n).toBe(2);
+  });
+
   it('reads nothing the second time and makes no call', async () => {
     await kept([{ title: 'One', summary: TANKER }]);
     expect(await noveltyOnce()).toBe(1);

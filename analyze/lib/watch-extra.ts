@@ -39,7 +39,7 @@ export type SourceName = (typeof SOURCES)[number]['name'];
 // Origins that have a collector (and so a line above, or a reason to be left out) of their own; every other origin is `rss`.
 export const OWN_ORIGINS = ['gdelt', 'hn', 'arxiv', 'wikinews', 'gmw', 'anthropic', 'swpc'] as const;
 
-// How far back the news query looks (it reads the published_at index; news_articles has no index on collected_at).
+// How far back the news query looks (it reads the published_at index).
 export const NEWS_LOOKBACK = '3 days';
 
 export type LastBySource = Record<SourceName, Date | null>;
