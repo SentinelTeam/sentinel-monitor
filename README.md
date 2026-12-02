@@ -1,4 +1,4 @@
-# monitor.sentinel-team.org
+# <img src="frontend/app/icon.png" alt="" width="36" align="absmiddle"> Sentinel Monitor
 
 This is a program that surveys many sources on the internet (Reddit, Twitter, 4chan, general news, gdelt, white house announcements, hacker news, etc.), and turns them into daily and weekly reports of global catastrophes. 
 
