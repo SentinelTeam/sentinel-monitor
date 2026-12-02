@@ -83,7 +83,7 @@ The above is in contrast with previous repos, which had their own analysis pipel
 
 ## License
 
-TBD
+MIT
 
 ## Collaboration
 
