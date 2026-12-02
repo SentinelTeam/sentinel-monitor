@@ -37,6 +37,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .top { border-bottom: 1px solid var(--rule); }
 .top-bar { padding: 0 var(--gutter); height: 52px; display: flex; align-items: center; gap: 28px; }
 .wordmark { font-weight: 600; letter-spacing: 0.16em; font-size: 12px; }
+.top-bar .wordmark { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
 .nav { margin-left: auto; display: flex; gap: 4px; align-items: center; }
 .nav-item { padding: 5px 11px; border-radius: 3px; font-weight: 500; color: var(--ink2); }
 .nav-item.active { background: var(--ink); color: var(--bg); }
