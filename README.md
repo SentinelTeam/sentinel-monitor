@@ -105,6 +105,8 @@ In practice, the website is slow for navigating items, so an experienced operato
 
 ![](docs/img/china.png)
 
+![](docs/img/disables.jpeg)
+
 ### Map
 
 Sometimes we want to go in a more visual manner. The [map](https://monitor.sentinel-team.org/map) is for that: one glance shows which parts of the world produce more items worth our attention right now.
