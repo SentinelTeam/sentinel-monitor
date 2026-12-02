@@ -93,13 +93,15 @@ Both reports can be read by source. A row at the top lists every source behind t
 
 There are also plenty of keyboard shortcuts to make your life easier: move between points and sections, open a source, mark points, and copy or download them as Markdown. Press `?` on the page for the list.
 
-![The list of keyboard shortcuts](docs/img/digest-shortcuts.png)
+<img src="docs/img/digest-shortcuts.png" alt="The list of keyboard shortcuts" width="340">
 
 How the reports are built is in [analysis-pipeline.md](docs/designs/analysis-pipeline.md#the-report), and the commands are in [analyze/README.md](analyze/README.md#the-report).
 
 ### Map
 
 Sometimes we want to go in a more visual manner. The [map](https://monitor.sentinel-team.org/map) is for that: one glance shows which parts of the world produce more items worth our attention right now.
+
+![The map of the last 7 days: each country in the color of its level, with the legend](docs/img/map.png)
 
 Each country is colored by how severe its recent items are, over the last 1, 3, 7 or 30 days. The color is decided by how severe its items are and how many independent sources report them:
 
@@ -112,7 +114,7 @@ Each country is colored by how severe its recent items are, over the last 1, 3, 
 
 Each level in the legend is a filter, so one click leaves only the Critical countries on the map. Click a country to read its most important items and the places they name: cities, regions, straits, facilities.
 
-![The panel of a country, here Mexico: the places its items name, then the items](docs/img/map-country.png)
+<img src="docs/img/map-country.png" alt="The panel of a country, here Mexico: the places its items name, then the items" width="340">
 
 Rules for the levels: [api/map/level.ts](api/map/level.ts).
 
@@ -127,6 +129,10 @@ The daily and weekly reports are built on fixed sections. Whatever falls outside
 A stronger model writes a short plan and hands sub-questions to up to three searchers at a time. They are free to look through the items we kept, unreviewed discussions, and the open web, and write back what they found. The main model reads the findings, may follow a lead, and writes a report where every claim cites an item or a web page.
 
 ![The research loop: a question, a main model that plans and writes the report, up to three searchers, and their tools](docs/img/research-loop.png)
+
+For example, asked what the most recent public statistics say about the number and cost of major cyberattacks over the last three years, and whether governments, insurers and security firms agree that attacks are growing, a run wrote this:
+
+![A research report on cyberattacks: the answer, what happened by date and what it means, each claim with its sources, and the run's conversation beside it](docs/img/research-example.png)
 
 The page shows the plan and each search as it runs. You can also steer a run yourself: it waits for you after every round, and you can follow or drop a lead, run a search yourself, or star the sources the report should rest on. When it is done, you can ask follow-up questions.
 
