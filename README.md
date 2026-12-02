@@ -69,13 +69,13 @@ Missing a source? Adding one is a single folder: see the [collector guide](colle
 Reddit comments are most of what stage 1 reads, and it rejects almost all of them: about 2 in 1,000 pass. Paying a language model to reject each one is the largest avoidable cost of the pipeline, so two filters can run before it.
 
 1. **A rule with no model, on by default.** Most comments sit under a post that stage 1 already rejected. A short comment under a rejected post is skipped.
-2. **[Custos](https://github.com/jcl80/custos).** A ModernBERT-large fine-tuned on our own stage 1 verdicts. It scores each comment with the chance that stage 1 would pass it, and comments under a cut are skipped. On 712,553 comments scored without dropping any, the cut removed 67% of them and kept 99.7% of those stage 1 passed. None of the 1,604 comments that stage 2 had kept scored under the cut.
+2. **Custos.** A ModernBERT-large fine-tuned on our own stage 1 verdicts. It scores each comment with the chance that stage 1 would pass it, and comments under a cut are skipped. On 712,553 comments scored without dropping any, the cut removed 67% of them and kept 99.7% of those stage 1 passed. None of the 1,604 comments that stage 2 had kept scored under the cut.
 
 We send a sample of the skipped comments to be judged anyway, so we can have a better idea of where to improve.
 
 Custos runs as an HTTP endpoint that you host (ours is a GPU rented by the second). Without one the pipeline works the same, at a higher cost. The measurements are in [comment-prefilter.md](docs/designs/comment-prefilter.md) and the settings in [analyze/README.md](analyze/README.md#the-filter-in-front-of-stage-1).
 
-For an older version of Custos you can read [this post](https://jorgecambra.com/blog/custos-part-1).
+For an older version of Custos you can read [this post](https://jorgecambra.com/blog/custos-part-1). The model itself is not public yet: if you are interested in it, write to jcambra@sentinel-team.org.
 
 ## Interesting functionality
 
