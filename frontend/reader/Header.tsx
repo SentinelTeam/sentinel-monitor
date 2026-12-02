@@ -1,4 +1,6 @@
+import Image from 'next/image';
 import Link from 'next/link';
+import icon from '../app/icon.png';
 import { RESEARCH_TABS } from '../ask/ResearchTabs';
 import { UserMenu } from '../auth/UserMenu';
 import { canOpen } from '../lib/roles';
@@ -28,7 +30,9 @@ export async function Header({
     <header className="top">
       <div className="top-bar">
         <Link href="/digest" className="wordmark">
-          SENTINEL
+          {/* The same file as the browser tab's icon (app/icon.png). Not resized by the server: it is 19 KB. */}
+          <Image src={icon} alt="" width={24} height={24} unoptimized />
+          SENTINEL MONITOR
         </Link>
         <nav className="nav" aria-label="Main">
           <Link
