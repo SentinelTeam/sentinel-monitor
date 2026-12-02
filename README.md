@@ -32,7 +32,6 @@ Collectors, the pipeline and the API are `pnpm collect:*`, `pnpm analyze` and `p
 
 ## Architecture.
 
-
 ![](docs/img/pipeline-overview.png)
 
 Principles.
@@ -44,6 +43,30 @@ Principles.
 5. **New code is TypeScript.** There is no Go left in the repo.
 
 The above is in contrast with previous repos, which had their own analysis pipelines for each source, which made adding new sources more difficult and increased the complexity of the repo with each source.
+
+// to do: add table with sources
+
+// to do: explain custos, explain other interesting architectural details
+
+## Interesting functionality
+
+### Daily and weekly reports
+
+// to do
+
+### Map
+
+// to do
+
+### Research
+
+// to do
+
+### Signals
+
+## Roadmap
+
+
 
 ## Where to read next
 
@@ -60,3 +83,8 @@ The above is in contrast with previous repos, which had their own analysis pipel
 ## License
 
 TBD
+
+## Collaboration
+
+By default this is Sentinel's own repo and customized towards its use case. However, if you would like to use this for something or need help hosting your own version we would like to hear about it: jcambra@sentinel-team.org. 
+
