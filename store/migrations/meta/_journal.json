@@ -239,6 +239,13 @@
       "when": 1795837462732,
       "tag": "0033_news_text_error",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796174997642,
+      "tag": "0034_seq_scans",
+      "breakpoints": true
     }
   ]
 }
