@@ -1,10 +1,7 @@
-// Before the integration tests: rebuild the local test database from the migrations in store/migrations,
-// the same SQL files production runs. (The first migration also enables pgvector.)
-// This uses Drizzle's migrator, not `drizzle-kit migrate`, because the migrator reports why a migration failed.
-import { fileURLToPath } from 'node:url';
-import { drizzle } from 'drizzle-orm/postgres-js';
-import { migrate } from 'drizzle-orm/postgres-js/migrator';
+// Before the integration tests: rebuild the local test database from the migrations in store/migrations, the same SQL files and the
+// same code (store/migrate.ts) that `pnpm db:migrate` runs. (The first migration also enables pgvector.)
 import postgres from 'postgres';
+import { applyMigrations } from '../store/migrate';
 import { TEST_DATABASE_URL } from '../vitest.config';
 
 export default async function setup() {
@@ -22,8 +19,8 @@ export default async function setup() {
     await sql.unsafe(
       'DROP SCHEMA IF EXISTS public CASCADE; DROP SCHEMA IF EXISTS drizzle CASCADE; CREATE SCHEMA public;',
     );
-    await migrate(drizzle(sql), { migrationsFolder: fileURLToPath(new URL('../store/migrations', import.meta.url)) });
   } finally {
     await sql.end();
   }
+  await applyMigrations(TEST_DATABASE_URL);
 }

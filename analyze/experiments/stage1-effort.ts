@@ -34,7 +34,8 @@ const batches = batchGroups(groupItems(items), LIMITS.triageBatch);
 console.log(`${batches.length} batches per effort`);
 
 type Row = { key: string; id: number; score: number; relevant: boolean };
-const out: Record<string, { rows: Row[]; outTok: number; inTok: number; usd: number; calls: number; failed: number }> = {};
+const out: Record<string, { rows: Row[]; outTok: number; inTok: number; usd: number; calls: number; failed: number }> =
+  {};
 let total = 0;
 
 for (const effort of EFFORTS) {
@@ -118,10 +119,7 @@ const summary = (effort: string) => {
     scoreExact: pct(exact, cmp),
     scoreWithin1: pct(within1, cmp),
     relevantAgree: pct(relAgree, cmp),
-    passRate: pct(
-      r.rows.filter((x) => x.score >= PASS).length,
-      n,
-    ),
+    passRate: pct(r.rows.filter((x) => x.score >= PASS).length, n),
   };
 };
 console.table(EFFORTS.map(summary));

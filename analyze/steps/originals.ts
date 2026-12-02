@@ -6,7 +6,7 @@
 import { z } from 'zod';
 import { mapLimited, errorText } from '../../collect/_shared/util';
 import { client as sql } from '../../store/db';
-import { EFFORT, MODELS, ORIGINALS, PROMPTS } from '../config';
+import { EFFORT, MODELS, ORIGINALS, PROMPTS, WEB_SEARCH_USD } from '../config';
 import { loadPrompt } from '../items';
 import { braveSearch, type Search, type WebResult } from '../lib/brave';
 import { cleanLink, isOutside } from '../lib/links';
@@ -93,7 +93,7 @@ export interface OriginalsOutcome {
   content: Content;
   searched: number; // items a search was made for (the ones decided before are not counted)
   found: number; // items whose url is now an article found by search, including earlier decisions
-  costUsd: number; // the model calls (the searches are Brave's, about $0.005 each)
+  costUsd: number; // the model calls and the searches (WEB_SEARCH_USD each)
 }
 
 export async function findOriginals(
@@ -111,6 +111,8 @@ export async function findOriginals(
     SELECT item_id::text AS id, status, url FROM item_originals WHERE item_id = ANY(${ids}::bigint[])`;
   const decided = new Map(known.map((k) => [k.id, k]));
   const record = recordSpend('original', MODELS.original);
+  // A search that answered is counted, as research counts its own: a row under the model name 'web'.
+  const recordSearch = recordSpend('original', 'web');
   let costUsd = 0;
   let searched = 0;
 
@@ -125,6 +127,8 @@ export async function findOriginals(
         // The model sees only results from outside Reddit and Twitter, and not the item's own page.
         const results = (await search(query)).filter((r) => isOutside(r.url) && r.url !== item.url);
         searched++;
+        costUsd += WEB_SEARCH_USD;
+        await recordSearch({ costUsd: WEB_SEARCH_USD, inputTokens: 0, outputTokens: 0 });
         let pick: WebResult | null = null;
         if (results.length > 0) {
           const answer = await callJson({

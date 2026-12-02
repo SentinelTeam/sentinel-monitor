@@ -42,7 +42,10 @@ const schema = z.toJSONSchema(Answer, { target: 'draft-7', io: 'output' });
 const ARMS: Record<string, unknown> = { on: { effort: 'low' }, off: { enabled: false }, on2: { effort: 'low' } };
 
 type Row = { id: number; score: number; relevant: boolean };
-const out: Record<string, { rows: Row[]; outTok: number; reasonTok: number; inTok: number; usd: number; calls: number; failed: number }> = {};
+const out: Record<
+  string,
+  { rows: Row[]; outTok: number; reasonTok: number; inTok: number; usd: number; calls: number; failed: number }
+> = {};
 let total = 0;
 
 async function ask(reasoning: unknown, user: string) {
@@ -62,13 +65,15 @@ async function ask(reasoning: unknown, user: string) {
     }),
     signal: AbortSignal.timeout(180_000),
   });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the provider's raw answer, read field by field by the caller
   const d: any = await res.json();
   if (!res.ok || d.error) throw new Error(`${res.status} ${d.error?.message ?? ''}`);
   return d;
 }
 
 const all = new Map(items.map((i) => [i.key, i]));
-for (const arm of Object.keys(ARMS)) out[arm] = { rows: [], outTok: 0, reasonTok: 0, inTok: 0, usd: 0, calls: 0, failed: 0 };
+for (const arm of Object.keys(ARMS))
+  out[arm] = { rows: [], outTok: 0, reasonTok: 0, inTok: 0, usd: 0, calls: 0, failed: 0 };
 
 // Every (arm, batch) call goes through one pool, so the three arms run at the same time.
 const CONCURRENCY = 14;
@@ -103,13 +108,20 @@ async function worker() {
   }
 }
 await Promise.all(Array.from({ length: CONCURRENCY }, worker));
-for (const arm of Object.keys(ARMS)) console.log(`${arm}: ${out[arm]!.rows.length} items, ${out[arm]!.calls} calls, $${out[arm]!.usd.toFixed(4)}`);
+for (const arm of Object.keys(ARMS))
+  console.log(`${arm}: ${out[arm]!.rows.length} items, ${out[arm]!.calls} calls, $${out[arm]!.usd.toFixed(4)}`);
 
 const pct = (a: number, b: number) => (b ? `${((100 * a) / b).toFixed(1)}%` : '-');
 const summary = (arm: string) => {
   const r = out[arm]!;
   const n = r.rows.length || 1;
-  let agree = 0, up = 0, down = 0, sp = 0, kept = 0, w1 = 0, cmp = 0;
+  let agree = 0,
+    up = 0,
+    down = 0,
+    sp = 0,
+    kept = 0,
+    w1 = 0,
+    cmp = 0;
   for (const row of r.rows) {
     const st = stored.get(row.id);
     if (!st) continue;
@@ -157,5 +169,8 @@ const recall = Object.keys(ARMS).map((arm) => {
 console.table(recall);
 console.log(`total spent: $${total.toFixed(4)}`);
 mkdirSync('analyze/experiments/data', { recursive: true });
-writeFileSync('analyze/experiments/data/stage1-reasoning-recall-result.json', JSON.stringify({ out, stored: [...stored] }));
+writeFileSync(
+  'analyze/experiments/data/stage1-reasoning-recall-result.json',
+  JSON.stringify({ out, stored: [...stored] }),
+);
 await sql.end();

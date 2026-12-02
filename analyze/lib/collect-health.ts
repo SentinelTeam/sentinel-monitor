@@ -3,14 +3,27 @@
 import { client as sql } from '../../store/db';
 
 // How long without a new row is too long. Generous on purpose: a warning that is always on gets ignored.
+// `profile`: the compose profile the collector belongs to (deploy/docker-compose.yml). None: it is part of the core and always runs.
 export const COLLECTORS = [
-  { name: 'reddit comments', maxMinutes: 30 },
-  { name: 'reddit posts', maxMinutes: 60 },
-  { name: 'news', maxMinutes: 180 },
-  { name: 'tweets', maxMinutes: 180 },
+  { name: 'reddit comments', maxMinutes: 30, profile: 'reddit' },
+  { name: 'reddit posts', maxMinutes: 60, profile: 'reddit' },
+  { name: 'news', maxMinutes: 180, profile: null },
+  { name: 'tweets', maxMinutes: 180, profile: 'twitter' },
 ] as const;
 
 export type CollectorName = (typeof COLLECTORS)[number]['name'];
+
+// Whether a collector is meant to run here: the core's always, another when its profile is in the line COMPOSE_PROFILES of .env (the compose
+// file hands that line to the analysis workers). A collector that is not meant to run is never stale: without this, someone who runs the
+// core alone was warned about Reddit and Twitter for ever.
+export function expected(name: CollectorName, env: Record<string, string | undefined> = process.env): boolean {
+  const profile = COLLECTORS.find((c) => c.name === name)!.profile;
+  if (!profile) return true;
+  return (env.COMPOSE_PROFILES ?? '')
+    .split(',')
+    .map((p) => p.trim())
+    .includes(profile);
+}
 
 export const ageText = (minutes: number) =>
   minutes < 90
@@ -19,9 +32,15 @@ export const ageText = (minutes: number) =>
       ? `${(minutes / 60).toFixed(1)} h`
       : `${Math.round(minutes / 1440)} d`;
 
-// "reddit comments 2 min · tweets 8.1 h STALE (expected within 3 h)"
-export function describe(last: Date | null, now: Date, name: CollectorName): { text: string; stale: boolean } {
+// "reddit comments 2 min · tweets 8.1 h STALE (expected within 3 h)". A collector that is not meant to run (`on` false): "tweets off".
+export function describe(
+  last: Date | null,
+  now: Date,
+  name: CollectorName,
+  on = true,
+): { text: string; stale: boolean } {
   const max = COLLECTORS.find((c) => c.name === name)!.maxMinutes;
+  if (!on) return { text: `${name} off`, stale: false };
   if (!last) return { text: `${name} none ever STALE`, stale: true };
   const minutes = (now.getTime() - last.getTime()) / 60_000;
   const stale = minutes > max;

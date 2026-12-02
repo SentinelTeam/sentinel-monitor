@@ -78,7 +78,7 @@ pnpm api:dev      # restarts on changes, on http://127.0.0.1:3006
 pnpm api:start    # as the server runs it
 ```
 
-It needs `DATABASE_URL` in `.env`. The login is on unless `AUTH_MODE=off` on a machine that also says `NODE_ENV=development` (`pnpm api:dev` does): then everyone is an administrator. With the login on it needs `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and the Google settings; see [Login](../deploy/README.md#login). `API_PORT` and `API_HOST` change where it listens.
+It needs `DATABASE_URL` in `.env`. The login is on unless `AUTH_MODE=off` on a machine that also says `NODE_ENV=development` (`pnpm api:dev` does): then everyone is an administrator. With the login on it needs `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and the Google settings; see [Reverse proxy and login](../deploy/README.md#reverse-proxy-and-login). `API_PORT` and `API_HOST` change where it listens.
 
 Everyone who signs in starts as a reader. The first administrator is made by hand, with `pnpm user:role you@example.com admin`; after that, roles are changed in Settings → Users.
 

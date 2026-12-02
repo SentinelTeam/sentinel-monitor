@@ -4,7 +4,7 @@
 // ours and the browser never talks to the API.
 //   BETTER_AUTH_URL      the address people use, e.g. https://monitor.sentinel-team.org (not the API's own): it makes the Google redirect,
 //                        the cookies and the allowed origin right
-//   BETTER_AUTH_SECRET   a secret for the session cookies (openssl rand -base64 32); without it Better Auth refuses to start in production
+//   BETTER_AUTH_SECRET   a secret for the session cookies (openssl rand -base64 32); without it the API does not start (mode.ts)
 //   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET   the Google OAuth client; its redirect URI is <BETTER_AUTH_URL>/api/auth/callback/google
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
@@ -12,13 +12,14 @@ import { APIError } from 'better-auth/api';
 import { bearer, deviceAuthorization } from 'better-auth/plugins';
 import { eq } from 'drizzle-orm';
 import { db } from '../../store/db';
+import { authSecret } from './mode';
 import { TUI_CLIENT_ID } from './tui-client';
 import { authAccount, authDeviceCode, authSession, authUser, authVerification } from '../../store/schema';
 
 export function createAuth(env: Record<string, string | undefined> = process.env) {
   return betterAuth({
     baseURL: env.BETTER_AUTH_URL,
-    secret: env.BETTER_AUTH_SECRET,
+    secret: authSecret(env),
     // Our tables are the ones in store/schema/auth.ts (prefixed auth_); the adapter finds them by these names.
     database: drizzleAdapter(db, {
       provider: 'pg',

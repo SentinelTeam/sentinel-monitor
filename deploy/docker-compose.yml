@@ -1,128 +1,264 @@
 # Everything that runs on the server. Secrets come from ../.env (never in the image or git).
-# Deploy: git pull, then docker compose -f deploy/docker-compose.yml up -d --build   ·   Logs: docker compose -f deploy/docker-compose.yml logs -f <service>
+# Deploy: make deploy   ·   Logs: make logs s=<service>   ·   The guide: deploy/README.md
 name: sentinel
 
 # Every service is built from the same Dockerfile and only picks its command (`report` builds one stage more: the reading pages). There is no shared `image:` name on
 # purpose: when several services were built in one command and all tried to save the same name, the build failed with
 # "image already exists". Each service now gets its own image (sentinel-<service>); the layers are built once and shared.
-# Each can be built and started alone: `docker compose -f deploy/docker-compose.yml up -d --build <service>`.
-x-app: &app
+# Each can be built and started alone: `docker compose --env-file .env -f deploy/docker-compose.yml up -d --build <service>`.
+#
+# What starts (deploy/README.md "Optional profiles"): a service with no `profiles:` line starts with a plain `up`. These are the collectors that need no key,
+# the article text service, the analysis, the watcher, the API and the pages. A service with `profiles: [name]` starts only when asked for:
+# by the line COMPOSE_PROFILES of .env (reddit, twitter, chan, forums, research, separated by commas), by `--profile name`, or by its own name. One more profile, `db`, is the
+# Postgres at the end of this file, for someone who has no database.
+#
+# Which service gets which settings. Not every service is handed the whole .env:
+#   - the collectors (they read whatever the internet sends them) get the database's address and their own key, nothing else: `*collector`
+#     and the names under `environment:`. A name with no value there is taken from .env, and left out when .env does not have it.
+#   - the pages (`report`, the one service the internet talks to) get two addresses and no secret.
+#   - the analysis workers get the database's address and the settings the analysis reads: `*app` and `*analysis-env`. No login secret and no
+#     collector's key. `watch` gets its own settings besides, and the API the login's.
+#   - `migrate` gets the database's addresses.
+# A setting the code reads and that is missing from these lists would silently keep its default: test/compose-env.test.ts fails when one is.
+# For the names to be found, every command needs `--env-file .env` (the Makefile adds it). Without it compose stops and says so.
+x-collector: &collector
   build: { context: .., dockerfile: deploy/Dockerfile, target: app }
-  env_file: ../.env
   restart: unless-stopped
+  # Every service starts after `migrate` (the first service below) has looked at the database.
+  depends_on:
+    migrate: { condition: service_completed_successfully }
   logging:
     driver: json-file
     options: { max-size: 10m, max-file: '5' }
 
+# What a collector needs to reach the database (store/db.ts).
+x-db-env: &db-env
+  DATABASE_URL: ${DATABASE_URL:?add --env-file .env to the command, or use make (deploy/README.md "Which service gets which settings")}
+  DB_POOLER:
+  DB_POOL_MAX:
+
+# What the analysis reads (analyze/config.ts and analyze/lib/), for the analysis workers and for the API, which shows these settings and runs the
+# searches of the Research page. A name with no value is taken from .env, and left out when .env does not have it.
+x-analysis-env: &analysis-env
+  <<: *db-env
+  COMPOSE_PROFILES: # which collectors `watch` and `make status` expect to be storing (analyze/lib/collect-health.ts)
+  OPENROUTER_API_KEY:
+  BRAVE_KEY:
+  ANALYSIS_DAILY_CAP_USD:
+  ANALYSIS_STAGE1_WORKERS:
+  ANALYSIS_STAGE2_WORKERS:
+  ANALYSIS_ANSWER_TRIES:
+  ANALYSIS_CHAN:
+  ANALYSIS_FORUMS:
+  PROVIDER_ROUTES:
+  PROVIDER_DATA_COLLECTION:
+  MODEL_TRIAGE:
+  MODEL_REVIEW:
+  MODEL_REPORT:
+  MODEL_ORIGINAL:
+  MODEL_ASK_FILTER:
+  MODEL_ASK_SUMMARY:
+  MODEL_RESEARCH:
+  MODEL_RESEARCH_SEARCH:
+  MODEL_PLACES:
+  MODEL_EMBED:
+  MODEL_SIGNALS:
+  COMMENT_MAX_AGE_HOURS:
+  PREFILTER_COMMENTS:
+  PREFILTER_COMMENT_MAX_CHARS:
+  PREFILTER_AUDIT_EVERY:
+  PLACES:
+  PLACES_LOOKBACK_DAYS:
+  NOVELTY:
+  NOVELTY_UNWATCHED:
+  NOVELTY_UNWATCHED_PER_DAY:
+  NOVELTY_CHAN:
+  NOVELTY_CHAN_PER_DAY:
+  NOVELTY_PROMOTE_BELOW:
+  NOVELTY_PROMOTE_MAX_PER_BATCH:
+  EARLY_SIGNALS:
+  FILTER_SHADOW:
+  FILTER_URL:
+  FILTER_KEY:
+  FILTER_SHADOW_PER_DAY:
+  COMMENT_FILTER:
+  COMMENT_FILTER_CUT:
+  COMMENT_FILTER_AUDIT_EVERY:
+  COMMENT_FILTER_HOLD_MINUTES:
+  COMMENT_FILTER_EVERY_MINUTES:
+  COMMENT_FILTER_PER_DAY:
+
+x-app: &app
+  <<: *collector
+  environment: *analysis-env
+
 services:
+  # Looks at the database before anything else starts, and says in its log which migrations are waiting (`logs migrate`). It changes nothing
+  # and never fails, so a database it cannot reach does not keep the others from starting. Applying them is a person's decision:
+  #   docker compose --env-file .env -f deploy/docker-compose.yml run --build --rm migrate pnpm -s db:migrate     (it lists them and asks; `make deploy` runs it)
+  # With the Postgres of the profile `db` it waits until that one is healthy.
+  migrate:
+    <<: *collector
+    command: ['pnpm', '-s', 'db:migrate', '--check']
+    environment:
+      <<: *db-env
+      MIGRATE_DATABASE_URL:
+    restart: 'no'
+    depends_on:
+      db: { condition: service_healthy, required: false }
+
   # Reddit collector: always on (collect/reddit/README.md). Stops cleanly: finishes jobs in progress.
   reddit:
-    <<: *app
+    <<: *collector
+    profiles: [reddit]
     command: ['pnpm', '-s', 'collect:reddit', '--', '--workers', '12']
     stop_grace_period: 2m
+    environment:
+      <<: *db-env
+      REDDIT_1_CLIENT_ID:
+      REDDIT_1_CLIENT_SECRET:
+      REDDIT_1_USERNAME:
+      REDDIT_1_PASSWORD:
+      REDDIT_1_USER_AGENT:
+      REDDIT_2_CLIENT_ID:
+      REDDIT_2_CLIENT_SECRET:
+      REDDIT_2_USERNAME:
+      REDDIT_2_PASSWORD:
+      REDDIT_2_USER_AGENT:
+      REDDIT_3_CLIENT_ID:
+      REDDIT_3_CLIENT_SECRET:
+      REDDIT_3_USERNAME:
+      REDDIT_3_PASSWORD:
+      REDDIT_3_USER_AGENT:
+      REDDIT_4_CLIENT_ID:
+      REDDIT_4_CLIENT_SECRET:
+      REDDIT_4_USERNAME:
+      REDDIT_4_PASSWORD:
+      REDDIT_4_USER_AGENT:
 
   # Twitter collector: always on (collect/twitter/README.md). Stops cleanly: finishes polls in progress.
   twitter:
-    <<: *app
+    <<: *collector
+    profiles: [twitter]
     command: ['pnpm', '-s', 'collect:twitter']
     stop_grace_period: 2m
+    environment:
+      <<: *db-env
+      RAPIDAPI_KEY:
 
   # GDELT collector: always on, one download every 15 min (collect/news/gdelt). Stops cleanly.
   gdelt:
-    <<: *app
+    <<: *collector
     command: ['pnpm', '-s', 'collect:gdelt']
     stop_grace_period: 1m
+    environment:
+      <<: *db-env
 
   # Hacker News collector: always on, one search an hour (collect/news/hackernews). It makes one small query and a few
   # inserts per run, so its database pool is one connection (the cluster's limit is shared with other tools).
   hn:
-    <<: *app
+    <<: *collector
     command: ['pnpm', '-s', 'collect:hn']
-    environment:
-      DB_POOL_MAX: '1'
     stop_grace_period: 1m
+    environment:
+      <<: *db-env
+      DB_POOL_MAX: '1'
 
   # arXiv collector: always on, every 30 min (collect/news/arxiv): the papers of cs.AI/LG/CL/CV and stat.ML that are not stored yet, paged back from the newest.
   # About 500 new papers a day. One database connection, as for hn.
   arxiv:
-    <<: *app
+    <<: *collector
     command: ['pnpm', '-s', 'collect:arxiv']
-    environment:
-      DB_POOL_MAX: '1'
     stop_grace_period: 1m
+    environment:
+      <<: *db-env
+      DB_POOL_MAX: '1'
 
   # Wikipedia current events collector: always on, every 3 h (collect/news/wikinews): the events of the last 3 day pages.
   # About 15 events a day. One database connection, as for hn.
   wikinews:
-    <<: *app
+    <<: *collector
     command: ['pnpm', '-s', 'collect:wikinews']
-    environment:
-      DB_POOL_MAX: '1'
     stop_grace_period: 1m
+    environment:
+      <<: *db-env
+      DB_POOL_MAX: '1'
+      WIKIPEDIA_USER_AGENT:
 
   # GMW military news collector: always on, every 6 h (collect/news/gmw): reads the front page of mil.gmw.cn and stores the
   # links of the last 3 days (about 10-15 new articles a day); the text service fetches each article. One database connection.
   gmw:
-    <<: *app
+    <<: *collector
     command: ['pnpm', '-s', 'collect:gmw']
-    environment:
-      DB_POOL_MAX: '1'
     stop_grace_period: 1m
+    environment:
+      <<: *db-env
+      DB_POOL_MAX: '1'
 
   # Anthropic collector: always on, every 3 h (collect/news/anthropic): reads anthropic.com's sitemap and stores the news,
   # research and engineering posts of the last 14 days (1-2 new posts a day); the text service fetches each post. One database connection.
   anthropic:
-    <<: *app
+    <<: *collector
     command: ['pnpm', '-s', 'collect:anthropic']
-    environment:
-      DB_POOL_MAX: '1'
     stop_grace_period: 1m
+    environment:
+      <<: *db-env
+      DB_POOL_MAX: '1'
 
   # NOAA space weather collector: always on, every 15 min (collect/news/swpc): reads alerts.json and stores the alerts of the
   # last 7 days (about 3-5 a day). One database connection.
   swpc:
-    <<: *app
+    <<: *collector
     command: ['pnpm', '-s', 'collect:swpc']
-    environment:
-      DB_POOL_MAX: '1'
     stop_grace_period: 1m
+    environment:
+      <<: *db-env
+      DB_POOL_MAX: '1'
 
   # 4chan collector (collect/chan), two tiers in one process that share the one-request-a-second limiter: the live tier (every 2.5 min,
   # the posts of /g/ /biz/ /his/ /k/ /int/ /news/ /sci/ threads that are alive) and the archive pass (every 30 min, each archived thread
-  # read once, forward only), both into chan_posts. It needs migrations 0005 and 0006
-  # (the chan_threads table, chan_posts.post_no) applied first. One database connection.
+  # read once, forward only), both into chan_posts. One database
+  # connection.
   chan:
-    <<: *app
+    <<: *collector
+    profiles: [chan]
     command: ['pnpm', '-s', 'collect:chan']
-    environment:
-      DB_POOL_MAX: '1'
     stop_grace_period: 2m
+    environment:
+      <<: *db-env
+      DB_POOL_MAX: '1'
 
   # Forums collector: always on, every 30 min (collect/forums): the posts and comments of LessWrong and the EA Forum (the Alignment Forum
-  # is part of LessWrong). Needs migration 0025 (forum_comments) applied first. One database connection.
+  # is part of LessWrong). One database connection.
   forums:
-    <<: *app
+    <<: *collector
+    profiles: [forums]
     command: ['pnpm', '-s', 'collect:forums']
-    environment:
-      DB_POOL_MAX: '1'
     stop_grace_period: 2m
+    environment:
+      <<: *db-env
+      DB_POOL_MAX: '1'
 
   # RSS collector: always on, every 30 min (collect/news/rss), including the Google Alerts feeds. Stops cleanly: finishes the run in progress.
   rss:
-    <<: *app
+    <<: *collector
     command: ['pnpm', '-s', 'collect:rss']
     stop_grace_period: 2m
+    environment:
+      <<: *db-env
 
   # Article text service: always on (collect/news_text). Fetches the page of every news row that has only a snippet and
   # stores the text in `body`. Analysis waits for it: news rows are not read until this has looked at them.
   text:
-    <<: *app
+    <<: *collector
     command: ['pnpm', '-s', 'collect:text']
     stop_grace_period: 1m
+    environment:
+      <<: *db-env
 
   # Analysis: always on. Item by item (docs/designs/analysis-pipeline.md): enqueue, stage 1 and stage 2 workers, and the
   # daily report after 06:00 UTC. It calls the LLM, so it costs money: the daily cap is ANALYSIS_DAILY_CAP_USD (default 20,
-  # "none" lifts it). Stop it alone with `docker compose stop analyze`. Stops cleanly: each loop finishes its batch.
+  # "none" lifts it). Stop it alone with `make stop s=analyze`. Stops cleanly: each loop finishes its batch.
   analyze:
     <<: *app
     command: ['pnpm', '-s', 'analyze']
@@ -130,52 +266,59 @@ services:
 
   # Asks over a list of Twitter accounts (docs/designs/twitter-ask.md): works on the asks made through the API. Always on, idle
   # when there are none. It calls the LLM, so it costs money, counted toward the same daily cap as `analyze` (ANALYSIS_DAILY_CAP_USD).
-  # Needs migration 0007 (db:migrate). Built without review: see docs/status.md.
+  # Built without review: see docs/status.md.
   asks:
     <<: *app
+    profiles: [research]
     command: ['pnpm', '-s', 'analyze:asks']
     stop_grace_period: 5m
 
   # Deep research (docs/designs/deep-research.md): works on the research runs made through the API. Separate from `asks` because a run lasts
   # minutes and a lookup that someone is waiting for must not wait behind it. It calls the LLM and Brave, so it costs money, counted toward the
-  # same daily cap as `analyze` (ANALYSIS_DAILY_CAP_USD); each run also has its own cap, chosen by whoever starts it. Needs migration 0021
-  # (db:migrate) and BRAVE_KEY for the web search. Built without review: see docs/status.md.
+  # same daily cap as `analyze` (ANALYSIS_DAILY_CAP_USD); each run also has its own cap, chosen by whoever starts it. Needs
+  # BRAVE_KEY for the web search. Built without review: see docs/status.md.
   research:
     <<: *app
+    profiles: [research]
     command: ['pnpm', '-s', 'analyze:research']
     stop_grace_period: 10m
 
   # The places the kept items name below country level (docs/designs/map-places.md), for the map: reads each item's title and summary, one
-  # call of the cheap model per 10 items (about $0.0001 an item). Needs migration 0011 (db:migrate). Off unless PLACES=on in .env: it starts
+  # call of the cheap model per 10 items (about $0.0001 an item). Off unless PLACES=on in .env: it starts
   # and waits. One instance only. Its cost counts toward ANALYSIS_DAILY_CAP_USD.
   places:
     <<: *app
+    profiles: [research]
     command: ['pnpm', '-s', 'analyze:places']
     stop_grace_period: 5m
 
   # The novelty of the kept items (docs/designs/new-kind.md): embeds each kept item once (text-embedding-3-small through OpenRouter, about
-  # $0.06 for 27,000 items) and scores each English one against the English items published before it. Needs migration 0015 (db:migrate).
+  # $0.06 for 27,000 items) and scores each English one against the English items published before it.
   # Off unless NOVELTY=on in .env: it starts and waits. One instance only. Its cost counts toward ANALYSIS_DAILY_CAP_USD.
   novelty:
     <<: *app
+    profiles: [research]
     command: ['pnpm', '-s', 'analyze:novelty']
     stop_grace_period: 5m
 
-  # Shadow mode of the filter in front of stage 1 (docs/designs/comment-prefilter.md): scores the Reddit comments that stage 1 judged with sentinel_v2
-  # (custos repo, serve/sentinel_modal.py, on Modal) and keeps the score in filter_scores. Nothing is dropped or changed. Needs migration 0018 (db:migrate).
-  # Off unless FILTER_SHADOW=on in .env, which also needs FILTER_URL and FILTER_KEY: it starts and waits. One instance only. Costs GPU time on
-  # Modal (not OpenRouter credit): at most FILTER_SHADOW_PER_DAY scores in 24 hours (default 100000).
+  # Shadow mode of the filter in front of stage 1 (docs/designs/comment-prefilter.md): scores the Reddit comments that stage 1 judged with a small
+  # classifier and keeps the score in filter_scores. Nothing is dropped or changed. The classifier is NOT in this repo: it needs a scoring service of
+  # your own (scoreRemote in analyze/steps/filter-shadow.ts is what it must answer). Off unless FILTER_SHADOW=on in .env, which also needs FILTER_URL and
+  # FILTER_KEY: it starts and waits. One instance only. Costs GPU time where the service runs (not OpenRouter credit): at most
+  # FILTER_SHADOW_PER_DAY scores in 24 hours (default 100000).
   filter-shadow:
     <<: *app
+    profiles: [reddit]
     command: ['pnpm', '-s', 'analyze:filter-shadow']
     stop_grace_period: 2m
 
   # Early signals (docs/designs/early-signals.md): once a day, after 06:00 UTC, for each country with a tagged community that had enough Reddit comments the day
   # before, a model reads a sample of them and writes leads: what commenters report that the daily report does not have yet. Shown on the Countries page.
-  # Needs migration 0019 (db:migrate). Off unless EARLY_SIGNALS=on in .env: it starts and waits. One instance only. Calls the LLM (about $0.075 a country and
+  # Off unless EARLY_SIGNALS=on in .env: it starts and waits. One instance only. Calls the LLM (about $0.075 a country and
   # day, so about $1 a day): its cost counts toward ANALYSIS_DAILY_CAP_USD.
   signals:
     <<: *app
+    profiles: [reddit]
     command: ['pnpm', '-s', 'analyze:signals']
     stop_grace_period: 5m
 
@@ -186,23 +329,98 @@ services:
   watch:
     <<: *app
     command: ['pnpm', '-s', 'analyze:watch']
+    environment:
+      <<: *analysis-env
+      SLACK_WEBHOOK_URL:
+      WATCH_MIN_RUNWAY_DAYS:
+      WATCH_LOW_CREDIT_USD:
+      WATCH_SILENCE_MINUTES:
+      WATCH_REMIND_HOURS:
+      WATCH_EXTRA:
+      WATCH_EXTRA_SKIP:
+      WATCH_DAILY_GRACE_MINUTES:
+      WATCH_WEEKLY_GRACE_MINUTES:
 
   # The reading API (api/): what the reading pages show, as JSON, from the database. Not published: only `report` reaches it, over the compose network (http://api:3006).
   api:
     <<: *app
     command: ['pnpm', '-s', 'api:start']
-    environment: { API_HOST: 0.0.0.0 }
+    # NODE_ENV=production: Better Auth then limits how often one address may call the login.
+    environment:
+      <<: *analysis-env
+      API_HOST: 0.0.0.0
+      NODE_ENV: production
+      BETTER_AUTH_SECRET:
+      BETTER_AUTH_URL:
+      GOOGLE_CLIENT_ID:
+      GOOGLE_CLIENT_SECRET:
     expose: ['3006']
+    # `ps` shows "healthy" when it answers. Checked with node, which the image has (it has no curl).
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3006/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 30s
 
   # The reading pages (frontend/), which get their data from `api`.
-  # The sign-in page and the login's pass-through: the login itself is in `api` (deploy/README.md "Login"). This service needs no database and no
-  # secrets, only API_URL and BETTER_AUTH_URL (the public address); it is handed the whole ../.env anyway, with the rest.
+  # The sign-in page and the login's pass-through: the login itself is in `api` (deploy/README.md "Reverse proxy and login"). This service needs no database and no
+  # secrets, and gets none: only API_URL and BETTER_AUTH_URL (the public address).
   # Published on this machine only (127.0.0.1): a reverse proxy on the host (nginx on the shared server,
   # deploy/README.md) adds HTTPS.
   report:
-    <<: *app
+    <<: *collector
     build: { context: .., dockerfile: deploy/Dockerfile, target: report } # the only image with the Next.js build
     command: ['pnpm', '-s', 'frontend:start']
-    environment: { API_URL: 'http://api:3006' }
+    environment:
+      API_URL: 'http://api:3006'
+      BETTER_AUTH_URL:
     ports: ['127.0.0.1:3005:3005']
-    depends_on: [api]
+    # It starts once the API answers, not only once it has started.
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      api: { condition: service_healthy }
+    # `ps` shows "healthy" when the sign-in page answers. Checked with node, which the image has (it has no curl).
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3005/login').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 30s
+
+  # A Postgres for someone who has none (deploy/README.md "Bundled Postgres"): the image the tests use, with pgvector and unaccent. Only with
+  # `make db`, or by its name (`up -d db`). Keep it out of COMPOSE_PROFILES, so that `down` leaves it running. Its password is POSTGRES_PASSWORD in .env, read when the volume is
+  # first made, and DATABASE_URL then is postgres://sentinel:<that password>@db:5432/sentinel_monitor. Not published: only the services
+  # reach it. The data is in the volume `db-data` (docker names it sentinel_db-data): `down` keeps it, `down -v` deletes it.
+  db:
+    image: pgvector/pgvector:pg18
+    profiles: [db]
+    environment:
+      POSTGRES_USER: sentinel
+      POSTGRES_DB: sentinel_monitor
+      POSTGRES_PASSWORD:
+    volumes: ['db-data:/var/lib/postgresql']
+    restart: unless-stopped
+    stop_grace_period: 1m
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'sentinel', '-d', 'sentinel_monitor']
+      interval: 5s
+      retries: 20
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: '5' }
+
+volumes:
+  db-data:

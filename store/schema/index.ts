@@ -1,5 +1,5 @@
 // Single source of truth for the database schema, split by domain.
-// Edit these files, then run `pnpm db:push` (dev) or `pnpm db:generate` (once production data exists).
+// Edit these files, then run `pnpm db:generate`, which writes the migration (store/README.md, "Changing the schema").
 // What is in the database, by area: store/README.md
 // Files import one way only: _shared → runs → sources → stories → entities → events → claims → digests → analysis.
 

@@ -116,7 +116,7 @@ export function BrowseView({ lists, initial }: { lists: List[]; initial: Filters
         </span>
       </div>
 
-      {state === 'failed' && <p className="st-notice">Could not read the items: {error}</p>}
+      {state === 'failed' && <p className="st-notice err">Could not read the items: {error}</p>}
       {state === 'ready' && items.length === 0 && (
         <div className="empty">Nothing stored matches this in the period.</div>
       )}

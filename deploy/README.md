@@ -1,165 +1,274 @@
-# Deploying to a server
+# Deploying Sentinel Monitor
 
-1. `cd sentinel-monitor && git pull`
-2. `docker compose -f deploy/docker-compose.yml up -d --build`
+Guide to run Sentinel Monitor in production. For an intro see [root README](../README.md).
 
-Run every command in this file from inside the `sentinel-monitor` directory.
+## Prerequisites
 
-## Database (first time only)
+> [!NOTE]
+> This guide uses `make`, from the repo folder. Each command calls `docker compose` with two flags, `--env-file .env` (to load the settings, in the repo root) and `-f deploy/docker-compose.yml` (the compose file, in `deploy/`). 
 
-Do this before the first deploy. The database is a Postgres cluster with the pgvector extension. What's in it and how to change it: [store/README.md](../store/README.md).
+To run it:
 
-1. **Create the cluster,** and a database named `sentinel_monitor` in it.
-2. **Trusted sources:** add the server. Add your laptop too if you'll run the migrations from it.
-3. **Connection pool:** create one for the app, in **transaction** mode. Its private (VPC) connection string is the `DATABASE_URL` in the server's `.env`, together with `DB_POOLER=true`.
-4. **Create the tables.** Use the cluster's **direct** connection string, not the pool's, from any machine that has the repo (after `pnpm install`) and can reach the cluster:
+- **A Linux server with Docker, git and `make`.**
+  - To install Docker: `curl -fsSL https://get.docker.com | sh` installs it with the compose plugin.
+  - To install make: `apt install make`
+  - To install git: `apt install git`
+- **A Postgres database** with the `vector` and `unaccent` extensions: see [Database](#database).
+- **An OpenRouter key.** The analysis reads every item with a model and spends up to `ANALYSIS_DAILY_CAP_USD` a day (default 20).
+
+<!-- TODO after the droplet run: how much memory and disk the server needs. -->
+
+## Quick start
+
+1. **Clone the repository and create `.env`.**
    ```bash
-   DATABASE_URL=<direct connection string> pnpm db:migrate
+   git clone https://github.com/SentinelTeam/sentinel-monitor.git
+   cd sentinel-monitor
+   cp .env.example .env
    ```
-   Or from the server, with the image already built:
+2. **Fill in `.env`.** Minimal setup:
    ```bash
-   docker compose -f deploy/docker-compose.yml run --rm -e DATABASE_URL=<direct connection string> news pnpm -s db:migrate
+   DATABASE_URL=postgres://user:password@host:5432/sentinel_monitor   # your Postgres: see Database
+   OPENROUTER_API_KEY=                                                # your OpenRouter key
+   BETTER_AUTH_SECRET=                                                # openssl rand -base64 32
+   BETTER_AUTH_URL=https://monitor.example.org                        # the address people will use
    ```
-   This applies `store/migrations/`. It hasn't been run on the real cluster yet; see "Status" in `store/README.md`.
-5. **Fill the poll queues** (subreddits and Twitter accounts), with the same `DATABASE_URL`:
+   They are the four uncommented lines at the top of the file. Everything else can stay as it is.
+3. **No database of your own?** Set these two lines in `.env`:
    ```bash
-   pnpm collect:reddit:seed
-   pnpm collect:twitter:seed
+   POSTGRES_PASSWORD=<openssl rand -hex 24>
+   DATABASE_URL=postgres://sentinel:<the same password>@db:5432/sentinel_monitor
    ```
-6. **Check it:** run the three queries at the end of "Setting up a new database" in `store/README.md`. You should see 28 tables, the `vector` extension, and one applied migration per file in `store/migrations/` (7 as of `0006_chan_posts_post_no`).
+   Then start the bundled Postgres:
+   ```bash
+   make db
+   ```
+4. **Start it.**
+   ```bash
+   make deploy
+   ```
+   It builds the image (several minutes the first time), lists the tables it is about to create and asks before it does, then starts the services. `make ps` should show 13 of them, all "Up".
+5. **Wait for the first digest.** Items arrive within minutes and are analysed as they come (`make logs s=analyze`). The daily report is made after 06:00 UTC. To make one now from what there is: `make report`.
 
-Don't point any of this at a database that other tools use. Migrations create tables and views in the `public` schema.
+To collect from more sources, turn on the ones you have keys for: [Optional profiles](#optional-profiles).
 
-## Settings
+## Database
 
-**Global, needed by every service** :
+Sentinel Monitor needs one Postgres database with the `vector` (pgvector) and `unaccent` extensions. It is tested on Postgres 18.
 
-| Variable | |
-|---|---|
-| `DATABASE_URL` | the Postgres connection string |
-| `DB_POOLER` | `true` when `DATABASE_URL` points at DigitalOcean's connection pooler (transaction mode) |
-| `DB_POOL_MAX` | optional: connections per process, default 5. The cluster allows about 22 in total, shared with other tools |
+The migrations create both extensions. Creating `vector` requires a superuser.
 
-## Services
+### Bundled Postgres
 
-| Service | What | Needs, besides the global settings |
+Set these two lines in `.env`:
+
+```bash
+POSTGRES_PASSWORD=<openssl rand -hex 24>
+DATABASE_URL=postgres://sentinel:<the same password>@db:5432/sentinel_monitor
+```
+
+Then start it:
+
+```bash
+make db
+```
+
+Backups are left to you: nothing backs this database up. Its data is in the Docker volume `sentinel_db-data`. Our own setup uses a managed Postgres on DigitalOcean, with its automated backups enabled.
+
+### Your own Postgres
+
+Set its connection string in `.env`:
+
+```bash
+DATABASE_URL=postgres://user:password@host:5432/sentinel_monitor
+```
+
+If that address is a connection pool in transaction mode (PgBouncer), also set:
+
+```bash
+DB_POOLER=true
+MIGRATE_DATABASE_URL=<the direct connection string>   # used for the migrations
+```
+
+## Optional profiles
+
+`make deploy` starts the core: 13 services. The other 10 are in profiles, and a profile starts only when its name is in `COMPOSE_PROFILES`.
+
+| Profile | Services | Needs |
 |---|---|---|
-| `reddit` | Reddit collector | Reddit script-app keys `REDDIT_1_*`, `REDDIT_2_*` (client id and secret, username, password, user agent) |
-| `twitter` | Twitter collector (100k requests / 31 days; paces itself to last until the reset) | `RAPIDAPI_KEY`, subscribed to twitter-api45 |
-| `rss` | RSS collector (`collect/news/rss`): 53 enabled RSS/Atom feeds, 18 of them Google Alerts | no keys: the feeds are public |
-| `gdelt` | GDELT collector (`collect/news/gdelt`) | no keys: GDELT is public |
-| `chan` | 4chan collector (`collect/chan`), two tiers in one process (one rate limiter): the live tier (every 2.5 minutes, new posts of live threads on /g/, /biz/, /his/, /k/, /int/, /news/ and /sci/) and the archive pass (every 30 minutes, each archived thread read once, forward only). **Needs migrations `0005_chan_threads` and `0006_chan_posts_post_no` applied before it starts** (see step 4 of "Database, first time only": run it again on an existing database, it applies only what is new) | no keys: 4chan's JSON API is public |
-| `forums` | Forums collector (`collect/forums`): the posts and comments of LessWrong and the EA Forum, every 30 minutes. **Needs migration `0025_forum_comments` applied before it starts** | no keys: both forums' GraphQL is public |
-| `swpc` | NOAA space weather collector (`collect/news/swpc`): the alerts, watches and warnings of services.swpc.noaa.gov, every 15 minutes | no keys: a public JSON file |
-| `anthropic` | Anthropic collector (`collect/news/anthropic`): the news, research and engineering posts of anthropic.com, found through its sitemap, every 3 hours | no keys: a public site |
-| `gmw` | GMW military news collector (`collect/news/gmw`): the front page of mil.gmw.cn (Guangming Daily, in Chinese) every 6 hours | no keys: a public web page |
-| `wikinews` | Wikipedia current events collector (`collect/news/wikinews`): the events of the last 3 day pages, every 3 hours | no keys: the MediaWiki API is public. Optional `WIKIPEDIA_USER_AGENT`: Wikimedia asks API clients to say who they are |
-| `arxiv` | arXiv collector (`collect/news/arxiv`): the papers of cs.AI, cs.LG, cs.CL, cs.CV and stat.ML not stored yet, every 30 minutes | no keys: arXiv's API is public |
-| `hn` | Hacker News collector (`collect/news/hackernews`): stories with 10+ points, once an hour | no keys: Algolia's HN search is public |
-| `analyze` | Analysis pipeline (`analyze/`). Calls the LLM, so it costs money | `OPENROUTER_API_KEY`; optional `ANALYSIS_DAILY_CAP_USD` (default 20) and `ANALYSIS_CHAN=on` (4chan posts are analysed only with it; see [designs/analysis-chan.md](../docs/designs/analysis-chan.md)) |
-| `asks` | Asks over a list of Twitter accounts and event lookups (`analyze/commands/asks.ts`): judges the tweets of an ask with a cheap model and writes one answer; for a lookup, searches the kept items' vectors and writes one answer (needs migration `0020_lookups` as well). Calls the LLM, so it costs money, counted toward the same daily cap as `analyze`. **Needs migration `0007_asks` applied before it starts** | `OPENROUTER_API_KEY`, `ANALYSIS_DAILY_CAP_USD` (shared with `analyze`); optional `MODEL_ASK_FILTER`, `MODEL_ASK_SUMMARY`. Built without review (docs/status.md) |
-| `places` | The places the kept items name below country level (`analyze/commands/places.ts`, [docs/designs/map-places.md](../docs/designs/map-places.md)): reads each item's title and summary, one call of the cheap model per 10 items (about $0.0001 an item), and stores them for the map's panel. Calls the LLM, so it costs money, counted toward the same daily cap as `analyze`. **Off unless `PLACES=on`** (it starts and waits). **Needs migration `0011_places` applied before it starts.** One instance only | `OPENROUTER_API_KEY`, `ANALYSIS_DAILY_CAP_USD`; `PLACES=on`; optional `PLACES_LOOKBACK_DAYS` (default 30), `MODEL_PLACES`. Built 2026-10-21, not deployed, and the prompt is not graded yet (the design doc says how) |
-| `filter-shadow` | Shadow mode of the filter in front of stage 1 (`analyze/commands/comment-filter.ts`): scores the Reddit comments stage 1 judged with sentinel_v2 on Modal and keeps the score in `filter_scores`; nothing is dropped. Off unless `FILTER_SHADOW=on`. **Needs migration `0018_filter_scores` applied before it starts**. Costs Modal GPU time, not OpenRouter credit | `FILTER_SHADOW`, `FILTER_URL`, `FILTER_KEY`; optional `FILTER_SHADOW_PER_DAY` (default 100000) |
-| `signals` | Early signals (`analyze/commands/signals.ts`): once a day, after 06:00 UTC, for each country with a tagged community and enough Reddit comments the day before, a model reads a sample of them and writes leads for the Countries page. Calls the LLM (about $1 a day), counted toward the same daily cap as `analyze`. Off unless `EARLY_SIGNALS=on`. **Needs migration `0019_country_leads` applied before it starts** | `OPENROUTER_API_KEY`, `ANALYSIS_DAILY_CAP_USD` (shared with `analyze`), `EARLY_SIGNALS`; optional `MODEL_SIGNALS` |
-| `api` | Reading API (`api/`): what the reading pages show, from the database. **It hosts the login** (Better Auth: sign in with Google, the sessions) and checks every request: no cookie of a person who is allowed in, no answer. Not published: only `report` reaches it, at `http://api:3006` | the database (global settings) and the login settings below (`BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `GOOGLE_*`, `AUTH_*`). Without the secret it does not start in production |
-| `report` | Reading pages (`frontend/`, `next start`): the Digest, the Map, Signals, Research and Settings, and the sign-in page. It has **no database and no secrets of its own**: it passes the browser's cookie to `api` and shows what comes back. Published on `127.0.0.1:3005` only, so it needs a reverse proxy for HTTPS (see "Login" below) | `API_URL` (compose sets it) and `BETTER_AUTH_URL`, the public address, to send people to the sign-in page. (It is also handed the whole `.env`, see "Login") |
+| `reddit` | `reddit`, `signals`, `filter-shadow` | `REDDIT_1_*` |
+| `twitter` | `twitter` | `RAPIDAPI_KEY` |
+| `chan` | `chan` | no keys |
+| `forums` | `forums` | no keys |
+| `research` | `asks`, `research`, `novelty`, `places` | `BRAVE_KEY` for the web search (optional) |
 
-The same worker also runs the filter **live** in front of stage 1 when `COMMENT_FILTER=on`: it then scores the comments waiting for stage 1 in batches (every `COMMENT_FILTER_EVERY_MINUTES`, default 15) and skips those below `COMMENT_FILTER_CUT` (default 0.01). Put `COMMENT_FILTER=on` in the `.env` of **both** this worker and `analyze` (stage 1 waits for the score, at most `COMMENT_FILTER_HOLD_MINUTES`, default 120). Needs `FILTER_URL`, `FILTER_KEY` and migration `0018_filter_scores`. Off by default.
+To turn a profile on:
 
-## Login
+1. Set the keys it needs in `.env`.
+2. Add its name to `COMPOSE_PROFILES` in `.env`:
+   ```bash
+   COMPOSE_PROFILES=reddit,twitter
+   ```
+3. For `reddit` and `twitter` only, fill the list of subreddits or accounts to collect from, once:
+   ```bash
+   docker compose --env-file .env -f deploy/docker-compose.yml run --rm reddit pnpm -s collect:reddit:seed
+   docker compose --env-file .env -f deploy/docker-compose.yml run --rm twitter pnpm -s collect:twitter:seed
+   ```
+4. Run `make deploy`.
 
-Every page and every call to the API needs a person who signed in with Google ([Better Auth](https://better-auth.com)). The login lives in the
-**API** (`api/auth/`): `api` keeps the sessions and the roles in our database (tables `auth_*`, migrations `0009_auth` and `0010_roles`), reads the cookie of
-every request and decides what the person may do. `report` only passes the browser's requests and cookies on (`frontend/lib/forward.ts`), so it
-needs no database and no secrets, and the API refuses anything that arrives without a valid cookie, even from inside the network.
+## Configuration
 
-**Anyone with a Google account whose address Google has verified can sign in**, as a **reader**. What a person can do after that is their **role**, and roles
-live only in the database: there is nothing to list in `.env`.
+Every setting is a line in `.env`. [.env.example](../.env.example) lists them all, each with a comment.
+
+To apply a change, edit `.env` and run:
+
+```bash
+make deploy
+```
+
+It recreates the services whose settings changed.
+
+### Which service gets which settings
+
+Compose hands each service only part of `.env`, so a compromised collector can leak only what it holds.
+
+| Services | Receive |
+|---|---|
+| The collectors: `rss`, `hn`, `arxiv`, `wikinews`, `gmw`, `anthropic`, `swpc`, `gdelt`, `chan`, `forums`, `text`, `reddit`, `twitter` | the database settings and their own keys |
+| `report` | `API_URL` and `BETTER_AUTH_URL` |
+| The analysis workers | the database settings and the analysis settings |
+| `api` | the database settings, the analysis settings and the login settings |
+| `migrate` | the database settings |
+| `db` | `POSTGRES_PASSWORD` |
+
+The lists are the `environment:` blocks in [docker-compose.yml](docker-compose.yml). A new setting must be added there too, or the service does not receive it.
+
+### Database connections
+
+A service opens at most 5 connections (`DB_POOL_MAX`), and the eight smallest collectors 1 each. The core can open up to 36, and every profile together up to 78.
+
+The bundled Postgres allows 100. On a database that allows fewer, lower `DB_POOL_MAX` or put a connection pool in front of it ([Your own Postgres](#your-own-postgres)).
+
+## Reverse proxy and login
+
+> [!IMPORTANT]
+> Four pages are public: the Digest, the Weekly, the Map and Possibly new. Anyone who can reach the address can read them without an account, and no setting closes them. To keep them private, keep the address private (a VPN, or a password in the proxy).
+
+Everything else needs a Google sign-in.
+
+### 1. Reverse proxy
+
+The pages listen on `127.0.0.1:3005` only. A reverse proxy on the server adds HTTPS and passes requests on. With nginx and a certificate from Let's Encrypt, on Ubuntu or Debian: point the domain's DNS at the server, open ports 80 and 443, then:
+
+```bash
+apt install nginx certbot python3-certbot-nginx
+```
+
+```nginx
+# /etc/nginx/sites-available/sentinel
+server {
+    listen 80;
+    server_name monitor.example.org;
+
+    location / {
+        proxy_pass http://127.0.0.1:3005;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $remote_addr;
+    }
+}
+```
+
+```bash
+ln -s /etc/nginx/sites-available/sentinel /etc/nginx/sites-enabled/
+nginx -t && systemctl reload nginx
+certbot --nginx -d monitor.example.org
+```
+
+Set `X-Forwarded-For` to `$remote_addr`, not to `$proxy_add_x_forwarded_for`: the login limits how often one address may call it, and the second form lets a visitor claim any address.
+
+### 2. Google sign-in
+
+1. In the Google Cloud console, open **APIs & Services → Credentials → Create credentials → OAuth client ID → Web application**.
+2. Add the authorised redirect URI `https://monitor.example.org/api/auth/callback/google`.
+3. Set these lines in `.env`:
+   ```bash
+   BETTER_AUTH_URL=https://monitor.example.org
+   GOOGLE_CLIENT_ID=
+   GOOGLE_CLIENT_SECRET=
+   ```
+4. Run `make deploy`.
+
+Anyone with a Google account can sign in, as a `reader`.
+
+### 3. First administrator
+
+Sign in once, then give yourself the `admin` role:
+
+```bash
+docker compose --env-file .env -f deploy/docker-compose.yml run --rm api pnpm user:role you@example.com admin
+```
+
+After that, roles are changed on the site, in **Settings → Users**.
 
 | Role | Can open |
 |---|---|
-| `reader` | the Digest, the Weekly, the Map and Possibly new (the first tab of **Signals**) |
-| `analyst` | also the other tabs of **Signals** (4chan and Countries) and **Research** (with Quick lookup, Tweet lists and Browse) |
-| `admin` | everything: also **Settings**, under the initials at the end of the menu (the Twitter accounts and lists, the analysis) and **Users** (roles, bans) |
+| not signed in, or `reader` | the Digest, the Weekly, the Map and Possibly new |
+| `analyst` | also the rest of Signals, and Research |
+| `admin` | everything, including Settings and Users |
 
-The menu shows only what the role opens; a page the role does not open sends the person to a page that says what is missing; and the API refuses the data
-anyway (`api/auth/access.ts` is the one table of who may do what). An administrator changes roles, and bans people, in **Settings → Users**; a change takes effect at the
-person's next click, a ban ends their sessions and they cannot sign in again until unbanned. Nobody can change or ban themselves, so there is always at least one
-administrator left.
-
-**The first administrator** is made on the command line, because nobody can use Settings → Users before there is one: the person signs in once with Google (that makes
-their row), and then, with access to the database:
+## Upgrading
 
 ```bash
-pnpm user:role you@example.com admin             # on your machine, against the database in your .env
-docker compose -f deploy/docker-compose.yml run --rm api pnpm user:role you@example.com admin     # on the server
-pnpm user:role                                   # no arguments: who has signed in, with their roles
+make deploy
 ```
-It says which database it worked on. It is also the way back in if the last administrator is ever lost.
 
-**What strangers can do:** with open sign-in anyone in the world can make an account, so **Browse** (the raw text of every collected item) and **Research** (which spends
-LLM money) are for analysts and above, not for readers: be careful whom you promote, and ban abuse in Settings → Users. Readers see the Digest and the Weekly.
-A change made from a browser must come from `BETTER_AUTH_URL` (the `Origin` header), as a second lock besides the cookie's `SameSite=Lax`.
+It pulls the new code, builds the image and restarts the services. If the new version changes the database, it lists the migrations that are waiting and asks before it restarts anything:
 
-**A terminal can sign in too** (`pnpm tui login https://<the site>`, the terminal reader: `tui/README.md`), without a browser of its own, the way
-`gh auth login` does: it shows a code, a person who is signed in opens `<BETTER_AUTH_URL>/device`, sees the same code and approves it, and the terminal
-gets a session of that person, which it sends as `Authorization: Bearer <token>` (Better Auth's `deviceAuthorization` and `bearer` plugins, table
-`auth_device_code`, migration `0032_auth_device_code`). It is the person's own session: their role holds, a ban ends it, and `pnpm tui logout` ends it.
-For such a terminal `report` passes on the reads the reader makes (`/api/digests`, `/api/weekly-digests`, `/api/map`, `/api/possibly-new`, `/api/me`)
-and the bearer token; without a cookie or a token `/api` still answers 401.
+```
+Apply them now? [y/N]
+```
 
-The settings, in the `.env` that `api` reads (all secrets or addresses, none about who):
+- **`y`** applies them, then restarts the services. If a migration fails, none is applied and the deploy stops: the services keep running the old version.
+- **`N`** restarts the services without applying them. Whatever needs the new tables fails until you run `make migrate`.
 
-| Variable | |
+To upgrade one service only:
+
+```bash
+make deploy s=analyze
+```
+
+## Monitoring
+
+| To see | Run |
 |---|---|
-| `BETTER_AUTH_URL` | the address people use, with `https://`: `https://monitor.sentinel-team.org`. The Google redirect, the cookies and the origin that may make changes depend on it. `report` needs it too (in the same `.env`) |
-| `BETTER_AUTH_SECRET` | a secret for the session cookies: `openssl rand -base64 32`. Without it `api` does not start in production. Do not change it casually: everyone is signed out |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | the Google OAuth client, below |
+| What is running | `make ps`. Every service should be "Up", and `api` and `report` also "(healthy)" |
+| How the analysis is going | `make status`: the queue, the spend, the latest digests, and each collector's last item |
+| A service's logs | `make logs s=analyze` |
+| Only the errors in them | `make errors s=analyze` |
 
-**The Google client** (once, in the Google Cloud console, in the project of the organisation): *APIs & Services → OAuth consent screen*
-(type *Internal* if the team is a Workspace, so only the domain can ever sign in), then *Credentials → Create credentials → OAuth client
-ID → Web application*, with the authorised redirect URI `<BETTER_AUTH_URL>/api/auth/callback/google` (exactly that, with `https://`).
+### Alerts
 
-**The reverse proxy** (nginx) must pass the address and the scheme on, or the login redirects to the wrong place:
-`proxy_set_header Host $host; proxy_set_header X-Forwarded-Proto $scheme; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`
+The `watch` service checks every 5 minutes that the OpenRouter credit is not running out, that the analysis is still making paid calls, and that each collector you run is storing items.
 
-**On a developer's machine** the login is on too: `pnpm api:dev` and `pnpm frontend:dev` need you signed in, like the server. Put the login settings
-(above) in your own `.env`, with `BETTER_AUTH_URL=http://localhost:3005` and the redirect URI `http://localhost:3005/api/auth/callback/google` in the
-Google client. To work without signing in, say so explicitly: `AUTH_MODE=off pnpm api:dev` and `AUTH_MODE=off pnpm frontend:dev`. It needs
-`NODE_ENV=development` as well, which both dev commands set, so an `AUTH_MODE=off` left in a server's `.env` changes nothing.
+To be told in Slack, set an incoming webhook in `.env` and run `make deploy`:
 
-**Not done:** `report` is still handed the whole `.env` (compose's `env_file`), secrets it does not use included; a separate small env file for
-it would end that. Nothing in the app records who changed what. Roles cannot be given per page or per source, only the three above, and a person cannot be given a role before they sign in.
+```bash
+SLACK_WEBHOOK_URL=https://hooks.slack.com/services/...
+```
 
-## Deploying the places on the map (first time)
+Without it, the alerts go only to the log of `watch`.
 
-Built 2026-10-21; nothing of it is deployed. The order matters a little, and nothing breaks if it is wrong (the API says "no places yet" until the table exists).
+Nothing alerts you when a container keeps restarting or when the server is down. For the second, point an external uptime check at your address.
 
-1. **Migration `0011_places`**: `pnpm db:migrate` with the direct connection string. It adds three columns to `analyzable_items` (cheap: no row is rewritten), the table `item_places`, and a partial index that reads `analyzable_items` once and blocks writes to it for those seconds. **Just run the migration**; blocking writes for those seconds is fine (the workers wait). To avoid even that, run the two statements in the header of `store/migrations/0011_places.sql` by hand first, **in that order**: the three columns, then `CREATE INDEX CONCURRENTLY` (the index needs the columns, so it cannot come before them). The migration then skips both. Both routes were tried on a scratch database.
-2. **Deploy `api` and `report`** (`make deploy s="api report"`): the panel lists the places once they exist.
-3. **The prompt is not graded** (waived 2026-10-21 after skimming a sheet of 100 items: see [docs/designs/map-places.md](../docs/designs/map-places.md)). Instead, after step 4, look at the first results on real data: `SELECT name, kind, country, role, count(*) FROM item_places GROUP BY 1,2,3,4 ORDER BY 5 DESC LIMIT 40;`.
-4. **Turn it on**: `PLACES=on` in the server's `.env`, then `make deploy s=places`. It works through the kept items of the last 30 days, newest first: about **$4 to $5** for the backfill, then about $0.15 a day. Watch the first day: `make logs s=places`, `make status`, and the spend.
-5. **Turn it off**: remove the line and recreate the service. What is stored stays.
+## Troubleshooting
 
-## Deploying the Twitter settings, Research and the login (first time)
-
-1. **Migrations `0007_asks`, `0009_auth` and `0010_roles`** (new tables, and three new columns with defaults on the new `auth_user`; nothing existing is touched): `pnpm db:migrate` with the direct connection string, as in "Database" above. (`0008` is the analysis of 4chan.)
-2. **`.env`**: the three login settings above (`BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `GOOGLE_*`). There is no other secret to make: the pages prove nothing to the API but the person's cookie.
-3. **Start the services**: `docker compose -f deploy/docker-compose.yml up -d --build api report asks`. `api` now needs the secret to start; `report` carries the pages and the sign-in, so it must be rebuilt too.
-4. **Check**: open the address: it must send you to the sign-in page. Sign in with your Google account: you are a reader, and the menu shows the Digest, the Map and Signals. Make yourself the first administrator (`pnpm user:role <your email> admin`, above), reload: the menu now shows Research as well, and Settings under your initials; `/browse` (items must appear), `/settings` (the accounts and lists must load) and `/settings/users` (you) work. Sign in with a second Google account: it is a reader; make it an analyst from Settings → Users and reload. Then `docker compose -f deploy/docker-compose.yml logs asks` (it prints "Asks worker started", then stays quiet until an ask is made), and `... logs api` (it must not complain about `BETTER_AUTH_URL`).
-
-The login was tested with real signed sessions on a test database, and end to end through both servers, but **not with a real Google sign-in** (that needs the client above).
-
-## Commands
-
-`make` (no arguments), run from the repo folder, lists shortcuts for everything below: `make deploy s=analyze`, `make logs s=analyze`, `make status` (how analysis is going: the queue, the spend, the latest digests), `make errors`, `make load`, `make report`. It needs `make` (`sudo apt install make`). The raw commands are in this table.
-
-| To… | Run |
+| Symptom | Likely cause |
 |---|---|
-| deploy a new version | `git pull`, then `docker compose -f deploy/docker-compose.yml up -d --build` |
-| start only one service | `docker compose -f deploy/docker-compose.yml up -d --build gdelt` (any service name; `report` needs `api` too: `… up -d --build api report`) |
-| see what's running | `docker compose -f deploy/docker-compose.yml ps` |
-| follow logs | `docker compose -f deploy/docker-compose.yml logs -f reddit` (or `twitter`, `rss`, `gdelt`, `hn`, `arxiv`, `wikinews`, `gmw`, `anthropic`, `swpc`, `chan`, `forums`, `analyze`, `asks`, `places`, `api`, `report`) |
-| restart one service | `docker compose -f deploy/docker-compose.yml restart rss` |
-| stop one service | `docker compose -f deploy/docker-compose.yml stop analyze` |
-| stop everything | `docker compose -f deploy/docker-compose.yml down` (ours only: the compose project is `sentinel`) |
+| `make deploy` ends with `container sentinel-api-1 is unhealthy` | `BETTER_AUTH_SECRET` is empty: the API does not start without it. Set it in `.env` and run `make deploy` again |
+| Items arrive but nothing is analysed | `OPENROUTER_API_KEY` is empty (`make logs s=analyze` says so), or the spend has reached `ANALYSIS_DAILY_CAP_USD` (`make status` shows it) |
+| A `docker compose` command stops and asks for `--env-file .env` | It was typed without that flag, or from outside the repo folder. Use `make` |
+| A migration fails with `permission denied to create extension "vector"` | Your database role is not a superuser. Have an administrator run `CREATE EXTENSION vector;` in the database, then run `make migrate` |
+| `too many clients` or `remaining connection slots are reserved` | The database's connection limit is reached. See [Database connections](#database-connections) |
+| Errors about missing tables after an upgrade | The migrations were not applied. Run `make migrate` |
+| A setting in `.env` seems to be ignored | It is not in that service's `environment:` list in [docker-compose.yml](docker-compose.yml), or the service was not recreated: run `make deploy` |

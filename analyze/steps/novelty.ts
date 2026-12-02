@@ -33,7 +33,8 @@ const skipped = new Set<number>();
 // What a restart does; the tests use it.
 export const forgetSkipped = (): void => skipped.clear();
 
-// The next kept items without a vector, oldest first.
+// The next kept items without a vector, oldest first. embedded_at IS NULL is what makes it quick: it is the condition of the small index
+// analyzable_items_embed_idx, so only the items still waiting are joined and sorted. NOT EXISTS stays as the check against the vectors themselves.
 async function waiting(limit: number): Promise<Row[]> {
   return sql<Row[]>`
     SELECT q.id::int AS id, q.summary, coalesce(n.title, p.title) AS title,
@@ -44,7 +45,7 @@ async function waiting(limit: number): Promise<Row[]> {
     LEFT JOIN reddit_comments c ON c.id = q.reddit_comment_id
     LEFT JOIN tweets t ON t.id = q.tweet_id
     LEFT JOIN chan_posts ch ON ch.id = q.chan_post_id
-    WHERE q.state IN ('ready', 'reported') AND q.summary IS NOT NULL
+    WHERE q.state IN ('ready', 'reported') AND q.summary IS NOT NULL AND q.embedded_at IS NULL
       AND q.id <> ALL(${[...skipped]}::bigint[])
       AND NOT EXISTS (SELECT 1 FROM item_embeddings e WHERE e.item_id = q.id AND e.model = ${NOVELTY.model})
     ORDER BY 4, q.id
@@ -131,6 +132,8 @@ export async function noveltyOnce(dailyCapUsd?: number): Promise<number> {
       published_at: r.published_at,
     }));
     await tx`INSERT INTO item_embeddings ${tx(stored)} ON CONFLICT (item_id, model) DO NOTHING`;
+    // Marked on the item too, whatever the pool: that is what waiting() reads.
+    await tx`UPDATE analyzable_items SET embedded_at = now() WHERE id = ANY(${rows.map((r) => r.id)}::bigint[]) AND embedded_at IS NULL`;
     // The closest English item published before each English one of the batch (equal times are ordered by id, as everywhere), the batch's
     // own earlier items included because they were just saved. Among the kept items' vectors, and for a 4chan opener also among the earlier
     // openers of the last NOVELTY.chan.compareDays days (a thread that comes back every day is not new on the fourth day). Similarity is 1 minus the cosine distance, kept inside [-1, 1] against rounding, and empty when there is no earlier item (GREATEST and LEAST skip a NULL, so that case is spelled out).
@@ -166,7 +169,7 @@ async function promote(tx: Parameters<Parameters<typeof sql.begin>[1]>[0], ids: 
   const below = NOVELTY.unwatched.promoteBelow;
   if (below === null || !Number.isFinite(below)) return;
   const picked = await tx<{ id: number }[]>`
-    UPDATE analyzable_items SET state = 'pending_1', skip_reason = NULL, updated_at = now()
+    UPDATE analyzable_items SET state = 'pending_1', skip_reason = NULL, embedded_at = NULL, updated_at = now()
     WHERE id IN (
       SELECT n.item_id FROM item_novelty n
       JOIN analyzable_items q ON q.id = n.item_id

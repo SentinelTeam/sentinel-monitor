@@ -1,8 +1,29 @@
+# What the image build does not copy (deploy/Dockerfile, `COPY . .`). Patterns are from the repo root.
+
+# Installed and built on the machine, not in the image
 **/node_modules
+frontend/.next
+**/*.tsbuildinfo
 .git
+
+# Secrets and settings: the services get theirs from compose, never from a file in the image
 .env
 .env.*
+**/.env
+**/.env.*
 !.env.example
+
+# Local files of a working tree that is in use: logs, copies of reports, exported data, notes, tool state
 logs
-frontend/.next
+backups
+analyze/experiments/data
+analyze/experiments/*.jsonl
+.reddit-backfill-state.json
 .claude
+/*-CLEANUP.md
+RELEASE-REVIEW.md
+SOURCE-VISIBILITY.md
+
+# Not used by anything that runs: a change here does not rebuild the image
+docs
+.github

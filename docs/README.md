@@ -14,8 +14,6 @@ Hand-drawn diagrams of the design, each as an **image** (shows on GitHub and in 
 | Document | What it is |
 |---|---|
 | [status.md](status.md) | **Start here:** what runs where, the state of each part, open items by priority |
-| [next-work.md](next-work.md) | The manager's asks of 2026-10-12 (reading shortcuts, markdown export, a CLI, source and date checks, Chinese sources and 4chan, the subdomain and the shutdown of the old infrastructure), with what exists and what is open for each; most of the reading asks are marked done |
-| [manager-notes-2026-10-19.md](manager-notes-2026-10-19.md) | The manager's asks of the week of 2026-10-19, as pasted and then one by one |
 | [deploy/README.md](../deploy/README.md) | How to set up and run the server |
 | [deep-research.md](designs/deep-research.md) · [log](designs/deep-research-log.md) · [reading guide](designs/deep-research-reading-guide.md) | Deep research (Ask → Research), built, not deployed: the goal, the decisions (store plus web, a live trace, a dollar cap per run, no agent framework), the loop, the tools, the first real run's cost; the log is a running notebook of what was decided, measured and got wrong |
 | [research-session.md](designs/research-session.md) | Research session (proposal, nothing built): a person steering a run, following or dropping leads, running a search, pinning results; why a session on shared state and no framework |
@@ -35,8 +33,6 @@ Hand-drawn diagrams of the design, each as an **image** (shows on GitHub and in 
 | [unwatched-subreddits.md](designs/unwatched-subreddits.md) | Feeding the posts of subreddits nobody polls into "Possibly new" (built 2026-10-27, off, threshold not chosen) |
 | [map-places.md](designs/map-places.md) | Places on the map: how places are extracted from items, and the decisions D1 to D7 |
 | [early-signals.md](designs/early-signals.md) | What people in a country talk about that the report does not have yet: the first test run, the Countries page and the daily job (2026-10-30) |
-| [deploy-runbook.md](deploy-runbook.md) | What is waiting to be deployed, in order, each step with its check and its undo (written 2026-10-27) |
-| [postmortem-2026-10-openrouter-credit.md](postmortem-2026-10-openrouter-credit.md) | Postmortem: the analysis stopped when the OpenRouter credit ran out |
 
 To regenerate the images after changing a diagram (needs Google Chrome and ImageMagick):
 

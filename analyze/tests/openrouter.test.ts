@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { LlmError } from '../lib/llm-error';
-import { callJson, callTools, type ChatMessage } from '../lib/openrouter';
+import { callJson, callTools, waitWithoutKey, type ChatMessage } from '../lib/openrouter';
 
 type Reply = Response | Error;
 const ok = (content: string, cost = 0.001) =>
@@ -277,5 +277,11 @@ describe('callTools: one turn of a conversation with tools', () => {
     stubFetch(status(503), status(503), status(503));
     const r = (await settle(turn())) as { error: LlmError };
     expect(r.error.kind).toBe('provider');
+  });
+});
+
+describe('waitWithoutKey', () => {
+  it('goes straight on when there is a key', async () => {
+    await expect(waitWithoutKey('Analysis', { OPENROUTER_API_KEY: 'sk-or-test' })).resolves.toBeUndefined();
   });
 });

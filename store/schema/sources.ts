@@ -54,9 +54,14 @@ export const redditSubreddits = pgTable(
     commentsClaimedUntil: timestamp('comments_claimed_until', { withTimezone: true }),
     consecutiveErrors: integer('consecutive_errors').notNull().default(0),
     lastError: text('last_error'),
+    // The publication time of the newest comment we have of this subreddit: where the comments job stops paging back. Kept here because
+    // working it out reads every comment of every post of the subreddit. Null: not worked out yet (the job does it once), or no comment yet.
+    newestCommentAt: timestamp('newest_comment_at', { withTimezone: true }),
   },
   (t) => [
     uniqueIndex('reddit_subreddits_name_key').on(t.name),
+    // "the subreddits of a country" (scopes @> ..., = ANY(scopes)): without it each such question reads the whole table.
+    index('reddit_subreddits_scopes_idx').using('gin', t.scopes),
     index('reddit_subreddits_next_posts_idx').on(t.status, t.nextPostsAt),
     index('reddit_subreddits_next_comments_idx').on(t.status, t.nextCommentsAt),
     check('reddit_subreddits_tier_range', sql`${t.tier} BETWEEN 0 AND 3`),
@@ -189,6 +194,8 @@ export const tweets = pgTable(
     uniqueIndex('tweets_external_id_key').on(t.externalId),
     index('tweets_account_published_idx').on(t.accountId, t.publishedAt),
     index('tweets_published_at_idx').on(t.publishedAt),
+    // The original of a tweet (itself, or what it retweets): what enqueue looks up to queue several retweets of one tweet once.
+    index('tweets_original_idx').on(sql`(coalesce(${t.retweetedExternalId}, ${t.externalId}))`),
     index('tweets_embedding_idx').using('hnsw', t.embedding.op('vector_cosine_ops')),
   ],
 );
@@ -223,6 +230,8 @@ export const newsArticles = pgTable(
     uniqueIndex('news_articles_origin_external_id_key').on(t.origin, t.externalId),
     index('news_articles_url_idx').on(t.url), // cross-origin dedup
     index('news_articles_published_at_idx').on(t.publishedAt),
+    // What enqueue reads on every pass: the articles collected in the last days (analyze/items.ts).
+    index('news_articles_collected_at_idx').on(t.collectedAt),
     index('news_articles_embedding_idx').using('hnsw', t.embedding.op('vector_cosine_ops')),
   ],
 );

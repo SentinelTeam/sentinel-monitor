@@ -1,7 +1,7 @@
 // How analysis is going, in a few lines: the queue by state, what it spent, the latest digests, what failed.
 // Run: pnpm analyze:status   (on the server: make status)
 import { client as sql } from '../../store/db';
-import { COLLECTORS, describe, lastCollected } from '../lib/collect-health';
+import { COLLECTORS, describe, expected, lastCollected } from '../lib/collect-health';
 import { describeAsks } from '../lib/ask';
 
 const n = (x: number) => x.toLocaleString('en-US');
@@ -52,7 +52,7 @@ try {
   if (!digests.length) console.log('DIGEST  none yet');
 
   const last = await lastCollected();
-  const health = COLLECTORS.map((c) => describe(last[c.name], new Date(), c.name));
+  const health = COLLECTORS.map((c) => describe(last[c.name], new Date(), c.name, expected(c.name)));
   console.log('COLLECT ' + health.map((h) => h.text).join(' · '));
   if (health.some((h) => h.stale))
     console.log('        !!! a collector has stored nothing for too long: look at its logs (make logs s=<service>)');

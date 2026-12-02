@@ -25,7 +25,7 @@ Signed in to https://<the site> as ana@example.org (analyst). pnpm tui now reads
 - Approve a code only if you asked for it yourself: whoever holds the terminal that asked reads what you can read.
 - The site must be `https` (plain `http` only on your own machine).
 
-How it works: the API's side is in `api/auth/auth.ts` and `deploy/README.md` ("Login").
+How it works: the API's side is in `api/auth/auth.ts`.
 
 
 ```

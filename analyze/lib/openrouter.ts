@@ -8,6 +8,25 @@ import { z } from 'zod';
 import { isAnswerError, LlmError } from './llm-error';
 import { routeFor } from './routing';
 
+// A worker that calls the model cannot work without OPENROUTER_API_KEY. It says so once and waits, until the service is stopped; the key is
+// read from the environment at start, so a new key needs the service recreated anyway. Without this the worker failed every 30 seconds
+// for ever, each time with the same line, and nothing was counted against any item.
+export async function waitWithoutKey(
+  worker: string,
+  env: Record<string, string | undefined> = process.env,
+): Promise<void> {
+  if (env.OPENROUTER_API_KEY?.trim()) return;
+  console.log(
+    `${worker}: OPENROUTER_API_KEY is not set, so there is nothing it can do. Put the key in .env and recreate the service. Waiting.`,
+  );
+  const stop = () => process.exit(0);
+  process.on('SIGTERM', stop);
+  process.on('SIGINT', stop);
+  await new Promise<never>(() => {
+    setInterval(() => {}, 60 * 60_000); // keeps the process alive
+  });
+}
+
 const ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
 const MAX_ATTEMPTS = 3;
 
