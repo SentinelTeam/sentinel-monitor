@@ -89,7 +89,7 @@ Due to the high importance we give to AI developments, both reports give it extr
 
 Both reports can be read by source. A row at the top lists every source behind the report; choose one and the page shows only its items.
 
-![The row of sources at the top of a report, each with its number of items](docs/img/digest-sources.png)
+<img src="docs/img/digest-sources.png" alt="The row of sources at the top of a report, each with its number of items" width="830">
 
 There are also plenty of keyboard shortcuts to make your life easier: move between points and sections, open a source, mark points, and copy or download them as Markdown. Press `?` on the page for the list.
 
@@ -130,9 +130,9 @@ A stronger model writes a short plan and hands sub-questions to up to three sear
 
 ![The research loop: a question, a main model that plans and writes the report, up to three searchers, and their tools](docs/img/research-loop.png)
 
-For example, asked what the most recent public statistics say about the number and cost of major cyberattacks over the last three years, and whether governments, insurers and security firms agree that attacks are growing, a run wrote this:
+For example, asked what is known about the cyberattacks on the refrigeration systems of French supermarkets that France has attributed to Iran (what was affected, who made the attribution and on what evidence, whether other European countries were hit, and who disputes it), a run wrote this:
 
-![A research report on cyberattacks: the answer, what happened by date and what it means, each claim with its sources, and the run's conversation beside it](docs/img/research-example.png)
+![A research report on the attacks: the answer, what happened by date, what it means and who says what, each claim with its sources, and the run's conversation beside it](docs/img/research-example.png)
 
 The page shows the plan and each search as it runs. You can also steer a run yourself: it waits for you after every round, and you can follow or drop a lead, run a search yourself, or star the sources the report should rest on. When it is done, you can ask follow-up questions.
 
