@@ -11,12 +11,16 @@ import { stage1Once } from './stage1';
 import { stage2Once } from './stage2';
 import { weeklyDue, weeklyOnce } from './weekly';
 
+// The states the status line counts: the items still on their way (waiting for a stage, kept and not yet in a report, failed). The finished ones
+// (skipped, rejected, reported) are tens of millions of rows: counting them read the whole table every few minutes. `make status` counts them all.
+const LIVE_STATES = ['pending_1', 'pending_2', 'ready', 'failed'];
+
 export interface PipelineOptions {
   dailyCapUsd?: number; // no value = no cap
   idleMs?: number; // wait of a loop that found nothing
   errorMs?: number; // wait after a loop failed
   reportCheckMs?: number; // how often to look whether a report is due
-  statusEveryMs?: number; // how often to log the queue by state
+  statusEveryMs?: number; // how often to log the queue by state (the live states)
   stage1Workers?: number;
   stage2Workers?: number;
   now?: () => Date; // for tests
@@ -124,7 +128,7 @@ export function startPipeline(opts: PipelineOptions = {}): { stop: () => Promise
     loop('status', statusEveryMs, async () => {
       const rows = await sql<
         { state: string; n: number }[]
-      >`SELECT state, count(*)::int AS n FROM analyzable_items GROUP BY state ORDER BY state`;
+      >`SELECT state, count(*)::int AS n FROM analyzable_items WHERE state = ANY(${LIVE_STATES}::text[]) GROUP BY state ORDER BY state`;
       log(`[queue] ${rows.map((r) => `${r.state} ${r.n}`).join(' · ') || 'empty'}`);
       return 0;
     }),

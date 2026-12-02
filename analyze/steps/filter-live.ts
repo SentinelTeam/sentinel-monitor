@@ -22,15 +22,21 @@ interface Row {
 
 const JUDGED = ['rejected_1', 'pending_2', 'rejected_2', 'ready', 'reported']; // a post stage 1 has judged: as in filter-shadow.ts
 
+// The comment is read in a LATERAL with OFFSET 0 so that the plan starts from the waiting items, newest first (the index on state, kind, id), and
+// looks each comment up by its id. Left to itself the planner read every comment of the last day to match them with a few thousand waiting ones.
 async function waiting(limit: number): Promise<Row[]> {
   return sql<Row[]>`
     SELECT a.id::int AS id, p.title AS post_title, ap.state AS post_state, left(c.body, ${FILTER_SHADOW.clipChars}) AS comment
     FROM analyzable_items a
-    JOIN reddit_comments c ON c.id = a.reddit_comment_id
+    JOIN LATERAL (
+      SELECT c.post_id, c.body FROM reddit_comments c
+      WHERE c.id = a.reddit_comment_id
+        AND (${PIPELINE.commentMaxAgeHours}::int <= 0 OR c.published_at > now() - make_interval(hours => ${PIPELINE.commentMaxAgeHours}::int))
+      OFFSET 0
+    ) c ON true
     JOIN reddit_posts p ON p.id = c.post_id
     JOIN analyzable_items ap ON ap.reddit_post_id = p.id AND ap.state = ANY(${JUDGED}::text[])
     WHERE a.kind = 'reddit_comment' AND a.state = 'pending_1'
-      AND (${PIPELINE.commentMaxAgeHours}::int <= 0 OR c.published_at > now() - make_interval(hours => ${PIPELINE.commentMaxAgeHours}::int))
       AND NOT EXISTS (SELECT 1 FROM filter_scores f WHERE f.item_id = a.id AND f.model = ${FILTER_SHADOW.model})
     ORDER BY a.id DESC
     LIMIT ${limit}`;
