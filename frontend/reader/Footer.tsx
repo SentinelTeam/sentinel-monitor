@@ -6,6 +6,7 @@ export function Footer() {
       <p>Reports are written by language models from public sources. Check the sources before relying on a claim.</p>
       <p>
         Sentinel Monitor · by <a href="https://sentinel-team.org">Sentinel</a> ·{' '}
+        <a href="https://blog.sentinel-team.org/">Newsletter</a> ·{' '}
         <a href="https://github.com/SentinelTeam/sentinel-monitor">Source on GitHub</a> ·{' '}
         <a href="mailto:jcambra@sentinel-team.org">Contact</a>
       </p>
