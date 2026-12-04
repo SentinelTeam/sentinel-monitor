@@ -14,6 +14,7 @@ import { isAnswerError } from '../lib/llm-error';
 import { callJson } from '../lib/openrouter';
 import { dropLease, takeLease } from '../lib/queue';
 import { overBudget, recordSpend } from '../lib/spend';
+import { fillToMin, orderTop, overBar, poolFor, scaledCount } from '../lib/top';
 import { ReportContent } from './report-schema';
 import { windowOfDate } from './report';
 import { WeeklyContent } from './weekly-schema';
@@ -502,6 +503,21 @@ export type WeeklyOutcome =
   | { status: 'over-budget' }
   | { status: 'failed'; error: string };
 
+// How many storylines were at `bar` or more in each of the `weeks` general weeklies before the week ending `weekEnd` (the newest report
+// of each week, newest week first): what this week's count is compared with (PIPELINE.weeklyTop).
+async function atBarBefore(weekEnd: string, bar: number, weeks: number): Promise<number[]> {
+  const general = await topicFilter();
+  const rows = await sql<{ n: number }[]>`
+    SELECT n FROM (
+      SELECT DISTINCT ON (week_end) week_end,
+             (SELECT count(*) FROM jsonb_array_elements(content->'sections') s, jsonb_array_elements(s->'storylines') l
+               WHERE (l->>'severity')::int >= ${bar})::int AS n
+      FROM weekly_digests WHERE week_end < ${weekEnd}::date ${general.where}
+      ORDER BY week_end DESC, id DESC) w
+    ORDER BY week_end DESC LIMIT ${weeks}`;
+  return rows.map((r) => r.n);
+}
+
 // `weekEnd`: the date of the last daily report of the week (default: the week that last ended).
 export async function weeklyOnce(
   owner: string,
@@ -642,19 +658,44 @@ export async function weeklyOnce(
     let order = [...sections]
       .sort((a, b) => maxSeverity(b) - maxSeverity(a) || b.items.length - a.items.length)
       .map((s) => s.desk);
-    let top: string[] = sections.flatMap((s) => s.items.slice(0, 1).map((x) => x.id)).slice(0, 5);
+    // The top (lib/top.ts). A topic's weekly: every listed storyline at the bar or above. The general weekly: a number scaled against the
+    // weeks before, chosen by the model among the listed storylines at the bar. Most severe first, then the ones with the most points.
+    const scored = sections
+      .flatMap((s) => s.items)
+      .map((x) => ({ id: x.id, severity: x.facts.severity ?? 0, points: x.l.points.length }))
+      .sort((a, b) => b.points - a.points);
+    const canBeTop = scored.filter((x) => listed.has(x.id));
+    let topN: number;
+    let candidates: typeof canBeTop;
+    if (topic) {
+      candidates = overBar(canBeTop, PIPELINE.weeklyTopicTop);
+      topN = candidates.length;
+    } else {
+      const rule = PIPELINE.weeklyTop;
+      const atBar = scored.filter((x) => x.severity >= rule.bar).length;
+      const before = await atBarBefore(week.weekEnd, rule.bar, rule.weeks);
+      topN = scaledCount(atBar, before, rule);
+      candidates = poolFor(canBeTop, rule.bar, topN);
+      log(
+        `weekly top: ${topN} (${atBar} storylines at ${rule.bar} or more; the weeks before: ${before.join(', ') || 'none'})`,
+      );
+    }
+    let top: string[] = orderTop([], candidates, topN);
     try {
       const a = await ask(
-        topic ? loadPrompt(PROMPTS.weeklyTopicSummary, { TOPIC: topic.label }) : loadPrompt(PROMPTS.weeklySummary),
-        listing,
+        topic
+          ? loadPrompt(PROMPTS.weeklyTopicSummary, { TOPIC: topic.label })
+          : loadPrompt(PROMPTS.weeklySummary, { TOP_N: String(topN) }),
+        `${listing}\n\nTOP CANDIDATES: ${candidates.map((c) => c.id).join(', ')}`,
         SummaryAnswer,
         'weekly_summary',
       );
       summary = clip(a.summary.trim(), 3000);
       const asked = [...new Set(a.section_order.filter((d) => sections.some((s) => s.desk === d)))];
       order = [...asked, ...order.filter((d) => !asked.includes(d))];
-      const topAsked = [...new Set(a.top.filter((id) => listed.has(id)))].slice(0, 10);
-      if (topAsked.length) top = topAsked;
+      top = orderTop(a.top, candidates, topN);
+      // A topic's top is every candidate less the repeats the model left out: the next most severe storylines keep it at its minimum.
+      if (topic) top = fillToMin(top, candidates, canBeTop, PIPELINE.weeklyTopicTop.min);
     } catch (e) {
       if (!isAnswerError(e)) throw e;
       log(`weekly summary: unusable answer, report without it (${(e as Error).message})`);
