@@ -28,7 +28,7 @@ export const skipped = (env: NodeJS.ProcessEnv = process.env) =>
 export const SOURCES = [
   { name: 'chan', maxMinutes: 120 }, // seven boards, live threads followed every 2.5 minutes
   { name: 'gdelt', maxMinutes: 180 }, // a file every 15 minutes, but only articles over the casualty cut are kept
-  { name: 'rss', maxMinutes: 120 }, // 53 feeds every 30 minutes, any origin that has no collector of its own
+  { name: 'rss', maxMinutes: 120 }, // 60 feeds every 30 minutes, any origin that has no collector of its own
   { name: 'hn', maxMinutes: 360 }, // stories with 10+ points, polled every hour
   { name: 'arxiv', maxMinutes: 720 }, // papers are submitted all week, the listing is read every 30 minutes
   { name: 'wikinews', maxMinutes: 36 * 60 }, // one row per event, a few a day

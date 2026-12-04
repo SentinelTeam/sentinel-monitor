@@ -37,7 +37,7 @@ news/
 | `gmw` | Guangming Daily military news (front page + article text service) | usul (eye-of-sauron duplicate dropped). **Built** |
 | `dsca`, `whitehouse`, `globalbiodefense` | Government and biodefense feeds | usul (eye-of-sauron Go and Python duplicates dropped) |
 | `arxiv` | cs.AI, cs.LG, cs.CL, cs.CV, stat.ML | usul only. **Built** |
-| `rss` | 35 feeds besides the Google Alerts (53 in all): labs, government, tech/AI, India, Russia, China | usul only. **Built** |
+| `rss` | 42 feeds besides the Google Alerts (60 in all): labs, government, tech/AI, India, Russia, China | usul only. **Built** |
 | `cnn` | CNN RSS | **dropped** 2026-10-03: all six feeds were dead (the newest item more than 2 years old) |
 | `xai` | xAI announcements | **not here**: the `@xAI` and `@elonmusk` accounts are in the Twitter collector |
 
