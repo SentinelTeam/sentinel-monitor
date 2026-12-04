@@ -41,15 +41,15 @@ export const PROMPTS = {
   triage: 'triage.v1',
   review: 'review.v2',
   reportSection: 'report-section.v1',
-  reportSummary: 'report-summary.v1',
+  reportSummary: 'report-summary.v2',
   weeklySection: 'weekly-section.v2',
   weeklyGrouping: 'weekly-grouping.v1',
   weeklyStoryline: 'weekly-storyline.v2',
-  weeklySummary: 'weekly-summary.v2',
+  weeklySummary: 'weekly-summary.v3',
   weeklyCited: 'weekly-cited-storyline.v2',
   weeklyBrief: 'weekly-brief.v1',
   weeklyTopicGrouping: 'weekly-topic-grouping.v1',
-  weeklyTopicSummary: 'weekly-topic-summary.v1',
+  weeklyTopicSummary: 'weekly-topic-summary.v2',
   weeklyTopicBrief: 'weekly-topic-brief.v1',
   askFilter: 'ask-filter.v1',
   askSummary: 'ask-summary.v1',
@@ -226,6 +226,10 @@ export const PIPELINE = {
   reportMaxWaitMinutes: 120, // the report waits this long after the day ends for items still in stage 1 or 2
   reportItemsPerCall: 60, // items of one desk in one call of the report's map step
   reportMaxItems: 600, // items in one report; the rest waits for the next
+  // The top of the daily report: every point whose severity (the highest importance among its items) is at the bar or above, so a heavy
+  // day has a longer top. Never fewer than 6, the size the top had before it could vary: the 6 most severe when fewer reach the bar.
+  // Never more than 20. (lib/top.ts)
+  reportTop: { bar: 9, min: 6, max: 20 },
 
   // The weekly report is made from the daily digests (docs/designs/analysis-pipeline.md, "The weekly report"): once a week,
   // on this weekday (0 = Sunday) after this hour (UTC). It covers the 7 daily reports that end on the last one made.
@@ -239,6 +243,13 @@ export const PIPELINE = {
   weeklyCitedItemsPerPoint: 4, // sources of each daily point shown to the call that writes a top storyline with citations
   weeklyBriefItemsPerStoryline: 3, // sources of each top storyline shown to the call that writes the week in brief
   weeklyListedPerDesk: 30, // storylines of a desk (the highest severity) shown to the call that writes the top
+  // The top of the general weekly: 10 storylines in a usual week, more in a heavy one: scaled by how many storylines reach the bar this
+  // week against the median of the 4 weeks before (twice as many as usual: 20). Never fewer than 10, the size the top had before it could
+  // vary, and never more than 20. A plain bar does not work here: measured on 8 weeks, 29 to 64 storylines were at 9 or more and 1 to 7
+  // at 10. The model chooses them among the storylines at the bar. (lib/top.ts)
+  weeklyTop: { bar: 9, base: 10, min: 10, max: 20, weeks: 4 },
+  // The top of a topic's weekly: every storyline at the bar or above, as the daily report's top, and never fewer than the 6 it had before.
+  weeklyTopicTop: { bar: 9, min: 6, max: 20 },
 };
 
 // Asks (docs/designs/twitter-ask.md). The numbers are the design's suggested defaults: each one is open.

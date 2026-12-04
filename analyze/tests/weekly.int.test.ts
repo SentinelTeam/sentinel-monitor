@@ -159,6 +159,51 @@ describe('weekly report', () => {
     expect(content.summary).toBe(content.summaryClaims!.map((c) => c.text).join(' '));
   });
 
+  // A general weekly of an earlier week that had `n` storylines at severity 9.
+  async function earlier(weekEnd: string, n: number): Promise<void> {
+    const [run] = await sql<{ id: number }[]>`
+      INSERT INTO runs (pipeline, window_start, window_end, status) VALUES ('weekly', now(), now(), 'done') RETURNING id::int`;
+    const content = {
+      sections: [
+        {
+          desk: 'military',
+          storylines: Array.from({ length: n }, (_, i) => ({ id: `military.${i + 1}`, severity: 9 })),
+        },
+      ],
+    };
+    await sql`INSERT INTO weekly_digests (week_end, run_id, content) VALUES (${weekEnd}::date, ${run!.id}, ${JSON.stringify(content)}::jsonb)`;
+  }
+  const SIX_DESKS = { military: 1, ai: 1, bio: 1, nuclear: 1, cyber: 1, economy: 1 }; // the fake writes one storyline per desk
+
+  it('the top is longer in a heavy week, against the weeks before, and never under the minimum in a quiet one', async () => {
+    const saved = PIPELINE.weeklyTop;
+    PIPELINE.weeklyTop = { ...saved, base: 3, min: 3 }; // the real rule (10 and 10) on a scale six storylines can show
+    try {
+      await daily('2026-10-09', SIX_DESKS, 9); // 6 storylines at 9 this week
+      await earlier('2026-09-25', 3);
+      await earlier('2026-10-02', 3); // usually 3: this week is twice as heavy, so twice the usual 3 go in the top
+      await weeklyOnce('w1', { now: NOW });
+      await earlier('2026-09-25', 12);
+      await earlier('2026-10-02', 12); // the newest report of each earlier week now says 12: half as heavy would be 2, the minimum is 3
+      await weeklyOnce('w1', { now: NOW });
+      const [heavy, quiet] = (
+        await sql`SELECT content FROM weekly_digests WHERE week_end = '2026-10-09' ORDER BY id`
+      ).map((r) => WeeklyContent.parse(r.content));
+      expect(heavy!.top).toHaveLength(6);
+      expect(quiet!.top).toHaveLength(3);
+    } finally {
+      PIPELINE.weeklyTop = saved;
+    }
+  });
+
+  it('with no earlier week the top is up to 10, chosen at the bar when enough storylines reach it', async () => {
+    await daily('2026-10-08', { military: 1, ai: 1 }, 9);
+    await daily('2026-10-09', { bio: 1, nuclear: 1, cyber: 1 }, 8);
+    await weeklyOnce('w1', { now: NOW });
+    const content = WeeklyContent.parse((await weeklies())[0]!.content);
+    expect(content.top).toHaveLength(5); // only 2 are at 9, fewer than 10, so the others may be chosen too
+  });
+
   it('keeps the plain text when the cited answer is unusable', async () => {
     await daily('2026-10-09', { military: 2 });
     // calls in order: map (1 desk), summary, one cited storyline, brief. The cited call fails with a bad answer.

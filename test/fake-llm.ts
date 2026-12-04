@@ -33,6 +33,11 @@ export const fake = {
   sectionPoints: null as null | ((refs: string[]) => { headline: string; text: string; items: string[] }[]),
 };
 
+// The ids a summary call may put in the top (its last line, "TOP CANDIDATES: a.1, b.2"), in reverse: a test can tell the model's order
+// from the order they were offered in. Undefined when the message has no such line.
+const topCandidates = (user: string): string[] | undefined =>
+  /^TOP CANDIDATES: (.*)$/m.exec(user)?.[1]!.split(', ').filter(Boolean).reverse();
+
 const keysIn = (text: string, section?: string) => {
   const part = section ? text.slice(text.indexOf(section)) : text;
   return [...part.matchAll(/^\s*\[([ncptxf]\d+)\](?! context only)/gm)].map((m) => m[1]!);
@@ -117,7 +122,11 @@ export async function callJson(opts: CallOptions<never>): Promise<unknown> {
   if (opts.schemaName === 'report_summary') {
     const desks = [...opts.user.matchAll(/^DESK (\S+)/gm)].map((m) => m[1]!);
     const points = [...opts.user.matchAll(/^(\S+\.\d+) · /gm)].map((m) => m[1]!);
-    return { summary: 'The day in brief.', section_order: [...desks].reverse(), top: points.slice(0, 2) };
+    return {
+      summary: 'The day in brief.',
+      section_order: [...desks].reverse(),
+      top: topCandidates(opts.user) ?? points.slice(0, 2),
+    };
   }
   if (opts.schemaName === 'weekly_section') {
     const refs = [...opts.user.matchAll(/^\[(w\d+)\]/gm)].map((m) => m[1]!);
@@ -167,7 +176,11 @@ export async function callJson(opts: CallOptions<never>): Promise<unknown> {
   if (opts.schemaName === 'weekly_summary') {
     const desks = [...opts.user.matchAll(/^DESK (\S+)/gm)].map((m) => m[1]!);
     const storylines = [...opts.user.matchAll(/^(\S+\.\d+) · /gm)].map((m) => m[1]!);
-    return { summary: 'The week in brief.', section_order: [...desks].reverse(), top: storylines.slice(0, 2) };
+    return {
+      summary: 'The week in brief.',
+      section_order: [...desks].reverse(),
+      top: topCandidates(opts.user) ?? storylines.slice(0, 2),
+    };
   }
   if (opts.schemaName === 'item_review') {
     return {
