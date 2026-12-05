@@ -40,6 +40,21 @@ export function toggleMarked(list: Marked[], item: Marked): Marked[] {
 // A daily point has an id that starts with "day:"; anything else is a weekly storyline (its id starts with the page's path).
 export const isDaily = (m: Marked) => m.id.startsWith('day:');
 
+// The day an item is from, out of its id: a daily point's date ("day:2026-11-24:p1"), a weekly storyline's last day
+// ("/digest/week/2026-11-28:nuclear.1", the week's end); null for an id of another shape.
+export const markedDate = (m: Marked): string | null =>
+  /^day:(\d{4}-\d{2}-\d{2}):/.exec(m.id)?.[1] ?? /\/week\/(\d{4}-\d{2}-\d{2}):/.exec(m.id)?.[1] ?? null;
+
+// A stretch of days, both included (YYYY-MM-DD: the strings compare as the days do).
+export type Period = { first: string; last: string };
+
+// The marked ones from a period: a daily point of one of its days, a weekly storyline of a week that ends in it.
+export const inPeriod = (list: Marked[], p: Period): Marked[] =>
+  list.filter((m) => {
+    const date = markedDate(m);
+    return date !== null && date >= p.first && date <= p.last;
+  });
+
 // Only the weekly storylines, or only the daily points, of a list.
 export const onlyKind = (list: Marked[], kind: 'weekly' | 'daily') =>
   list.filter((m) => isDaily(m) === (kind === 'daily'));
@@ -82,13 +97,12 @@ export function threatGroups(list: Marked[]): { desk: string; items: Marked[] }[
     .map(([desk, items]) => ({ desk, items }));
 }
 
-// All marked items as one file: a title, then one heading per threat with its items, each as it was written, in the order marked.
-// In plain text an item has blank lines of its own (between its sources), so items are set apart by two.
+// All marked items as one file: a title, then one heading per threat with its items, each as it was written, in the order marked,
+// a rule (---) between the items of a threat.
 export function joinMarked(list: Marked[], today: string, format: ExportFormat): string {
-  const gap = format === 'plain' ? '\n\n' : '\n';
   const parts = [`# Marked items\n\n${plural(list.length, 'item', 'items')} from the Sentinel digest, ${today}.\n`];
   for (const g of threatGroups(list))
-    parts.push(`## ${g.desk}\n\n${g.items.map((m) => m.texts[format].trimEnd() + '\n').join(gap)}`);
+    parts.push(`## ${g.desk}\n\n${g.items.map((m) => m.texts[format].trimEnd() + '\n').join('\n---\n\n')}`);
   return parts.join('\n');
 }
 

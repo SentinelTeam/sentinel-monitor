@@ -37,34 +37,28 @@ describe('pointMarkdown', () => {
     c: item({ kind: 'tweet', source: '@acct', title: '', url: null, summary: 'Said something', importance: 6 }),
   };
 
-  it('plain, the default: the headline, the text, the threat, then each source as a line and its bare address', () => {
+  it('plain, the default: the headline, the text as a quote, then the sources as a list, each with its bare address', () => {
     const expected = [
       'A headline',
-      'The text.',
-      'Threat: Iran',
       '',
-      'A thread about it (r/worldnews, Reddit post, 7 Oct 01:05 UTC)',
-      'https://reddit.com/x',
-      'discussion: https://reddit.com/x/d',
+      '> The text.',
       '',
-      'Said something (@acct, tweet, 7 Oct 01:05 UTC)',
-      '',
-      'Title A (bbc, news, 7 Oct 01:05 UTC)',
-      'https://bbc.com/a',
+      'Sources:',
+      '- A thread about it (r/worldnews, Reddit post, 7 Oct 01:05 UTC) https://reddit.com/x discussion: https://reddit.com/x/d',
+      '- Said something (@acct, tweet, 7 Oct 01:05 UTC)',
+      '- Title A (bbc, news, 7 Oct 01:05 UTC) https://bbc.com/a',
       '',
     ].join('\n');
-    expect(pointMarkdown(point, items, 'Iran')).toBe(expected);
-    expect(pointMarkdown(point, items, 'Iran', 'plain')).toBe(expected);
+    expect(pointMarkdown(point, items)).toBe(expected);
+    expect(pointMarkdown(point, items, 'plain')).toBe(expected);
   });
 
   it('markdown: the same content with a heading and links, no facts line', () => {
-    expect(pointMarkdown(point, items, 'Iran', 'markdown')).toBe(
+    expect(pointMarkdown(point, items, 'markdown')).toBe(
       [
         '### A headline',
         '',
-        '*Iran*',
-        '',
-        'The text.',
+        '> The text.',
         '',
         'Sources:',
         '- [A thread about it](https://reddit.com/x) (r/worldnews, Reddit post, 7 Oct 01:05 UTC) · [discussion](https://reddit.com/x/d)',
@@ -87,20 +81,18 @@ describe('pointMarkdown', () => {
       }),
     };
     const one = { ...point, items: ['a'] } as Point;
-    expect(pointMarkdown(one, found, 'Iran')).toBe(
+    expect(pointMarkdown(one, found)).toBe(
       [
         'A headline',
-        'The text.',
-        'Threat: Iran',
         '',
-        'Missiles hit Aden (@Reuters, tweet, 7 Oct 01:05 UTC)',
-        'https://www.reuters.com/world/aden/',
-        '(found by search, check it)',
-        'discussion: https://x.com/Reuters/status/9',
+        '> The text.',
+        '',
+        'Sources:',
+        '- Missiles hit Aden (@Reuters, tweet, 7 Oct 01:05 UTC) https://www.reuters.com/world/aden/ (found by search, check it) discussion: https://x.com/Reuters/status/9',
         '',
       ].join('\n'),
     );
-    expect(pointMarkdown(one, found, 'Iran', 'markdown')).toContain(
+    expect(pointMarkdown(one, found, 'markdown')).toContain(
       '- [Missiles hit Aden](https://www.reuters.com/world/aden/) (@Reuters, tweet, 7 Oct 01:05 UTC) · found by search, check it · [discussion](https://x.com/Reuters/status/9)',
     );
   });
@@ -113,15 +105,20 @@ describe('pointMarkdown', () => {
       ]),
     );
     const five = { ...point, items: Object.keys(many) } as Point;
-    const plain = pointMarkdown(five, many, 'Iran');
-    expect(plain.match(/^https:\/\/x\/\d$/gm)).toEqual(['https://x/9', 'https://x/8', 'https://x/6']);
-    expect(pointMarkdown(five, many, 'Iran', 'markdown').match(/^- /gm)).toHaveLength(3);
+    const plain = pointMarkdown(five, many);
+    expect(plain.match(/https:\/\/x\/\d$/gm)).toEqual(['https://x/9', 'https://x/8', 'https://x/6']);
+    expect(pointMarkdown(five, many, 'markdown').match(/^- /gm)).toHaveLength(3);
   });
 
   it('skips a source that is not in the report, and lists none when none are left', () => {
     const gone = { ...point, items: ['gone'] };
-    expect(pointMarkdown(gone, items, 'Iran')).toBe('A headline\nThe text.\nThreat: Iran\n');
-    expect(pointMarkdown(gone, items, 'Iran', 'markdown')).toBe('### A headline\n\n*Iran*\n\nThe text.\n');
+    expect(pointMarkdown(gone, items)).toBe('A headline\n\n> The text.\n');
+    expect(pointMarkdown(gone, items, 'markdown')).toBe('### A headline\n\n> The text.\n');
+  });
+
+  it('quotes every line of a text of more than one paragraph', () => {
+    const two = { ...point, items: [], text: 'One.\n\nTwo.' } as Point;
+    expect(pointMarkdown(two, items)).toBe('A headline\n\n> One.\n>\n> Two.\n');
   });
 });
 
@@ -199,29 +196,26 @@ describe('storylineMarkdown', () => {
   } as unknown as Parameters<typeof storylineMarkdown>[0];
 
   it('plain: the best sources of the whole storyline, an item behind two days once, and no severity, dates or regions', () => {
-    expect(storylineMarkdown(line, points, 'Iran')).toBe(
+    expect(storylineMarkdown(line, points)).toBe(
       [
         'A storyline',
-        'What happened.',
-        'Threat: Iran',
         '',
-        'A tweet (@acct, tweet, 7 Oct 01:05 UTC)',
+        '> What happened.',
         '',
-        'Title A (bbc, news, 7 Oct 01:05 UTC)',
-        'https://bbc.com/a',
+        'Sources:',
+        '- A tweet (@acct, tweet, 7 Oct 01:05 UTC)',
+        '- Title A (bbc, news, 7 Oct 01:05 UTC) https://bbc.com/a',
         '',
       ].join('\n'),
     );
   });
 
   it('markdown: the same, without the facts line and without the grouping by day', () => {
-    expect(storylineMarkdown(line, points, 'Iran', 'markdown')).toBe(
+    expect(storylineMarkdown(line, points, 'markdown')).toBe(
       [
         '### A storyline',
         '',
-        '*Iran*',
-        '',
-        'What happened.',
+        '> What happened.',
         '',
         'Sources:',
         '- A tweet (@acct, tweet, 7 Oct 01:05 UTC)',

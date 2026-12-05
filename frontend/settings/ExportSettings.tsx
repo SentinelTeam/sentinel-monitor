@@ -65,7 +65,7 @@ export function ExportSettings() {
         What “copy as markdown”, “download .md” and “copy all” write. Plain text is the old eye of sauron notes: lines
         and bare addresses, easy to edit by hand. Markdown has headings and links. Kept in this browser.
       </p>
-      <pre className="st-sample">{pointMarkdown(SAMPLE_POINT, SAMPLE_ITEMS, 'Military', format)}</pre>
+      <pre className="st-sample">{pointMarkdown(SAMPLE_POINT, SAMPLE_ITEMS, format)}</pre>
     </section>
   );
 }

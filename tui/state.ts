@@ -2,6 +2,7 @@
 // to `press`, which returns the next state. Keys can arrive several at once (a held arrow, a paste), so `press` reads only the state it is given.
 import type { Key } from 'ink';
 import {
+  inPeriod,
   joinMarked,
   markedFileName,
   markedSplit,
@@ -9,6 +10,7 @@ import {
   threatGroups,
   toggleMarked,
   type Marked,
+  type Period,
 } from '../frontend/reader/marked';
 import { markdownFileName, type ExportFormat } from '../frontend/reader/markdown';
 import { cardHtml, cardOf, type Card } from './card';
@@ -42,7 +44,7 @@ export const HELP: Line[] = [
   { text: 'Reviewing a report (Daily: a point; Weekly: a storyline)', tone: 'label' },
   { text: 'M: Mark it, to export it later with the other marked ones (* in the list)' },
   { text: 'Y: Copy it with its best sources        W: Write only this one as a .md file' },
-  { text: 'Shift+Y: Copy all the marked        Shift+W: Write all the marked as one file' },
+  { text: 'Shift+Y: Copy the marked of this day or week        Shift+W: Write all the marked as one file' },
   { text: 'Shift+M: The marked ones: write all, weekly only, daily only, copy, clear' },
   { text: 'Shift+F: Plain text or markdown, for the copies and the files' },
   { text: 'I: Write it as an image to share, the size of a phone screen (a .png; on an item alone, the item)' },
@@ -255,12 +257,25 @@ function writeMarked(s: State, fx: Effects, only?: 'weekly' | 'daily'): State {
   });
 }
 
-function copyMarked(s: State, fx: Effects): State {
+const periodName = (p: Period): string => (p.first === p.last ? p.first : `${p.first} to ${p.last}`);
+
+// Shift+Y copies the marked ones of the period on screen (the day of Daily, the week of Weekly), not what is left marked from before.
+// While the screen is still loading there is no period, and all the marked are copied.
+function copyMarked(s: State, period: Period | undefined, fx: Effects): State {
   if (s.kept.length === 0) return { ...s, status: NOTHING_MARKED };
+  const list = period ? inPeriod(s.kept, period) : s.kept;
+  if (list.length === 0)
+    return {
+      ...s,
+      status: `None of the ${s.kept.length} marked is from ${periodName(period!)}; Shift+W writes them all`,
+    };
+  const left = s.kept.length - list.length;
   return attempt(
     s,
     () =>
-      `${s.kept.length} marked copied as ${formatName(s.format)} (by ${fx.copy(joinMarked(s.kept, fx.today(), s.format))})`,
+      `${list.length} marked copied as ${formatName(s.format)} (by ${fx.copy(joinMarked(list, fx.today(), s.format))})${
+        left > 0 ? `; ${left} from other days left out` : ''
+      }`,
   );
 }
 
@@ -336,7 +351,7 @@ export function press(state: State, input: string, k: Partial<Key>, size: Size, 
       if (is('a', 'W')) return writeMarked(s, fx);
       if (is('w')) return writeMarked(s, fx, 'weekly');
       if (is('d')) return writeMarked(s, fx, 'daily');
-      if (is('y', 'Y')) return copyMarked(s, fx);
+      if (is('y', 'Y')) return copyMarked(s, d.data?.period, fx);
       if (is('x', 'X')) return s.kept.length > 0 ? { ...s, mode: 'clear' } : s;
       return s;
     }
@@ -377,7 +392,7 @@ export function press(state: State, input: string, k: Partial<Key>, size: Size, 
     if (is('F')) return switchFormat(s, fx);
     if (is('M')) return { ...s, mode: 'marked', scroll: 0 };
     if (is('W')) return writeMarked(s, fx);
-    if (is('Y')) return copyMarked(s, fx);
+    if (is('Y')) return copyMarked(s, d.data?.period, fx);
     if (is('b', 'B')) return d.data?.brief ? { ...s, mode: 'brief', scroll: 0 } : s;
     if (is('t', 'T') && d.view.tab === 'weekly') {
       const topics = [undefined, ...fx.topics];

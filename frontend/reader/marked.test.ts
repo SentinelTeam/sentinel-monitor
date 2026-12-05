@@ -77,20 +77,20 @@ describe('threatGroups', () => {
 });
 
 describe('joinMarked', () => {
-  it('plain: one heading per threat, items in the order marked, two blank lines between items', () => {
+  it('plain: one heading per threat, items in the order marked, a rule between the items of a threat', () => {
     expect(joinMarked([day('d1'), week('w1', 'Nuclear'), day('d2')], '2026-10-13', 'plain')).toBe(
       [
         '# Marked items\n\n3 items from the Sentinel digest, 2026-10-13.\n',
-        '## Military\n\nd1\ntext\nThreat: Military\n\n\nd2\ntext\nThreat: Military\n',
+        '## Military\n\nd1\ntext\nThreat: Military\n\n---\n\nd2\ntext\nThreat: Military\n',
         '## Nuclear\n\nw1\ntext\nThreat: Nuclear\n',
       ].join('\n'),
     );
   });
-  it('markdown: the same grouping with the markdown texts, items one blank line apart', () => {
+  it('markdown: the same grouping with the markdown texts', () => {
     expect(joinMarked([day('d1'), week('w1', 'Nuclear'), day('d2')], '2026-10-13', 'markdown')).toBe(
       [
         '# Marked items\n\n3 items from the Sentinel digest, 2026-10-13.\n',
-        '## Military\n\n### d1\n\ntext\n\n### d2\n\ntext\n',
+        '## Military\n\n### d1\n\ntext\n\n---\n\n### d2\n\ntext\n',
         '## Nuclear\n\n### w1\n\ntext\n',
       ].join('\n'),
     );

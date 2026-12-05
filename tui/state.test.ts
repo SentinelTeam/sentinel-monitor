@@ -42,6 +42,7 @@ function setup(rows: Row[] = Array.from({ length: 12 }, (_, i) => row(i + 1)), m
   const start = initialState(new Map());
   const data: Loaded = {
     heading: 'Daily',
+    period: { first: '2026-11-24', last: '2026-11-24' },
     rows,
     brief: { lines: [{ text: 'In brief.' }], cites: [] },
     older: null,
@@ -290,6 +291,24 @@ test('Shift+W writes all the marked as one file, grouped by threat, and Shift+Y 
   expect(keys('W').status).toBe('2 marked written to /downloads/sentinel-marked-2026-11-25.md');
   expect(keys('Y').status).toBe('2 marked copied as plain text (by xclip)');
   expect(done.slice(4)).toEqual(['write sentinel-marked-2026-11-25.md: # Marked items', 'copy # Marked items']); // after the two marks and their two reads
+});
+
+test('Shift+Y copies only the marked of the day or week on screen; the ones from other days are left out, or it says so', () => {
+  const lastWeek = kept(8, 'Nuclear', 'day:2026-11-17:p8');
+  const thisWeek = kept(9, 'Nuclear', '/digest/week/2026-11-28:nuclear.1');
+  const { keys, done } = setup([...pointRows(), row(5, { keep: lastWeek }), row(6, { keep: thisWeek })]);
+  keys(down, down, down, down, 'm'); // the point of last week (the cursor moves on, to the weekly one)
+  expect(keys('Y').status).toBe('None of the 1 marked is from 2026-11-24; Shift+W writes them all');
+  keys('m', { upArrow: true }, { upArrow: true }, 'm'); // the weekly one, then the AI point of the day
+  expect(keys('Y').status).toBe('1 marked copied as plain text (by xclip); 2 from other days left out');
+  expect(done.at(-1)).toBe('copy # Marked items');
+  // On a Weekly screen the period is the week: the day's point and the week's storyline are both in it
+  const week = setup([...pointRows(), row(5, { keep: lastWeek }), row(6, { keep: thisWeek })], {
+    heading: 'Weekly',
+    period: { first: '2026-11-22', last: '2026-11-28' },
+  });
+  week.keys(down, down, down, down, 'm', 'm', { upArrow: true }, { upArrow: true }, 'm'); // last week's point, the weekly one, the AI point
+  expect(week.keys('Y').status).toBe('2 marked copied as plain text (by xclip); 1 from other days left out');
 });
 
 test('Shift+M lists the marked by threat; there w and d write the weekly or the daily ones only, and x clears after asking', () => {

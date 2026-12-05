@@ -100,8 +100,8 @@ export function dailyRows(digest: Digest): Row[] {
         headline: point.headline,
         desk: section.label,
         texts: {
-          plain: pointMarkdown(point, digest.report.items, section.label, 'plain'),
-          markdown: pointMarkdown(point, digest.report.items, section.label, 'markdown'),
+          plain: pointMarkdown(point, digest.report.items, 'plain'),
+          markdown: pointMarkdown(point, digest.report.items, 'markdown'),
         },
       };
       // As the daily page lists a point's sources: the most important first, the first few shown and the rest folded.
@@ -257,8 +257,8 @@ function storylineRow(weekly: WeeklyDigest, line: Storyline, desk: string, secti
       headline: line.headline,
       desk,
       texts: {
-        plain: storylineMarkdown(line, weekly.points, desk, 'plain'),
-        markdown: storylineMarkdown(line, weekly.points, desk, 'markdown'),
+        plain: storylineMarkdown(line, weekly.points, 'plain'),
+        markdown: storylineMarkdown(line, weekly.points, 'markdown'),
       },
     },
     card: {

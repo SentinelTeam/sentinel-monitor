@@ -328,8 +328,8 @@ function PointView({
         headline={point.headline}
         desk={home ?? desk}
         texts={{
-          plain: pointMarkdown(point, items, home ?? desk, 'plain'),
-          markdown: pointMarkdown(point, items, home ?? desk, 'markdown'),
+          plain: pointMarkdown(point, items, 'plain'),
+          markdown: pointMarkdown(point, items, 'markdown'),
         }}
         fileName={markdownFileName(point.headline)}
       />

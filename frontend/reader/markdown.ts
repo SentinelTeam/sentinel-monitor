@@ -1,5 +1,6 @@
-// Digest text for pasting into notes or a message or saving as a file: the headline, the text, the threat (the desk) and the best few
-// sources. The daily page writes a point, the weekly pages write a storyline built from the daily points.
+// Digest text for pasting into notes or a message or saving as a file: the headline, the text as a quote, and the best few sources.
+// The daily page writes a point, the weekly pages write a storyline built from the daily points. The threat is not in it: the copy
+// of all the marked (marked.ts) groups the items under their threats.
 // Two formats. `plain` is what the old eye-of-sauron notes file looked like: lines of text and bare URLs, easy to edit by hand (replace
 // a URL, delete a line). `markdown` has the same content with headings and links. Plain is the default; Settings → Export changes it.
 import type { Digest, WeeklyDigest } from '../../api/schemas';
@@ -56,50 +57,48 @@ function markdownSource(it: Source): string {
   return `- ${link} (${where(it)})${note}${it.discussionUrl ? ` · [discussion](${it.discussionUrl})` : ''}`;
 }
 
-// Title (where, kind, time), then the address on its own line, so it is the one thing to replace; a source with no address has no line.
-function plainSource(it: Source): string[] {
+// One line of a list: title (where, kind, time), then the bare address, so it is the one thing to replace.
+function plainSource(it: Source): string {
   return [
-    `${oneLine(it.title)} (${where(it)})`,
+    `- ${oneLine(it.title)} (${where(it)})`,
     ...(it.url ? [it.url] : []),
     ...(it.urlFoundBy === 'search' ? [`(${FOUND_BY_SEARCH})`] : []),
     ...(it.discussionUrl ? [`discussion: ${it.discussionUrl}`] : []),
-  ];
+  ].join(' ');
 }
 
-function write(format: ExportFormat, headline: string, text: string, desk: string, sources: Source[]): string {
-  if (format === 'markdown') {
-    const lines = [`### ${headline}`, '', `*${desk}*`, '', text];
-    if (sources.length > 0) lines.push('', 'Sources:', ...sources.map(markdownSource));
-    return lines.join('\n') + '\n';
-  }
-  const lines = [headline, text, `Threat: ${desk}`];
-  for (const s of sources) lines.push('', ...plainSource(s));
+// The text as a quote, every line of it.
+const quoted = (text: string): string =>
+  text
+    .split('\n')
+    .map((line) => (line ? `> ${line}` : '>'))
+    .join('\n');
+
+// The headline, a blank line, the text as a quote, then after a blank line "Sources:" and a list of them, one per line.
+function write(format: ExportFormat, headline: string, text: string, sources: Source[]): string {
+  const lines = [format === 'markdown' ? `### ${headline}` : headline, '', quoted(text)];
+  if (sources.length > 0)
+    lines.push('', 'Sources:', ...sources.map(format === 'markdown' ? markdownSource : plainSource));
   return lines.join('\n') + '\n';
 }
 
-export function pointMarkdown(
-  point: Point,
-  items: Report['items'],
-  desk: string,
-  format: ExportFormat = DEFAULT_FORMAT,
-): string {
+export function pointMarkdown(point: Point, items: Report['items'], format: ExportFormat = DEFAULT_FORMAT): string {
   const sources = point.items
     .map((id) => items[id])
     .filter((it) => it !== undefined)
     .map((it) => ({ ...it, title: it.title || it.summary.slice(0, 100) }));
-  return write(format, point.headline, point.text, desk, topSources(sources));
+  return write(format, point.headline, point.text, topSources(sources));
 }
 
 // A weekly storyline: its best sources come from all the daily points behind it, not a few for each day.
 export function storylineMarkdown(
   l: Storyline,
   points: WeeklyDigest['points'],
-  desk: string,
   format: ExportFormat = DEFAULT_FORMAT,
 ): string {
   const byKey = new Map<string, Source>();
   for (const p of l.points) for (const it of points[`${p.digestId}/${p.pointId}`]?.items ?? []) byKey.set(it.key, it);
-  return write(format, l.headline, l.text, desk, topSources([...byKey.values()]));
+  return write(format, l.headline, l.text, topSources([...byKey.values()]));
 }
 
 // A file name from a headline: "Iran's talks stall, again" → "irans-talks-stall-again.md".

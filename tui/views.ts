@@ -13,6 +13,7 @@ import type {
   WeeklyDigest,
   WeeklyDigestSummary,
 } from '../api/schemas';
+import type { Period } from '../frontend/reader/marked';
 import {
   countryItemRows,
   countryRows,
@@ -78,6 +79,7 @@ export function apiGet(where: Where, doFetch: typeof fetch = fetch): Get {
 
 export interface Loaded {
   heading: string;
+  period: Period; // the days on screen: the day of Daily, the week of Weekly, the last days of the others. Shift+Y copies the marked of it
   rows: Row[];
   brief: Page | null; // the report's own summary, where there is one
   older: View | null; // what , goes to: the day or week before, or a shorter period
@@ -102,7 +104,13 @@ function neighbours(dates: string[], date: string): { older: string | null; newe
   return { older: dates[at + 1] ?? null, newer: dates[at - 1] ?? null };
 }
 
-export async function load(view: View, get: Get): Promise<Loaded> {
+const addDays = (date: string, n: number): string =>
+  new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const WEEK_DAYS = 7; // a weekly covers the 7 dates ending on its weekEnd (analyze/steps/weekly.ts, weekEndingOn)
+
+// `today` (YYYY-MM-DD) is the last day of the screens that show the last so many days.
+export async function load(view: View, get: Get, today = new Date().toISOString().slice(0, 10)): Promise<Loaded> {
+  const lastDays = (days: number): Period => ({ first: addDays(today, 1 - days), last: today });
   switch (view.tab) {
     case 'daily': {
       const [list, digest] = await Promise.all([
@@ -116,6 +124,7 @@ export async function load(view: View, get: Get): Promise<Loaded> {
       );
       return {
         heading: `Daily digest ${digest.date} · ${rows.length} items in ${digest.report.counts.points} points`,
+        period: { first: digest.date, last: digest.date },
         rows,
         brief: dailyBrief(digest),
         older: older ? { tab: 'daily', date: older } : null,
@@ -135,6 +144,7 @@ export async function load(view: View, get: Get): Promise<Loaded> {
       );
       return {
         heading: `Weekly digest${view.topic ? ` (${view.topic})` : ''}, week ending ${weekly.weekEnd} · ${weekly.report.counts.storylines} storylines from ${weekly.report.counts.days} days`,
+        period: { first: addDays(weekly.weekEnd, 1 - WEEK_DAYS), last: weekly.weekEnd },
         rows,
         brief: weeklyBrief(weekly),
         older: older ? { ...view, date: older } : null,
@@ -146,6 +156,7 @@ export async function load(view: View, get: Get): Promise<Loaded> {
       return {
         heading: `Countries, last ${view.days} days · ${map.countries.length} with items · critical: ${map.criticalSources} sources rating 9–10 in ${map.criticalDays} days`,
         rows: countryRows(map),
+        period: lastDays(view.days),
         brief: null,
         ...periods(view),
       };
@@ -155,6 +166,7 @@ export async function load(view: View, get: Get): Promise<Loaded> {
       return {
         heading: `${country.name}, last ${view.days} days · its top ${country.items.length} items`,
         rows: countryItemRows(country),
+        period: lastDays(view.days),
         brief: null,
         ...periods(view),
       };
@@ -164,6 +176,7 @@ export async function load(view: View, get: Get): Promise<Loaded> {
       return {
         heading: `Possibly new, last ${view.days} days · ${found.items.length} items rated ${found.minImportance}+ that nothing earlier resembles`,
         rows: possiblyNewRows(found),
+        period: lastDays(view.days),
         brief: null,
         ...periods(view),
       };

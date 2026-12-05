@@ -128,20 +128,17 @@ test('what M keeps of a storyline is what the weekly page copies: the id, the th
   expect(line!.keep!.texts.plain).toBe(
     [
       'A week of strikes',
-      'Strikes went on all week. Cities raised their alert.',
-      'Threat: Military',
       '',
-      'Item 103 (feed103, news, 24 Nov 10:00 UTC)',
-      'https://example.org/103',
+      '> Strikes went on all week. Cities raised their alert.',
       '',
-      'Item 102 (feed102, news, 24 Nov 10:00 UTC)',
-      'https://example.org/102',
-      '',
-      'Item 101 (feed101, news, 24 Nov 10:00 UTC)',
+      'Sources:',
+      '- Item 103 (feed103, news, 24 Nov 10:00 UTC) https://example.org/103',
+      '- Item 102 (feed102, news, 24 Nov 10:00 UTC) https://example.org/102',
+      '- Item 101 (feed101, news, 24 Nov 10:00 UTC)',
       '',
     ].join('\n'),
   );
-  expect(line!.keep!.texts.markdown).toContain('### A week of strikes\n\n*Military*');
+  expect(line!.keep!.texts.markdown).toContain('### A week of strikes\n\n> Strikes went on all week.');
   expect(line!.keep!.texts.markdown).toContain('- [Item 103](https://example.org/103)');
   expect(iranLine!.fileName).toBe('irans-talks-stall-again.md');
 });
@@ -150,9 +147,7 @@ test('what M keeps of a daily item is its point, as the daily page names it: the
   const [first, second, , post] = dailyRows(digest);
   expect(first!.keep!.id).toBe('day:2026-11-24:military.1');
   expect(second!.keep).toEqual(first!.keep);
-  expect(
-    first!.keep!.texts.plain.startsWith('Strikes reported\nSeveral outlets report strikes.\nThreat: Military\n'),
-  ).toBe(true);
+  expect(first!.keep!.texts.plain.startsWith('Strikes reported\n\n> Several outlets report strikes.\n\n')).toBe(true);
   expect(first!.section).toBe('Military');
   expect(post!.section).toBe('AI');
   expect(first!.fileName).toBe('strikes-reported.md');

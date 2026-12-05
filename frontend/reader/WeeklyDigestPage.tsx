@@ -434,8 +434,8 @@ function StorylineBody({
         headline={l.headline}
         desk={desk}
         texts={{
-          plain: storylineMarkdown(l, points, desk, 'plain'),
-          markdown: storylineMarkdown(l, points, desk, 'markdown'),
+          plain: storylineMarkdown(l, points, 'plain'),
+          markdown: storylineMarkdown(l, points, 'markdown'),
         }}
         fileName={markdownFileName(l.headline)}
       />

@@ -83,9 +83,9 @@ Reviewing a report, as on the Daily and Weekly pages of the site. The text writt
 | `m` | mark the point or storyline, or take the mark away |
 | `y` | copy it |
 | `w` | write only this one as a `.md` file |
-| `Shift+Y` | copy all the marked, as one text grouped by threat |
+| `Shift+Y` | copy the marked of the day or week on screen (the day of Daily, the week of Weekly, the last days of the others), as one text grouped by threat. What is left marked from other days is not copied; `Shift+W` writes it all |
 | `Shift+W` | write all the marked as one file, `sentinel-marked-<date>.md` |
-| `Shift+M` | the marked ones, by threat. There: `a` writes all, `w` the weekly ones only, `d` the daily ones only, `y` copies all, `x` clears (asks first) |
+| `Shift+M` | the marked ones, by threat. There: `a` writes all, `w` the weekly ones only, `d` the daily ones only, `y` copies those of the day or week on screen, `x` clears (asks first) |
 | `Shift+F` | plain text or markdown, for the copies and the files (plain is how eye-of-sauron's notes file looked) |
 | `s` | append it, as plain text, to the minutes file |
 | `i` | write it as an image to share: a `.png` the size of a phone screen (4:5, what X shows whole on a phone), with the headline, the text, the best three sources and Sentinel's marks, in the style of the research briefs, and copies it to the clipboard to paste into a post. No date on it, so it can be posted whenever it fits. On an item that is not a point or a storyline, the item itself. Drawn by a Chrome or Chromium on this machine (`SENTINEL_CHROME` names one if it is not found), in about a second and without the network; with none, the page is written as `.html` to open and screenshot |
