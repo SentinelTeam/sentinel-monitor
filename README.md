@@ -1,6 +1,6 @@
 # <img src="frontend/app/icon.png" alt="" width="36" align="absmiddle"> Sentinel Monitor
 
-This is a program that surveys many sources on the internet (Reddit, Twitter, 4chan, general news, gdelt, white house announcements, hacker news, etc.), and turns them into daily and weekly reports of global catastrophes. 
+This is a program that surveys many sources on the internet (Reddit, Twitter, 4chan, general news, gdelt, white house announcements, hacker news, etc.), and turns them into daily and weekly reports of global catastrophes. Sentinel's forecasters use those reports to write their [newsletter](https://blog.sentinel-team.org/).
 
 It replaces previous iterations of this software, initially [eye of sauron](https://github.com/NunoSempere/eye-of-sauron) and then [usul](https://github.com/NunoSempere/usul), with a better architecture and more general pipelines.
 
