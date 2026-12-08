@@ -25,7 +25,7 @@ Everything runs on one droplet from [deploy/docker-compose.yml](../deploy/docker
 |---|---|---|
 | `reddit` | Reddit collector, 12 workers, 2 keys | live  |
 | `twitter` | Twitter collector. | live |
-| `rss` | 53 feeds, every 30 min (18 are Google Alerts) | live |
+| `rss` | 60 feeds, every 30 min (18 are Google Alerts) | live |
 | `hn` | Hacker News stories with 10+ points, every hour | live (since 2026-10-13) |
 | `arxiv` | papers of cs.AI/LG/CL/CV/stat.ML, every 30 min, paged back until one is stored | live (since 2026-10-13); fixed 2026-10-14: the first version read only the newest 200 and missed 57% of the papers of four days, see its README |
 | `wikinews` | Wikipedia current events, last 3 day pages, every 3 h | live (since 2026-10-13) |
@@ -54,7 +54,7 @@ Test database for integration tests only: `pnpm test:db` to start, `docker compo
 
 | Layer | Done | Not done |
 |---|---|---|
-| Collect: news | `collect/news/rss` (53 feeds), `collect/news/gdelt` (with a backfill command), `collect/news/hackernews`, `collect/news/arxiv`, `collect/news/wikinews`, `collect/news/gmw`, `collect/news/anthropic`, `collect/news/swpc`, article text service | Check whether DSCA's feed moved; GDELT's own themes, people and locations as extra context |
+| Collect: news | `collect/news/rss` (60 feeds), `collect/news/gdelt` (with a backfill command), `collect/news/hackernews`, `collect/news/arxiv`, `collect/news/wikinews`, `collect/news/gmw`, `collect/news/anthropic`, `collect/news/swpc`, article text service | Check whether DSCA's feed moved; GDELT's own themes, people and locations as extra context |
 | Collect: news text | `collect/news_text`: Readability, then lynx as a fallback | retry for timeouts, per-site politeness; news rows judged on a snippet before the service existed (`kept`, `failed`) need a re-fetch and a requeue (enqueue's text gate applies only once) |
 | Collect: Reddit | Queue-based collector, 2 keys in a pool, 1,146 active subreddits ([reddit-collector.html](designs/src/reddit-collector.html)); posts backfill | Score refresh, subreddit info, discovery; country codes for ~150 `country` subreddits; fewer database round trips per job (uses ~116 of 200 requests/min); the old reddit tool's `rsa_dev.post_snapshots` (~16k subreddits, ends 2026-10-03) is not imported: decide between the full history and only the slice analysis uses |
 | Collect: Twitter | Queue-based collector, 2,803 accounts ([twitter-collector.html](designs/src/twitter-collector.html)); backfill from the old worker's table; logs what a poll skips; `make status` warns when a collector has stored nothing for too long | A bigger RapidAPI plan (item 2); `not_found` accounts are never retried (add a monthly re-check) |
