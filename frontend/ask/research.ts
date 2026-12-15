@@ -340,6 +340,9 @@ export function closingNotice(closesAt: string | null, now: Date): string | null
 
 export type ThreadMessage =
   | { kind: 'question'; text: string }
+  // How the question was read before the first search. `waiting`: the session waits for the person to confirm or correct it; `reply`: what they
+  // wrote back (null: they confirmed it, or nobody was asked).
+  | { kind: 'reading'; text: string; questions: string[]; waiting: boolean; asked: boolean; reply: string | null }
   | {
       kind: 'round';
       round: number;
@@ -380,10 +383,28 @@ export function firstParagraph(text: string): string | null {
   return para ? plainText(para) : null;
 }
 
+// A supervised session that has said how it reads the question and waits, before any search, for the person to confirm or correct it.
+export const isReadingWait = (run: Research): boolean =>
+  run.status === 'waiting' && run.round === 0 && run.steps.some((s) => s.kind === 'reading');
+
 // The run as a conversation: the question, then per round what the agent set out to do, what it found and what it could not check, with the
 // leads the person added after it, and at the end the report.
 export function threadOf(run: Research): ThreadMessage[] {
   const out: ThreadMessage[] = [{ kind: 'question', text: run.question }];
+  const reading = run.steps.find((s) => s.kind === 'reading');
+  if (reading && reading.kind === 'reading') {
+    // The reply travels with the first `continue` of the session: the one that started round 1.
+    const first = (run.session?.commands ?? []).find((c) => c.kind === 'continue');
+    const reply = first && typeof first.args.reply === 'string' ? first.args.reply : null;
+    out.push({
+      kind: 'reading',
+      text: reading.text,
+      questions: reading.questions,
+      waiting: isReadingWait(run),
+      asked: run.mode === 'supervised',
+      reply,
+    });
+  }
   const rounds = traceRounds(run.steps);
   const working = run.status === 'queued' || run.status === 'working';
   for (const [i, r] of rounds.entries()) {

@@ -347,7 +347,9 @@ export function ResearchDetail({ initial, title }: { initial: Research; title: R
                 </span>
                 <span>
                   {run.status === 'waiting'
-                    ? `Round ${run.round} done · waiting for you`
+                    ? run.round === 0
+                      ? 'Waiting for you to confirm the question'
+                      : `Round ${run.round} done · waiting for you`
                     : run.status === 'working'
                       ? `Round ${run.round + 1} · the agent is working`
                       : RESEARCH_STATUS_TEXT[run.status]}
