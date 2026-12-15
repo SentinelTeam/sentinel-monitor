@@ -17,6 +17,7 @@ import {
   modelLine,
   seconds,
   spentSoFar,
+  isReadingWait,
   threadOf,
   firstParagraph,
   traceBlocks,
@@ -433,6 +434,41 @@ describe('the conversation of a run', () => {
       report: null,
       ...over,
     }) as Research;
+
+  it('shows how the question was read right after it: waiting before round 1, then with what the person replied', () => {
+    const reading: ResearchStep = {
+      at,
+      spent: 0,
+      kind: 'reading',
+      text: 'Read as the storm in Paraguay.',
+      questions: ['Which storm?'],
+    };
+    const session = (commands: unknown[]) => ({ leads: [], checks: [], commands }) as unknown as Research['session'];
+    const before = run({ steps: [round1[0]!, reading], round: 0, mode: 'supervised', session: session([]) });
+    expect(isReadingWait(before)).toBe(true);
+    expect(threadOf(before)[1]).toEqual({
+      kind: 'reading',
+      text: 'Read as the storm in Paraguay.',
+      questions: ['Which storm?'],
+      waiting: true,
+      asked: true,
+      reply: null,
+    });
+    const after = run({
+      steps: [round1[0]!, reading, ...round1.slice(1)],
+      round: 1,
+      mode: 'supervised',
+      session: session([{ id: 1, kind: 'continue', args: { reply: 'The one of 9 December.' } }]),
+    });
+    expect(isReadingWait(after)).toBe(false);
+    expect(threadOf(after)[1]).toMatchObject({ kind: 'reading', waiting: false, reply: 'The one of 9 December.' });
+    expect(threadOf(after)[2]).toMatchObject({ kind: 'round', round: 1 });
+    // An automatic run asked nobody.
+    expect(threadOf(run({ steps: [round1[0]!, reading], status: 'working', mode: 'auto' }))[1]).toMatchObject({
+      asked: false,
+      waiting: false,
+    });
+  });
 
   it('starts with the question, then a message per round with its plan, searches and the summary without source marks', () => {
     const t = threadOf(run({}));

@@ -15,7 +15,8 @@ The whole thing in one paragraph (to say out loud): an analyst asks a question; 
 
 | ☐ | File | Look at | You can answer |
 |---|---|---|---|
-| ☐ | [analyze/prompts/research-orchestrator.v1.md](../../analyze/prompts/research-orchestrator.v1.md) (36) | The numbered steps, the report headings, the rules | What does the main model do, in what order? Why "do not use what you remember"? Why must every sentence end with keys? |
+| ☐ | [analyze/prompts/research-reading.v1.md](../../analyze/prompts/research-reading.v1.md) (13) | The JSON it must answer with, when a question may be asked | What is the analyst shown before anything is searched? When does the model ask something, and why at most twice? (The step itself is `readQuestion` in `loop.ts`: a supervised run waits on it at round 0, an automatic one goes on.) |
+| ☐ | [analyze/prompts/research-orchestrator.v2.md](../../analyze/prompts/research-orchestrator.v2.md) (59) | The numbered steps, the report's form (a fixed "Answer", then only the sections the question needs), the voice, the rules | What does the main model do, in what order? Which sections may a report have, and when is one left out? Why may the report never say "I cannot confirm"? Why "do not use what you remember"? Why must every sentence end with keys? |
 | ☐ | [analyze/prompts/research-searcher.v1.md](../../analyze/prompts/research-searcher.v1.md) (16) | The five tools (`search_items`, `web_search`, `search_discussions`, `read_thread`, `read_item`), "Not found:" | What does a searcher return, and what is it forbidden to claim from a web result? |
 
 ## 3. The heart (45 min)
@@ -41,7 +42,7 @@ The whole thing in one paragraph (to say out loud): an analyst asks a question; 
 | ☐ | [analyze/commands/research.ts](../../analyze/commands/research.ts) (58) | The loop and `stop` | Why is this a separate process from the asks worker? |
 | ☐ | [store/schema/asks.ts](../../store/schema/asks.ts) | The `research_runs` table, from line 115 | Which column holds the trace, and which says the report was cut short? |
 | ☐ | [analyze/lib/find-items.ts](../../analyze/lib/find-items.ts) (193) | `SearchDetail` (88); `findItems` (104) | How are our items found (vectors and words, merged)? What does each stage report for the trace (the bar, the copies collapsed, how each item was found)? Why is it shared with Event lookup? |
-| ☐ | [analyze/lib/find-talk.ts](../../analyze/lib/find-talk.ts) (435) | `searchTalk` (214); `bounded` (78, the time limit); `readThread` (262) and its three cases: `redditThread` (268), `tweetThread` (369), `chanThread` (395) | How are posts nobody reviewed found (words only, no vectors), and why is Reddit searched by subreddit ids and 4chan only in opening posts? What does a thread give for each source, and what is missing for tweets? Why does a slow source not fail the search? |
+| ☐ | [analyze/lib/find-talk.ts](../../analyze/lib/find-talk.ts) (459) | `searchTalk` (238); `wordsNeeded` (61) and `wordsIn` (65); `bounded` (94, the time limit); `readThread` (286) and its three cases: `redditThread` (292), `tweetThread` (393), `chanThread` (419) | How are posts nobody reviewed found (words only, no vectors), why must a post have most of the words of the query, and why is Reddit searched by subreddit ids and 4chan only in opening posts? What does a thread give for each source, and what is missing for tweets? Why does a slow source not fail the search? |
 
 ## 6. The API and the page (30 min)
 

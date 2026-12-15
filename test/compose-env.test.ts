@@ -13,6 +13,7 @@ const compose = readFileSync(join(ROOT, 'deploy/docker-compose.yml'), 'utf8');
 const NOT_PASSED: Record<string, string> = {
   VITEST: 'set by the test runner',
   API_PORT: 'the compose file fixes the port (3006) in the healthcheck and in API_URL',
+  MCP_PORT: 'the compose file fixes the port (3007) in the healthcheck and in what it publishes',
   AUTH_MODE: 'only for a developer machine: it does nothing under NODE_ENV=production',
 };
 
@@ -76,6 +77,7 @@ const SERVICES: Record<string, string[]> = {
   signals: ['analyze/commands/signals.ts'],
   watch: ['analyze/commands/watch.ts'],
   api: ['api/main.ts', 'api/auth/set-role-cli.ts'],
+  mcp: ['mcp/main.ts'],
 };
 
 describe('the settings the compose file hands to each service', () => {
@@ -100,7 +102,17 @@ describe('the settings the compose file hands to each service', () => {
   });
 
   it('keeps the secrets of one part away from the others', () => {
-    for (const worker of ['analyze', 'asks', 'research', 'places', 'novelty', 'filter-shadow', 'signals', 'watch']) {
+    for (const worker of [
+      'analyze',
+      'asks',
+      'research',
+      'places',
+      'novelty',
+      'filter-shadow',
+      'signals',
+      'watch',
+      'mcp',
+    ]) {
       for (const secret of [
         'BETTER_AUTH_SECRET',
         'GOOGLE_CLIENT_SECRET',

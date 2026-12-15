@@ -92,7 +92,7 @@ MIGRATE_DATABASE_URL=<the direct connection string>   # used for the migrations
 
 ## Optional profiles
 
-`make deploy` starts the core: 13 services. The other 10 are in profiles, and a profile starts only when its name is in `COMPOSE_PROFILES`.
+`make deploy` starts the core: 13 services. The other 11 are in profiles, and a profile starts only when its name is in `COMPOSE_PROFILES`.
 
 | Profile | Services | Needs |
 |---|---|---|
@@ -101,6 +101,7 @@ MIGRATE_DATABASE_URL=<the direct connection string>   # used for the migrations
 | `chan` | `chan` | no keys |
 | `forums` | `forums` | no keys |
 | `research` | `asks`, `research`, `novelty`, `places` | `BRAVE_KEY` for the web search (optional) |
+| `mcp` | `mcp` | `MCP_PUBLIC_HOST`, `MCP_SECRET` and a reverse proxy ([MCP server](#mcp-server)) |
 
 To turn a profile on:
 
@@ -138,6 +139,7 @@ Compose hands each service only part of `.env`, so a compromised collector can l
 | `report` | `API_URL` and `BETTER_AUTH_URL` |
 | The analysis workers | the database settings and the analysis settings |
 | `api` | the database settings, the analysis settings and the login settings |
+| `mcp` | the database settings, the analysis settings and its own (`MCP_*`) |
 | `migrate` | the database settings |
 | `db` | `POSTGRES_PASSWORD` |
 
@@ -145,7 +147,7 @@ The lists are the `environment:` blocks in [docker-compose.yml](docker-compose.y
 
 ### Database connections
 
-A service opens at most 5 connections (`DB_POOL_MAX`), and the eight smallest collectors 1 each. The core can open up to 36, and every profile together up to 78.
+A service opens at most 5 connections (`DB_POOL_MAX`), and the eight smallest collectors 1 each. The core can open up to 36, and every profile together up to 80.
 
 The bundled Postgres allows 100. On a database that allows fewer, lower `DB_POOL_MAX` or put a connection pool in front of it ([Your own Postgres](#your-own-postgres)).
 
@@ -216,6 +218,51 @@ After that, roles are changed on the site, in **Settings → Users**.
 | not signed in, or `reader` | the Digest, the Weekly, the Map and Possibly new |
 | `analyst` | also the rest of Signals, and Research |
 | `admin` | everything, including Settings and Users |
+
+## MCP server
+
+Optional. The service `mcp` lets an outside assistant (Claude's Research, Claude Code) search what was collected, read-only. What it offers is in [mcp/README.md](../mcp/README.md).
+
+> [!IMPORTANT]
+> It has no sign-in. Its address contains a secret, and whoever has the address can search the collection. Give the address only to people who may read everything collected, and never write it in a public place.
+
+1. Point a host name (for example `mcp.example.org`) at the server.
+2. Set in `.env`:
+   ```bash
+   MCP_PUBLIC_HOST=mcp.example.org
+   MCP_SECRET=<the output of: openssl rand -hex 32>
+   ```
+   and add `mcp` to `COMPOSE_PROFILES`.
+3. Add the host name to the reverse proxy. It passes on the MCP path only, and keeps that path out of its log, because the path holds the secret:
+   ```nginx
+   # /etc/nginx/sites-available/sentinel-mcp
+   server {
+       listen 80;
+       server_name mcp.example.org;
+
+       location /mcp/ {
+           access_log off;
+           proxy_pass http://127.0.0.1:3007;
+           proxy_set_header Host $host;
+           proxy_read_timeout 240s;
+           proxy_buffering off;
+       }
+       location / { return 404; }
+   }
+   ```
+   ```bash
+   ln -s /etc/nginx/sites-available/sentinel-mcp /etc/nginx/sites-enabled/
+   nginx -t && systemctl reload nginx
+   certbot --nginx -d mcp.example.org
+   ```
+4. Run `make deploy s=mcp`.
+5. Check it from any machine. A wrong secret gets `404`; the right one lists four tools:
+   ```bash
+   npx @modelcontextprotocol/inspector --cli https://mcp.example.org/mcp/<MCP_SECRET> --transport http --method tools/list
+   ```
+6. In Claude: Settings → Connectors → Add custom connector, and paste `https://mcp.example.org/mcp/<MCP_SECRET>`. Leave the OAuth fields empty.
+
+To lock out everyone who has the address, change `MCP_SECRET` and run `make deploy s=mcp`. Each person then adds the connector again with the new address.
 
 ## Upgrading
 

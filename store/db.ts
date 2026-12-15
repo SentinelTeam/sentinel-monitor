@@ -11,7 +11,7 @@ if (process.env.VITEST && !/@(localhost|127\.0\.0\.1)(:\d+)?\//.test(url)) {
   throw new Error(`Refusing to connect to a non-local database during tests: ${url.replace(/:[^:@/]*@/, ':***@')}`);
 }
 
-// A small pool per process on purpose: there are 23 services, and a database allows only so many connections in all (deploy/README.md,
+// A small pool per process on purpose: there are 24 services, and a database allows only so many connections in all (deploy/README.md,
 // "Database connections"). Raise DB_POOL_MAX for one service only when the database has room.
 // Behind a connection pooler in transaction mode (PgBouncer, DigitalOcean's connection pools) prepared statements can't be used: set
 // DB_POOLER=true there.

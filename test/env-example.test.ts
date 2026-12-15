@@ -35,7 +35,7 @@ export function settingsRead(source: string): string[] {
 
 const code = execFileSync(
   'git',
-  ['ls-files', 'api', 'analyze', 'collect', 'store', 'frontend', 'tui', 'drizzle.config.ts'],
+  ['ls-files', 'api', 'analyze', 'collect', 'store', 'frontend', 'tui', 'mcp', 'drizzle.config.ts'],
   {
     cwd: ROOT,
     encoding: 'utf8',

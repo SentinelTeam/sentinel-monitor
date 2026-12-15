@@ -40,6 +40,8 @@ export function toChoices(commands: CommandRow[], leads: Lead[], round: number):
   if (!ask) return null;
   const chosen = currentChoices(commands);
   const out: Choices = { action: ask.kind === 'write_report' ? 'report' : 'continue', follow: [], drop: [], agent: [] };
+  // What the person wrote back about how the question was read (the `continue` that starts the first round carries it).
+  if (typeof ask.args.reply === 'string' && ask.args.reply.trim()) out.reply = ask.args.reply.trim();
   for (const l of openLeads(leads, round)) {
     const c = chosen.get(l.id) ?? 'follow'; // a lead nobody touched is followed
     out[c].push(l.id);

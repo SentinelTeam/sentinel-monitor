@@ -257,8 +257,8 @@ export function SessionWaiting({ run, session, changes, onChange, part = 'all', 
                   )}
                   {showLeads && !session.canContinue && open.length > 0 && (
                     <p className="muted st-hint">
-                      This is the last round allowed (rounds or money are used up). The leads above are listed under the
-                      “What we do not know” in the report.
+                      This is the last round allowed (rounds or money are used up). The leads above that would change
+                      the answer are listed under “What is not known” in the report.
                     </p>
                   )}
 

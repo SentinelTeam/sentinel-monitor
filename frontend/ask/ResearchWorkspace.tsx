@@ -14,6 +14,7 @@ import type { Seed } from './SessionWaiting';
 import {
   choiceOf,
   foundText,
+  isReadingWait,
   leadOutcome,
   openLeads,
   plainText,
@@ -51,6 +52,7 @@ export function ResearchWorkspace({ run, changes, onChange, view, onView, onSeed
   const waiting = run.status === 'waiting' && !!session;
   const live = run.status === 'queued' || run.status === 'working';
   const canSteer = waiting && session.mayAct && session.canContinue;
+  const atReading = isReadingWait(run); // before the first round: the person confirms or corrects how the question was read
   const next = run.round + 1;
   const [busy, setBusy] = useState(false);
   const [text, setText] = useState('');
@@ -94,6 +96,10 @@ export function ResearchWorkspace({ run, changes, onChange, view, onView, onSeed
   const asking = (run.questions ?? []).some((q) => q.status === 'queued' || q.status === 'working');
   async function ask() {
     if (await act(() => researchApi.ask(run.id, text.trim()))) setText('');
+  }
+  async function startFromReading() {
+    const reply = text.trim();
+    if (await send(reply ? { kind: 'continue', reply } : { kind: 'continue' })) setText('');
   }
   async function addLead() {
     if (await act(() => researchApi.addLead(run.id, { text: text.trim() }))) setText('');
@@ -204,7 +210,33 @@ export function ResearchWorkspace({ run, changes, onChange, view, onView, onSeed
         </div>
 
         <div className="st-ws-composer">
-          {waiting && session.mayAct && session.canContinue && (
+          {atReading && session?.mayAct && (
+            <>
+              <label htmlFor="ws-reading" className="muted st-hint">
+                Is this what you meant? Correct it or answer here, or leave it empty to confirm. Nothing has been
+                searched yet.
+              </label>
+              <textarea
+                id="ws-reading"
+                rows={2}
+                value={text}
+                maxLength={1000}
+                disabled={busy}
+                placeholder="For example: the storm in Paraguay, not El Niño in general"
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void startFromReading();
+                }}
+              />
+              <div className="st-ws-buttons">
+                <span className="st-ws-spacer" />
+                <button type="button" className="st-btn dark" disabled={busy} onClick={() => void startFromReading()}>
+                  {text.trim() ? 'Start with my correction' : 'Yes, start the research'}
+                </button>
+              </div>
+            </>
+          )}
+          {!atReading && waiting && session.mayAct && session.canContinue && (
             <>
               <label htmlFor="ws-text" className="muted st-hint">
                 Tell the agent what to look into next. It becomes a lead for round {next}.
@@ -367,6 +399,29 @@ function Message({
       <div className="st-msg me">
         <p>{m.text}</p>
       </div>
+    );
+  if (m.kind === 'reading')
+    return (
+      <>
+        <div className="st-msg agent">
+          <p className="st-msg-tag">How the question is read</p>
+          <p>{m.text}</p>
+          {m.questions.length > 0 && (
+            <ul>
+              {m.questions.map((q, i) => (
+                <li key={i}>{q}</li>
+              ))}
+            </ul>
+          )}
+          {m.waiting && <p className="muted st-hint">Waiting for you to confirm or correct it, below.</p>}
+          {!m.waiting && m.asked && !m.reply && <p className="muted st-hint">You confirmed it.</p>}
+        </div>
+        {m.reply && (
+          <div className="st-msg me">
+            <p>{m.reply}</p>
+          </div>
+        )}
+      </>
     );
   if (m.kind === 'lead')
     return (

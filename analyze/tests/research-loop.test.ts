@@ -13,6 +13,7 @@ import {
   choicesMessage,
   fromFirstHeading,
   parseLeads,
+  readingMessage,
   runResearch,
 } from '../research/loop';
 import { type Tool, defineTool, researchTools } from '../research/tools';
@@ -848,5 +849,111 @@ describe('a supervised run', () => {
     expect(saved).toHaveLength(1);
     expect(saved[0]!.leads).toEqual([]);
     expect(s.events.some((e) => e.kind === 'leads')).toBe(false);
+  });
+});
+
+describe('reading the question before the first search', () => {
+  const read = JSON.stringify({
+    reading: 'The question is read as the METR report of November.',
+    questions: ['The November report, or the one of March?', '', 'a third', 'a fourth'],
+  });
+  const withReading = (script: Parameters<typeof setup>[0]) => {
+    const s = setup(script);
+    s.deps.prompts = { ...s.deps.prompts, reading: 'READ' };
+    return s;
+  };
+
+  it('a supervised run says how it reads the question, after a first look at our items, and waits before any search', async () => {
+    const s = withReading({ orchestrator: [{ content: read }] });
+    const saved: SessionState[] = [];
+    s.deps.save = (state) => void saved.push(state);
+    const out = await runResearch({ ...input, mode: 'supervised' }, s.deps);
+    expect(out.status).toBe('waiting');
+    if (out.status !== 'waiting') return;
+    expect(out.state).toMatchObject({ round: 0, delegations: 0, leads: [] });
+    expect(out.state.reading).toEqual({
+      text: 'The question is read as the METR report of November.',
+      questions: ['The November report, or the one of March?', 'a third'].slice(0, RESEARCH.readingQuestions),
+    });
+    expect(saved).toEqual([out.state]);
+    // The reading turn has its own prompt and sees the first look; the main conversation holds only the question.
+    expect(s.seen).toHaveLength(1);
+    expect(s.seen[0]!.messages[0]!.content).toBe('READ');
+    expect(s.seen[0]!.messages[1]!.content).toContain(
+      'A FIRST LOOK AT WHAT WE COLLECTED:\n1 items for "What happened with METR?"',
+    );
+    expect(s.seen[0]!.toolChoice).toBe('none');
+    expect(out.state.messages).toHaveLength(2);
+    expect(s.events.map((e) => e.kind)).toEqual(['start', 'model', 'reading']);
+    expect(s.events.find((e) => e.kind === 'delegate')).toBeUndefined();
+  });
+
+  it('carries on from the reading with what the person replied, and not with a message about leads', async () => {
+    const first = withReading({ orchestrator: [{ content: read }] });
+    const out = await runResearch({ ...input, mode: 'supervised' }, first.deps);
+    if (out.status !== 'waiting') throw new Error('expected a waiting session');
+    const s = withReading({
+      orchestrator: [
+        { content: 'Plan.', calls: [delegate('What does the November report say?')] },
+        { content: '[]' },
+        { content: '## Answer so far\nIt says little.' },
+      ],
+      searcher: [{ content: '- It says little [n1].' }],
+    });
+    const choices = { action: 'continue' as const, follow: [], drop: [], agent: [], reply: 'The November one.' };
+    const out2 = await runResearch({ ...input, mode: 'supervised', resume: { state: out.state, choices } }, s.deps);
+    expect(out2.status).toBe('waiting');
+    if (out2.status !== 'waiting') return;
+    const told = s.seen[0]!.messages.at(-1)!.content as string;
+    expect(told).toContain('The question is read as the METR report of November.');
+    expect(told).toContain('The analyst read this and replied: "The November one."');
+    expect(s.seen[0]!.messages.some((m) => String(m.content).includes('has reviewed the leads'))).toBe(false);
+    expect(out2.state).toMatchObject({ round: 1, reading: { told: true } });
+    // The question is not read a second time.
+    expect(s.events.some((e) => e.kind === 'reading')).toBe(false);
+  });
+
+  it('an automatic run states its reading to the main model and goes on without waiting', async () => {
+    const s = withReading({
+      orchestrator: [
+        { content: read },
+        { content: 'Plan.', calls: [delegate('What does the report say?')] },
+        { content: '## Answer\nIt says little [n1].' },
+      ],
+      searcher: [{ content: '- It says little [n1].' }],
+    });
+    const out = await runResearch(input, s.deps);
+    expect(out.status).toBe('done');
+    const planTurn = s.seen[1]!;
+    expect(planTurn.messages.at(-1)!.content).toContain(
+      'Nobody was asked. Keep to this reading, and let the first sentence',
+    );
+  });
+
+  it('goes on without a reading when the model does not give one', async () => {
+    const s = withReading({
+      orchestrator: [
+        { content: 'I think it is about METR.' },
+        { content: 'Plan.', calls: [delegate('What does the report say?')] },
+        { content: '[]' },
+        { content: '## Answer so far\nx' },
+      ],
+      searcher: [{ content: '- It says little [n1].' }],
+    });
+    const out = await runResearch({ ...input, mode: 'supervised' }, s.deps);
+    expect(out.status).toBe('waiting');
+    if (out.status !== 'waiting') return;
+    expect(out.state.round).toBe(1);
+    expect(out.state.reading).toBeUndefined();
+    expect(s.events.some((e) => e.kind === 'reading')).toBe(false);
+  });
+
+  it('says what the main model is told in each case', () => {
+    const r = { text: 'Read as A.', questions: ['A or B?'] };
+    expect(readingMessage(r, true, null)).toContain('The analyst read this and confirmed it.');
+    expect(readingMessage(r, true, 'B')).toContain('the reply wins');
+    expect(readingMessage({ text: 'Read as A.', questions: [] }, false, null)).toMatch(
+      /Nobody was asked\. Keep to this reading\.$/,
+    );
   });
 });

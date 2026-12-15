@@ -84,6 +84,8 @@ export const ResearchStep = z.discriminatedUnion('kind', [
     days: z.number().int(),
     capUsd: z.number().nullable(),
   }),
+  // How the question is read, before the first search, and what the model would ask first. A supervised session waits on it at round 0.
+  z.strictObject({ ...Step, kind: z.literal('reading'), text: z.string(), questions: z.array(z.string()) }),
   z.strictObject({ ...Step, kind: z.literal('plan'), text: z.string() }), // what the main model says it will find out
   z.strictObject({
     ...Step,
@@ -247,7 +249,8 @@ export const Research = z.strictObject({
 // A command from the page: change the choice for a lead, start the next round, or write the report now.
 export const ResearchCommandBody = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('lead_choice'), lead: z.string().min(1).max(20), choice: LeadChoice }),
-  z.strictObject({ kind: z.literal('continue') }),
+  // `reply`: what the person writes back about how the question was read, with the `continue` that starts the first round.
+  z.strictObject({ kind: z.literal('continue'), reply: z.string().trim().max(1_000).optional() }),
   z.strictObject({ kind: z.literal('write_report') }),
 ]);
 // The text of a finished report as a person edited it. Its citations are checked again (analyze/research/cite.ts: recheckReport).

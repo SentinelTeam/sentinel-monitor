@@ -9,7 +9,7 @@ name: sentinel
 #
 # What starts (deploy/README.md "Optional profiles"): a service with no `profiles:` line starts with a plain `up`. These are the collectors that need no key,
 # the article text service, the analysis, the watcher, the API and the pages. A service with `profiles: [name]` starts only when asked for:
-# by the line COMPOSE_PROFILES of .env (reddit, twitter, chan, forums, research, separated by commas), by `--profile name`, or by its own name. One more profile, `db`, is the
+# by the line COMPOSE_PROFILES of .env (reddit, twitter, chan, forums, research, mcp, separated by commas), by `--profile name`, or by its own name. One more profile, `db`, is the
 # Postgres at the end of this file, for someone who has no database.
 #
 # Which service gets which settings. Not every service is handed the whole .env:
@@ -363,6 +363,35 @@ services:
           'node',
           '-e',
           "fetch('http://127.0.0.1:3006/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 30s
+
+  # The MCP server (mcp/README.md): lets an outside assistant (Claude's Research, Claude Code) search what was collected, read-only. Only with
+  # the profile `mcp`, and it does not start without MCP_SECRET and MCP_PUBLIC_HOST in .env: its address is https://<MCP_PUBLIC_HOST>/mcp/<MCP_SECRET>,
+  # and the secret part is its only lock. Published on this machine only: the reverse proxy passes that one path on (deploy/README.md "MCP server").
+  # Two database connections are enough: a call is one or two queries.
+  mcp:
+    <<: *app
+    profiles: [mcp]
+    command: ['pnpm', '-s', 'mcp']
+    environment:
+      <<: *analysis-env
+      DB_POOL_MAX: 2
+      MCP_HOST: 0.0.0.0
+      MCP_PUBLIC_HOST: ${MCP_PUBLIC_HOST:-}
+      MCP_SECRET: ${MCP_SECRET:-}
+      MCP_RATE_PER_MINUTE:
+    ports: ['127.0.0.1:3007:3007']
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3007/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
         ]
       interval: 15s
       timeout: 5s

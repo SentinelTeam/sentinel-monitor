@@ -74,6 +74,7 @@ export const modelFor = (role: 'orchestrator' | 'searcher') =>
 export const loadResearchPrompts = () => ({
   orchestrator: loadPrompt(PROMPTS.researchOrchestrator),
   searcher: loadPrompt(PROMPTS.researchSearcher),
+  reading: loadPrompt(PROMPTS.researchReading),
 });
 
 // The model a cost is filed under in the ledger (llm_spend.model).

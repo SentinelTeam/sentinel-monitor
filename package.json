@@ -38,6 +38,7 @@
     "analyze": "tsx analyze/commands/pipeline.ts",
     "analyze:asks": "tsx analyze/commands/asks.ts",
     "analyze:research": "tsx analyze/commands/research.ts",
+    "mcp": "tsx mcp/main.ts",
     "analyze:places": "tsx analyze/commands/places.ts",
     "analyze:novelty": "tsx analyze/commands/novelty.ts",
     "analyze:filter-shadow": "tsx analyze/commands/comment-filter.ts",
@@ -60,6 +61,7 @@
     "test:db": "docker compose -f deploy/test-db.yml up -d --wait"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@mozilla/readability": "^0.6.0",
     "adm-zip": "^0.6.1",
     "better-auth": "^1.7.10",

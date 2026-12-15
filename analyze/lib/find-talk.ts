@@ -14,7 +14,7 @@ import { client as sql } from '../../store/db';
 type Db = typeof sql;
 import { RESEARCH } from '../config';
 import { itemLinks } from './links';
-import { searchTerms, termsIn } from './lookup';
+import { searchTerms } from './lookup';
 
 export type TalkKind = 'reddit_post' | 'reddit_comment' | 'tweet' | 'chan_post';
 export type TalkSource = 'reddit' | 'twitter' | '4chan';
@@ -55,6 +55,22 @@ export interface TalkDetail {
 }
 
 const tsQuery = (terms: string[]) => terms.join(' | ');
+
+// How many of the query's words a post must have. One or two prove little: "unit" and "backup" are in a flat for rent as well as in a report
+// about Unit 42. So a post needs six in ten of the words, and never fewer than two, unless the query has only one or two.
+export const wordsNeeded = (terms: number) => (terms <= 2 ? 1 : Math.max(2, Math.ceil(terms * 0.6)));
+
+// How many of the terms begin a word of the text, whatever the accents and the case: "missile" counts for "missiles", and "unit" does not count
+// for "community" (a plain substring would).
+export function wordsIn(terms: string[], text: string): number {
+  const plain = (s: string) =>
+    s
+      .normalize('NFD')
+      .replace(/\p{M}+/gu, '')
+      .toLowerCase();
+  const words = [...new Set(plain(text).match(/[\p{L}\p{N}]+/gu) ?? [])];
+  return terms.filter((term) => words.some((w) => w.startsWith(plain(term)))).length;
+}
 
 // The ids of the subreddits filed under a topic (or under any topic): they change rarely, and looking them up costs a scan of a table of 270,000
 // subreddits, so they are kept for ten minutes.
@@ -99,7 +115,13 @@ const keptChan = sql`EXISTS (SELECT 1 FROM analyzable_items a WHERE a.chan_post_
 
 type Ranked = Talk & { rank: number };
 
-async function redditPosts(db: Db, query: string, q: TalkQuery, subs: number[]): Promise<Ranked[]> {
+// How many of the query's words a row has (`v.v` is its words). The candidates of a source are taken in this order, so that a post with most
+// of the words is not pushed out by forty posts that repeat one of them.
+const wordsMatched = (terms: string[]) =>
+  sql`(SELECT count(*) FROM unnest(${terms}::text[]) AS w(word) WHERE v.v @@ to_tsquery('simple', w.word))`;
+
+async function redditPosts(db: Db, terms: string[], q: TalkQuery, subs: number[]): Promise<Ranked[]> {
+  const query = tsQuery(terms);
   if (!subs.length) return [];
   const rows = await db<
     {
@@ -123,7 +145,7 @@ async function redditPosts(db: Db, query: string, q: TalkQuery, subs: number[]):
     WHERE p.published_at >= now() - make_interval(days => ${q.days}) AND v.v @@ q.q
       AND p.subreddit_id = ANY(${subs}::bigint[])
       AND NOT ${keptReddit}
-    ORDER BY rank DESC LIMIT ${RESEARCH.talkTake}`;
+    ORDER BY ${wordsMatched(terms)} DESC, rank DESC LIMIT ${RESEARCH.talkTake}`;
   return rows.map((r) => ({
     id: `reddit_post:${r.id}`,
     thread: { type: 'reddit', postId: r.id },
@@ -139,7 +161,8 @@ async function redditPosts(db: Db, query: string, q: TalkQuery, subs: number[]):
   }));
 }
 
-async function tweets(db: Db, query: string, q: TalkQuery): Promise<Ranked[]> {
+async function tweets(db: Db, terms: string[], q: TalkQuery): Promise<Ranked[]> {
+  const query = tsQuery(terms);
   const rows = await db<
     {
       id: number;
@@ -157,7 +180,7 @@ async function tweets(db: Db, query: string, q: TalkQuery): Promise<Ranked[]> {
     FROM tweets t, q, LATERAL (SELECT to_tsvector('simple', coalesce(t.body, '')) AS v) v
     WHERE NOT t.is_retweet AND t.body IS NOT NULL AND t.published_at >= now() - make_interval(days => ${q.days})
       AND v.v @@ q.q AND NOT ${keptTweet}
-    ORDER BY rank DESC LIMIT ${RESEARCH.talkTake}`;
+    ORDER BY ${wordsMatched(terms)} DESC, rank DESC LIMIT ${RESEARCH.talkTake}`;
   return rows.map((r) => ({
     id: `tweet:${r.external_id}`,
     thread: { type: 'tweet', externalId: r.external_id },
@@ -173,7 +196,8 @@ async function tweets(db: Db, query: string, q: TalkQuery): Promise<Ranked[]> {
   }));
 }
 
-async function chanPosts(db: Db, query: string, q: TalkQuery): Promise<Ranked[]> {
+async function chanPosts(db: Db, terms: string[], q: TalkQuery): Promise<Ranked[]> {
+  const query = tsQuery(terms);
   const rows = await db<
     {
       id: number;
@@ -193,7 +217,7 @@ async function chanPosts(db: Db, query: string, q: TalkQuery): Promise<Ranked[]>
            c.is_op, c.published_at::text AS published_at, ts_rank(v.v, q.q, 1)::float8 AS rank
     FROM chan_posts c, q, LATERAL (SELECT to_tsvector('simple', coalesce(c.thread_subject, '') || ' ' || coalesce(c.body, '')) AS v) v
     WHERE c.is_op AND c.published_at >= now() - make_interval(days => ${q.days}) AND v.v @@ q.q AND NOT ${keptChan}
-    ORDER BY rank DESC LIMIT ${RESEARCH.talkTake}`;
+    ORDER BY ${wordsMatched(terms)} DESC, rank DESC LIMIT ${RESEARCH.talkTake}`;
   return rows.map((r) => ({
     id: `chan_post:${r.id}`,
     thread: { type: 'chan', board: r.board, threadNo: r.thread_no },
@@ -209,8 +233,8 @@ async function chanPosts(db: Db, query: string, q: TalkQuery): Promise<Ranked[]>
   }));
 }
 
-// The posts that are about the words, best first, at most RESEARCH.talkResults. A post needs two of the query's words (one when the query has
-// only one or two), as in the word search of search_items, so that one common word does not bring in every post that has it.
+// The posts that are about the words, at most RESEARCH.talkResults: those with the most of the query's words first, and among those the best
+// ranked. A post needs most of the words (wordsNeeded), so that one or two common words do not bring in every post that has them.
 export async function searchTalk(
   description: string,
   q: TalkQuery,
@@ -222,13 +246,12 @@ export async function searchTalk(
     onDetail?.({ terms, candidates, slow: [], returned: 0 });
     return [];
   }
-  const query = tsQuery(terms);
   const wanted = (s: TalkSource) => (q.scope ? s === 'reddit' : !q.source || q.source === s);
   const none = { rows: [] as Ranked[], slow: false };
   const [reddit, twitter, chan] = await Promise.all([
-    wanted('reddit') ? subredditIds(q.scope).then((subs) => bounded((db) => redditPosts(db, query, q, subs))) : none,
-    wanted('twitter') ? bounded((db) => tweets(db, query, q)) : none,
-    wanted('4chan') ? bounded((db) => chanPosts(db, query, q)) : none,
+    wanted('reddit') ? subredditIds(q.scope).then((subs) => bounded((db) => redditPosts(db, terms, q, subs))) : none,
+    wanted('twitter') ? bounded((db) => tweets(db, terms, q)) : none,
+    wanted('4chan') ? bounded((db) => chanPosts(db, terms, q)) : none,
   ]);
   candidates.reddit = reddit.rows.length;
   candidates.twitter = twitter.rows.length;
@@ -242,12 +265,13 @@ export async function searchTalk(
   )
     .filter(([r]) => r.slow)
     .map(([, name]) => name);
-  const need = terms.length <= 2 ? 1 : 2;
+  const need = wordsNeeded(terms.length);
   const out = [...reddit.rows, ...twitter.rows, ...chan.rows]
-    .filter((t) => termsIn(terms, `${t.title ?? ''} ${t.text}`) >= need)
-    .sort((a, b) => b.rank - a.rank || a.id.localeCompare(b.id))
+    .map((t) => ({ ...t, words: wordsIn(terms, `${t.title ?? ''} ${t.text}`) }))
+    .filter((t) => t.words >= need)
+    .sort((a, b) => b.words - a.words || b.rank - a.rank || a.id.localeCompare(b.id))
     .slice(0, RESEARCH.talkResults)
-    .map(({ rank: _rank, ...talk }) => talk);
+    .map(({ rank: _rank, words: _words, ...talk }) => talk);
   onDetail?.({ terms, candidates, slow, returned: out.length });
   return out;
 }

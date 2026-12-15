@@ -272,12 +272,23 @@ describe('research commands', () => {
     ]);
   });
 
+  it('passes on what the person replied about how the question was read', async () => {
+    const r = await send('POST', '/research/4/commands', { kind: 'continue', reply: ' The storm in Paraguay. ' });
+    expect(r.status).toBe(201);
+    expect(calls).toEqual([
+      ['command', 4, 'analyst@example.org', false, { kind: 'continue', reply: 'The storm in Paraguay.' }],
+    ]);
+  });
+
   it('refuses what is not a command, a choice that is not one of three, and a reader', async () => {
     expect((await send('POST', '/research/4/commands', { kind: 'delete_everything' })).status).toBe(400);
     expect(
       (await send('POST', '/research/4/commands', { kind: 'lead_choice', lead: 'L1', choice: 'maybe' })).status,
     ).toBe(400);
     expect((await send('POST', '/research/4/commands', { kind: 'continue', extra: 1 })).status).toBe(400);
+    expect((await send('POST', '/research/4/commands', { kind: 'continue', reply: 'x'.repeat(1_001) })).status).toBe(
+      400,
+    );
     expect((await send('POST', '/research/abc/commands', { kind: 'continue' })).status).toBe(400);
     expect((await send('POST', '/research/4/commands', { kind: 'continue' }, 'reader')).status).toBe(403);
     expect(calls).toEqual([]);

@@ -43,7 +43,7 @@ export function describeSources(keys: string[], evidence: Evidence, maxChars = R
   const head =
     `${SOURCE_LIST_HEADER} (key · kind · source · date · title). What a key's kind is decides what it can support: a news item, a web page or one of ` +
     'our items can support a fact; a discussion is what a person wrote, and a claim that rests only on discussions belongs in "What people are saying", ' +
-    'not in "What happened", even if a finding wrote it with another key.';
+    'not stated as a fact in another section, even if a finding wrote it with another key.';
   const lines: string[] = [];
   const room = maxChars - TRAILER_ROOM; // the line that counts what was left out must fit too
   let used = head.length;

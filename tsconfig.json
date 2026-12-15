@@ -19,6 +19,7 @@
     "analyze/**/*.ts",
     "test/**/*.ts",
     "tui/**/*.ts",
+    "mcp/**/*.ts",
     "tui/**/*.tsx",
     "drizzle.config.ts",
     "vitest.config.ts"
