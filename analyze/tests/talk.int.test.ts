@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { client as sql } from '../../store/db';
 import { resetData } from '../../test/db';
-import { bounded, forgetSubreddits, readThread, searchTalk } from '../lib/find-talk';
+import { bounded, forgetSubreddits, readThread, searchTalk, wordsIn, wordsNeeded } from '../lib/find-talk';
 
 beforeEach(async () => {
   await resetData();
@@ -115,8 +115,33 @@ describe('searchTalk', () => {
     await post(r, 'The report', 'only one of the words');
     await post(r, 'METR report', 'both words are here');
     await post(r, 'METR report old', 'both words but old', 20);
-    const found = await searchTalk('METR report task length', { days: 7 });
+    const found = await searchTalk('METR report length', { days: 7 });
     expect(found.map((t) => t.title)).toEqual(['METR report']);
+  });
+
+  it('a long query needs most of its words, and the posts with the most of them come first', async () => {
+    expect([1, 2, 3, 4, 5, 6, 7].map(wordsNeeded)).toEqual([1, 1, 2, 3, 3, 4, 5]);
+    // A word counts when it begins a word of the post, not when it is inside one.
+    expect(wordsIn(['unit', 'missile', 'pena'], 'A community opportunity. Missiles over Peña.')).toBe(2);
+    const r = await subreddit('x');
+    // Two common words of the query, repeated: before, this was enough and ranked high.
+    await post(
+      r,
+      'Flat for rent: unit with backup generator',
+      'The unit has a backup. A backup for every unit. Unit, backup.',
+    );
+    const some = await post(r, 'Unit 42 on a fake backup tool', 'Sites served it to coding agents.');
+    const most = await post(r, 'gitcopies: Unit 42 found a fake backup skill', 'Served to coding agents.');
+    const found = await searchTalk('gitcopies Unit 42 backup skill fake', { days: 7 });
+    expect(found.map((t) => t.id)).toEqual([`reddit_post:${most}`, `reddit_post:${some}`]);
+  });
+
+  it('a post with most of the words is found among many that repeat one of them', async () => {
+    const r = await subreddit('x');
+    for (let i = 0; i < 60; i++) await post(r, `storm storm storm ${i}`, 'storm storm storm storm');
+    const wanted = await post(r, 'A long post', `${'filler '.repeat(300)} the storm reached Paraguay near Asuncion`);
+    const found = await searchTalk('storm Paraguay Asuncion', { days: 7 });
+    expect(found.map((t) => t.id)).toEqual([`reddit_post:${wanted}`]);
   });
 
   it('a question with no usable word finds nothing', async () => {
