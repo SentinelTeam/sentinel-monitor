@@ -57,7 +57,7 @@ export const PROMPTS = {
   places: 'places.v1',
   original: 'original.v1',
   earlySignals: 'early-signals.v1',
-  researchOrchestrator: 'research-orchestrator.v1',
+  researchOrchestrator: 'research-orchestrator.v2',
   researchSearcher: 'research-searcher.v1',
   researchAnswer: 'research-answer.v1',
 };

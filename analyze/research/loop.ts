@@ -564,7 +564,7 @@ export async function runResearch(input: RunInput, deps: LoopDeps): Promise<Outc
           await emit({ kind: 'budget', message: 'writing the report now: the analyst asked for it' });
           messages.push({
             role: 'user',
-            content: `${decision}\n\nThe analyst asks for the report now. Write the final report from the findings you have. Say plainly what is missing, and list the leads that were not followed under "What we do not know", each with why it would matter.`,
+            content: `${decision}\n\nThe analyst asks for the report now. Write the final report from the findings you have. A lead that was not followed goes under "What is not known" only if it would change the answer, with why it would matter.`,
           });
         } else {
           partial = true;
@@ -572,7 +572,7 @@ export async function runResearch(input: RunInput, deps: LoopDeps): Promise<Outc
           await emit({ kind: 'budget', message: `writing the report now: ${why}` });
           messages.push({
             role: 'user',
-            content: `Write the final report now from the findings you have (${why}). Say plainly what is missing.`,
+            content: `Write the final report now from the findings you have (${why}). What is missing and would change the answer goes under "What is not known".`,
           });
         }
       }
