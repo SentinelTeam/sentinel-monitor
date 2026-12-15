@@ -19,7 +19,7 @@ All four only read.
 | `search_items` | The kept items (news, posts, tweets), by meaning and by words: a summary, the source, the date, the address | `query`, `days` (1 to 30, default 7) |
 | `search_discussions` | What people wrote, unreviewed: Reddit posts, tweets, 4chan opening posts, by words | `query`, `days`, `source`, `scope` |
 | `read_thread` | A post and what was said under it | `thread`, as a `search_discussions` result gives it (`reddit:12`) |
-| `read_item` | The text of an item, not its summary | `key`, as `search_items` gives it (`n12`) |
+| `read_item` | The text of an item, not its summary | `key`, as `search_items` gives it (`n12`); `offset` to read on in a long text |
 
 They run the same searches as our own research (`analyze/research/tools.ts`). The difference is that a call here stands alone: nothing is remembered between calls, so an item is named by its key and a thread by a reference that stays true.
 
@@ -68,7 +68,7 @@ From Anthropic's connector documentation ([building a connector](https://claude.
 | Streamable HTTP (a server that speaks only over a terminal is not used by Research) | Done |
 | Tools that only read, each declaring `readOnlyHint` | Done |
 | Every tool has a title and a name of 64 characters or fewer | Done |
-| A result under about 150,000 characters | Done: the longest possible is under 30,000 |
+| A result under about 150,000 characters | Done: the longest possible is under 60,000 |
 | An answer within 240 seconds | Done by design: the slowest search gives up on a source after 45 seconds |
 | Reachable from the internet over HTTPS on port 443 | Done, through the reverse proxy ([On the internet](#on-the-internet)) |
 | A server with no sign-in, or with OAuth | Done: no sign-in, behind a secret address. **Not yet**: OAuth, a sign-in per person |
