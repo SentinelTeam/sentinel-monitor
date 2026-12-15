@@ -15,6 +15,7 @@ The whole thing in one paragraph (to say out loud): an analyst asks a question; 
 
 | ☐ | File | Look at | You can answer |
 |---|---|---|---|
+| ☐ | [analyze/prompts/research-reading.v1.md](../../analyze/prompts/research-reading.v1.md) (13) | The JSON it must answer with, when a question may be asked | What is the analyst shown before anything is searched? When does the model ask something, and why at most twice? (The step itself is `readQuestion` in `loop.ts`: a supervised run waits on it at round 0, an automatic one goes on.) |
 | ☐ | [analyze/prompts/research-orchestrator.v2.md](../../analyze/prompts/research-orchestrator.v2.md) (59) | The numbered steps, the report's form (a fixed "Answer", then only the sections the question needs), the voice, the rules | What does the main model do, in what order? Which sections may a report have, and when is one left out? Why may the report never say "I cannot confirm"? Why "do not use what you remember"? Why must every sentence end with keys? |
 | ☐ | [analyze/prompts/research-searcher.v1.md](../../analyze/prompts/research-searcher.v1.md) (16) | The five tools (`search_items`, `web_search`, `search_discussions`, `read_thread`, `read_item`), "Not found:" | What does a searcher return, and what is it forbidden to claim from a web result? |
 

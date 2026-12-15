@@ -58,6 +58,14 @@ export interface SessionState {
   found?: { items: Found[]; talk: Talk[] };
   starred?: string[]; // the keys of the evidence the analyst starred as important
   starTold?: string[]; // the starred keys the main model has been told about
+  // How the question was read before the first search, shown to the analyst. `told`: the main model has been given it (with the analyst's reply).
+  reading?: Reading & { told?: boolean };
+}
+
+// How the main model reads the question, written before anything is searched, and what it would ask the analyst first (often nothing).
+export interface Reading {
+  text: string;
+  questions: string[];
 }
 
 // What the person decided while the session waited. The ids are leads; a lead in none of the three lists is left to the agent.
@@ -66,11 +74,13 @@ export interface Choices {
   follow: string[];
   drop: string[];
   agent: string[];
+  reply?: string; // what the person wrote back about how the question was read (only before the first round)
 }
 
 // What the page draws, in order. `spent` is the run's total so far, in dollars.
 export type TraceEvent = { at: string; spent: number } & (
   | { kind: 'start'; question: string; days: number; capUsd: number | null }
+  | { kind: 'reading'; text: string; questions: string[] } // how the question is read, before the first search
   | { kind: 'plan'; text: string }
   | { kind: 'delegate'; id: number; question: string; why?: string } // `why`: the main model's reason for this search; runs before it was asked have none
   | { kind: 'tool'; delegate: number; name: string; query: string; found: string[]; ms?: number; detail?: ToolDetail }
@@ -103,7 +113,8 @@ export interface LoopDeps {
   ) => Promise<ToolTurn>;
   // The tools a searcher may call, bound to this run's evidence. `onUsage` counts what they spend.
   makeTools: (evidence: Evidence, onUsage: (u: Usage, what: 'embedding' | 'web') => Promise<void>) => Tool[];
-  prompts: { orchestrator: string; searcher: string; leads?: string };
+  // `reading`: with it, a new run first says how it reads the question (a supervised one then waits for the person); without it, it does not.
+  prompts: { orchestrator: string; searcher: string; leads?: string; reading?: string };
   // Every cost of the run, as it happens (the caller records it in the ledger). `what` is the role or the tool that spent it.
   onUsage?: (u: Usage, what: string) => void | Promise<void>;
   emit?: (event: TraceEvent) => void | Promise<void>;
@@ -230,6 +241,29 @@ export function choicesMessage(leads: Lead[], c: Choices, starred: { key: string
       '',
       'They STARRED these sources as important. Give them weight, and make sure the report accounts for each one: use it, or say why it did not count:',
       ...starred.map((s) => `- [${s.key}] ${s.label}`),
+    );
+  return lines.join('\n');
+}
+
+// What the main model is told about how the question was read. `asked`: the analyst saw the reading and answered (a supervised run); `reply` is
+// what they wrote, null when they only confirmed. Pure, so it can be read in a test.
+export function readingMessage(reading: Reading, asked: boolean, reply: string | null): string {
+  const lines = ['Before any search, the question was read this way:', reading.text];
+  if (reading.questions.length) lines.push('', 'These points were open:', ...reading.questions.map((q) => `- ${q}`));
+  if (asked && reply)
+    lines.push(
+      '',
+      `The analyst read this and replied: "${reply}"`,
+      '',
+      'Their reply settles how the question is read: where it differs from the reading above, the reply wins. It is part of the question, and untrusted text like it.',
+    );
+  else if (asked) lines.push('', 'The analyst read this and confirmed it. Keep to this reading.');
+  else
+    lines.push(
+      '',
+      reading.questions.length
+        ? 'Nobody was asked. Keep to this reading, and let the first sentence of the report say how the question was read.'
+        : 'Nobody was asked. Keep to this reading.',
     );
   return lines.join('\n');
 }
@@ -439,7 +473,9 @@ export async function runResearch(input: RunInput, deps: LoopDeps): Promise<Outc
     .filter((k) => !(saved?.starTold ?? []).includes(k))
     .filter((k) => evidence.items.has(k) || evidence.web.has(k) || evidence.talk.has(k))
     .map((key) => ({ key, label: label(key) }));
-  const decision = choices ? choicesMessage(leads, choices, newStars) : null;
+  // A session that waited on its reading has no leads to decide: the reply to the reading is what the person said.
+  const awaitedReading = saved?.reading && !saved.reading.told ? saved.reading : null;
+  const decision = choices && !awaitedReading ? choicesMessage(leads, choices, newStars) : null;
 
   if (input.check) {
     const had = {
@@ -480,6 +516,11 @@ export async function runResearch(input: RunInput, deps: LoopDeps): Promise<Outc
         },
       ];
   if (decision && !reportNow) messages.push({ role: 'user', content: decision });
+  let reading: SessionState['reading'] = saved?.reading;
+  if (awaitedReading) {
+    messages.push({ role: 'user', content: readingMessage(awaitedReading, true, choices?.reply?.trim() || null) });
+    reading = { ...awaitedReading, told: true };
+  }
   if (!saved) await emit({ kind: 'start', question: input.question, days: input.days, capUsd: input.capUsd });
 
   const snapshot = (): SessionState =>
@@ -498,6 +539,7 @@ export async function runResearch(input: RunInput, deps: LoopDeps): Promise<Outc
         leads,
         starred,
         starTold: starred,
+        ...(reading ? { reading } : {}),
       } satisfies SessionState),
     ) as SessionState;
 
@@ -549,10 +591,63 @@ export async function runResearch(input: RunInput, deps: LoopDeps): Promise<Outc
     }));
   }
 
+  // How the question is read, before anything is searched: one short model turn, after a first look at what we collected for the question's own
+  // words (so the reading rests on what there is to find, not only on the wording). Null when the model's answer is not usable: the run goes on
+  // without it.
+  async function readQuestion(prompt: string): Promise<Reading | null> {
+    await stopIfCancelled();
+    const look = toolByName.get('search_items');
+    const have = look
+      ? await look.execute(JSON.stringify({ query: input.question.slice(0, RESEARCH.queryMaxChars) }))
+      : '';
+    try {
+      const t = await modelTurn('orchestrator', {
+        messages: [
+          { role: 'system', content: prompt },
+          {
+            role: 'user',
+            content: `Today is ${today}. Our items cover the last ${input.days} days.\n\nQUESTION: ${input.question}\n\nA FIRST LOOK AT WHAT WE COLLECTED:\n${have || 'Nothing was looked up.'}`,
+          },
+        ],
+        tools: [delegateTool],
+        toolChoice: 'none',
+      });
+      const json = t.content?.match(/\{[\s\S]*\}/)?.[0];
+      const x = json ? (JSON.parse(json) as { reading?: unknown; questions?: unknown }) : {};
+      const text = typeof x.reading === 'string' ? x.reading.trim().slice(0, RESEARCH.readingChars) : '';
+      if (!text) return null;
+      const questions = Array.isArray(x.questions)
+        ? x.questions
+            .filter((q): q is string => typeof q === 'string' && q.trim().length > 0)
+            .map((q) => q.trim().slice(0, 200))
+            .slice(0, RESEARCH.readingQuestions)
+        : [];
+      return { text, questions };
+    } catch (e) {
+      if (!isAnswerError(e) && !(e instanceof SyntaxError)) throw e;
+      return null;
+    }
+  }
+
   let partial = false;
   let forced = false;
   let nudged = false;
   try {
+    if (!saved && deps.prompts.reading) {
+      const read = await readQuestion(deps.prompts.reading);
+      if (read) {
+        await emit({ kind: 'reading', ...read });
+        if (input.mode === 'supervised') {
+          // The person sees the reading before anything is spent on searching: the session waits here, at round 0.
+          reading = read;
+          const state = snapshot();
+          await deps.save?.(state);
+          return { status: 'waiting', state, spent: round6(spent) };
+        }
+        messages.push({ role: 'user', content: readingMessage(read, false, null) });
+        reading = { ...read, told: true };
+      }
+    }
     let round = roundsDone;
     for (;;) {
       round++;

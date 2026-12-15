@@ -60,6 +60,7 @@ export const PROMPTS = {
   researchOrchestrator: 'research-orchestrator.v2',
   researchSearcher: 'research-searcher.v1',
   researchAnswer: 'research-answer.v1',
+  researchReading: 'research-reading.v1',
 };
 
 // Desks. Every relevant item is tagged with one or more of these; the daily report has a section per desk.
@@ -368,6 +369,8 @@ export const RESEARCH = {
   webResults: 6, // web results one web_search call returns
   snippetChars: 300, // what the model reads of a web result's description
   queryMaxChars: 300, // the longest search query a tool accepts
+  readingChars: 700, // the longest reading of the question shown before the first search
+  readingQuestions: 2, // the most the model may ask the person before it starts
   // Discussions: raw posts nobody reviewed (analyze/lib/find-talk.ts), searched by words and read thread by thread.
   talkResults: 10, // posts one search_discussions call returns
   talkTimeoutMs: 45_000, // the time one source's search may take; after it that source is left out of the result (measured: the first search after a quiet hour reads a week of posts from disk, 10 to 30 s; the next ones are warm)

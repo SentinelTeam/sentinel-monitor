@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Talk } from '../lib/find-talk';
 import type { Found } from '../lib/lookup';
 import type { Lead, SessionState } from '../research/loop';
-import { attach } from '../research/session';
+import { attach, toChoices, type CommandRow } from '../research/session';
 
 const item = (n: number): Found => ({
   key: `n${n}`,
@@ -99,5 +99,28 @@ describe('attach', () => {
     const before = JSON.stringify(s);
     attach(s, 'L1', ['n2']);
     expect(JSON.stringify(s)).toBe(before);
+  });
+});
+
+describe('the reply to how the question was read', () => {
+  const command = (id: number, args: Record<string, unknown>): CommandRow => ({
+    id,
+    kind: 'continue',
+    args,
+    actor: 'ana@example.org',
+    createdAt: '2026-11-12T00:00:00.000Z',
+    appliedAt: null,
+    error: null,
+  });
+
+  it('travels with the continue that starts the first round, and is absent when the person only confirmed', () => {
+    expect(toChoices([command(1, { reply: '  The November one. ' })], [], 0)).toEqual({
+      action: 'continue',
+      follow: [],
+      drop: [],
+      agent: [],
+      reply: 'The November one.',
+    });
+    expect(toChoices([command(1, {})], [], 0)).toEqual({ action: 'continue', follow: [], drop: [], agent: [] });
   });
 });
