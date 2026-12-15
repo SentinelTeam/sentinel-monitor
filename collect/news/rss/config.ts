@@ -57,6 +57,42 @@ export const FEEDS: Feed[] = [
     tags: ['cyber'],
   },
   {
+    name: 'AWS Security',
+    url: 'https://aws.amazon.com/blogs/security/feed/',
+    origin: 'rss:aws-security',
+    tags: ['cyber'],
+  },
+  {
+    name: 'huntback',
+    url: 'https://huntback.io/blog/feed.xml',
+    origin: 'rss:huntback',
+    tags: ['cyber'],
+  },
+  {
+    name: 'Beazley Security Labs',
+    url: 'https://labs.beazley.security/articles/atom.xml',
+    origin: 'rss:beazley-security-labs',
+    tags: ['cyber'],
+  },
+  {
+    name: 'Acronis Threat Research Unit',
+    url: 'https://www.acronis.com/en-us/tru/feed.xml',
+    origin: 'rss:acronis-tru',
+    tags: ['cyber'],
+  },
+  {
+    name: 'Zscaler ThreatLabz',
+    url: 'https://www.zscaler.com/blogs/feeds/security-research',
+    origin: 'rss:zscaler-threatlabz',
+    tags: ['cyber'],
+  },
+  {
+    name: 'MalBear Labs',
+    url: 'https://malbearlabs.com/feed.xml',
+    origin: 'rss:malbear-labs',
+    tags: ['cyber'],
+  },
+  {
     name: 'BBC cyber attacks',
     url: 'https://www.bbc.com/news/topics/cp3mvpdp1r2t/rss.xml',
     origin: 'rss:bbc-cyber',
@@ -152,6 +188,12 @@ export const FEEDS: Feed[] = [
     url: 'https://simonwillison.net/atom/everything/',
     origin: 'rss:simonwillison',
     tags: ['ai', 'blog'],
+  },
+  {
+    name: 'Rogue AI Tracker',
+    url: 'https://rogueaitracker.com/feed.xml',
+    origin: 'rss:rogue-ai-tracker',
+    tags: ['ai'],
   },
 
   // ── India ── (provenance unreviewed except Times of India: low propaganda risk)
