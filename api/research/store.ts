@@ -390,7 +390,12 @@ export const dbResearch: ResearchStore = {
       !canStartRound(row.round, Number(row.cost_usd), row.cap_usd === null ? null : Number(row.cap_usd))
     )
       return 'cannot_continue';
-    const args = body.kind === 'lead_choice' ? { lead: body.lead, choice: body.choice } : {};
+    const args =
+      body.kind === 'lead_choice'
+        ? { lead: body.lead, choice: body.choice }
+        : body.kind === 'continue' && body.reply && row.round === 0
+          ? { reply: body.reply } // a reply is to the reading of the question, which is shown only before the first round
+          : {};
     // Only while it is still waiting: the worker may have taken it between the read and this insert.
     const [made] = await sql<{ id: number }[]>`
       INSERT INTO research_commands (run_id, kind, args, actor)

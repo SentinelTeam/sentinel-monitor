@@ -2,7 +2,7 @@
 //   POST   /research        { question, days?, mode? }   queue a run (it has no money limit: only the rounds and the searches per round); the research worker takes it within seconds
 //   GET    /research        the runs made, newest first
 //   GET    /research/:id    one run: its status and trace (growing while it works), and the report when done
-//   POST   /research/:id/commands  a person steering a supervised session: { kind: 'lead_choice', lead, choice } | { kind: 'continue' } | { kind: 'write_report' }
+//   POST   /research/:id/commands  a person steering a supervised session: { kind: 'lead_choice', lead, choice } | { kind: 'continue', reply? } | { kind: 'write_report' }
 //   POST   /research/:id/leads     a person adding a lead by hand: { text, matters?, howToCheck? }
 //   POST   /research/:id/stars     star or unstar a source of the evidence: { key, starred }
 //   POST   /research/:id/items     bring results of the latest search by hand into the evidence: { refs }
