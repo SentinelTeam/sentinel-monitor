@@ -8,7 +8,7 @@ C = docker compose --env-file .env -f deploy/docker-compose.yml
 .PHONY: help ps status logs errors db migrate deploy restart stop start down report report-date weekly weekly-date load
 
 help: ## this list
-	@echo 'Sentinel. Usage: make <command>   (s=<service> picks one; services: rss gdelt hn arxiv wikinews gmw anthropic swpc text analyze watch api report · reddit signals filter-shadow · twitter · chan · forums · asks research novelty places · mcp · migrate)'
+	@echo 'Sentinel. Usage: make <command>   (s=<service> picks one; services: rss gdelt hn arxiv wikinews gmw anthropic alignment swpc text analyze watch api report · reddit signals filter-shadow · twitter · chan · forums · asks research novelty places · mcp · migrate)'
 	@echo
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
 

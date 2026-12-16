@@ -23,12 +23,12 @@ export const skipped = (env: NodeJS.ProcessEnv = process.env) =>
   );
 
 // How long without a new row is too long for each source. Generous on purpose: a warning that is always on gets ignored.
-// Not here, because their rows are rare by nature and "no new row" would be on all the time: anthropic (a few posts a month) and
+// Not here, because their rows are rare by nature and "no new row" would be on all the time: anthropic, alignment (a few posts a month) and
 // swpc (alerts only when the sun does something). Checking them takes a heartbeat from the collector, which there is not.
 export const SOURCES = [
   { name: 'chan', maxMinutes: 120 }, // seven boards, live threads followed every 2.5 minutes
   { name: 'gdelt', maxMinutes: 180 }, // a file every 15 minutes, but only articles over the casualty cut are kept
-  { name: 'rss', maxMinutes: 120 }, // 60 feeds every 30 minutes, any origin that has no collector of its own
+  { name: 'rss', maxMinutes: 120 }, // 63 feeds every 30 minutes, any origin that has no collector of its own
   { name: 'hn', maxMinutes: 360 }, // stories with 10+ points, polled every hour
   { name: 'arxiv', maxMinutes: 720 }, // papers are submitted all week, the listing is read every 30 minutes
   { name: 'wikinews', maxMinutes: 36 * 60 }, // one row per event, a few a day
@@ -37,7 +37,21 @@ export const SOURCES = [
 export type SourceName = (typeof SOURCES)[number]['name'];
 
 // Origins that have a collector (and so a line above, or a reason to be left out) of their own; every other origin is `rss`.
-export const OWN_ORIGINS = ['gdelt', 'hn', 'arxiv', 'wikinews', 'gmw', 'anthropic', 'swpc'] as const;
+export const OWN_ORIGINS = [
+  'gdelt',
+  'hn',
+  'arxiv',
+  'wikinews',
+  'gmw',
+  'anthropic',
+  'openai-alignment',
+  'anthropic-alignment',
+  'aisi',
+  'apollo-research',
+  'transluce',
+  'irregular',
+  'swpc',
+] as const;
 
 // How far back the news query looks (it reads the published_at index).
 export const NEWS_LOOKBACK = '3 days';
