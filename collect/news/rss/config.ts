@@ -148,6 +148,63 @@ export const FEEDS: Feed[] = [
     tags: ['news', 'china'],
     lang: 'zh',
   },
+  // CGTN and Chinese technology press
+  // Added: 2026-12-16
+  {
+    name: 'CGTN China',
+    url: 'https://www.cgtn.com/subscribe/rss/section/china.xml',
+    origin: 'rss:cgtn-china',
+    tags: ['news', 'china', 'state-media'],
+  },
+  {
+    name: 'CGTN Business',
+    url: 'https://www.cgtn.com/subscribe/rss/section/business.xml',
+    origin: 'rss:cgtn-business',
+    tags: ['news', 'china', 'economy', 'state-media'],
+  },
+  {
+    name: 'CGTN Technology',
+    url: 'https://www.cgtn.com/subscribe/rss/section/tech-sci.xml',
+    origin: 'rss:cgtn-tech',
+    tags: ['news', 'china', 'tech', 'science', 'state-media'],
+  },
+  {
+    name: 'iFanr',
+    url: 'https://www.ifanr.com/feed',
+    origin: 'rss:ifanr',
+    tags: ['news', 'china', 'tech'],
+    lang: 'zh',
+  },
+
+  // ── Taiwan ──
+  {
+    name: 'CNA Cross-Strait',
+    url: 'https://feeds.feedburner.com/rsscna/mainland',
+    origin: 'rss:cna-mainland',
+    tags: ['news', 'taiwan', 'china'],
+    lang: 'zh',
+  },
+  {
+    name: 'Liberty Times Defense',
+    url: 'https://news.ltn.com.tw/rss/def.xml',
+    origin: 'rss:ltn-defense',
+    tags: ['news', 'taiwan', 'military'],
+    lang: 'zh',
+  },
+
+  // ── Ukraine ──
+  {
+    name: 'The Kyiv Independent',
+    url: 'https://kyivindependent.com/news-archive/rss/',
+    origin: 'rss:kyiv-independent',
+    tags: ['news', 'ukraine'],
+  },
+  {
+    name: 'Ukrainska Pravda',
+    url: 'https://www.pravda.com.ua/eng/rss/view_news/',
+    origin: 'rss:ukrainska-pravda',
+    tags: ['news', 'ukraine'],
+  },
 
   // ── Tech and AI press ─────────────────────────────────────────────────
   {
