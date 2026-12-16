@@ -146,21 +146,18 @@ export const FEEDS: Feed[] = [
     url: 'https://www.cgtn.com/subscribe/rss/section/china.xml',
     origin: 'rss:cgtn-china',
     tags: ['news', 'china', 'state-media'],
-    lang: 'en',
   },
   {
     name: 'CGTN Business',
     url: 'https://www.cgtn.com/subscribe/rss/section/business.xml',
     origin: 'rss:cgtn-business',
     tags: ['news', 'china', 'economy', 'state-media'],
-    lang: 'en',
   },
   {
     name: 'CGTN Technology',
     url: 'https://www.cgtn.com/subscribe/rss/section/tech-sci.xml',
     origin: 'rss:cgtn-tech',
     tags: ['news', 'china', 'tech', 'science', 'state-media'],
-    lang: 'en',
   },
   {
     name: 'iFanr',
@@ -169,6 +166,7 @@ export const FEEDS: Feed[] = [
     tags: ['news', 'china', 'tech'],
     lang: 'zh',
   },
+
   // ── Taiwan ──
   {
     name: 'CNA Cross-Strait',
@@ -184,21 +182,21 @@ export const FEEDS: Feed[] = [
     tags: ['news', 'taiwan', 'military'],
     lang: 'zh',
   },
+
   // ── Ukraine ──
   {
     name: 'The Kyiv Independent',
     url: 'https://kyivindependent.com/news-archive/rss/',
     origin: 'rss:kyiv-independent',
     tags: ['news', 'ukraine'],
-    lang: 'en',
   },
   {
     name: 'Ukrainska Pravda',
     url: 'https://www.pravda.com.ua/eng/rss/view_news/',
     origin: 'rss:ukrainska-pravda',
     tags: ['news', 'ukraine'],
-    lang: 'en',
   },
+
   // ── Tech and AI press ─────────────────────────────────────────────────
   {
     name: 'TechCrunch AI',
