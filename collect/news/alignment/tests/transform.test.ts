@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { PAGES } from '../config';
 import { isRecent, parsePage, toArticle } from '../transform';
 
-// The four pages as downloaded on 2026-12-16: of OpenAI's, only the script that holds the list; of Anthropic's, the <body>.
+// The five pages as downloaded on 2026-12-16: of OpenAI's, only the script that holds the list; of Anthropic's, the <body> or the table.
 const now = new Date('2026-12-16T12:00:00Z');
 const read = (name: string) => readFileSync(new URL(`./${name}.html`, import.meta.url), 'utf8');
 const load = (i: number, name: string, at = now) => ({ page: PAGES[i]!, posts: parsePage(PAGES[i]!, read(name), at) });
@@ -59,6 +59,22 @@ describe('Anthropic pages', () => {
 
   it('leaves out links to other sites', () => {
     expect(articles.posts.every((p) => p.url.startsWith('https://alignment.anthropic.com/'))).toBe(true);
+  });
+});
+
+describe('Anthropic system cards', () => {
+  const cards = load(4, 'anthropic-cards');
+
+  it('reads the table, and tells the text service not to fetch the PDF', () => {
+    expect(cards.posts).toHaveLength(23);
+    expect(toArticle(cards.page, cards.posts[0]!, now)).toMatchObject({
+      externalId: 'claude-fable-5-2-mythos-5-2-system-card',
+      url: 'https://www.anthropic.com/claude-fable-5-2-mythos-5-2-system-card',
+      title: 'Claude Fable 5.2 and Mythos 5.2 System Card',
+      publishedAt: new Date('2026-11-30T23:59:59Z'),
+      textStatus: 'kept',
+      feedTags: ['anthropic', 'ai', 'lab', 'system-card'],
+    });
   });
 });
 

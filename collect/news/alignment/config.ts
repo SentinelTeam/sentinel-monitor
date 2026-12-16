@@ -1,4 +1,5 @@
-// What OpenAI and Anthropic publish about alignment: reports of misaligned behavior in their own models, and research posts.
+// What OpenAI and Anthropic publish about alignment: reports of misaligned behavior in their own models, research posts, and
+// Anthropic's system cards.
 // None of it is in OpenAI's news feed (rss/) or in anthropic.com's sitemap (anthropic/), and the pages have no feed that is kept
 // up: alignment.openai.com/rss.xml has no misalignment reports and lags behind the page (checked 2026-12-16).
 import type { Page } from './types';
@@ -27,6 +28,13 @@ export const PAGES: Page[] = [
     origin: 'anthropic-alignment',
     format: 'anthropic',
     tags: ['anthropic', 'ai', 'lab', 'research'],
+  },
+  // OpenAI's system cards have a feed, which rss/ reads.
+  {
+    url: 'https://www.anthropic.com/system-cards',
+    origin: 'anthropic-alignment',
+    format: 'anthropic-cards',
+    tags: ['anthropic', 'ai', 'lab', 'system-card'],
   },
 ];
 

@@ -37,24 +37,29 @@ export function parseOpenai(html: string, pageUrl: string): Post[] {
   return out;
 }
 
+// The end of a month written as "December 2026", or now if it is not over: the date of a post whose page gives only the month.
+function monthDate(text: string | null | undefined, now: Date): Date | null {
+  const month = new Date(`1 ${text?.trim()} UTC`);
+  if (Number.isNaN(month.getTime())) return null;
+  const end = Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 1) - 1000;
+  return new Date(Math.min(end, now.getTime()));
+}
+
 // Anthropic's pages are a list of cards under month headings. A report's card says the day ("Published December 15, 2026"); an
 // article's says nothing, so its date is the time we first see it, or the end of its month if that is over.
 export function parseAnthropic(html: string, pageUrl: string, now: Date): Post[] {
   const { document } = parseHTML(html);
   const out: Post[] = [];
-  let monthEnd: Date | null = null;
+  let month: Date | null = null;
   for (const el of document.querySelectorAll('.toc .date, .toc a.note')) {
     if (el.classList.contains('date')) {
-      const month = new Date(`1 ${el.textContent?.trim()} UTC`);
-      monthEnd = Number.isNaN(month.getTime())
-        ? null
-        : new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 1) - 1000);
+      month = monthDate(el.textContent, now);
       continue;
     }
     const href = el.getAttribute('href');
     const title = plainText(el.querySelector('h3')?.textContent ?? '');
     const day = el.querySelector('.meta')?.textContent?.match(/Published\s+(\w+ \d{1,2}, \d{4})/)?.[1];
-    const published = day ? new Date(`${day} UTC`) : monthEnd && new Date(Math.min(monthEnd.getTime(), now.getTime()));
+    const published = day ? new Date(`${day} UTC`) : month;
     if (!href || !title || !published || Number.isNaN(published.getTime())) continue;
     const url = new URL(href, pageUrl);
     // The oldest entries link to arXiv and to anthropic.com, which have collectors of their own.
@@ -69,8 +74,36 @@ export function parseAnthropic(html: string, pageUrl: string, now: Date): Post[]
   return out;
 }
 
-export const parsePage = (page: Page, html: string, now: Date): Post[] =>
-  page.format === 'openai' ? parseOpenai(html, page.url) : parseAnthropic(html, page.url, now);
+// Anthropic's system cards: a table of the model, the month and a link to a PDF.
+export function parseAnthropicCards(html: string, pageUrl: string, now: Date): Post[] {
+  const { document } = parseHTML(html);
+  const out: Post[] = [];
+  for (const row of document.querySelectorAll('[role="row"]')) {
+    const [model, month] = [...row.querySelectorAll('[role="cell"]')].map((c) => plainText(c.textContent ?? ''));
+    const href = row.querySelector('a')?.getAttribute('href');
+    const published = monthDate(month, now);
+    if (!model || !href || !published) continue;
+    out.push({
+      url: new URL(href, pageUrl).href,
+      title: `${model} System Card`,
+      description: `Anthropic published the system card of ${model}: its capabilities, safety evaluations and deployment decisions.`,
+      published,
+      pdf: true,
+    });
+  }
+  return out;
+}
+
+export function parsePage(page: Page, html: string, now: Date): Post[] {
+  switch (page.format) {
+    case 'openai':
+      return parseOpenai(html, page.url);
+    case 'anthropic':
+      return parseAnthropic(html, page.url, now);
+    case 'anthropic-cards':
+      return parseAnthropicCards(html, page.url, now);
+  }
+}
 
 // Whether a post was published within `publishedWithinDays` of now.
 export const isRecent = (post: Post, now: Date) =>
@@ -92,5 +125,6 @@ export function toArticle(page: Page, post: Post, fetchedAt: Date): NewsArticleI
     feedTags: page.tags,
     publishedAt: post.published,
     collectedAt: fetchedAt,
+    ...(post.pdf && { textStatus: 'kept' as const, textReadyAt: fetchedAt }),
   };
 }

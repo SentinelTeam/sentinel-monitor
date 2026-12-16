@@ -2,7 +2,7 @@
 export interface Page {
   url: string;
   origin: string;
-  format: 'openai' | 'anthropic'; // how the page writes its list, see transform.ts
+  format: 'openai' | 'anthropic' | 'anthropic-cards'; // how the page writes its list, see transform.ts
   tags: string[];
 }
 
@@ -12,4 +12,5 @@ export interface Post {
   title: string;
   description: string | null;
   published: Date;
+  pdf?: boolean; // the link is a PDF, which the article text service cannot read
 }

@@ -16,8 +16,17 @@ export const FEEDS: Feed[] = [
 
   // ── AI labs ───────────────────────────────────────────────────────────
   { name: 'OpenAI', url: 'https://openai.com/news/rss.xml', origin: 'rss:openai', tags: ['ai', 'lab'] },
+  {
+    name: 'OpenAI system cards',
+    url: 'https://deploymentsafety.openai.com/rss.xml',
+    origin: 'rss:openai-system-cards',
+    tags: ['ai', 'lab', 'system-card'],
+  },
   // Anthropic has no feed (rsshub's copy answers 403 since 2026-10-03): it has its own collector, collect/news/anthropic.
   { name: 'Google DeepMind', url: 'https://deepmind.google/blog/rss.xml', origin: 'rss:deepmind', tags: ['ai', 'lab'] },
+
+  // ── AI evaluators ─────────────────────────────────────────────────────
+  { name: 'METR', url: 'https://metr.org/feed.xml', origin: 'rss:metr', tags: ['ai', 'research'] },
 
   // ── US government ─────────────────────────────────────────────────────
   // DSCA: responds, but its newest item was 8 months old on 2026-10-03. Quiet, or the feed moved? Check.

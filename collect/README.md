@@ -30,7 +30,7 @@ collect/
     wikinews/       Wikipedia current events: the events of the last 3 day pages, every 3 hours
     gmw/            GMW military news (Chinese): the front page of mil.gmw.cn, every 6 hours
     anthropic/      Anthropic's news, research and engineering posts: its sitemap, every 3 hours
-    alignment/      OpenAI's and Anthropic's misalignment reports and alignment posts: the pages that list them, every 3 hours
+    alignment/      OpenAI's and Anthropic's misalignment reports and alignment posts, and Anthropic's system cards: the pages that list them, every 3 hours
     swpc/           NOAA space weather alerts, watches and warnings: a JSON file, every 15 minutes
 ```
 

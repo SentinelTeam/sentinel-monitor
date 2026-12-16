@@ -19,7 +19,7 @@ news/
   wikinews/    config.ts, types.ts, fetch.ts, transform.ts (the wikitext parser), main.ts, tests/ (two real day pages)  <- built
   gmw/         config.ts, types.ts, fetch.ts, transform.ts (the front page parser), main.ts, tests/ (a saved front page)  <- built
   anthropic/   config.ts, types.ts, fetch.ts, transform.ts (sitemap and page head), main.ts, tests/ (the sitemap and two page heads)  <- built
-  alignment/   config.ts (the four pages), types.ts, fetch.ts, transform.ts (the list parsers), main.ts, tests/ (the four pages)  <- built
+  alignment/   config.ts (the five pages), types.ts, fetch.ts, transform.ts (the list parsers), main.ts, tests/ (the five pages)  <- built
   swpc/        config.ts, types.ts, fetch.ts, transform.ts (the message parser), main.ts, tests/ (nine real alerts)  <- built
   labs/ ...                                                                        <- not built yet (OpenAI and DeepMind are feeds in rss/)
 ```
@@ -38,7 +38,7 @@ news/
 | `gmw` | Guangming Daily military news (front page + article text service) | usul (eye-of-sauron duplicate dropped). **Built** |
 | `dsca`, `whitehouse`, `globalbiodefense` | Government and biodefense feeds | usul (eye-of-sauron Go and Python duplicates dropped) |
 | `arxiv` | cs.AI, cs.LG, cs.CL, cs.CV, stat.ML | usul only. **Built** |
-| `rss` | 42 feeds besides the Google Alerts (60 in all): labs, government, tech/AI, India, Russia, China | usul only. **Built** |
+| `rss` | 44 feeds besides the Google Alerts (62 in all): labs, government, tech/AI, India, Russia, China | usul only. **Built** |
 | `cnn` | CNN RSS | **dropped** 2026-10-03: all six feeds were dead (the newest item more than 2 years old) |
 | `xai` | xAI announcements | **not here**: the `@xAI` and `@elonmusk` accounts are in the Twitter collector |
 

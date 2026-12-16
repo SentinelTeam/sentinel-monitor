@@ -60,7 +60,7 @@ The above is in contrast with previous repos, which had their own analysis pipel
 | Wikipedia | The current events pages | [collect/news/wikinews/](collect/news/wikinews/) |
 | Guangming Daily | Chinese military news | [collect/news/gmw/](collect/news/gmw/) |
 | Anthropic | News, research and engineering posts | [collect/news/anthropic/](collect/news/anthropic/) |
-| OpenAI and Anthropic alignment | Misalignment reports and alignment posts | [collect/news/alignment/](collect/news/alignment/) |
+| OpenAI and Anthropic alignment | Misalignment reports, alignment posts and system cards | [collect/news/alignment/](collect/news/alignment/) |
 | NOAA space weather | Alerts | [collect/news/swpc/](collect/news/swpc/) |
 
 Missing a source? Adding one is a single folder: see the [collector guide](collect/README.md#adding-a-collector).
