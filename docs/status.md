@@ -31,7 +31,7 @@ Everything runs on one droplet from [deploy/docker-compose.yml](../deploy/docker
 | `wikinews` | Wikipedia current events, last 3 day pages, every 3 h | live (since 2026-10-13) |
 | `gmw` | GMW military news (Chinese), front page every 6 h | live (since 2026-10-14) |
 | `anthropic` | Anthropic's news, research and engineering posts, from its sitemap, every 3 h | live (since 2026-10-14) |
-| `alignment` | OpenAI's and Anthropic's misalignment reports and alignment posts, and Anthropic's system cards, every 3 h | built 2026-12-16, not deployed yet |
+| `alignment` | OpenAI's and Anthropic's misalignment reports and alignment posts, Anthropic's system cards, and the posts of UK AISI, Apollo Research, Transluce and Irregular, every 3 h | built 2026-12-16, not deployed yet |
 | `chan` | 4chan, two tiers: live threads followed every 2.5 min and archived threads read once more (7 boards), stored in `chan_posts` | built 2026-10-15, not deployed yet; needs migrations `0005` and `0006` first |
 | `swpc` | NOAA space weather alerts, every 15 min | built 2026-10-14, not deployed yet |
 | `gdelt` | GDELT GKG, every 15 min | live  |

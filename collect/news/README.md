@@ -19,7 +19,7 @@ news/
   wikinews/    config.ts, types.ts, fetch.ts, transform.ts (the wikitext parser), main.ts, tests/ (two real day pages)  <- built
   gmw/         config.ts, types.ts, fetch.ts, transform.ts (the front page parser), main.ts, tests/ (a saved front page)  <- built
   anthropic/   config.ts, types.ts, fetch.ts, transform.ts (sitemap and page head), main.ts, tests/ (the sitemap and two page heads)  <- built
-  alignment/   config.ts (the five pages), types.ts, fetch.ts, transform.ts (the list parsers), main.ts, tests/ (the five pages)  <- built
+  alignment/   config.ts (the pages), types.ts, fetch.ts, transform.ts (the list parsers), main.ts, tests/ (the pages)  <- built
   swpc/        config.ts, types.ts, fetch.ts, transform.ts (the message parser), main.ts, tests/ (nine real alerts)  <- built
   labs/ ...                                                                        <- not built yet (OpenAI and DeepMind are feeds in rss/)
 ```

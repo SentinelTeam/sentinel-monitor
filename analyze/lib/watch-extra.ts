@@ -46,6 +46,10 @@ export const OWN_ORIGINS = [
   'anthropic',
   'openai-alignment',
   'anthropic-alignment',
+  'aisi',
+  'apollo-research',
+  'transluce',
+  'irregular',
   'swpc',
 ] as const;
 

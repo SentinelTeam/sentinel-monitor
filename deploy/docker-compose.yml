@@ -205,8 +205,8 @@ services:
       <<: *db-env
       DB_POOL_MAX: '1'
 
-  # Alignment collector: always on, every 3 h (collect/news/alignment): reads the five pages that list OpenAI's and Anthropic's
-  # misalignment reports and alignment posts, and Anthropic's system cards, and stores those of the last 14 days; the text service fetches each post. One database connection.
+  # Alignment collector: always on, every 3 h (collect/news/alignment): reads the pages that list OpenAI's and Anthropic's
+  # misalignment reports and alignment posts, Anthropic's system cards, and the posts of UK AISI, Apollo Research, Transluce and Irregular, and stores those of the last 14 days; the text service fetches each post. One database connection.
   alignment:
     <<: *collector
     command: ['pnpm', '-s', 'collect:alignment']

@@ -3,7 +3,7 @@ import { parseHTML } from 'linkedom';
 import { plainText } from '../../_shared/util';
 import type { NewsArticleInsert } from '../../../store/schema';
 import { ALIGNMENT_CONFIG } from './config';
-import type { Page, Post } from './types';
+import type { CardSelectors, Page, Post } from './types';
 
 const DAY_MS = 86_400_000;
 
@@ -94,6 +94,24 @@ export function parseAnthropicCards(html: string, pageUrl: string, now: Date): P
   return out;
 }
 
+// A page whose list is one element per post, with the parts in the same places in each.
+export function parseCards(html: string, pageUrl: string, cards: CardSelectors, now: Date): Post[] {
+  const { document } = parseHTML(html);
+  const out: Post[] = [];
+  for (const card of document.querySelectorAll(cards.card)) {
+    const part = (selector: string) => plainText(card.querySelector(selector)?.textContent ?? '');
+    const href = card.querySelector('a[href]:not([href^="#"])')?.getAttribute('href');
+    const title = part(cards.title);
+    // "Dec 9, 2026", "09 December 2026", or only "December 2026".
+    const date = part(cards.date);
+    const day = date.match(/[A-Z][a-z]+ \d{1,2}, \d{4}|\d{1,2} [A-Z][a-z]+ \d{4}/)?.[0];
+    const published = day ? new Date(`${day} UTC`) : monthDate(date.match(/[A-Z][a-z]+ \d{4}/)?.[0], now);
+    if (!href || !title || !published || Number.isNaN(published.getTime())) continue;
+    out.push({ url: new URL(href, pageUrl).href, title, description: part(cards.description) || null, published });
+  }
+  return out;
+}
+
 export function parsePage(page: Page, html: string, now: Date): Post[] {
   switch (page.format) {
     case 'openai':
@@ -102,6 +120,8 @@ export function parsePage(page: Page, html: string, now: Date): Post[] {
       return parseAnthropic(html, page.url, now);
     case 'anthropic-cards':
       return parseAnthropicCards(html, page.url, now);
+    case 'cards':
+      return parseCards(html, page.url, page.cards, now);
   }
 }
 

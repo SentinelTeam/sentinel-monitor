@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { PAGES } from '../config';
 import { isRecent, parsePage, toArticle } from '../transform';
 
-// The five pages as downloaded on 2026-12-16: of OpenAI's, only the script that holds the list; of Anthropic's, the <body> or the table.
+// The pages as downloaded on 2026-12-16: of OpenAI's, only the script that holds the list; of Anthropic's, the <body> or the table; of the evaluators', the first three cards.
 const now = new Date('2026-12-16T12:00:00Z');
 const read = (name: string) => readFileSync(new URL(`./${name}.html`, import.meta.url), 'utf8');
 const load = (i: number, name: string, at = now) => ({ page: PAGES[i]!, posts: parsePage(PAGES[i]!, read(name), at) });
@@ -75,6 +75,36 @@ describe('Anthropic system cards', () => {
       textStatus: 'kept',
       feedTags: ['anthropic', 'ai', 'lab', 'system-card'],
     });
+  });
+});
+
+describe('evaluators’ pages', () => {
+  it.each([
+    [5, 'aisi-blog', 'blog/towards-safer-frontier-ai-development-our-first-technical-best-practices', '2026-12-10'],
+    [6, 'aisi-research', 'research/evidence-trends-in-ai-monitorability', '2026-12-02'],
+    [7, 'apollo-blog', 'blog/scheming-assessments', '2026-12-09'],
+    [8, 'apollo-research', 'science/rare-events-may-dominate-misalignment-risk', '2026-12-08'],
+    [9, 'transluce', 'eu-ai-office-harmful-manipulation', '2026-12-09'],
+    [10, 'irregular', 'research/frontier-ai-security-cannot-trail-capability', '2026-12-15'],
+  ])('reads page %i, %s', (i, name, externalId, day) => {
+    const { page, posts } = load(i, name);
+    expect(posts).toHaveLength(3);
+    const row = toArticle(page, posts[0]!, now);
+    expect(row).toMatchObject({ externalId, publishedAt: new Date(`${day}T00:00:00Z`) });
+    expect(row.url).toBe(new URL(externalId, page.url.replace(/[^/]*$/, '')).href);
+    expect(row.title).not.toBe('');
+  });
+
+  it('reads the description, when there is one', () => {
+    expect(load(5, 'aisi-blog').posts[0]!.description).toMatch(/^Our first version of technical best practices/);
+    expect(load(6, 'aisi-research').posts[0]!.description).toBeNull();
+    expect(load(7, 'apollo-blog').posts[0]!.description).toMatch(/^Our program for embedded evaluations/);
+    expect(load(10, 'irregular').posts[0]!.description).toMatch(/^Irregular raises/);
+  });
+
+  it('dates a post with only a month like Anthropic’s', () => {
+    const html = '<article><p class="text-meta">Essay, September 2026</p><h3><a href="/x">X</a></h3></article>';
+    expect(parsePage(PAGES[9]!, html, now)[0]!.published.toISOString()).toBe('2026-09-30T23:59:59.000Z');
   });
 });
 
