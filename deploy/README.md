@@ -135,7 +135,7 @@ Compose hands each service only part of `.env`, so a compromised collector can l
 
 | Services | Receive |
 |---|---|
-| The collectors: `rss`, `hn`, `arxiv`, `wikinews`, `gmw`, `anthropic`, `swpc`, `gdelt`, `chan`, `forums`, `text`, `reddit`, `twitter` | the database settings and their own keys |
+| The collectors: `rss`, `hn`, `arxiv`, `wikinews`, `gmw`, `anthropic`, `alignment`, `swpc`, `gdelt`, `chan`, `forums`, `text`, `reddit`, `twitter` | the database settings and their own keys |
 | `report` | `API_URL` and `BETTER_AUTH_URL` |
 | The analysis workers | the database settings and the analysis settings |
 | `api` | the database settings, the analysis settings and the login settings |

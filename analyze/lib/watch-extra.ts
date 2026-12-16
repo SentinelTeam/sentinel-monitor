@@ -23,7 +23,7 @@ export const skipped = (env: NodeJS.ProcessEnv = process.env) =>
   );
 
 // How long without a new row is too long for each source. Generous on purpose: a warning that is always on gets ignored.
-// Not here, because their rows are rare by nature and "no new row" would be on all the time: anthropic (a few posts a month) and
+// Not here, because their rows are rare by nature and "no new row" would be on all the time: anthropic, alignment (a few posts a month) and
 // swpc (alerts only when the sun does something). Checking them takes a heartbeat from the collector, which there is not.
 export const SOURCES = [
   { name: 'chan', maxMinutes: 120 }, // seven boards, live threads followed every 2.5 minutes
@@ -37,7 +37,17 @@ export const SOURCES = [
 export type SourceName = (typeof SOURCES)[number]['name'];
 
 // Origins that have a collector (and so a line above, or a reason to be left out) of their own; every other origin is `rss`.
-export const OWN_ORIGINS = ['gdelt', 'hn', 'arxiv', 'wikinews', 'gmw', 'anthropic', 'swpc'] as const;
+export const OWN_ORIGINS = [
+  'gdelt',
+  'hn',
+  'arxiv',
+  'wikinews',
+  'gmw',
+  'anthropic',
+  'openai-alignment',
+  'anthropic-alignment',
+  'swpc',
+] as const;
 
 // How far back the news query looks (it reads the published_at index).
 export const NEWS_LOOKBACK = '3 days';

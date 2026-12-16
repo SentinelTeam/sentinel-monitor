@@ -10,7 +10,7 @@ This layer is fully separated from analysis or report. The only target of this s
 | [twitter/](twitter/) | Twitter/X timelines | `twitter_accounts`, `tweets` |
 | [chan/](chan/) | 4chan (g, biz, his, k, int, news, sci): live threads followed every 2.5 minutes, archived threads read once more; every post stored | `chan_threads` (what was handled), `chan_posts` |
 | [forums/](forums/) | LessWrong and the EA Forum (the Alignment Forum is part of LessWrong): posts and comments, every 30 minutes | `news_articles` (posts), `forum_comments` |
-| [news/](news/) | Outlets, wires, government, AI labs, papers (`rss/`, `gdelt/`, `hackernews/`, `arxiv/`, `wikinews/`, `gmw/`, `anthropic/`, `swpc/`) | `news_articles` |
+| [news/](news/) | Outlets, wires, government, AI labs, papers (`rss/`, `gdelt/`, `hackernews/`, `arxiv/`, `wikinews/`, `gmw/`, `anthropic/`, `alignment/`, `swpc/`) | `news_articles` |
 
 ## How the folders are laid out
 
@@ -30,6 +30,7 @@ collect/
     wikinews/       Wikipedia current events: the events of the last 3 day pages, every 3 hours
     gmw/            GMW military news (Chinese): the front page of mil.gmw.cn, every 6 hours
     anthropic/      Anthropic's news, research and engineering posts: its sitemap, every 3 hours
+    alignment/      OpenAI's and Anthropic's misalignment reports and alignment posts: the pages that list them, every 3 hours
     swpc/           NOAA space weather alerts, watches and warnings: a JSON file, every 15 minutes
 ```
 

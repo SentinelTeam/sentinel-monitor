@@ -205,6 +205,16 @@ services:
       <<: *db-env
       DB_POOL_MAX: '1'
 
+  # Alignment collector: always on, every 3 h (collect/news/alignment): reads the four pages that list OpenAI's and Anthropic's
+  # misalignment reports and alignment posts, and stores those of the last 14 days; the text service fetches each post. One database connection.
+  alignment:
+    <<: *collector
+    command: ['pnpm', '-s', 'collect:alignment']
+    stop_grace_period: 1m
+    environment:
+      <<: *db-env
+      DB_POOL_MAX: '1'
+
   # NOAA space weather collector: always on, every 15 min (collect/news/swpc): reads alerts.json and stores the alerts of the
   # last 7 days (about 3-5 a day). One database connection.
   swpc:

@@ -21,6 +21,7 @@
     "collect:wikinews": "tsx collect/news/wikinews/main.ts",
     "collect:gmw": "tsx collect/news/gmw/main.ts",
     "collect:anthropic": "tsx collect/news/anthropic/main.ts",
+    "collect:alignment": "tsx collect/news/alignment/main.ts",
     "collect:swpc": "tsx collect/news/swpc/main.ts",
     "collect:chan": "tsx collect/chan/main.ts",
     "collect:forums": "tsx collect/forums/main.ts",
