@@ -204,6 +204,12 @@ export const FEEDS: Feed[] = [
     origin: 'rss:rogue-ai-tracker',
     tags: ['ai'],
   },
+  {
+    name: 'AI Misalignment Watch',
+    url: 'https://misalignmentwatch.com/feed-incidents.xml',
+    origin: 'rss:misalignment-watch',
+    tags: ['ai'],
+  },
 
   // ── India ── (provenance unreviewed except Times of India: low propaganda risk)
   {
