@@ -96,7 +96,7 @@ export const PAGES: Page[] = [
 ];
 
 export const ALIGNMENT_CONFIG = {
-  // Minutes between runs, and the wait after a run in which a page failed.
+  // Minutes between runs, and the wait before the pages that failed are read again.
   pollMinutes: 3 * 60,
   retryMinutes: 30,
 
