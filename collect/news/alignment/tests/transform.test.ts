@@ -5,12 +5,31 @@ import { isRecent, parsePage, toArticle } from '../transform';
 
 // The pages as downloaded on 2026-12-16: of OpenAI's, only the script that holds the list; of Anthropic's, the <body> or the table; of the evaluators', the first three cards.
 const now = new Date('2026-12-16T12:00:00Z');
-const read = (name: string) => readFileSync(new URL(`./${name}.html`, import.meta.url), 'utf8');
-const load = (i: number, name: string, at = now) => ({ page: PAGES[i]!, posts: parsePage(PAGES[i]!, read(name), at) });
+const read = (name: Name) => readFileSync(new URL(`./${name}.html`, import.meta.url), 'utf8');
+const URLS = {
+  'openai-reports': 'https://openai.com/safety-alignment/misalignment-reports/',
+  'openai-posts': 'https://openai.com/safety-alignment/',
+  'anthropic-reports': 'https://alignment.anthropic.com/reports/',
+  'anthropic-articles': 'https://alignment.anthropic.com/',
+  'anthropic-cards': 'https://www.anthropic.com/system-cards',
+  'aisi-blog': 'https://www.aisi.gov.uk/blog',
+  'aisi-research': 'https://www.aisi.gov.uk/research',
+  'apollo-blog': 'https://www.apolloresearch.ai/blog',
+  'apollo-research': 'https://www.apolloresearch.ai/research',
+  transluce: 'https://transluce.org/research',
+  irregular: 'https://www.irregular.com/research',
+};
+type Name = keyof typeof URLS;
+const pageOf = (name: Name) => {
+  const page = PAGES.find((p) => p.url === URLS[name]);
+  if (!page) throw new Error(`${URLS[name]} is not in PAGES`);
+  return page;
+};
+const load = (name: Name) => ({ page: pageOf(name), posts: parsePage(pageOf(name), read(name), now) });
 
 describe('OpenAI pages', () => {
-  const reports = load(0, 'openai-reports');
-  const posts = load(1, 'openai-posts');
+  const reports = load('openai-reports');
+  const posts = load('openai-posts');
 
   it('lists every report, with the date it was posted and not the date of the incident', () => {
     expect(reports.posts).toHaveLength(31);
@@ -37,8 +56,8 @@ describe('OpenAI pages', () => {
 });
 
 describe('Anthropic pages', () => {
-  const reports = load(2, 'anthropic-reports');
-  const articles = load(3, 'anthropic-articles');
+  const reports = load('anthropic-reports');
+  const articles = load('anthropic-articles');
 
   it('reads a report and the day on its card', () => {
     expect(reports.posts).toHaveLength(1);
@@ -63,7 +82,7 @@ describe('Anthropic pages', () => {
 });
 
 describe('Anthropic system cards', () => {
-  const cards = load(4, 'anthropic-cards');
+  const cards = load('anthropic-cards');
 
   it('reads the table, and tells the text service not to fetch the PDF', () => {
     expect(cards.posts).toHaveLength(23);
@@ -79,15 +98,15 @@ describe('Anthropic system cards', () => {
 });
 
 describe('evaluators’ pages', () => {
-  it.each([
-    [5, 'aisi-blog', 'blog/towards-safer-frontier-ai-development-our-first-technical-best-practices', '2026-12-10'],
-    [6, 'aisi-research', 'research/evidence-trends-in-ai-monitorability', '2026-12-02'],
-    [7, 'apollo-blog', 'blog/scheming-assessments', '2026-12-09'],
-    [8, 'apollo-research', 'science/rare-events-may-dominate-misalignment-risk', '2026-12-08'],
-    [9, 'transluce', 'eu-ai-office-harmful-manipulation', '2026-12-09'],
-    [10, 'irregular', 'research/frontier-ai-security-cannot-trail-capability', '2026-12-15'],
-  ])('reads page %i, %s', (i, name, externalId, day) => {
-    const { page, posts } = load(i, name);
+  it.each<[Name, string, string]>([
+    ['aisi-blog', 'blog/towards-safer-frontier-ai-development-our-first-technical-best-practices', '2026-12-10'],
+    ['aisi-research', 'research/evidence-trends-in-ai-monitorability', '2026-12-02'],
+    ['apollo-blog', 'blog/scheming-assessments', '2026-12-09'],
+    ['apollo-research', 'science/rare-events-may-dominate-misalignment-risk', '2026-12-08'],
+    ['transluce', 'eu-ai-office-harmful-manipulation', '2026-12-09'],
+    ['irregular', 'research/frontier-ai-security-cannot-trail-capability', '2026-12-15'],
+  ])('reads %s', (name, externalId, day) => {
+    const { page, posts } = load(name);
     expect(posts).toHaveLength(3);
     const row = toArticle(page, posts[0]!, now);
     expect(row).toMatchObject({ externalId, publishedAt: new Date(`${day}T00:00:00Z`) });
@@ -96,24 +115,24 @@ describe('evaluators’ pages', () => {
   });
 
   it('reads the description, when there is one', () => {
-    expect(load(5, 'aisi-blog').posts[0]!.description).toMatch(/^Our first version of technical best practices/);
-    expect(load(6, 'aisi-research').posts[0]!.description).toBeNull();
-    expect(load(7, 'apollo-blog').posts[0]!.description).toMatch(/^Our program for embedded evaluations/);
-    expect(load(10, 'irregular').posts[0]!.description).toMatch(/^Irregular raises/);
+    expect(load('aisi-blog').posts[0]!.description).toMatch(/^Our first version of technical best practices/);
+    expect(load('aisi-research').posts[0]!.description).toBeNull();
+    expect(load('apollo-blog').posts[0]!.description).toMatch(/^Our program for embedded evaluations/);
+    expect(load('irregular').posts[0]!.description).toMatch(/^Irregular raises/);
   });
 
   it('dates a post with only a month like Anthropic’s', () => {
     const html = '<article><p class="text-meta">Essay, September 2026</p><h3><a href="/x">X</a></h3></article>';
-    expect(parsePage(PAGES[9]!, html, now)[0]!.published.toISOString()).toBe('2026-09-30T23:59:59.000Z');
+    expect(parsePage(pageOf('transluce'), html, now)[0]!.published.toISOString()).toBe('2026-09-30T23:59:59.000Z');
   });
 });
 
 it('keeps the posts of the last 14 days', () => {
-  const recent = (i: number, name: string) => load(i, name).posts.filter((p) => isRecent(p, now)).length;
-  expect(recent(0, 'openai-reports')).toBe(2);
-  expect(recent(1, 'openai-posts')).toBe(1);
-  expect(recent(2, 'anthropic-reports')).toBe(1);
-  expect(recent(3, 'anthropic-articles')).toBe(2);
+  const recent = (name: Name) => load(name).posts.filter((p) => isRecent(p, now)).length;
+  expect(recent('openai-reports')).toBe(2);
+  expect(recent('openai-posts')).toBe(1);
+  expect(recent('anthropic-reports')).toBe(1);
+  expect(recent('anthropic-articles')).toBe(2);
 });
 
 it('finds nothing in a page that is not a list', () => {
