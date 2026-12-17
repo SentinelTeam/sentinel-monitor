@@ -1,5 +1,6 @@
-// Alignment collector: every 3 hours, read the pages where OpenAI and Anthropic list their misalignment reports and alignment
-// posts, and store the recent ones. The article text service then fetches the posts' text.
+// Alignment collector: every 3 hours, read the pages where OpenAI and Anthropic list their misalignment reports, alignment posts
+// and system cards, and where independent evaluators list their posts, and store the recent ones. The article text service then
+// fetches the posts' text.
 // Long-running: it loops until stopped; a page that failed is read again after a short wait, the others are not; a run in progress finishes first.
 // Run: pnpm collect:alignment
 import { client } from '../../../store/db';
