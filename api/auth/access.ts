@@ -16,7 +16,7 @@ export type Verdict = 'ok' | 401 | 403;
 
 // The least role that may make a request, or null when nobody may (a change that nobody has opened). `path` is the path of the request,
 // without its query: /twitter/accounts/Alice. Reading is by page:
-//   reader   who is asking (/me), the Digest and the Weekly (the digests, the weekly digests), the Map and Possibly
+//   reader   who is asking (/me), the Digest and the Weekly (the digests, the weekly digests, the forecasting questions written from the weekly), the Map and Possibly
 //            new (/possibly-new, read only)
 //   analyst  Browse (/items), Countries (/country-leads: what commenters say, not yet checked) and 4chan's unrated list in Possibly new (/possibly-new-chan, raw text), Research (/twitter/asks, /lookups and /research: read, start, cancel) and the lists of Twitter accounts, which the pickers of Browse and Tweet lists need
 //   admin    Settings (the Twitter accounts, and changing the lists) and the Users screen (/users), and what the analysis runs with (/analysis-settings, /models)
@@ -31,6 +31,7 @@ export function requiredRole(method: string, path: string): Role | null {
     if (what === 'lists') return read ? 'analyst' : 'admin';
   }
   if (area === 'lookups') return 'analyst'; // Research's quick lookup: read, start, cancel
+  if (area === 'forecast-questions' && !read) return 'analyst'; // rating a question; reading them is a reader's, below
   if (area === 'research') return 'analyst'; // Research's runs: read, start, cancel (a run costs cents; the daily cap and the limit of runs at once bound it)
   if (!read) return null;
   if (area === 'items' || area === 'possibly-new-chan' || area === 'country-leads') return 'analyst';
@@ -39,7 +40,7 @@ export function requiredRole(method: string, path: string): Role | null {
 
 // What a person who is not signed in may read: what a reader reads (the Digest, the Weekly, the Map and Possibly new), listed by name so that /me and a page that
 // does not exist still answer 401, as they say nothing about the site to a stranger.
-const OPEN_AREAS = ['digests', 'weekly-digests', 'map', 'possibly-new'];
+const OPEN_AREAS = ['digests', 'weekly-digests', 'forecast-questions', 'map', 'possibly-new'];
 export function openToAnyone(method: string, path: string): boolean {
   const [area] = path.split('/').filter(Boolean);
   return (method === 'GET' || method === 'HEAD') && area !== undefined && OPEN_AREAS.includes(area);

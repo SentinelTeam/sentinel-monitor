@@ -1,0 +1,74 @@
+// Forecasting questions: what analyze/forecast/job.ts wrote for a weekly report, and what reviewers think of each question.
+// The page shows only the pipeline's questions; the baseline's are in the table for comparison and appear only in a review.
+import { client as sql } from '../../store/db';
+import { ForecastQuestion, type ForecastQuestionsResponse, type ForecastRating } from './schemas';
+
+export interface ForecastQuestionsStore {
+  /**
+   * The questions of the weekly that ends on `weekEnd`; with none, of the latest week that has any. `rater` (an email) adds that person's
+   * ratings. `review` gives every question the job wrote, unmarked, for a reviewer to rate.
+   */
+  week(weekEnd?: string, opts?: { rater?: string; review?: boolean }): Promise<ForecastQuestionsResponse>;
+  /** Stores what `rater` thinks of a question, over what they said before. False when there is no such question. */
+  rate(id: number, rater: string, rating: ForecastRating): Promise<boolean>;
+}
+
+// For tests that do not care.
+export const noForecastQuestions: ForecastQuestionsStore = {
+  week: async (weekEnd, opts) => ({
+    weekEnd: weekEnd ?? '',
+    weeks: [],
+    backfilled: false,
+    review: !!opts?.review,
+    questions: [],
+  }),
+  rate: async () => false,
+};
+
+export const dbForecastQuestions: ForecastQuestionsStore = {
+  async week(weekEnd, opts = {}) {
+    const review = !!opts.review;
+    const weeks = (
+      await sql<{ week: string }[]>`
+        SELECT DISTINCT w.week_end::text AS week FROM forecast_runs r JOIN weekly_digests w ON w.id = r.weekly_digest_id
+        WHERE r.status = 'done' ORDER BY 1`
+    ).map((r) => r.week);
+    const week = weekEnd ?? weeks.at(-1);
+    if (!week) return { weekEnd: weekEnd ?? '', weeks, backfilled: false, review, questions: [] };
+    const rows = await sql<(Record<string, unknown> & { backfilled: boolean })[]>`
+      SELECT q.id::int, q.text_hash AS hash, q.storyline_headline AS storyline, q.title, q.background,
+        q.window_start::text AS "windowStart", q.deadline::text, q.resolution, q.sources, q.used,
+        ${review ? sql`NULL::boolean` : sql`q.kept`} AS kept,
+        ${review ? sql`NULL::int` : sql`q.duplicate_of::int`} AS "duplicateOf",
+        ${review ? sql`'[]'::jsonb` : sql`q.problems`} AS problems,
+        ${review ? sql`NULL::jsonb` : sql`q.verdict`} AS verdict,
+        CASE WHEN m.question_id IS NULL THEN NULL ELSE jsonb_build_object('interesting', m.interesting, 'original', m.original,
+          'verifiable', m.verifiable, 'clear', m.clear, 'notes', m.notes) END AS "myRating",
+        r.backfilled
+      FROM forecast_questions q
+      JOIN forecast_runs r ON r.id = q.run_id
+      JOIN weekly_digests w ON w.id = r.weekly_digest_id
+      LEFT JOIN forecast_question_ratings m ON m.question_id = q.id AND m.rater = ${opts.rater ?? null}
+      WHERE w.week_end::text = ${week} AND w.topic IS NULL AND r.status = 'done'
+        AND (${review} OR q.origin = 'pipeline')
+      ORDER BY ${review ? sql`q.text_hash` : sql`q.kept DESC, q.id`}`;
+    return {
+      weekEnd: week,
+      weeks,
+      backfilled: rows.some((r) => r.backfilled),
+      review,
+      questions: rows.map(({ backfilled: _, ...q }) => ForecastQuestion.parse(q)),
+    };
+  },
+
+  async rate(id, rater, rating) {
+    const rows = await sql`
+      INSERT INTO forecast_question_ratings (question_id, rater, interesting, original, verifiable, clear, notes)
+      SELECT q.id, ${rater}, ${rating.interesting}, ${rating.original}, ${rating.verifiable}, ${rating.clear}, ${rating.notes}
+      FROM forecast_questions q WHERE q.id = ${id}
+      ON CONFLICT (question_id, rater) DO UPDATE SET interesting = excluded.interesting, original = excluded.original,
+        verifiable = excluded.verifiable, clear = excluded.clear, notes = excluded.notes, updated_at = now()
+      RETURNING question_id`;
+    return rows.length === 1;
+  },
+};

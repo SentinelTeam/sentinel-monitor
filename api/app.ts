@@ -16,6 +16,8 @@ import { authorize, originAllowed, refusal, type Authenticate } from './auth/acc
 import { meRouter } from './auth/routes';
 import { countryLeadsRouter } from './country-leads/routes';
 import { noCountryLeads, type CountryLeadsStore } from './country-leads/store';
+import { forecastQuestionsRouter } from './forecast-questions/routes';
+import { noForecastQuestions, type ForecastQuestionsStore } from './forecast-questions/store';
 import { digestsRouter } from './digests/routes';
 import { noDigests, type DigestStore } from './digests/store';
 import { itemsRouter } from './items/routes';
@@ -60,6 +62,7 @@ export interface AppOptions {
   map?: MapStore; // the map: countries over the last days
   novelty?: NoveltyStore; // possibly new: the kept items that nothing earlier resembles
   countryLeads?: CountryLeadsStore; // countries: what people in a country talk about that the report does not have yet
+  forecastQuestions?: ForecastQuestionsStore; // forecasting questions written from the weekly report's top storylines
   usage?: UsageStore; // what each kind of item costs and yields, on Settings → Analysis
   settings?: SettingsStore; // the models chosen on Settings → Analysis
   hosts?: HostStore; // the hosts of a model, for its pin
@@ -118,6 +121,7 @@ export function createApp(options: AppOptions) {
   app.use('/possibly-new', possiblyNewRouter(options.novelty ?? noNovelty));
   app.use('/possibly-new-chan', chanNewRouter(options.novelty ?? noNovelty));
   app.use('/country-leads', countryLeadsRouter(options.countryLeads ?? noCountryLeads));
+  app.use('/forecast-questions', forecastQuestionsRouter(options.forecastQuestions ?? noForecastQuestions));
   app.use('/items', itemsRouter(options.items ?? noItems));
   app.use('/twitter', twitterRouter(options.twitter ?? noTwitter, options.asks ?? noAsks));
   app.use('/lookups', lookupsRouter(options.lookups ?? noLookups));
