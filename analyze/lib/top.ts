@@ -42,6 +42,15 @@ export function orderTop(asked: string[], allowed: Scored[], n = allowed.length)
   return kept.length ? kept : allowed.slice(0, n).map((x) => x.id);
 }
 
+// A scaled top after the model chose: when its answer has fewer than `min` (it left repeats out, or answered short), the most severe
+// candidates it did not choose are added at the end, so the top never has fewer than `min` while there are candidates. Unlike fillToMin,
+// a candidate the model did not choose may come in: it chose `n` among more, so one it did not choose is not known to be a repeat.
+export function fillFromPool(top: string[], pool: Scored[], min: number): string[] {
+  const chosen = new Set(top);
+  const next = bySeverity(pool.filter((x) => !chosen.has(x.id))).map((x) => x.id);
+  return [...top, ...next.slice(0, Math.max(0, min - top.length))];
+}
+
 // A top by a bar after the model left repeats out: when that takes it under `min`, the next most severe that were not candidates are
 // added at the end, so the top never has fewer than `min` while there is something to show.
 export function fillToMin(top: string[], candidates: Scored[], all: Scored[], min: number): string[] {

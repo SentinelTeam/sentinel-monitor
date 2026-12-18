@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fillToMin, orderTop, overBar, poolFor, scaledCount } from '../lib/top';
+import { fillFromPool, fillToMin, orderTop, overBar, poolFor, scaledCount } from '../lib/top';
 
 const scored = (...severities: number[]) => severities.map((severity, i) => ({ id: `p${i + 1}`, severity }));
 const ids = (xs: { id: string }[]) => xs.map((x) => x.id);
@@ -64,5 +64,17 @@ describe('fillToMin', () => {
   });
   it('leaves a top at the minimum or over as it is', () => {
     expect(fillToMin(['p3', 'p2', 'p1'], candidates, all, 3)).toEqual(['p3', 'p2', 'p1']);
+  });
+});
+
+describe('fillFromPool', () => {
+  const pool = scored(9, 10, 9, 9, 9);
+  it('adds the most severe candidates the model did not choose when its answer is under the minimum', () => {
+    expect(fillFromPool(['p4'], pool, 3)).toEqual(['p4', 'p2', 'p1']); // p2 is at 10; then the first at 9
+    expect(fillFromPool([], pool, 2)).toEqual(['p2', 'p1']);
+  });
+  it('leaves an answer at the minimum or over as it is, and adds no more than the pool has', () => {
+    expect(fillFromPool(['p5', 'p4', 'p3'], pool, 3)).toEqual(['p5', 'p4', 'p3']);
+    expect(fillFromPool(['p1'], scored(9, 9), 4)).toEqual(['p1', 'p2']);
   });
 });
