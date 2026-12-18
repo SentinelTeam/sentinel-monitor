@@ -208,7 +208,8 @@ const tip = (x: QuestionForecast) =>
 
 // The forecasts of a question, one line per version on the same scale from 0 to 100: a dot at the forecast, a bar under it from the
 // smallest to the largest run, and the numbers beside it. The scale makes it plain when what the forecaster read moved the forecast.
-// A line opens to that version's reasoning: what the model wrote in the run nearest its forecast.
+// A line opens to that version's reasoning: what the model wrote in the run nearest its forecast, and before it, behind one more click,
+// what the version was given to read.
 function Forecasts({ forecasts }: { forecasts: QuestionForecast[] }) {
   return (
     <div className="q-fc">
@@ -228,6 +229,24 @@ function Forecasts({ forecasts }: { forecasts: QuestionForecast[] }) {
             </span>
           </summary>
           <div className="q-fc-why">
+            {x.research && (
+              <details className="wk-rest q-more">
+                <summary>
+                  <span className="wk-rest-show">What it read</span>
+                  <span className="wk-rest-hide">Hide what it read</span>
+                </summary>
+                <Rationale text={x.research} />
+                {x.sources.length > 0 && (
+                  <ul className="wk-themes q-fc-sources">
+                    {x.sources.map((s) => (
+                      <li key={s.key}>
+                        [{s.key}] {s.what}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </details>
+            )}
             <p className="story-summary muted">
               The reasoning of the run nearest {percent(x.probability)}, of {f.num(x.runs.length)}.
             </p>

@@ -892,6 +892,8 @@ details.st-nextbox > :nth-child(2) { margin-top: 10px; }
 .q-fc-version > summary:hover .q-fc-label, .q-fc-version[open] .q-fc-label { color: var(--accent); }
 .q-fc-why { margin: 4px 0 10px 12px; padding-left: 12px; border-left: 2px solid var(--rule2); }
 .q-fc-why .story-summary { margin-top: 6px; }
+.q-fc-sources { font: 12px/1.45 var(--sans); color: var(--ink3); }
+.q-fc-why .q-rationale { overflow-wrap: anywhere; }
 .q-fc-track { position: relative; height: 12px; background: linear-gradient(var(--rule), var(--rule)) center / 100% 1px no-repeat; }
 .q-fc-track::before { content: ''; position: absolute; left: 50%; top: 3px; bottom: 3px; border-left: 1px solid var(--rule); } /* the middle of the scale */
 .q-fc-range { position: absolute; top: 4px; height: 4px; min-width: 2px; border-radius: 2px; background: var(--ink3); opacity: 0.55; }

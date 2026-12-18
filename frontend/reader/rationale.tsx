@@ -1,19 +1,21 @@
-// What a model wrote to explain a forecast, shown as it was meant to be read: its paragraphs, its line breaks, and **bold** as bold.
-// Nothing else of Markdown is read: a heading ("## Rationale") becomes a bold line, and the rest stays as text.
+// What a model wrote to explain a forecast, shown as it was meant to be read: its paragraphs, its line breaks, and **bold** as bold, a
+// [link](https://…) as a link. Nothing else of Markdown is read: a heading ("## Rationale") becomes a bold line, and the rest stays as text.
 import type { ReactNode } from 'react';
 
-// A line cut at its **bold** parts: "a **b** c" gives a, b (bold), c. Stars that do not close stay in the text.
-export function boldParts(line: string): { text: string; bold: boolean }[] {
-  const parts: { text: string; bold: boolean }[] = [];
+// A line cut at its **bold** parts and its [links](https://…): "a **b** c" gives a, b (bold), c. A link keeps its text and its address, and
+// only an http or https address makes one. Stars that do not close, and brackets that are no link, stay in the text.
+export type Part = { text: string; bold?: true; href?: string };
+export function lineParts(line: string): Part[] {
+  const parts: Part[] = [];
   let rest = line;
   for (;;) {
-    const m = /\*\*(.+?)\*\*/.exec(rest);
+    const m = /\*\*(.+?)\*\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/.exec(rest);
     if (!m) break;
-    if (m.index > 0) parts.push({ text: rest.slice(0, m.index), bold: false });
-    parts.push({ text: m[1]!, bold: true });
+    if (m.index > 0) parts.push({ text: rest.slice(0, m.index) });
+    parts.push(m[1] !== undefined ? { text: m[1], bold: true } : { text: m[2]!, href: m[3]! });
     rest = rest.slice(m.index + m[0].length);
   }
-  if (rest) parts.push({ text: rest, bold: false });
+  if (rest) parts.push({ text: rest });
   return parts;
 }
 
@@ -34,7 +36,17 @@ export function paragraphs(text: string): string[][] {
 function Line({ line }: { line: string }): ReactNode {
   const heading = /^#{1,6}\s+(.*)$/.exec(line);
   if (heading) return <strong>{heading[1]!.replace(/\*\*/g, '')}</strong>;
-  return boldParts(line).map((p, i) => (p.bold ? <strong key={i}>{p.text}</strong> : p.text));
+  return lineParts(line).map((p, i) =>
+    p.bold ? (
+      <strong key={i}>{p.text}</strong>
+    ) : p.href ? (
+      <a key={i} href={p.href} target="_blank" rel="noreferrer" className="accent">
+        {p.text}
+      </a>
+    ) : (
+      p.text
+    ),
+  );
 }
 
 export function Rationale({ text }: { text: string }) {
