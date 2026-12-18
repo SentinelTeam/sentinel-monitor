@@ -1,0 +1,51 @@
+// What a model wrote to explain a forecast, shown as it was meant to be read: its paragraphs, its line breaks, and **bold** as bold.
+// Nothing else of Markdown is read: a heading ("## Rationale") becomes a bold line, and the rest stays as text.
+import type { ReactNode } from 'react';
+
+// A line cut at its **bold** parts: "a **b** c" gives a, b (bold), c. Stars that do not close stay in the text.
+export function boldParts(line: string): { text: string; bold: boolean }[] {
+  const parts: { text: string; bold: boolean }[] = [];
+  let rest = line;
+  for (;;) {
+    const m = /\*\*(.+?)\*\*/.exec(rest);
+    if (!m) break;
+    if (m.index > 0) parts.push({ text: rest.slice(0, m.index), bold: false });
+    parts.push({ text: m[1]!, bold: true });
+    rest = rest.slice(m.index + m[0].length);
+  }
+  if (rest) parts.push({ text: rest, bold: false });
+  return parts;
+}
+
+// The text as paragraphs of lines: a blank line starts a new paragraph.
+export function paragraphs(text: string): string[][] {
+  return text
+    .trim()
+    .split(/\n\s*\n/)
+    .map((p) =>
+      p
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean),
+    )
+    .filter((p) => p.length > 0);
+}
+
+function Line({ line }: { line: string }): ReactNode {
+  const heading = /^#{1,6}\s+(.*)$/.exec(line);
+  if (heading) return <strong>{heading[1]!.replace(/\*\*/g, '')}</strong>;
+  return boldParts(line).map((p, i) => (p.bold ? <strong key={i}>{p.text}</strong> : p.text));
+}
+
+export function Rationale({ text }: { text: string }) {
+  return paragraphs(text).map((lines, i) => (
+    <p key={i} className="story-summary q-rationale">
+      {lines.map((line, j) => (
+        <span key={j}>
+          {j > 0 && <br />}
+          <Line line={line} />
+        </span>
+      ))}
+    </p>
+  ));
+}

@@ -12,6 +12,7 @@ import { DigestToggle } from './DigestToggle';
 import { Header } from './Header';
 import { QuestionRating } from './QuestionRating';
 import { ruleParts } from './questionRule';
+import { Rationale } from './rationale';
 
 const BASE = '/digest/questions';
 
@@ -28,6 +29,7 @@ export async function QuestionsPage({ date, review = false }: { date?: string; r
       <Head data={data} canRate={canRate} />
       <div className="page">
         <main className="dg-main wk-main">
+          {!data.review && <Compare questions={data.questions} />}
           {data.questions.length ? (
             <Body questions={data.questions} review={data.review} canRate={canRate} />
           ) : (
@@ -200,22 +202,72 @@ const VERSION_LABEL: Record<number, string> = {
 };
 const percent = (n: number) => `${Math.round(n)}%`;
 
-// The forecasts of a question, one per version: "Model alone 23% (10% to 50%)". The range is the smallest and the largest of the runs.
+const VERSIONS = [1, 2, 3, 4];
+const tip = (x: QuestionForecast) =>
+  `${VERSION_LABEL[x.version]}: ${percent(x.probability)}, between ${percent(x.low)} and ${percent(x.high)} over ${f.plural(x.runs.length, 'run')}. ${x.model}, ${f.dayMonth(x.createdAt)}`;
+
+// The forecasts of a question, one line per version on the same scale from 0 to 100: a dot at the forecast, a bar under it from the
+// smallest to the largest run, and the numbers beside it. The scale makes it plain when what the forecaster read moved the forecast.
 function Forecasts({ forecasts }: { forecasts: QuestionForecast[] }) {
   return (
-    <div className="q-forecasts">
+    <div className="q-fc">
       {forecasts.map((x) => (
-        <span
-          key={`${x.version} ${x.model}`}
-          title={`${x.model}, ${f.plural(x.runs.length, 'run')}, on ${f.dayMonth(x.createdAt)}`}
-        >
-          <span className="muted">{VERSION_LABEL[x.version]}</span> <strong>{percent(x.probability)}</strong>{' '}
-          <span className="muted">
-            ({percent(x.low)} to {percent(x.high)})
+        <div key={`${x.version} ${x.model}`} className="q-fc-row" title={tip(x)}>
+          <span className="q-fc-label">{VERSION_LABEL[x.version]}</span>
+          <span className="q-fc-track" aria-hidden="true">
+            <span className="q-fc-range" style={{ left: `${x.low}%`, width: `${x.high - x.low}%` }} />
+            <span className="q-fc-dot" style={{ left: `${x.probability}%` }} />
           </span>
-        </span>
+          <span className="q-fc-value">
+            <strong>{percent(x.probability)}</strong>{' '}
+            <span className="muted">
+              ({percent(x.low)} to {percent(x.high)})
+            </span>
+          </span>
+        </div>
       ))}
     </div>
+  );
+}
+
+// Every kept question against the four versions, as a table: the view that says whether the monitor's data changes a forecast.
+function Compare({ questions }: { questions: ForecastQuestion[] }) {
+  const rows = questions.filter((q) => q.forecasts.length > 0);
+  if (!rows.length) return null;
+  const versions = VERSIONS.filter((v) => rows.some((q) => q.forecasts.some((x) => x.version === v)));
+  return (
+    <section className="q-compare">
+      <h2 className="label-caps">Forecasts, by what the forecaster read</h2>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Question</th>
+            {versions.map((v) => (
+              <th key={v} scope="col" className="q-num">
+                {VERSION_LABEL[v]}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((q) => (
+            <tr key={q.id}>
+              <th scope="row">
+                <a href={`#q${q.id}`}>{q.title}</a>
+              </th>
+              {versions.map((v) => {
+                const x = q.forecasts.find((y) => y.version === v);
+                return (
+                  <td key={v} className="q-num" title={x ? tip(x) : undefined}>
+                    {x ? percent(x.probability) : ''}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
   );
 }
 
@@ -287,7 +339,7 @@ function Row({ q, review, canRate }: { q: ForecastQuestion; review: boolean; can
                 <p className="story-summary muted">
                   {VERSION_LABEL[x.version]}, {percent(x.probability)}: the run nearest that, of {f.num(x.runs.length)}.
                 </p>
-                <p className="story-summary q-rationale">{x.rationale}</p>
+                <Rationale text={x.rationale} />
               </div>
             ))}
           </details>
