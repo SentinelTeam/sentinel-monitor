@@ -208,23 +208,32 @@ const tip = (x: QuestionForecast) =>
 
 // The forecasts of a question, one line per version on the same scale from 0 to 100: a dot at the forecast, a bar under it from the
 // smallest to the largest run, and the numbers beside it. The scale makes it plain when what the forecaster read moved the forecast.
+// A line opens to that version's reasoning: what the model wrote in the run nearest its forecast.
 function Forecasts({ forecasts }: { forecasts: QuestionForecast[] }) {
   return (
     <div className="q-fc">
       {forecasts.map((x) => (
-        <div key={`${x.version} ${x.model}`} className="q-fc-row" title={tip(x)}>
-          <span className="q-fc-label">{VERSION_LABEL[x.version]}</span>
-          <span className="q-fc-track" aria-hidden="true">
-            <span className="q-fc-range" style={{ left: `${x.low}%`, width: `${x.high - x.low}%` }} />
-            <span className="q-fc-dot" style={{ left: `${x.probability}%` }} />
-          </span>
-          <span className="q-fc-value">
-            <strong>{percent(x.probability)}</strong>{' '}
-            <span className="muted">
-              ({percent(x.low)} to {percent(x.high)})
+        <details key={`${x.version} ${x.model}`} className="q-fc-version">
+          <summary className="q-fc-row" title={`${tip(x)}. Click for its reasoning`}>
+            <span className="q-fc-label">{VERSION_LABEL[x.version]}</span>
+            <span className="q-fc-track" aria-hidden="true">
+              <span className="q-fc-range" style={{ left: `${x.low}%`, width: `${x.high - x.low}%` }} />
+              <span className="q-fc-dot" style={{ left: `${x.probability}%` }} />
             </span>
-          </span>
-        </div>
+            <span className="q-fc-value">
+              <strong>{percent(x.probability)}</strong>{' '}
+              <span className="muted">
+                ({percent(x.low)} to {percent(x.high)})
+              </span>
+            </span>
+          </summary>
+          <div className="q-fc-why">
+            <p className="story-summary muted">
+              The reasoning of the run nearest {percent(x.probability)}, of {f.num(x.runs.length)}.
+            </p>
+            <Rationale text={x.rationale} />
+          </div>
+        </details>
       ))}
     </div>
   );
@@ -328,22 +337,6 @@ function Row({ q, review, canRate }: { q: ForecastQuestion; review: boolean; can
             </>
           )}
         </details>
-        {q.forecasts.length > 0 && (
-          <details className="wk-rest q-more">
-            <summary>
-              <span className="wk-rest-show">Forecast reasoning</span>
-              <span className="wk-rest-hide">Hide the reasoning</span>
-            </summary>
-            {q.forecasts.map((x) => (
-              <div key={`${x.version} ${x.model}`} className="q-reasoning">
-                <p className="story-summary muted">
-                  {VERSION_LABEL[x.version]}, {percent(x.probability)}: the run nearest that, of {f.num(x.runs.length)}.
-                </p>
-                <Rationale text={x.rationale} />
-              </div>
-            ))}
-          </details>
-        )}
         {canRate && (
           <details className="wk-rest q-more" open={review}>
             <summary>
