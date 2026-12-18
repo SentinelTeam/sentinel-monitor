@@ -155,6 +155,14 @@ The same page has three smaller tools:
 
 The loop is plain TypeScript with no agent framework. Start at [analyze/research/README.md](analyze/research/README.md). Why it is built this way is in [deep-research.md](docs/designs/deep-research.md). The web search needs a Brave Search key.
 
+### Forecasting questions
+
+After each weekly report, the top storylines can become [forecasting questions](https://monitor.sentinel-team.org/digest/questions): yes/no questions about where a storyline is going, each with a deadline and a rule that says what counts as yes and what counts as no. An analyst can rate each question.
+
+![How the forecasting questions are made: the top five storylines of a weekly report go through agents that draft, refine and verify each question and check it for duplicates, with their tools; every question is stored, the page shows the kept ones and analysts rate them](docs/img/forecast-questions.png)
+
+The method follows [Bosse et al. (2026)](https://arxiv.org/abs/2601.22444). The questions are not forecast or resolved yet. How it runs is in [analyze/README.md](analyze/README.md#forecasting-questions).
+
 ### Signals
 
 Signals tries to look at what we may be missing. Currently two pages do that:
