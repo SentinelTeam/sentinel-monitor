@@ -225,7 +225,13 @@ export const PIPELINE = {
   reportHourUtc: 6, // the report runs after this hour (UTC); the day it covers ends here
   reportMaxWaitMinutes: 120, // the report waits this long after the day ends for items still in stage 1 or 2
   reportItemsPerCall: 60, // items of one desk in one call of the report's map step
-  reportMaxItems: 600, // items in one report; the rest waits for the next
+  // Which kept items of the day go in its report: every item stage 2 rated `bar` or more, and of those just under it (stage2Pass), the
+  // ones stage 1 also scored high: `news` or more for a news article, `other` or more for anything else (tweets, posts, comments: their
+  // stage 1 scores run higher). The report grows on a heavy day and shrinks on a quiet one. Before, it took the 600 most important items
+  // of the day, so it had exactly 600 on most days (21 of 28, Nov 20–Dec 17) and its length said nothing about the day (#10). Over the
+  // report windows of Nov 20–Dec 18 this rule takes 566 a day on average (340–840), about what the 600 cost.
+  reportPass: { bar: 7, news: 7, other: 8 },
+  reportMaxItems: 1000, // a safety cap on one report (a backlog, a flood of near-duplicates): the most important first. Never reached in that month
   // The top of the daily report: every point whose severity (the highest importance among its items) is at the bar or above, so a heavy
   // day has a longer top. Never fewer than 6, the size the top had before it could vary: the 6 most severe when fewer reach the bar.
   // Never more than 20. (lib/top.ts)

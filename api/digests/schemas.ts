@@ -28,8 +28,8 @@ export const Digest = z.strictObject({
   scopeLabels: ScopeLabels.optional(), // of the scopes of the report's items; the API always sends it
 });
 
-// An item that passed both checks in the day of a report and is not in it: the report takes only the most important items of the day
-// (PIPELINE.reportMaxItems), and the rest wait for a later one. The same fields as an item of the report, so a page shows both alike.
+// An item that passed both checks in the day of a report and is not in it: the report takes only the items PIPELINE.reportPass lets in
+// (importance 7 or more, and the 6s stage 1 also scored high), and the rest are kept but in no report. The same fields as an item of the report, so a page shows both alike.
 export const KeptItem = ReportItem.omit({ urlFoundBy: true }).extend({
   id: z.string(), // analyzable_items.id as text, as the keys of a report's `items`
   reportDate: Day.nullable(), // the date of the other report it is in; null when it is in none (yet)
