@@ -14,6 +14,7 @@ export * from './labels';
 export * from './digests';
 export * from './analysis';
 export * from './novelty';
+export * from './forecast';
 export * from './asks';
 export * from './auth';
 export * from './views';
