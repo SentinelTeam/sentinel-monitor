@@ -167,8 +167,8 @@ export function SourceSwitch({
                 <h2 className="section-title label-caps">Not in the report</h2>
                 <span className="section-count">{f.plural(list.left.length, 'item')}</span>
                 <Info>
-                  These passed both checks that day, but the report only takes the 600 most important items. The rest
-                  wait for a later report.
+                  These passed both checks that day, but the report takes only the items rated 7 or more, and those
+                  rated 6 that the first check also scored high. The rest are kept, but are not in a report.
                 </Info>
               </div>
               <div className="dg-by-source">

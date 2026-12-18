@@ -404,6 +404,36 @@ describe('report', () => {
     expect(await digests()).toHaveLength(0);
   });
 
+  it('takes the items rated 7 or more, and of those rated 6 only the ones stage 1 also scored high; the rest stay ready', async () => {
+    const rate = async (importance: number, score1: number) => {
+      const [id] = await ready(1);
+      await sql`UPDATE analyzable_items SET importance = ${importance}, score_1 = ${score1} WHERE id = ${id!}`;
+      return id!;
+    };
+    const [acct] = await sql<{ id: number }[]>`
+      INSERT INTO twitter_accounts (username, lists, added_via, interval_seconds, next_poll_at) VALUES ('Reuters', ${['news']}, 'test', 900, now()) RETURNING id::int`;
+    const tweet = async (id: string, score1: number) => {
+      const [t] = await sql<{ id: number }[]>`
+        INSERT INTO tweets (external_id, url, author, body, published_at, account_id, timeline_username, is_retweet)
+        VALUES (${id}, ${`https://x.com/Reuters/status/${id}`}, 'Reuters', 'A tweet', now(), ${acct!.id}, 'Reuters', false) RETURNING id::int`;
+      const [q] = await sql<{ id: number }[]>`
+        INSERT INTO analyzable_items (kind, tweet_id, state, summary, importance, score_1, scopes, enqueued_at)
+        VALUES ('tweet', ${t!.id}, 'ready', 'Summary of the tweet', 6, ${score1}, ${['military']}::text[], now()) RETURNING id::int`;
+      return q!.id;
+    };
+    const seven = await rate(7, 5); // in, whatever stage 1 said
+    const sixNews = await rate(6, 7); // a news article rated 6 that stage 1 scored 7: in
+    const sixNewsLow = await rate(6, 6); // out
+    const sixTweet = await tweet('1', 8); // a tweet needs 8 at stage 1: in
+    const sixTweetLow = await tweet('2', 7); // out
+
+    expect(await reportOnce('r1', { now: NOW })).toMatchObject({ status: 'done', items: 3 });
+    const rows = await sql`SELECT id::int, state FROM analyzable_items`;
+    const state = new Map(rows.map((r) => [r.id as number, r.state as string]));
+    expect([seven, sixNews, sixTweet].map((id) => state.get(id))).toEqual(['reported', 'reported', 'reported']);
+    expect([sixNewsLow, sixTweetLow].map((id) => state.get(id))).toEqual(['ready', 'ready']);
+  });
+
   it('items that are not ready are left alone', async () => {
     await seedQueue(2, 'pending_2');
     await ready(1);

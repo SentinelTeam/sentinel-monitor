@@ -1,4 +1,4 @@
-// The daily report: one job behind one lease. It takes every item that is 'ready', groups them by desk, has the model write
+// The daily report: one job behind one lease. It takes the 'ready' items PIPELINE.reportPass lets in, groups them by desk, has the model write
 // each desk's section (map) and the top of the report (reduce), checks every link, and in ONE transaction stores the report
 // in digests and marks the items 'reported'. If anything fails before that transaction, nothing is saved and the items are
 // still 'ready' for the next attempt. (docs/designs/analysis-pipeline.md, "The report".)
@@ -55,9 +55,11 @@ interface Ready extends ReportItem {
   id: number;
 }
 
-// Without a window: every item that is 'ready'. With one (a report made for a past day): the items published in it that
-// passed stage 2, whether or not an earlier report already has them.
+// Without a window: every item that is 'ready'. With one (the day's report, or one made again for a past day): the items published in it
+// that passed stage 2, whether or not an earlier report already has them. Either way only those PIPELINE.reportPass lets in: the rest stay
+// 'ready', kept and searchable, listed by the digest page as kept that day but not in its report.
 async function readReady(limit: number, window?: { start: Date; end: Date }): Promise<(Ready & { state: string })[]> {
+  const pass = PIPELINE.reportPass;
   const published = sql`coalesce(n.published_at, p.published_at, c.published_at, t.published_at, ch.published_at, fc.published_at)`;
   const rows = await sql<
     (Omit<Ready, 'publishedAt' | 'url' | 'discussionUrl'> & {
@@ -87,7 +89,9 @@ async function readReady(limit: number, window?: { start: Date; end: Date }): Pr
       LEFT JOIN tweets t ON t.id = q.tweet_id
       LEFT JOIN chan_posts ch ON ch.id = q.chan_post_id
       LEFT JOIN forum_comments fc ON fc.id = q.forum_comment_id LEFT JOIN news_articles fp ON fp.id = fc.post_id
-      WHERE ${window ? sql`q.state IN ('ready', 'reported') AND ${published} >= ${window.start.toISOString()}::timestamptz AND ${published} < ${window.end.toISOString()}::timestamptz` : sql`q.state = 'ready'`}) ready
+      WHERE ${window ? sql`q.state IN ('ready', 'reported') AND ${published} >= ${window.start.toISOString()}::timestamptz AND ${published} < ${window.end.toISOString()}::timestamptz` : sql`q.state = 'ready'`}
+        AND (q.importance >= ${pass.bar}
+             OR (q.importance >= ${PIPELINE.stage2Pass} AND q.score_1 >= CASE q.kind WHEN 'news_article' THEN ${pass.news}::int ELSE ${pass.other}::int END))) ready
     ORDER BY importance DESC, published_at DESC
     LIMIT ${limit}`;
   // An item with no link outside Reddit and Twitter of its own links to where a link in its text leads: a tweet's, or the text of a Reddit
