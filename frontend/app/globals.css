@@ -882,6 +882,9 @@ details.st-nextbox > :nth-child(2) { margin-top: 10px; }
 .q-yes-no dt { font-weight: 600; color: var(--ink); }
 .q-yes-no dd { margin: 0; text-wrap: pretty; }
 .q-notes { margin: 0 0 8px; font-size: 13px; max-width: 72ch; text-wrap: pretty; }
+.q-forecasts { display: flex; flex-wrap: wrap; gap: 2px 20px; margin-top: 6px; font-size: 13px; }
+.q-forecasts strong { color: var(--ink); }
+.q-rationale { white-space: pre-wrap; max-width: 80ch; }
 .q-toggles { display: flex; flex-wrap: wrap; gap: 0 18px; }
 .q-toggles > details[open] { flex-basis: 100%; }
 .q-more > summary { padding: 6px 0; }

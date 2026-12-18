@@ -3,7 +3,7 @@
 // passed, by storyline, and the ones that did not under them, with the reason.
 import Link from 'next/link';
 import { connection } from 'next/server';
-import type { ForecastQuestion, ForecastQuestionsResponse } from '../../api/schemas';
+import type { ForecastQuestion, ForecastQuestionsResponse, QuestionForecast } from '../../api/schemas';
 import { getForecastQuestions } from '../lib/api';
 import * as f from '../lib/format';
 import { atLeast } from '../lib/roles';
@@ -191,6 +191,34 @@ function Rule({ rule }: { rule: string }) {
   );
 }
 
+// What the forecaster read before it forecast, by version.
+const VERSION_LABEL: Record<number, string> = {
+  1: 'Model alone',
+  2: 'Monitor only',
+  3: 'Web only',
+  4: 'Monitor and web',
+};
+const percent = (n: number) => `${Math.round(n)}%`;
+
+// The forecasts of a question, one per version: "Model alone 23% (10% to 50%)". The range is the smallest and the largest of the runs.
+function Forecasts({ forecasts }: { forecasts: QuestionForecast[] }) {
+  return (
+    <div className="q-forecasts">
+      {forecasts.map((x) => (
+        <span
+          key={`${x.version} ${x.model}`}
+          title={`${x.model}, ${f.plural(x.runs.length, 'run')}, on ${f.dayMonth(x.createdAt)}`}
+        >
+          <span className="muted">{VERSION_LABEL[x.version]}</span> <strong>{percent(x.probability)}</strong>{' '}
+          <span className="muted">
+            ({percent(x.low)} to {percent(x.high)})
+          </span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
 // One question, open: the question, the rule that settles it, then a line with the time left, the deadline and who settles it. The
 // background, what the check said and what it was written from are behind a click, and the rating behind another (open in the review). The check's rough guess of "yes" is in there too,
 // beside its reason, so that nobody reads it as a forecast.
@@ -220,6 +248,7 @@ function Row({ q, review, canRate }: { q: ForecastQuestion; review: boolean; can
         </span>
         {canRate && q.myRating && <span>rated</span>}
       </div>
+      {q.forecasts.length > 0 && <Forecasts forecasts={q.forecasts} />}
       <div className="q-toggles">
         <details className="wk-rest q-more">
           <summary>
@@ -247,6 +276,22 @@ function Row({ q, review, canRate }: { q: ForecastQuestion; review: boolean; can
             </>
           )}
         </details>
+        {q.forecasts.length > 0 && (
+          <details className="wk-rest q-more">
+            <summary>
+              <span className="wk-rest-show">Forecast reasoning</span>
+              <span className="wk-rest-hide">Hide the reasoning</span>
+            </summary>
+            {q.forecasts.map((x) => (
+              <div key={`${x.version} ${x.model}`} className="q-reasoning">
+                <p className="story-summary muted">
+                  {VERSION_LABEL[x.version]}, {percent(x.probability)}: the run nearest that, of {f.num(x.runs.length)}.
+                </p>
+                <p className="story-summary q-rationale">{x.rationale}</p>
+              </div>
+            ))}
+          </details>
+        )}
         {canRate && (
           <details className="wk-rest q-more" open={review}>
             <summary>
