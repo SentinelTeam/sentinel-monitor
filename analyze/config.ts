@@ -66,6 +66,7 @@ export const PROMPTS = {
   forecastRefine: 'forecast-refine.v1',
   forecastVerify: 'forecast-verify.v1',
   forecastBaseline: 'forecast-baseline.v1',
+  forecastSame: 'forecast-same.v1', // do two questions ask the same thing (analyze/forecast/job.ts)
 };
 
 // Desks. Every relevant item is tagged with one or more of these; the daily report has a section per desk.
