@@ -65,7 +65,7 @@ describe('what needs a person', () => {
     },
   );
 
-  it.each(['/digests', '/digests/latest', '/weekly-digests', '/map', '/possibly-new'])(
+  it.each(['/digests', '/digests/latest', '/weekly-digests', '/forecast-questions', '/map', '/possibly-new'])(
     'GET %s: a stranger reads it, as a reader does',
     async (path) => {
       expect((await call(base, 'GET', path)).status).not.toBe(401);

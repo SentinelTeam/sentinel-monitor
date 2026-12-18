@@ -246,6 +246,20 @@
       "when": 1796174997642,
       "tag": "0034_seq_scans",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797587828848,
+      "tag": "0035_forecast_questions",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797589875294,
+      "tag": "0036_forecast_question_ratings",
+      "breakpoints": true
     }
   ]
 }

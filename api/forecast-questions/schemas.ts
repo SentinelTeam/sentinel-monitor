@@ -1,0 +1,52 @@
+// The shapes of GET /forecast-questions.
+import { z } from 'zod';
+
+// What the verifier answered about a question (analyze/forecast/questions.ts). `probability` is its rough estimate of "yes", from 0 to 100:
+// it helps judge the question and is not a forecast.
+export const ForecastVerdict = z.strictObject({
+  meaningful: z.enum(['bad', 'meh', 'good', 'great']),
+  unambiguous: z.enum(['bad', 'meh', 'good', 'great']),
+  resolvable: z.enum(['no', 'probably_no', 'probably_yes', 'yes']),
+  probability: z.number(),
+  reason: z.string(),
+});
+// What a reviewer thinks of a question: each mark from 1 (poor) to 5 (excellent), null while not given.
+const Mark = z.number().int().min(1).max(5).nullable();
+export const ForecastRating = z.strictObject({
+  interesting: Mark, // would an analyst of global risks want to know the answer?
+  original: Mark, // more than the obvious question about its storyline?
+  verifiable: Mark, // on the deadline, could the answer be found in about ten minutes?
+  clear: Mark, // would two people reading the rule agree on yes or no?
+  notes: z.string().max(2000),
+});
+export const ForecastQuestion = z.strictObject({
+  id: z.number().int(),
+  hash: z.string(), // sha256 of the title, the window and the resolution rule, as written
+  storyline: z.string(), // the headline of the weekly's storyline it was written from
+  title: z.string(), // the yes/no question
+  background: z.string(),
+  windowStart: z.string(), // YYYY-MM-DD
+  deadline: z.string(),
+  resolution: z.string(),
+  sources: z.array(z.strictObject({ name: z.string(), url: z.string().nullable() })), // what settles it
+  used: z.array(z.strictObject({ key: z.string(), what: z.string() })), // what it was written from
+  // What the job concluded. All four are left out (null, null, [], null) in a review, so that the reviewer is not swayed.
+  kept: z.boolean().nullable(), // false: the verifier dropped it, the code found a problem, or it repeats an earlier question
+  duplicateOf: z.number().int().nullable(),
+  problems: z.array(z.string()),
+  verdict: ForecastVerdict.nullable(),
+  myRating: ForecastRating.nullable(), // what the person asking thinks of it; null for a stranger, or when they have not rated it
+});
+export const ForecastQuestionsResponse = z.strictObject({
+  weekEnd: z.string(), // the last day of the weekly report the questions are about; '' when there are none at all
+  weeks: z.array(z.string()), // every week that has questions, oldest first: what the page's arrows move between
+  backfilled: z.boolean(), // written after the fact, knowing what came later: a sample, never to be scored
+  // The pipeline's questions, the kept ones first. In a review: every question the job wrote, the baseline's too, with nothing that says
+  // where one came from or what the verifier thought, in an order that tells nothing (by hash).
+  review: z.boolean(),
+  questions: z.array(ForecastQuestion),
+});
+export type ForecastVerdict = z.infer<typeof ForecastVerdict>;
+export type ForecastRating = z.infer<typeof ForecastRating>;
+export type ForecastQuestion = z.infer<typeof ForecastQuestion>;
+export type ForecastQuestionsResponse = z.infer<typeof ForecastQuestionsResponse>;

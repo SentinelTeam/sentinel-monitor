@@ -5,6 +5,7 @@ import type {
   ModelHosts,
   ModelOption,
   BrowseItem,
+  ForecastRating,
   TwitterAddResult,
   Lookup,
   Research,
@@ -48,6 +49,10 @@ export const getWeeklySourceItems = (weekEnd: string, source: string, topic?: st
     'GET',
     `weekly-digests/${weekEnd}/items?source=${encodeURIComponent(source)}${topic ? `&topic=${encodeURIComponent(topic)}` : ''}`,
   );
+
+// What the person thinks of a forecasting question (analysts and above): four marks from 1 to 5, or null, and notes.
+export const rateForecastQuestion = (id: number, rating: ForecastRating) =>
+  call<ForecastRating>('PUT', `forecast-questions/${id}/rating`, rating);
 
 const who = (username: string) => `twitter/accounts/${encodeURIComponent(username)}`;
 

@@ -10,6 +10,7 @@ import { reportDue, reportOnce, reportWindow } from './report';
 import { stage1Once } from './stage1';
 import { stage2Once } from './stage2';
 import { weeklyDue, weeklyOnce } from './weekly';
+import { FORECAST_JOB, forecastDue, forecastOnce } from '../forecast/job';
 
 // The states the status line counts: the items still on their way (waiting for a stage, kept and not yet in a report, failed). The finished ones
 // (skipped, rejected, reported) are tens of millions of rows: counting them read the whole table every few minutes. `make status` counts them all.
@@ -117,6 +118,13 @@ export function startPipeline(opts: PipelineOptions = {}): { stop: () => Promise
           if (!(await weeklyDue(now(), topic))) continue;
           const out = await weeklyOnce(weeklyOwner, { now: now(), dailyCapUsd: opts.dailyCapUsd, topic, log });
           if (out.status === 'failed') log(`[weekly${topic ? ` ${topic}` : ''}] failed, will try again: ${out.error}`);
+          if (out.status === 'done') did = 1;
+        }
+        // The forecasting questions of the newest general weekly (analyze/forecast/job.ts), once per weekly, when FORECAST=on. A run that
+        // fails is not tried again by itself: it has spent money, so `pnpm analyze:forecast -- --again` is a person's decision.
+        if (FORECAST_JOB.enabled && (await forecastDue())) {
+          const out = await forecastOnce(weeklyOwner, { now: now(), dailyCapUsd: opts.dailyCapUsd, log });
+          if (out.status === 'failed') log(`[forecast] failed: ${out.error}`);
           if (out.status === 'done') did = 1;
         }
         return did;

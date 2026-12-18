@@ -12,6 +12,7 @@ import { dbSpend } from './analysis-settings/settings';
 import { dbUsage } from './analysis-settings/usage';
 import { dbSettings } from './analysis-settings/store';
 import { dbCountryLeads } from './country-leads/store';
+import { dbForecastQuestions } from './forecast-questions/store';
 import { dbDigests } from './digests/store';
 import { dbItems } from './items/store';
 import { dbMap } from './map/store';
@@ -48,6 +49,7 @@ const server = createApp({
   map: dbMap,
   novelty: dbNovelty,
   countryLeads: dbCountryLeads,
+  forecastQuestions: dbForecastQuestions,
   spend: dbSpend,
   usage: dbUsage,
   settings: dbSettings,

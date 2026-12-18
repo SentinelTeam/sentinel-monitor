@@ -28,6 +28,7 @@ Run by hand, when needed:
 | `pnpm analyze:status` | The queue by state, the collectors, the spend, the latest reports, what failed |
 | `pnpm analyze:report` | A daily report now, or for a past day |
 | `pnpm analyze:weekly` | A weekly report now, or for a past week or a topic |
+| `pnpm analyze:forecast` | The forecasting questions of a weekly report |
 
 Each command is one small file in [commands/](commands/), named after it: `pnpm analyze:asks` is `commands/asks.ts`. The two exceptions are `pnpm analyze`, which is `commands/pipeline.ts`, and `pnpm analyze:filter-shadow`, which is `commands/comment-filter.ts` because it runs the live filter too. The work itself is in [steps/](steps/), [lib/](lib/) and [research/](research/).
 
@@ -46,6 +47,7 @@ It starts the loops and runs until stopped (`Ctrl-C` or `docker stop`): each loo
 | `ANALYSIS_DAILY_CAP_USD` | USD spent per UTC day across all LLM calls; workers stop claiming when it is spent. `none` lifts it | 20 |
 | `ANALYSIS_CHAN` | `on` queues 4chan posts for analysis (the posts the `chan` collector stores). Off by default, and off again is safe: what is queued is still worked through. Read [designs/analysis-chan.md](../docs/designs/analysis-chan.md) before turning it on | off |
 | `ANALYSIS_FORUMS` | `on` queues the comments of the forums (LessWrong, EA Forum), the same way. Read [designs/analysis-forums.md](../docs/designs/analysis-forums.md) first | off |
+| `FORECAST` | `on` writes [forecasting questions](#forecasting-questions) after each general weekly report. Needs `BRAVE_KEY` | off |
 | `ANALYSIS_STAGE1_WORKERS`, `ANALYSIS_STAGE2_WORKERS` | parallel workers per stage; more drain the queue faster and spend faster | 2 and 2 |
 | `MODEL_TRIAGE`, `MODEL_REVIEW`, `MODEL_REPORT` | models for stage 1, stage 2 and the report | see [config.ts](config.ts) |
 | `ANALYSIS_ANSWER_TRIES` | how many times a stage 1 or stage 2 call asks for an answer that is not usable before giving up (the queue then counts an attempt) | 1 |
@@ -139,6 +141,39 @@ Both keep their state in their own row (`ask_jobs`, `lookups`) with a lease, so 
 ## Research
 
 `pnpm analyze:research` (compose service `research`): a main model plans, searchers call tools (our kept items, discussions, the web) and a report is written with its sources. It has its own worker because a run lasts minutes, and a lookup someone is waiting for must not wait behind it. Everything about it is in [research/README.md](research/README.md) and [deep-research.md](../docs/designs/deep-research.md). The web search needs `BRAVE_KEY`.
+
+## Forecasting questions
+
+Yes/no questions about where the top storylines of a weekly report are going ([forecast/](forecast/), tables `forecast_runs` and `forecast_questions`). The method follows [Bosse et al. (2026)](https://arxiv.org/abs/2601.22444).
+
+![The top five storylines of a weekly report go through agents that draft, refine and verify each question and check it for duplicates, with their tools; every question is stored, the page shows the kept ones and analysts rate them](../docs/img/forecast-questions.png)
+
+With `FORECAST=on`, the pipeline runs it once after each general weekly report. It takes 5 storylines, the weekly's top ones first and then the highest severity, and for each:
+
+| Step | Does | Prompt |
+|---|---|---|
+| draft | up to 3 rough questions | [forecast-draft](prompts/forecast-draft.v1.md) |
+| refine | one question from each: title, background, resolution rule, a deadline 14 to 56 days away | [forecast-refine](prompts/forecast-refine.v1.md) |
+| verify | is it meaningful, is it unambiguous, can its source be found and trusted, and a rough probability of yes | [forecast-verify](prompts/forecast-verify.v1.md) |
+| duplicates | the nearest kept questions that are still open, by meaning; the cheap model says whether they ask the same thing | [forecast-same](prompts/forecast-same.v1.md) |
+| baseline | 2 questions in one call with no search, verified the same way, to compare with the rest | [forecast-baseline](prompts/forecast-baseline.v1.md) |
+
+The first three steps are small agents on the research model (`MODEL_RESEARCH`). They may call three of the research tools: `search_items`, `web_search` and `read_item`.
+
+A question is kept when both checks are good or great, its source is found, the probability is strictly between 5 and 95, and it is not a duplicate. Every question is stored, kept or not, with what the verifier said. A stored question is never edited.
+
+By hand:
+
+```
+pnpm analyze:forecast                        # the newest general weekly, if it has no questions yet
+pnpm analyze:forecast -- --week 2026-12-11   # the weekly that ends on that date
+pnpm analyze:forecast -- --again             # a weekly that already has a run
+pnpm analyze:forecast -- --storylines 3      # fewer storylines
+```
+
+Questions written for an older weekly are marked as backfilled: they were written knowing what came after, so they are a sample and must not be scored.
+
+A run costs about $1.50 and counts toward the daily budget. The limits are in `FORECAST` ([forecast/questions.ts](forecast/questions.ts)) and `FORECAST_JOB` ([forecast/job.ts](forecast/job.ts)); the similarity that makes two questions candidates for a duplicate is a first guess. The page is `/digest/questions`.
 
 ## Early signals
 

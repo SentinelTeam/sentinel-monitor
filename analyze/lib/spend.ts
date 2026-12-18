@@ -8,7 +8,17 @@ type Usage = Parameters<NonNullable<CallOptions<never>['onUsage']>>[0];
 export const recordSpend =
   (
     stage:
-      'stage1' | 'stage2' | 'report' | 'ask' | 'places' | 'original' | 'novelty' | 'signals' | 'research' | 'connector',
+      | 'stage1'
+      | 'stage2'
+      | 'report'
+      | 'ask'
+      | 'places'
+      | 'original'
+      | 'novelty'
+      | 'signals'
+      | 'research'
+      | 'connector'
+      | 'forecast',
     model: string,
   ) =>
   async (u: Usage) => {
