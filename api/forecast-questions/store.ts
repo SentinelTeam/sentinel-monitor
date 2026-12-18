@@ -1,5 +1,6 @@
 // Forecasting questions: what analyze/forecast/job.ts wrote for a weekly report, and what reviewers think of each question.
 // The page shows only the pipeline's questions; the baseline's are in the table for comparison and appear only in a review.
+// Each question comes with its forecasts (question_forecasts), except in a review.
 import { client as sql } from '../../store/db';
 import { ForecastQuestion, type ForecastQuestionsResponse, type ForecastRating } from './schemas';
 
@@ -42,6 +43,17 @@ export const dbForecastQuestions: ForecastQuestionsStore = {
         ${review ? sql`NULL::int` : sql`q.duplicate_of::int`} AS "duplicateOf",
         ${review ? sql`'[]'::jsonb` : sql`q.problems`} AS problems,
         ${review ? sql`NULL::jsonb` : sql`q.verdict`} AS verdict,
+        ${
+          review
+            ? sql`'[]'::jsonb`
+            : sql`COALESCE((
+                SELECT jsonb_agg(jsonb_build_object('version', f.version, 'model', f.model, 'probability', f.probability, 'low', f.low,
+                  'high', f.high, 'research', f.research, 'sources', f.sources, 'createdAt', to_char(f.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+                  'runs', (SELECT jsonb_agg((x->>'probability')::numeric) FROM jsonb_array_elements(f.runs) x),
+                  'rationale', (SELECT x->>'rationale' FROM jsonb_array_elements(f.runs) x
+                    ORDER BY abs((x->>'probability')::numeric - f.probability) LIMIT 1)) ORDER BY f.version, f.model)
+                FROM question_forecasts f WHERE f.question_id = q.id), '[]'::jsonb)`
+        } AS forecasts,
         CASE WHEN m.question_id IS NULL THEN NULL ELSE jsonb_build_object('interesting', m.interesting, 'original', m.original,
           'verifiable', m.verifiable, 'clear', m.clear, 'notes', m.notes) END AS "myRating",
         r.backfilled

@@ -161,7 +161,13 @@ After each weekly report, the top storylines can become [forecasting questions](
 
 ![How the forecasting questions are made: the top five storylines of a weekly report go through agents that draft, refine and verify each question and check it for duplicates, with their tools; every question is stored, the page shows the kept ones and analysts rate them](docs/img/forecast-questions.png)
 
-The method follows [Bosse et al. (2026)](https://arxiv.org/abs/2601.22444). The questions are not forecast or resolved yet. How it runs is in [analyze/README.md](analyze/README.md#forecasting-questions).
+The method follows [Bosse et al. (2026)](https://arxiv.org/abs/2601.22444). How it runs is in [analyze/README.md](analyze/README.md#forecasting-questions).
+
+Each question is then forecast on the day it is written, four times: by the model alone, with the monitor's own data, with the web, and with both. The forecaster is Metaculus's open-source template bot in every case, so the only thing that changes is what it reads. The page shows the four forecasts of a question on one scale.
+
+![A kept question is forecast in four versions that differ only in what is read first: nothing, the monitor's report, a web report, or both; the same template bot runs five times and the median is the forecast](docs/img/forecast-versions.png)
+
+The questions are not resolved yet, so the versions cannot be scored. How the forecasts are made is in [analyze/README.md](analyze/README.md#forecasts-of-the-questions).
 
 ### Signals
 

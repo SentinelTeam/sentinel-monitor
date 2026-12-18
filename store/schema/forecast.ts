@@ -119,3 +119,40 @@ export const forecastQuestionRatings = pgTable(
     ),
   ],
 );
+
+// A forecast of a question: one row per question, version and model, made on the day the question is written (forecaster/). The same
+// forecaster answers in four versions that differ only in what it reads first:
+//   1 nothing (the model alone)   2 the monitor's data, up to the day the question was written   3 the web   4 both
+// A row is complete when it is inserted and is never edited.
+export const questionForecasts = pgTable(
+  'question_forecasts',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    questionId: bigint('question_id', { mode: 'number' })
+      .notNull()
+      .references(() => forecastQuestions.id),
+    version: smallint('version').notNull(),
+    model: text('model').notNull(),
+    forecaster: text('forecaster').notNull(), // the program that forecast and its version, e.g. "forecasting-tools 0.3.7"
+    // In percent. The forecast is the median of the runs; low and high are the smallest and the largest run.
+    probability: numeric('probability', { precision: 5, scale: 2, mode: 'number' }).notNull(),
+    low: numeric('low', { precision: 5, scale: 2, mode: 'number' }).notNull(),
+    high: numeric('high', { precision: 5, scale: 2, mode: 'number' }).notNull(),
+    runs: jsonb('runs').notNull(), // [{ probability, rationale }]: every run, as the model wrote it
+    research: text('research').notNull(), // what it was given to read before forecasting ('' in version 1)
+    sources: jsonb('sources').notNull(), // [{ key, what }]: the items of ours and the web pages behind that reading
+    costUsd: numeric('cost_usd', { precision: 10, scale: 6 }).notNull().default('0'),
+    // sha256 of the question's hash, the version, the model, the forecast and its runs: proof of what was forecast when.
+    contentHash: text('content_hash').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('question_forecasts_key').on(t.questionId, t.version, t.model),
+    uniqueIndex('question_forecasts_hash_key').on(t.contentHash),
+    check('question_forecasts_version', sql`${t.version} BETWEEN 1 AND 4`),
+    check(
+      'question_forecasts_range',
+      sql`${t.low} >= 0 AND ${t.low} <= ${t.probability} AND ${t.probability} <= ${t.high} AND ${t.high} <= 100`,
+    ),
+  ],
+);

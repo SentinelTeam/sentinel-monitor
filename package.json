@@ -40,6 +40,7 @@
     "analyze:asks": "tsx analyze/commands/asks.ts",
     "analyze:research": "tsx analyze/commands/research.ts",
     "analyze:forecast": "tsx analyze/commands/forecast.ts",
+    "analyze:forecast-versions": "tsx analyze/commands/forecast-versions.ts",
     "mcp": "tsx mcp/main.ts",
     "analyze:places": "tsx analyze/commands/places.ts",
     "analyze:novelty": "tsx analyze/commands/novelty.ts",

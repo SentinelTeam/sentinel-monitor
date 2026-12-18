@@ -19,6 +19,20 @@ export const ForecastRating = z.strictObject({
   clear: Mark, // would two people reading the rule agree on yes or no?
   notes: z.string().max(2000),
 });
+// A forecast of a question (analyze/forecast/versions.ts), made on the day the question was written. The same forecaster answers in
+// versions that differ only in what it reads first: 1 nothing (the model alone), 2 the monitor's data, 3 the web, 4 both.
+export const QuestionForecast = z.strictObject({
+  version: z.number().int().min(1).max(4),
+  model: z.string(),
+  probability: z.number(), // in percent: the median of the runs
+  low: z.number(), // the smallest run
+  high: z.number(), // the largest run
+  runs: z.array(z.number()), // every run's probability
+  rationale: z.string(), // what the model wrote in the run nearest the median
+  research: z.string(), // what it was given to read before forecasting: the monitor's report, the web's, both, or '' (version 1)
+  sources: z.array(z.strictObject({ key: z.string(), what: z.string() })), // the items of ours the monitor's report cites
+  createdAt: z.string(), // ISO
+});
 export const ForecastQuestion = z.strictObject({
   id: z.number().int(),
   hash: z.string(), // sha256 of the title, the window and the resolution rule, as written
@@ -35,6 +49,7 @@ export const ForecastQuestion = z.strictObject({
   duplicateOf: z.number().int().nullable(),
   problems: z.array(z.string()),
   verdict: ForecastVerdict.nullable(),
+  forecasts: z.array(QuestionForecast), // by version; [] when it has none, and in a review
   myRating: ForecastRating.nullable(), // what the person asking thinks of it; null for a stranger, or when they have not rated it
 });
 export const ForecastQuestionsResponse = z.strictObject({
@@ -48,5 +63,6 @@ export const ForecastQuestionsResponse = z.strictObject({
 });
 export type ForecastVerdict = z.infer<typeof ForecastVerdict>;
 export type ForecastRating = z.infer<typeof ForecastRating>;
+export type QuestionForecast = z.infer<typeof QuestionForecast>;
 export type ForecastQuestion = z.infer<typeof ForecastQuestion>;
 export type ForecastQuestionsResponse = z.infer<typeof ForecastQuestionsResponse>;

@@ -3,7 +3,7 @@
 // passed, by storyline, and the ones that did not under them, with the reason.
 import Link from 'next/link';
 import { connection } from 'next/server';
-import type { ForecastQuestion, ForecastQuestionsResponse } from '../../api/schemas';
+import type { ForecastQuestion, ForecastQuestionsResponse, QuestionForecast } from '../../api/schemas';
 import { getForecastQuestions } from '../lib/api';
 import * as f from '../lib/format';
 import { atLeast } from '../lib/roles';
@@ -12,6 +12,7 @@ import { DigestToggle } from './DigestToggle';
 import { Header } from './Header';
 import { QuestionRating } from './QuestionRating';
 import { ruleParts } from './questionRule';
+import { Rationale } from './rationale';
 
 const BASE = '/digest/questions';
 
@@ -28,6 +29,7 @@ export async function QuestionsPage({ date, review = false }: { date?: string; r
       <Head data={data} canRate={canRate} />
       <div className="page">
         <main className="dg-main wk-main">
+          {!data.review && <Compare questions={data.questions} />}
           {data.questions.length ? (
             <Body questions={data.questions} review={data.review} canRate={canRate} />
           ) : (
@@ -191,6 +193,112 @@ function Rule({ rule }: { rule: string }) {
   );
 }
 
+// What the forecaster read before it forecast, by version.
+const VERSION_LABEL: Record<number, string> = {
+  1: 'Model alone',
+  2: 'Monitor only',
+  3: 'Web only',
+  4: 'Monitor and web',
+};
+const percent = (n: number) => `${Math.round(n)}%`;
+
+const VERSIONS = [1, 2, 3, 4];
+const tip = (x: QuestionForecast) =>
+  `${VERSION_LABEL[x.version]}: ${percent(x.probability)}, between ${percent(x.low)} and ${percent(x.high)} over ${f.plural(x.runs.length, 'run')}. ${x.model}, ${f.dayMonth(x.createdAt)}`;
+
+// The forecasts of a question, one line per version on the same scale from 0 to 100: a dot at the forecast, a bar under it from the
+// smallest to the largest run, and the numbers beside it. The scale makes it plain when what the forecaster read moved the forecast.
+// A line opens to that version's reasoning: what the model wrote in the run nearest its forecast, and before it, behind one more click,
+// what the version was given to read.
+function Forecasts({ forecasts }: { forecasts: QuestionForecast[] }) {
+  return (
+    <div className="q-fc">
+      {forecasts.map((x) => (
+        <details key={`${x.version} ${x.model}`} className="q-fc-version">
+          <summary className="q-fc-row" title={`${tip(x)}. Click for its reasoning`}>
+            <span className="q-fc-label">{VERSION_LABEL[x.version]}</span>
+            <span className="q-fc-track" aria-hidden="true">
+              <span className="q-fc-range" style={{ left: `${x.low}%`, width: `${x.high - x.low}%` }} />
+              <span className="q-fc-dot" style={{ left: `${x.probability}%` }} />
+            </span>
+            <span className="q-fc-value">
+              <strong>{percent(x.probability)}</strong>{' '}
+              <span className="muted">
+                ({percent(x.low)} to {percent(x.high)})
+              </span>
+            </span>
+          </summary>
+          <div className="q-fc-why">
+            {x.research && (
+              <details className="wk-rest q-more">
+                <summary>
+                  <span className="wk-rest-show">What it read</span>
+                  <span className="wk-rest-hide">Hide what it read</span>
+                </summary>
+                <Rationale text={x.research} />
+                {x.sources.length > 0 && (
+                  <ul className="wk-themes q-fc-sources">
+                    {x.sources.map((s) => (
+                      <li key={s.key}>
+                        [{s.key}] {s.what}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </details>
+            )}
+            <p className="story-summary muted">
+              The reasoning of the run nearest {percent(x.probability)}, of {f.num(x.runs.length)}.
+            </p>
+            <Rationale text={x.rationale} />
+          </div>
+        </details>
+      ))}
+    </div>
+  );
+}
+
+// Every kept question against the four versions, as a table: the view that says whether the monitor's data changes a forecast.
+function Compare({ questions }: { questions: ForecastQuestion[] }) {
+  const rows = questions.filter((q) => q.forecasts.length > 0);
+  if (!rows.length) return null;
+  const versions = VERSIONS.filter((v) => rows.some((q) => q.forecasts.some((x) => x.version === v)));
+  return (
+    <section className="q-compare">
+      <h2 className="label-caps">Forecasts, by what the forecaster read</h2>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Question</th>
+            {versions.map((v) => (
+              <th key={v} scope="col" className="q-num">
+                {VERSION_LABEL[v]}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((q) => (
+            <tr key={q.id}>
+              <th scope="row">
+                <a href={`#q${q.id}`}>{q.title}</a>
+              </th>
+              {versions.map((v) => {
+                const x = q.forecasts.find((y) => y.version === v);
+                return (
+                  <td key={v} className="q-num" title={x ? tip(x) : undefined}>
+                    {x ? percent(x.probability) : ''}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
 // One question, open: the question, the rule that settles it, then a line with the time left, the deadline and who settles it. The
 // background, what the check said and what it was written from are behind a click, and the rating behind another (open in the review). The check's rough guess of "yes" is in there too,
 // beside its reason, so that nobody reads it as a forecast.
@@ -220,6 +328,7 @@ function Row({ q, review, canRate }: { q: ForecastQuestion; review: boolean; can
         </span>
         {canRate && q.myRating && <span>rated</span>}
       </div>
+      {q.forecasts.length > 0 && <Forecasts forecasts={q.forecasts} />}
       <div className="q-toggles">
         <details className="wk-rest q-more">
           <summary>
