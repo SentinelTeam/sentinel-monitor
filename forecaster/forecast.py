@@ -2,14 +2,16 @@
 
 It reads one JSON document on standard input and prints one line that starts with RESULT, followed by JSON:
 
-  in   {"version": 1, "model": "openrouter/openai/gpt-6-sol", "parser": "openrouter/deepseek/deepseek-v4-flash", "runs": 5, "parallel": 4,
+  in   {"version": 1, "model": "openrouter/openai/gpt-6-sol", "parser": "openrouter/deepseek/deepseek-v4-flash", "researcher": "openrouter/perplexity/sonar-pro", "runs": 5, "parallel": 4,
         "questions": [{"id": 12, "title": "...", "resolution": "...", "deadline": "2027-01-31"}]}
   out  {"forecasts": [{"id": 12, "probability": 23, "low": 10, "high": 50, "runs": [{"probability": 20, "rationale": "..."}],
         "research": "", "costUsd": 0.04, "errors": []}]}
 
 The versions differ only in what the bot reads before it forecasts; the forecasting prompt is the template's own, unchanged:
   1  nothing: the model alone
-(2, the monitor's data; 3, the web; 4, both: not written yet.)
+  3  the web: the template's own research step, one report per question from a model that searches the web ("researcher"). It is asked
+     with the question's title and rule, and every run of the question reads that same report
+(2, the monitor's data; 4, the monitor's data and the web: not written yet.)
 
 A question is given as its title, its resolution rule and its deadline. Its background is left out on purpose: it was written with the
 monitor's data and the web, and would hand both to the versions that are meant to go without them.
@@ -26,7 +28,7 @@ from datetime import datetime, timezone
 
 from forecasting_tools import BinaryQuestion, GeneralLlm, MetaculusQuestion, ReasonedPrediction, TemplateBot
 
-VERSIONS = {1: "no sources"}
+VERSIONS = {1: "no sources", 3: "web only"}
 
 
 class VersionBot(TemplateBot):
@@ -41,6 +43,9 @@ class VersionBot(TemplateBot):
 
     async def run_research(self, question: MetaculusQuestion) -> str:
         found = ""  # version 1 reads nothing
+        if self.version == 3:
+            async with self.gate:
+                found = await super().run_research(question)  # the template's research prompt, sent to the "researcher" model
         self.research[question.id_of_question] = found
         return found
 
@@ -84,7 +89,7 @@ async def main() -> None:
             "default": GeneralLlm(model=ask["model"], temperature=None, timeout=300),
             "parser": GeneralLlm(model=ask["parser"], temperature=None, timeout=120),
             "summarizer": GeneralLlm(model=ask["parser"], temperature=None, timeout=120),
-            "researcher": None,
+            "researcher": GeneralLlm(model=ask["researcher"], temperature=None, timeout=300) if version == 3 else None,
         },
     )
     questions = [as_question(q) for q in ask["questions"]]

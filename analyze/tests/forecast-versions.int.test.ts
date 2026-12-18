@@ -93,4 +93,16 @@ describe('forecasts of the questions', () => {
   it('refuses a version that is not written yet', async () => {
     await expect(forecastVersionOnce(2, { forecaster: scripted([20]), now: NOW })).rejects.toThrow('not written yet');
   });
+
+  it('forecasts a question once per version: version 3 still asks a question that version 1 has answered', async () => {
+    await question(await run(), 'Will the ceasefire be signed?');
+    await forecastVersionOnce(1, { forecaster: scripted([20, 25, 30]), now: NOW });
+    const asked: Ask[] = [];
+    expect(await forecastVersionOnce(3, { forecaster: scripted([60, 65, 70], asked), now: NOW })).toMatchObject({ stored: 1 });
+    expect(asked[0]).toMatchObject({ version: 3, researcher: 'openrouter/perplexity/sonar-pro' });
+    expect((await stored()).map((r) => [r.version, r.probability])).toEqual([
+      [1, 25],
+      [3, 65],
+    ]);
+  });
 });

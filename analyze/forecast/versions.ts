@@ -14,7 +14,9 @@ export const FORECASTS = {
   runs: 5, // times the forecaster answers each question; the forecast is the median, the range the smallest and the largest
   minRuns: 3, // a forecast with fewer answers than this is not stored
   parallel: 4, // calls to the model at a time
-  versions: [1], // the versions that exist so far
+  versions: [1, 3], // the versions that exist so far
+  // Version 3 reads one report per question from a model that searches the web: the one Metaculus's template uses by default.
+  researcher: process.env.MODEL_FORECAST_RESEARCHER ?? 'perplexity/sonar-pro',
   forecaster: 'forecasting-tools 0.3.7', // what forecaster/requirements.txt installs
   // How the Python program is started. It reads the request on standard input and needs OPENROUTER_API_KEY.
   command: process.env.FORECASTER_CMD ?? 'docker run --rm -i -e OPENROUTER_API_KEY sentinel-forecaster',
@@ -25,6 +27,7 @@ export interface Ask {
   version: number;
   model: string; // as the Python library names it: "openrouter/openai/gpt-6-sol"
   parser: string;
+  researcher: string; // the model that searches the web, in the versions that read it
   runs: number;
   parallel: number;
   questions: { id: number; title: string; resolution: string; deadline: string }[];
@@ -108,6 +111,7 @@ export async function forecastVersionOnce(
     version,
     model: `openrouter/${model}`,
     parser: `openrouter/${MODELS.triage}`,
+    researcher: `openrouter/${FORECASTS.researcher}`,
     runs: FORECASTS.runs,
     parallel: FORECASTS.parallel,
     questions: questions.map(({ id, title, resolution, deadline }) => ({ id, title, resolution, deadline })),

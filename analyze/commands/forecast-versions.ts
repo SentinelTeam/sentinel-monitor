@@ -1,6 +1,6 @@
 // Forecast the forecasting questions written today, in one version (GitHub issue 31).
 //   pnpm analyze:forecast-versions                  version 1: the model alone
-//   pnpm analyze:forecast-versions -- --version 1
+//   pnpm analyze:forecast-versions -- --version 3   web only: the forecaster first reads a report from a model that searches the web
 // Only the kept questions written today (UTC) that have no forecast in that version yet: run it twice and the second run does nothing.
 // What it does: analyze/forecast/versions.ts. The forecasting is done by the Python program in forecaster/, which must be built first:
 //   docker build -t sentinel-forecaster forecaster
