@@ -29,6 +29,8 @@ export const QuestionForecast = z.strictObject({
   high: z.number(), // the largest run
   runs: z.array(z.number()), // every run's probability
   rationale: z.string(), // what the model wrote in the run nearest the median
+  research: z.string(), // what it was given to read before forecasting: the monitor's report, the web's, both, or '' (version 1)
+  sources: z.array(z.strictObject({ key: z.string(), what: z.string() })), // the items of ours the monitor's report cites
   createdAt: z.string(), // ISO
 });
 export const ForecastQuestion = z.strictObject({

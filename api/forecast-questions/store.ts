@@ -48,7 +48,7 @@ export const dbForecastQuestions: ForecastQuestionsStore = {
             ? sql`'[]'::jsonb`
             : sql`COALESCE((
                 SELECT jsonb_agg(jsonb_build_object('version', f.version, 'model', f.model, 'probability', f.probability, 'low', f.low,
-                  'high', f.high, 'createdAt', to_char(f.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+                  'high', f.high, 'research', f.research, 'sources', f.sources, 'createdAt', to_char(f.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
                   'runs', (SELECT jsonb_agg((x->>'probability')::numeric) FROM jsonb_array_elements(f.runs) x),
                   'rationale', (SELECT x->>'rationale' FROM jsonb_array_elements(f.runs) x
                     ORDER BY abs((x->>'probability')::numeric - f.probability) LIMIT 1)) ORDER BY f.version, f.model)

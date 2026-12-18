@@ -93,7 +93,7 @@ describe('dbForecastQuestions', () => {
       expect(q).toMatchObject({ kept: null, duplicateOf: null, problems: [], verdict: null });
   });
 
-  it('gives a question its forecasts, by version, with the rationale of the run nearest the median; none in a review', async () => {
+  it('gives a question its forecasts, by version, with the rationale of the run nearest the median and what was read; none in a review', async () => {
     const id = await run('2026-12-11');
     await question(id, 'A kept question?');
     const [q] = (await dbForecastQuestions.week()).questions;
@@ -104,11 +104,22 @@ describe('dbForecastQuestions', () => {
     ];
     await sql`
       INSERT INTO question_forecasts (question_id, version, model, forecaster, probability, low, high, runs, research, sources, content_hash)
-      VALUES (${q!.id}, 1, 'm', 'f', 23, 10, 50, ${JSON.stringify(runs)}::jsonb, '', '[]'::jsonb, 'h1')`;
+      VALUES (${q!.id}, 2, 'm', 'f', 23, 10, 50, ${JSON.stringify(runs)}::jsonb, 'The monitor’s report. [n7]',
+        ${JSON.stringify([{ key: 'n7', what: 'rss:bbc · 2026-12-17 · Talks set' }])}::jsonb, 'h1')`;
 
     const r = ForecastQuestionsResponse.parse(await dbForecastQuestions.week());
     expect(r.questions[0]!.forecasts).toMatchObject([
-      { version: 1, model: 'm', probability: 23, low: 10, high: 50, runs: [10, 23, 50], rationale: 'Middle.' },
+      {
+        version: 2,
+        model: 'm',
+        probability: 23,
+        low: 10,
+        high: 50,
+        runs: [10, 23, 50],
+        rationale: 'Middle.',
+        research: 'The monitor’s report. [n7]',
+        sources: [{ key: 'n7', what: 'rss:bbc · 2026-12-17 · Talks set' }],
+      },
     ]);
     const review = ForecastQuestionsResponse.parse(await dbForecastQuestions.week(undefined, { review: true }));
     expect(review.questions[0]!.forecasts).toEqual([]);
