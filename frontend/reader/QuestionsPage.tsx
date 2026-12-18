@@ -11,6 +11,7 @@ import { currentUser } from '../lib/session';
 import { DigestToggle } from './DigestToggle';
 import { Header } from './Header';
 import { QuestionRating } from './QuestionRating';
+import { ruleParts } from './questionRule';
 
 const BASE = '/digest/questions';
 
@@ -174,14 +175,30 @@ function timeLeft(deadline: string, now = new Date()): string {
   return days === 0 ? 'today' : `in ${f.plural(days, 'day')}`;
 }
 
+function Rule({ rule }: { rule: string }) {
+  const parts = ruleParts(rule);
+  if (!parts) return <p className="q-rule">{rule}</p>;
+  return (
+    <>
+      <dl className="q-rule q-yes-no">
+        <dt>Yes</dt>
+        <dd>{parts.yes}</dd>
+        <dt>No</dt>
+        <dd>{parts.no}</dd>
+      </dl>
+      {parts.notes && <p className="q-notes muted">{parts.notes}</p>}
+    </>
+  );
+}
+
 // One question, open: the question, the rule that settles it, then a line with the time left, the deadline and who settles it. The
-// background, what the check said and what it was written from are behind a click. The check's rough guess of "yes" is in there too,
+// background, what the check said and what it was written from are behind a click, and the rating behind another (open in the review). The check's rough guess of "yes" is in there too,
 // beside its reason, so that nobody reads it as a forecast.
 function Row({ q, review, canRate }: { q: ForecastQuestion; review: boolean; canRate: boolean }) {
   return (
     <article className="q-block" id={`q${q.id}`}>
       <h3 className="q-title">{q.title}</h3>
-      <p className="q-rule">{q.resolution}</p>
+      <Rule rule={q.resolution} />
       <div className="dg-source-line">
         <span>
           {timeLeft(q.deadline)} · by {f.dayMonth(q.deadline)}
@@ -203,34 +220,43 @@ function Row({ q, review, canRate }: { q: ForecastQuestion; review: boolean; can
         </span>
         {canRate && q.myRating && <span>rated</span>}
       </div>
-      <details className="wk-rest q-more">
-        <summary>
-          <span className="wk-rest-show">Background</span>
-          <span className="wk-rest-hide">Hide the background</span>
-        </summary>
-        {!review && !q.kept && <p className="story-summary muted">Not kept. {whyNot(q)}</p>}
-        <p className="story-summary">{withoutKeys(q.background)}</p>
-        {q.kept && q.verdict && (
+      <div className="q-toggles">
+        <details className="wk-rest q-more">
+          <summary>
+            <span className="wk-rest-show">Background</span>
+            <span className="wk-rest-hide">Hide the background</span>
+          </summary>
+          {!review && !q.kept && <p className="story-summary muted">Not kept. {whyNot(q)}</p>}
+          <p className="story-summary">{withoutKeys(q.background)}</p>
+          {q.kept && q.verdict && (
+            <p className="story-summary muted">
+              {q.verdict.reason} The check’s rough guess of “yes”: ~{Math.round(q.verdict.probability)}%.
+            </p>
+          )}
           <p className="story-summary muted">
-            {q.verdict.reason} The check’s rough guess of “yes”: ~{Math.round(q.verdict.probability)}%.
+            Counts from {f.dayMonth(q.windowStart)} to {f.dayMonth(q.deadline)}.
           </p>
+          {q.used.length > 0 && (
+            <>
+              <p className="story-summary muted">Written from {f.plural(q.used.length, 'source')}:</p>
+              <ul className="wk-themes">
+                {q.used.map((u) => (
+                  <li key={u.key}>{u.what}</li>
+                ))}
+              </ul>
+            </>
+          )}
+        </details>
+        {canRate && (
+          <details className="wk-rest q-more" open={review}>
+            <summary>
+              <span className="wk-rest-show">{q.myRating ? 'Your rating' : 'Rate'}</span>
+              <span className="wk-rest-hide">Hide the rating</span>
+            </summary>
+            <QuestionRating id={q.id} initial={q.myRating} />
+          </details>
         )}
-        <p className="story-summary muted">
-          Counts from {f.dayMonth(q.windowStart)} to {f.dayMonth(q.deadline)}.
-        </p>
-        {q.used.length > 0 && (
-          <>
-            <p className="story-summary muted">Written from {f.plural(q.used.length, 'source')}:</p>
-            <ul className="wk-themes">
-              {q.used.map((u) => (
-                <li key={u.key}>{u.what}</li>
-              ))}
-            </ul>
-          </>
-        )}
-        {canRate && !review && <QuestionRating id={q.id} initial={q.myRating} />}
-      </details>
-      {canRate && review && <QuestionRating id={q.id} initial={q.myRating} />}
+      </div>
     </article>
   );
 }

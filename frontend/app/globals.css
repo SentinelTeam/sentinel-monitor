@@ -878,10 +878,16 @@ details.st-nextbox > :nth-child(2) { margin-top: 10px; }
 .q-block { padding: 14px 0 4px; border-bottom: 1px solid var(--rule2); scroll-margin-top: 16px; }
 .q-title { margin: 0; font: 500 18px/1.3 var(--serif); text-wrap: pretty; }
 .q-rule { margin: 6px 0 8px; color: var(--ink2); max-width: 72ch; text-wrap: pretty; }
+.q-yes-no { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 12px; }
+.q-yes-no dt { font-weight: 600; color: var(--ink); }
+.q-yes-no dd { margin: 0; text-wrap: pretty; }
+.q-notes { margin: 0 0 8px; font-size: 13px; max-width: 72ch; text-wrap: pretty; }
+.q-toggles { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.q-toggles > details[open] { flex-basis: 100%; }
 .q-more > summary { padding: 6px 0; }
 .q-more .story-summary { margin-top: 8px; }
 .q-more[open] { padding-bottom: 10px; }
-.q-rating { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--rule2); display: grid; gap: 6px; max-width: 420px; }
+.q-rating { margin-top: 4px; display: grid; gap: 6px; max-width: 420px; }
 .q-rating-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .q-rating-label { font-size: 13px; color: var(--ink2); cursor: help; }
 .q-marks { display: flex; border: 1px solid var(--rule); border-radius: 3px; overflow: hidden; }
