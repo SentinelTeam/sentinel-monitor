@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forecast Versions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Assistant:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  --paper: #f7f8fa; --board: #ffffff; --ink: #1e1e1e; --muted: #646a73; --grid: #dfe3e8; --accent: #d6336c;
+  --f-client: #ffe066; --f-llm: #74c0fc; --f-api: #a5d8ff; --f-ok: #b2f2bb; --f-note: #fff3bf;
+  --hand: "Kalam", "Comic Neue", "Segoe Print", cursive;
+  --body: "Assistant", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #111316; --board: #1d2025; --ink: #e4e6ea; --muted: #9aa1ab; --grid: #2a2e35; --accent: #f06595;
+    --f-client: #a8901c; --f-llm: #2c7cb8; --f-api: #2a6fb0; --f-ok: #2b6b3a; --f-note: #4a4320; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #111316; --board: #1d2025; --ink: #e4e6ea; --muted: #9aa1ab; --grid: #2a2e35; --accent: #f06595;
+  --f-client: #a8901c; --f-llm: #2c7cb8; --f-api: #2a6fb0; --f-ok: #2b6b3a; --f-note: #4a4320; color-scheme: dark;
+}
+
+body { background: var(--paper); color: var(--ink); font: 16px/1.55 var(--body); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 48px; }
+.wrap { max-width: 1160px; margin: 0 auto; display: grid; gap: 14px; }
+h1 { font: 700 2rem/1.15 var(--hand); margin: 0; text-wrap: balance; }
+.sub { color: var(--muted); margin: 0; max-width: 72ch; }
+.board { overflow-x: auto; border: 1.5px solid var(--grid); border-radius: 12px; background-color: var(--board); background-image: radial-gradient(var(--grid) 1px, transparent 1.2px); background-size: 22px 22px; }
+.board svg { display: block; width: 100%; min-width: 900px; height: auto; color: var(--ink); }
+.t-hand { font-family: var(--hand); fill: var(--ink); }
+.t-mono { font-family: var(--mono); font-size: 12.5px; fill: var(--ink); }
+.t-muted { fill: var(--muted); }
+.t-accent { fill: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Forecast versions</h1>
+  <p class="sub">Each kept question is forecast on the day it is written, four times over. The forecaster is the same every time; only what it reads first changes.</p>
+  <div class="board"><svg viewBox="0 0 1100 660" role="img" aria-label="Forecast versions: a kept question, given as its title, rule and deadline, is forecast on the day it is written in four versions that differ only in what is read first: nothing, a report an agent writes from the monitor's items up to that day, a report from a model that searches the web, or the two reports that versions 2 and 3 read; the same forecaster, Metaculus's template bot, runs five times, the median is the forecast and the smallest and largest runs its range; every forecast is stored and never edited, and the page shows the four on one scale">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+    <filter id="rough" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.2"/></filter>
+  </defs>
+  <g filter="url(#rough)" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="30" y="250" width="220" height="100" rx="10" fill="var(--f-client)"/><rect x="30" y="500" width="220" height="100" rx="10" fill="var(--f-note)" stroke-dasharray="7 5"/><rect x="330" y="110" width="280" height="90" rx="10" fill="var(--board)"/><path d="M252 300 C290 300 290 155 326 155" marker-end="url(#ah)"/><path d="M612 155 C650 155 650 300 706 300" marker-end="url(#ah)"/><rect x="330" y="230" width="280" height="90" rx="10" fill="var(--f-ok)"/><path d="M252 300 C290 300 290 275 326 275" marker-end="url(#ah)"/><path d="M612 275 C650 275 650 300 706 300" marker-end="url(#ah)"/><rect x="330" y="350" width="280" height="90" rx="10" fill="var(--f-api)"/><path d="M252 300 C290 300 290 395 326 395" marker-end="url(#ah)"/><path d="M612 395 C650 395 650 300 706 300" marker-end="url(#ah)"/><rect x="330" y="470" width="280" height="90" rx="10" fill="var(--f-note)" stroke-dasharray="7 5"/><path d="M252 300 C290 300 290 515 326 515" marker-end="url(#ah)"/><path d="M612 515 C650 515 650 300 706 300" marker-end="url(#ah)"/><rect x="710" y="170" width="240" height="260" rx="10" fill="var(--f-llm)"/><rect x="730" y="240" width="200" height="54" rx="8" fill="var(--board)"/><rect x="730" y="306" width="200" height="54" rx="8" fill="var(--board)"/><rect x="730" y="372" width="200" height="46" rx="8" fill="var(--board)"/><path d="M830 432 L830 496" marker-end="url(#ah)"/><rect x="710" y="500" width="240" height="100" rx="10" fill="var(--f-ok)"/><path d="M952 550 L976 550" marker-end="url(#ah)"/><rect x="980" y="500" width="110" height="100" rx="10" fill="var(--f-client)"/>
+  </g>
+  <text x="140" y="70" class="t-hand" font-size="26" font-weight="700" text-anchor="middle">Question</text><text x="470" y="70" class="t-hand" font-size="26" font-weight="700" text-anchor="middle">What it reads first</text><text x="830" y="70" class="t-hand" font-size="26" font-weight="700" text-anchor="middle">Forecaster</text><text x="140" y="90" class="t-mono t-muted" text-anchor="middle">on the day it is written</text><text x="470" y="90" class="t-mono t-muted" text-anchor="middle">the only thing that differs</text><text x="830" y="90" class="t-mono t-muted" text-anchor="middle">the same in all four</text><text x="140" y="280" class="t-hand" font-size="19" font-weight="700" text-anchor="middle">A kept question</text><text x="140" y="304" class="t-mono" text-anchor="middle">title, rule, deadline</text><text x="140" y="322" class="t-mono t-muted" text-anchor="middle">never its background</text><text x="140" y="528" class="t-hand" font-size="18" font-weight="700" text-anchor="middle">Runs</text><text x="140" y="552" class="t-mono" text-anchor="middle">pnpm analyze:</text><text x="140" y="568" class="t-mono" text-anchor="middle">forecast-versions</text><text x="140" y="586" class="t-mono t-muted" text-anchor="middle">one version at a time</text><text x="470" y="140" class="t-hand" font-size="19" font-weight="700" text-anchor="middle">1  Model alone</text><text x="470" y="164" class="t-mono" text-anchor="middle">nothing</text><text x="470" y="260" class="t-hand" font-size="19" font-weight="700" text-anchor="middle">2  Monitor only</text><text x="470" y="284" class="t-mono" text-anchor="middle">a report an agent writes</text><text x="470" y="302" class="t-mono t-muted" text-anchor="middle">from our items, up to that day</text><text x="470" y="380" class="t-hand" font-size="19" font-weight="700" text-anchor="middle">3  Web only</text><text x="470" y="404" class="t-mono" text-anchor="middle">a report from a model</text><text x="470" y="422" class="t-mono t-muted" text-anchor="middle">that searches the web</text><text x="470" y="500" class="t-hand" font-size="19" font-weight="700" text-anchor="middle">4  Monitor and web</text><text x="470" y="524" class="t-mono" text-anchor="middle">the two reports</text><text x="470" y="542" class="t-mono t-muted" text-anchor="middle">that 2 and 3 read</text><text x="830" y="202" class="t-hand" font-size="21" font-weight="700" text-anchor="middle">Template bot</text><text x="830" y="222" class="t-mono t-muted" text-anchor="middle">Metaculus's forecasting-tools</text><text x="830" y="263" class="t-mono" font-weight="500" text-anchor="middle">5 runs</text><text x="830" y="281" class="t-mono t-muted" text-anchor="middle">same model, same prompt</text><text x="830" y="329" class="t-mono" font-weight="500" text-anchor="middle">the median</text><text x="830" y="347" class="t-mono t-muted" text-anchor="middle">is the forecast</text><text x="830" y="391" class="t-mono" font-weight="500" text-anchor="middle">23% (10% to 50%)</text><text x="830" y="408" class="t-mono t-muted" text-anchor="middle">smallest to largest run</text><text x="830" y="528" class="t-hand" font-size="19" font-weight="700" text-anchor="middle">Stored</text><text x="830" y="552" class="t-mono" text-anchor="middle">a row per question and version</text><text x="830" y="570" class="t-mono" text-anchor="middle">runs, what it read, a hash</text><text x="830" y="588" class="t-mono t-muted" text-anchor="middle">never edited</text><text x="1035" y="540" class="t-hand" font-size="18" font-weight="700" text-anchor="middle">The page</text><text x="1035" y="564" class="t-mono" text-anchor="middle">four lines</text><text x="1035" y="580" class="t-mono t-muted" text-anchor="middle">on one scale</text>
+</svg></div>
+</div>
+</body>
+</html>

@@ -29,6 +29,7 @@ Run by hand, when needed:
 | `pnpm analyze:report` | A daily report now, or for a past day |
 | `pnpm analyze:weekly` | A weekly report now, or for a past week or a topic |
 | `pnpm analyze:forecast` | The forecasting questions of a weekly report |
+| `pnpm analyze:forecast-versions` | Forecasts of the questions written today, in one of four versions |
 
 Each command is one small file in [commands/](commands/), named after it: `pnpm analyze:asks` is `commands/asks.ts`. The two exceptions are `pnpm analyze`, which is `commands/pipeline.ts`, and `pnpm analyze:filter-shadow`, which is `commands/comment-filter.ts` because it runs the live filter too. The work itself is in [steps/](steps/), [lib/](lib/) and [research/](research/).
 
@@ -48,6 +49,7 @@ It starts the loops and runs until stopped (`Ctrl-C` or `docker stop`): each loo
 | `ANALYSIS_CHAN` | `on` queues 4chan posts for analysis (the posts the `chan` collector stores). Off by default, and off again is safe: what is queued is still worked through. Read [designs/analysis-chan.md](../docs/designs/analysis-chan.md) before turning it on | off |
 | `ANALYSIS_FORUMS` | `on` queues the comments of the forums (LessWrong, EA Forum), the same way. Read [designs/analysis-forums.md](../docs/designs/analysis-forums.md) first | off |
 | `FORECAST` | `on` writes [forecasting questions](#forecasting-questions) after each general weekly report. Needs `BRAVE_KEY` | off |
+| `FORECASTER_CMD`, `MODEL_FORECAST_RESEARCHER` | how the [forecaster](#forecasts-of-the-questions) is started, and the model that searches the web for it | `docker run` of the image `sentinel-forecaster`, `perplexity/sonar-pro` |
 | `ANALYSIS_STAGE1_WORKERS`, `ANALYSIS_STAGE2_WORKERS` | parallel workers per stage; more drain the queue faster and spend faster | 2 and 2 |
 | `MODEL_TRIAGE`, `MODEL_REVIEW`, `MODEL_REPORT` | models for stage 1, stage 2 and the report | see [config.ts](config.ts) |
 | `ANALYSIS_ANSWER_TRIES` | how many times a stage 1 or stage 2 call asks for an answer that is not usable before giving up (the queue then counts an attempt) | 1 |
@@ -174,6 +176,37 @@ pnpm analyze:forecast -- --storylines 3      # fewer storylines
 Questions written for an older weekly are marked as backfilled: they were written knowing what came after, so they are a sample and must not be scored.
 
 A run costs about $1.50 and counts toward the daily budget. The limits are in `FORECAST` ([forecast/questions.ts](forecast/questions.ts)) and `FORECAST_JOB` ([forecast/job.ts](forecast/job.ts)); the similarity that makes two questions candidates for a duplicate is a first guess. The page is `/digest/questions`.
+
+### Forecasts of the questions
+
+Each kept question gets a probability on the day it is written, in four versions ([forecast/versions.ts](forecast/versions.ts), table `question_forecasts`). The forecaster is the same in all four, Metaculus's template bot in [forecaster/](../forecaster/README.md); only what it reads first changes. The point is to see whether the monitor's own data makes a forecast better.
+
+![A kept question is forecast in four versions that differ only in what is read first: nothing, the monitor's report, a web report, or both; the same template bot runs five times and the median is the forecast](../docs/img/forecast-versions.png)
+
+| Version | Reads first | Written by |
+|---|---|---|
+| 1 | nothing | |
+| 2 | a report from the monitor's own data | an agent with `search_items` and `read_item` ([forecast/monitor-report.ts](forecast/monitor-report.ts), prompt [forecast-monitor-report](prompts/forecast-monitor-report.v1.md)) |
+| 3 | a report from the web | a model that searches the web (`MODEL_FORECAST_RESEARCHER`), with the template's own prompt |
+| 4 | both reports | the ones versions 2 and 3 read, when they have run |
+
+Prerequisites: the forecaster's image, built once with `docker build -t sentinel-forecaster forecaster`.
+
+```
+pnpm analyze:forecast-versions -- --version 1
+pnpm analyze:forecast-versions -- --version 2
+pnpm analyze:forecast-versions -- --version 3
+pnpm analyze:forecast-versions -- --version 4   # after 2 and 3: it then reads the very reports they read
+```
+
+- **Only on the day (UTC) a question is written.** A forecast made later could read what happened since, so it is never made. Run the versions on the same day as `pnpm analyze:forecast`.
+- **Only kept questions**, the pipeline's and the baseline's, and never those of a backfilled run.
+- **The same input for every version:** the title, the resolution rule and the deadline. The background is left out, because it was written with the monitor's data and the web.
+- **The monitor's searches stop at the moment the question was written.** The limit is inside the search tool: an item that entered the monitor later is never returned.
+- **5 runs each.** The forecast is the median, and its range the smallest and the largest run: 23% (10% to 50%). A forecast with fewer than 3 runs is not stored and can be asked again.
+- **A row is never edited.** It holds every run with its reasoning, what was read, the cost and a hash. A question that has a forecast in a version is skipped, so a second run does nothing.
+
+Twelve questions cost about 30 to 45 cents per version, plus about 40 cents for the monitor's reports. The daily budget applies. Nothing runs the versions automatically, and the command starts the forecaster with `docker run` (`FORECASTER_CMD`), so it runs where Docker is at hand and not inside the `analyze` service. The page is `/digest/questions`.
 
 ## Early signals
 
