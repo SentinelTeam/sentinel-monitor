@@ -1,0 +1,226 @@
+// Forecasting questions: yes/no questions about where a week's top storylines are going, each with a deadline and a rule that says what
+// counts as yes. A model writes them from the weekly digest and a second one checks them (analyze/forecast/). The page lists the ones that
+// passed, by storyline, and the ones that did not under them, with the reason.
+import Link from 'next/link';
+import { connection } from 'next/server';
+import type { ForecastQuestion, ForecastQuestionsResponse } from '../../api/schemas';
+import { getForecastQuestions } from '../lib/api';
+import * as f from '../lib/format';
+import { atLeast } from '../lib/roles';
+import { currentUser } from '../lib/session';
+import { DigestToggle } from './DigestToggle';
+import { Header } from './Header';
+import { QuestionRating } from './QuestionRating';
+
+const BASE = '/digest/questions';
+
+// `review`: every question the job wrote for the week, the baseline's and the dropped ones too, with nothing that says which is which
+// or what the verifier thought, so that a reviewer's marks are their own. Analysts and above; anyone else gets the page as usual.
+export async function QuestionsPage({ date, review = false }: { date?: string; review?: boolean }) {
+  await connection(); // per request: the data comes from the reading API, which does not exist while the image is built
+  const me = await currentUser();
+  const canRate = !!me && atLeast(me.role, 'analyst');
+  const data = await getForecastQuestions(date, review && canRate);
+  return (
+    <>
+      <Header place={{ section: 'digest' }} />
+      <Head data={data} canRate={canRate} />
+      <div className="page">
+        <main className="dg-main wk-main">
+          {data.questions.length ? (
+            <Body questions={data.questions} review={data.review} canRate={canRate} />
+          ) : (
+            <Empty data={data} asked={date} />
+          )}
+        </main>
+      </div>
+    </>
+  );
+}
+
+function Head({ data, canRate }: { data: ForecastQuestionsResponse; canRate: boolean }) {
+  const at = data.weeks.indexOf(data.weekEnd);
+  const older = at > 0 ? data.weeks[at - 1] : undefined;
+  const newer = at >= 0 ? data.weeks[at + 1] : undefined;
+  const shown = data.review ? data.questions.length : data.questions.filter((q) => q.kept).length;
+  const rated = data.questions.filter((q) => q.myRating).length;
+  const here = `${BASE}/${data.weekEnd}`;
+  return (
+    <div className="head">
+      <div className="head-title">
+        <h1>Forecasting questions</h1>
+        {data.weekEnd && data.questions.length > 0 && (
+          <Link
+            href={`/digest/week/${data.weekEnd}`}
+            className="period"
+            title="The weekly digest these questions are about"
+          >
+            week ending {f.dayMonth(data.weekEnd)}
+          </Link>
+        )}
+        <DigestToggle current="questions" />
+        <div className="segmented" role="group" aria-label="Other weeks">
+          {older ? <Link href={`${BASE}/${older}`}>← {f.dayMonth(older)}</Link> : <span className="dg-off">←</span>}
+          {newer ? <Link href={`${BASE}/${newer}`}>{f.dayMonth(newer)} →</Link> : <span className="dg-off">→</span>}
+        </div>
+      </div>
+      {data.questions.length > 0 && (
+        <div className="dg-meta muted">
+          <span className="mono">{f.plural(shown, 'question')}</span>
+          {canRate && <span className="mono">{f.num(rated)} rated by you</span>}
+          {canRate &&
+            (data.review ? (
+              <Link href={here} className="accent">
+                Leave the review
+              </Link>
+            ) : (
+              <Link
+                href={`${here}?review=1`}
+                className="accent"
+                title="Every question written for this week, unmarked, to rate"
+              >
+                Review
+              </Link>
+            ))}
+          {data.backfilled && <span>written after the fact: a sample, not to be scored</span>}
+          <span className="info">
+            <button type="button" className="info-icon" aria-label="About these questions">
+              i
+            </button>
+            <span className="info-tip" role="tooltip">
+              Yes/no questions about where the week’s top storylines are going. A model writes them from the weekly
+              digest and a second one checks that each can be settled on its deadline. The percentage is that second
+              model’s rough guess of “yes”: it is there to judge the question, and is not a forecast.
+            </span>
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Empty({ data, asked }: { data: ForecastQuestionsResponse; asked?: string }) {
+  return (
+    <div className="empty">
+      {asked ? `There are no questions for the week ending ${f.dayMonth(asked)}.` : 'No forecasting questions yet.'}{' '}
+      They are written after each weekly digest.
+      {data.weeks.length > 0 && (
+        <p>
+          Weeks with questions, by their last day:{' '}
+          {data.weeks.map((w, i) => (
+            <span key={w}>
+              {i > 0 && ', '}
+              <Link href={`${BASE}/${w}`} className="accent">
+                {f.dayMonth(w)}
+              </Link>
+            </span>
+          ))}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Body({ questions, review, canRate }: { questions: ForecastQuestion[]; review: boolean; canRate: boolean }) {
+  // By storyline, in the order the storylines first appear among the kept questions, then the ones with none kept.
+  const storylines = [...new Set(questions.map((q) => q.storyline))];
+  return (
+    <div className="wk-grid">
+      {storylines.map((headline) => {
+        const mine = questions.filter((q) => q.storyline === headline);
+        const kept = review ? mine : mine.filter((q) => q.kept);
+        const dropped = review ? [] : mine.filter((q) => !q.kept);
+        return (
+          <section key={headline} className="section wk-desk">
+            <div className="section-head dg-section-head">
+              <h2 className="section-title">{headline}</h2>
+              <span className="section-count">{f.plural(kept.length, 'question')}</span>
+            </div>
+            {kept.map((q) => (
+              <Row key={q.id} q={q} review={review} canRate={canRate} />
+            ))}
+            {dropped.length > 0 && (
+              <details className="wk-rest">
+                <summary>
+                  <span className="wk-rest-show">Show {f.num(dropped.length)} not kept</span>
+                  <span className="wk-rest-hide">Hide the ones not kept</span>
+                </summary>
+                {dropped.map((q) => (
+                  <Row key={q.id} q={q} review={review} canRate={canRate} />
+                ))}
+              </details>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+// Why a question was not kept, in a few words.
+function whyNot(q: ForecastQuestion): string {
+  if (q.duplicateOf !== null) return 'It repeats an earlier question that is still open.';
+  if (q.problems.length) return `${q.problems.join('; ')}.`;
+  return q.verdict ? q.verdict.reason : 'The check of this question failed.';
+}
+
+// A background as it reads: some were stored with the keys of their sources in the text ("[n12, w3]"), which mean nothing to a reader.
+const withoutKeys = (text: string) => text.replace(/\s*\[(?:[ncptxfw]\d+(?:,\s*)?)+\]/g, '');
+
+// One question as a line: the question, its deadline and the rough guess. It opens to the background, the rule and what it rests on.
+function Row({ q, review, canRate }: { q: ForecastQuestion; review: boolean; canRate: boolean }) {
+  return (
+    <details className="wk-row" id={`q${q.id}`}>
+      <summary>
+        <span className="wk-title">{q.title}</span>
+        <span className="muted wk-days">
+          by {f.dayMonth(q.deadline)}
+          {q.verdict && ` · ~${Math.round(q.verdict.probability)}%`}
+          {canRate && q.myRating && ' · rated'}
+        </span>
+      </summary>
+      <div className="wk-body">
+        {!review && !q.kept && <p className="story-summary muted">Not kept. {whyNot(q)}</p>}
+        <p className="story-summary">{withoutKeys(q.background)}</p>
+        <p className="story-summary">
+          <strong>Resolution.</strong> {q.resolution}
+        </p>
+        <div className="dg-source-line">
+          <span>
+            {f.dayMonth(q.windowStart)} → {f.dayMonth(q.deadline)}
+          </span>
+          <span>
+            settled by{' '}
+            {q.sources.map((s, i) => (
+              <span key={i}>
+                {i > 0 && '; '}
+                {s.url ? (
+                  <a href={s.url} target="_blank" rel="noreferrer" className="accent">
+                    {s.name}
+                  </a>
+                ) : (
+                  s.name
+                )}
+              </span>
+            ))}
+          </span>
+        </div>
+        {q.kept && q.verdict && <p className="story-summary muted">{q.verdict.reason}</p>}
+        {q.used.length > 0 && (
+          <details className="wk-rest">
+            <summary>
+              <span className="wk-rest-show">Written from {f.plural(q.used.length, 'source')}</span>
+              <span className="wk-rest-hide">Hide the sources</span>
+            </summary>
+            <ul className="wk-themes">
+              {q.used.map((u) => (
+                <li key={u.key}>{u.what}</li>
+              ))}
+            </ul>
+          </details>
+        )}
+        {canRate && <QuestionRating id={q.id} initial={q.myRating} />}
+      </div>
+    </details>
+  );
+}

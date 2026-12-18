@@ -1,7 +1,8 @@
 import Link from 'next/link';
 
-// Day | Week | AI, on the digest pages: the daily digest, the weekly digest, and the weekly digest about AI.
-export function DigestToggle({ current }: { current: 'day' | 'week' | 'ai' }) {
+// Day | Week | AI | Questions, on the digest pages: the daily digest, the weekly digest, the weekly digest about AI, and the forecasting
+// questions written from the weekly digest.
+export function DigestToggle({ current }: { current: 'day' | 'week' | 'ai' | 'questions' }) {
   return (
     <div className="segmented" role="group" aria-label="Digest">
       <Link href="/digest" aria-current={current === 'day' ? 'true' : undefined}>
@@ -12,6 +13,9 @@ export function DigestToggle({ current }: { current: 'day' | 'week' | 'ai' }) {
       </Link>
       <Link href="/digest/ai/week" aria-current={current === 'ai' ? 'true' : undefined}>
         AI
+      </Link>
+      <Link href="/digest/questions" aria-current={current === 'questions' ? 'true' : undefined}>
+        Questions
       </Link>
     </div>
   );

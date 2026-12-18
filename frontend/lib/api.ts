@@ -8,6 +8,7 @@ import type {
   Digest,
   DigestKept,
   DigestSummary,
+  ForecastQuestionsResponse,
   MapCountryResponse,
   MapResponse,
   ChanNewResponse,
@@ -158,6 +159,15 @@ export async function getPossiblyNew(q: {
 // Analysts and above (the API refuses anyone else).
 export async function getCountryLeads(date?: string): Promise<CountryLeadsResponse> {
   const res = await call(`/country-leads${date ? `?date=${date}` : ''}`);
+  if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
+  return res.json();
+}
+
+// The forecasting questions written from a weekly digest: `week` is the digest's last day; without it, the latest week that has questions.
+// `review`: every question the job wrote, unmarked, to rate (analysts and above; the API refuses anyone else).
+export async function getForecastQuestions(week?: string, review = false): Promise<ForecastQuestionsResponse> {
+  const query = [week && `week=${week}`, review && 'review=1'].filter(Boolean).join('&');
+  const res = await call(`/forecast-questions${query ? `?${query}` : ''}`);
   if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
   return res.json();
 }

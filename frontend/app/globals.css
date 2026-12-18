@@ -871,3 +871,14 @@ details.st-nextbox > :nth-child(2) { margin-top: 10px; }
 /* a run in that list is its question, nothing else, cut at three lines */
 .st-run-q { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; padding: 10px 0; border-bottom: 1px solid var(--rule2); color: var(--ink); text-decoration: none; }
 .st-run-q:hover { color: var(--accent); }
+
+/* Forecasting questions (reader/QuestionsPage.tsx): a reviewer's marks under a question, one line per criterion */
+.q-rating { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--rule2); display: grid; gap: 6px; max-width: 420px; }
+.q-rating-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.q-rating-label { font-size: 13px; color: var(--ink2); cursor: help; }
+.q-marks { display: flex; border: 1px solid var(--rule); border-radius: 3px; overflow: hidden; }
+.q-marks button { padding: 2px 11px; font-size: 13px; color: var(--ink2); background: none; border: 0; cursor: pointer; }
+.q-marks button + button { border-left: 1px solid var(--rule2); }
+.q-marks button[aria-pressed='true'] { background: var(--ink); color: var(--bg); }
+.q-rating-notes { font: inherit; font-size: 13px; padding: 5px 7px; border: 1px solid var(--rule); border-radius: 3px; background: none; color: var(--ink); resize: vertical; }
+.q-rating-state { font-size: 12px; min-height: 16px; }
