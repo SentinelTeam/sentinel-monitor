@@ -177,7 +177,7 @@ describe('weekly report', () => {
 
   it('the top is longer in a heavy week, against the weeks before, and never under the minimum in a quiet one', async () => {
     const saved = PIPELINE.weeklyTop;
-    PIPELINE.weeklyTop = { ...saved, base: 3, min: 3 }; // the real rule (10 and 10) on a scale six storylines can show
+    PIPELINE.weeklyTop = { ...saved, base: 3, min: 3 }; // the real rule (base 10, minimum 8) on a scale six storylines can show
     try {
       await daily('2026-10-09', SIX_DESKS, 9); // 6 storylines at 9 this week
       await earlier('2026-09-25', 3);

@@ -6,6 +6,7 @@ import { forgetWeeklyTopic } from '../../store/weekly-topic';
 import { dbWeeklyDigests } from '../../api/weekly-digests/store';
 import { weeklyDue, weeklyOnce } from '../steps/weekly';
 import { WeeklyContent } from '../steps/weekly-schema';
+import { PIPELINE } from '../config';
 
 vi.mock('../lib/openrouter', () => import('../../test/fake-llm'));
 
@@ -110,6 +111,36 @@ describe('a topic weekly (ai)', () => {
     await daily('2026-10-09');
     expect(await weeklyOnce('w1', { now: NOW, topic: 'cats' })).toMatchObject({ status: 'failed' });
     expect(await rows()).toHaveLength(0);
+  });
+
+  // A weekly of an earlier week, about the topic or the general one, that had `n` storylines at severity 8.
+  async function earlier(weekEnd: string, n: number, topic: string | null): Promise<void> {
+    const [run] = await sql<{ id: number }[]>`
+      INSERT INTO runs (pipeline, window_start, window_end, status) VALUES ('weekly', now(), now(), 'done') RETURNING id::int`;
+    const content = {
+      sections: [
+        { desk: 'safety', storylines: Array.from({ length: n }, (_, i) => ({ id: `safety.${i + 1}`, severity: 8 })) },
+      ],
+    };
+    await sql`INSERT INTO weekly_digests (week_end, topic, run_id, content)
+              VALUES (${weekEnd}::date, ${topic}, ${run!.id}, ${JSON.stringify(content)}::jsonb)`;
+  }
+
+  it('scales its top against the earlier weeklies of the same topic, not the general ones', async () => {
+    const saved = PIPELINE.weeklyTopicTop;
+    PIPELINE.weeklyTopicTop = { ...saved, base: 1, min: 1 }; // the real rule (base 6) on a scale three storylines can show
+    try {
+      await daily('2026-10-09'); // 3 storylines at 8 this week
+      for (const weekEnd of ['2026-09-25', '2026-10-02']) {
+        await earlier(weekEnd, 1, 'ai'); // the AI weeklies before: usually 1 at 8, so this week is three times as heavy
+        await earlier(weekEnd, 12, null); // the general ones, newer rows of the same weeks: they must not count
+      }
+      await weeklyOnce('w1', { now: NOW, topic: 'ai' });
+      const [row] = await sql`SELECT content FROM weekly_digests WHERE topic = 'ai' AND week_end = '2026-10-09'`;
+      expect(WeeklyContent.parse(row!.content).top).toHaveLength(3); // against the general ones it would have been 1
+    } finally {
+      PIPELINE.weeklyTopicTop = saved;
+    }
   });
 
   // Deploying before `pnpm db:migrate` must not take the general weekly down.

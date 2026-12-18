@@ -243,13 +243,16 @@ export const PIPELINE = {
   weeklyCitedItemsPerPoint: 4, // sources of each daily point shown to the call that writes a top storyline with citations
   weeklyBriefItemsPerStoryline: 3, // sources of each top storyline shown to the call that writes the week in brief
   weeklyListedPerDesk: 30, // storylines of a desk (the highest severity) shown to the call that writes the top
-  // The top of the general weekly: 10 storylines in a usual week, more in a heavy one: scaled by how many storylines reach the bar this
-  // week against the median of the 4 weeks before (twice as many as usual: 20). Never fewer than 10, the size the top had before it could
-  // vary, and never more than 20. A plain bar does not work here: measured on 8 weeks, 29 to 64 storylines were at 9 or more and 1 to 7
-  // at 10. The model chooses them among the storylines at the bar. (lib/top.ts)
-  weeklyTop: { bar: 9, base: 10, min: 10, max: 20, weeks: 4 },
-  // The top of a topic's weekly: every storyline at the bar or above, as the daily report's top, and never fewer than the 6 it had before.
-  weeklyTopicTop: { bar: 9, min: 6, max: 20 },
+  // The top of the general weekly: 10 storylines in a usual week, more in a heavy one and fewer in a quiet one: scaled by how many
+  // storylines reach the bar this week against the median of the 4 weeks before (twice as many as usual: 20). A plain bar does not work
+  // here: measured on 8 weeks, 29 to 64 storylines were at 9 or more and 1 to 7 at 10. The model chooses them among the storylines at the
+  // bar. The minimum, 8, is the 25th percentile of what the rule gives with none (28 seven-day windows to 2026-12-17): with 10, the base,
+  // the top could never go down and stayed at 10 in half the weeks. Never more than 20. (lib/top.ts)
+  weeklyTop: { bar: 9, base: 10, min: 8, max: 20, weeks: 4 },
+  // The top of a topic's weekly: the same scaled rule against the topic's own weeks before. A plain bar does not work for AI: over the 4
+  // weeks to 2026-12-11, 1 or 2 storylines a week were at 9 (a bar of 9 gave a top of 6 every week) and 15 to 30 at 8 (a bar of 8 would
+  // give 20 most weeks). Scaled at 8 it would have been 9, 6, 5, 9 (and 12 twice in October). At most 16, room for a heavy week.
+  weeklyTopicTop: { bar: 8, base: 6, min: 4, max: 16, weeks: 4 },
 };
 
 // Asks (docs/designs/twitter-ask.md). The numbers are the design's suggested defaults: each one is open.
