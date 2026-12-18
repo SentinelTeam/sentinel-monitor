@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forecasting Questions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Assistant:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  --paper: #f7f8fa; --board: #ffffff; --ink: #1e1e1e; --muted: #646a73; --grid: #dfe3e8; --accent: #d6336c;
+  --f-client: #ffe066; --f-llm: #74c0fc; --f-api: #a5d8ff; --f-ok: #b2f2bb; --f-note: #fff3bf;
+  --hand: "Kalam", "Comic Neue", "Segoe Print", cursive;
+  --body: "Assistant", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #111316; --board: #1d2025; --ink: #e4e6ea; --muted: #9aa1ab; --grid: #2a2e35; --accent: #f06595;
+    --f-client: #a8901c; --f-llm: #2c7cb8; --f-api: #2a6fb0; --f-ok: #2b6b3a; --f-note: #4a4320; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #111316; --board: #1d2025; --ink: #e4e6ea; --muted: #9aa1ab; --grid: #2a2e35; --accent: #f06595;
+  --f-client: #a8901c; --f-llm: #2c7cb8; --f-api: #2a6fb0; --f-ok: #2b6b3a; --f-note: #4a4320; color-scheme: dark;
+}
+
+body { background: var(--paper); color: var(--ink); font: 16px/1.55 var(--body); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 48px; }
+.wrap { max-width: 1160px; margin: 0 auto; display: grid; gap: 14px; }
+h1 { font: 700 2rem/1.15 var(--hand); margin: 0; text-wrap: balance; }
+.sub { color: var(--muted); margin: 0; max-width: 72ch; }
+.board { overflow-x: auto; border: 1.5px solid var(--grid); border-radius: 12px; background-color: var(--board); background-image: radial-gradient(var(--grid) 1px, transparent 1.2px); background-size: 22px 22px; }
+.board svg { display: block; width: 100%; min-width: 900px; height: auto; color: var(--ink); }
+.t-hand { font-family: var(--hand); fill: var(--ink); }
+.t-mono { font-family: var(--mono); font-size: 12.5px; fill: var(--ink); }
+.t-muted { fill: var(--muted); }
+.t-accent { fill: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Forecasting questions</h1>
+  <p class="sub">After each weekly digest, agents write yes/no questions about its top storylines, check them, and store every one. The page shows the ones that passed, and analysts rate them.</p>
+  <div class="board"><svg viewBox="0 0 1100 660" role="img" aria-label="Forecasting questions: the top five storylines of a weekly digest go, one at a time, through agents that draft rough questions, refine each one, verify it and check it against the open questions; the first three may search our kept items, the web and an item's text; a baseline writes two questions in one call for comparison; every question is stored, kept or not; the page shows the kept ones and analysts rate them">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+    <filter id="rough" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.2"/></filter>
+  </defs>
+  <g filter="url(#rough)" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="30" y="130" width="250" height="80" rx="10" fill="var(--f-client)"/><path d="M282 170 L326 170" marker-end="url(#ah)"/><rect x="30" y="294" width="250" height="90" rx="10" fill="var(--f-note)" stroke-dasharray="7 5"/><path d="M282 339 L326 339" marker-end="url(#ah)" stroke-dasharray="5 5"/><rect x="30" y="520" width="250" height="96" rx="10" fill="var(--f-note)" stroke-dasharray="7 5"/><rect x="330" y="110" width="250" height="340" rx="10" fill="var(--f-llm)"/><rect x="350" y="180" width="210" height="54" rx="8" fill="var(--board)"/><rect x="350" y="246" width="210" height="54" rx="8" fill="var(--board)"/><rect x="350" y="312" width="210" height="54" rx="8" fill="var(--board)"/><rect x="350" y="378" width="210" height="54" rx="8" fill="var(--board)"/><rect x="680" y="110" width="230" height="70" rx="10" fill="var(--f-client)"/><rect x="680" y="196" width="230" height="70" rx="10" fill="var(--f-client)"/><rect x="680" y="282" width="230" height="70" rx="10" fill="var(--f-client)"/><path d="M582 207 L640 207"/><path d="M582 273 L640 273"/><path d="M582 339 L640 339"/><path d="M640 145 L640 339"/><path d="M640 145 L676 145" marker-end="url(#ah)"/><path d="M640 231 L676 231" marker-end="url(#ah)"/><path d="M640 317 L676 317" marker-end="url(#ah)"/><rect x="680" y="372" width="230" height="76" rx="10" fill="var(--f-note)" stroke-dasharray="7 5"/><path d="M582 405 L676 405" marker-end="url(#ah)"/><rect x="940" y="110" width="150" height="178" rx="10" fill="var(--f-note)" stroke-dasharray="7 5"/><path d="M455 452 L455 516" marker-end="url(#ah)"/><rect x="330" y="520" width="250" height="96" rx="10" fill="var(--f-ok)"/><path d="M582 568 L676 568" marker-end="url(#ah)"/><rect x="680" y="520" width="230" height="96" rx="10" fill="var(--f-client)"/><path d="M912 568 L936 568" marker-end="url(#ah)"/><rect x="940" y="520" width="150" height="96" rx="10" fill="var(--f-note)" stroke-dasharray="7 5"/>
+  </g>
+  <text x="155" y="70" class="t-hand" font-size="26" font-weight="700" text-anchor="middle">Input</text><text x="455" y="70" class="t-hand" font-size="26" font-weight="700" text-anchor="middle">The job</text><text x="795" y="70" class="t-hand" font-size="26" font-weight="700" text-anchor="middle">Tools</text><text x="1015" y="70" class="t-hand" font-size="26" font-weight="700" text-anchor="middle">Kept when</text><text x="455" y="90" class="t-mono t-muted" text-anchor="middle">one storyline at a time</text><text x="795" y="90" class="t-mono t-muted" text-anchor="middle">what a step may call</text><text x="155" y="158" class="t-hand" font-size="19" font-weight="700" text-anchor="middle">Weekly digest</text><text x="155" y="180" class="t-mono" text-anchor="middle">its top 5 storylines</text><text x="155" y="320" class="t-hand" font-size="18" font-weight="700" text-anchor="middle">Baseline</text><text x="155" y="342" class="t-mono" text-anchor="middle">one call, no search:</text><text x="155" y="358" class="t-mono t-muted" text-anchor="middle">2 questions, to compare</text><text x="155" y="548" class="t-hand" font-size="18" font-weight="700" text-anchor="middle">Runs</text><text x="155" y="570" class="t-mono" text-anchor="middle">after each weekly digest</text><text x="155" y="586" class="t-mono t-muted" text-anchor="middle">pnpm analyze:forecast</text><text x="455" y="140" class="t-hand" font-size="21" font-weight="700" text-anchor="middle">Agents</text><text x="455" y="160" class="t-mono t-muted" text-anchor="middle">the stronger model</text><text x="455" y="203" class="t-mono" font-weight="500" text-anchor="middle">1  draft</text><text x="455" y="221" class="t-mono t-muted" text-anchor="middle">up to 3 rough questions</text><text x="455" y="269" class="t-mono" font-weight="500" text-anchor="middle">2  refine</text><text x="455" y="287" class="t-mono t-muted" text-anchor="middle">window, background, rule</text><text x="455" y="335" class="t-mono" font-weight="500" text-anchor="middle">3  verify</text><text x="455" y="353" class="t-mono t-muted" text-anchor="middle">3 checks + a rough %</text><text x="455" y="401" class="t-mono" font-weight="500" text-anchor="middle">4  duplicates</text><text x="455" y="419" class="t-mono t-muted" text-anchor="middle">same as an open question?</text><text x="795" y="135" class="t-mono" font-weight="500" text-anchor="middle">search_items</text><text x="795" y="153" class="t-mono t-muted" text-anchor="middle">our kept items</text><text x="795" y="169" class="t-mono t-muted" text-anchor="middle">meaning + words</text><text x="795" y="221" class="t-mono" font-weight="500" text-anchor="middle">web_search</text><text x="795" y="239" class="t-mono t-muted" text-anchor="middle">the open web</text><text x="795" y="255" class="t-mono t-muted" text-anchor="middle">(Brave)</text><text x="795" y="307" class="t-mono" font-weight="500" text-anchor="middle">read_item</text><text x="795" y="325" class="t-mono t-muted" text-anchor="middle">an item of ours</text><text x="795" y="341" class="t-mono t-muted" text-anchor="middle">its own text</text><text x="611" y="196" class="t-hand" font-size="15" text-anchor="middle">search</text><text x="795" y="398" class="t-mono" font-weight="500" text-anchor="middle">nearest by meaning</text><text x="795" y="416" class="t-mono t-muted" text-anchor="middle">then the cheap model:</text><text x="795" y="432" class="t-mono t-muted" text-anchor="middle">do they ask the same thing?</text><text x="1015" y="138" class="t-mono" font-weight="500" text-anchor="middle">both checks</text><text x="1015" y="154" class="t-mono t-muted" text-anchor="middle">good or better</text><text x="1015" y="184" class="t-mono" font-weight="500" text-anchor="middle">source</text><text x="1015" y="200" class="t-mono t-muted" text-anchor="middle">found, trusted</text><text x="1015" y="230" class="t-mono" font-weight="500" text-anchor="middle">rough %</text><text x="1015" y="246" class="t-mono t-muted" text-anchor="middle">between 5 and 95</text><text x="1015" y="274" class="t-mono" font-weight="500" text-anchor="middle">not a duplicate</text><text x="455" y="548" class="t-hand" font-size="19" font-weight="700" text-anchor="middle">Stored</text><text x="455" y="570" class="t-mono" text-anchor="middle">every question, kept or not</text><text x="455" y="586" class="t-mono" text-anchor="middle">never edited, with its hash</text><text x="795" y="548" class="t-hand" font-size="19" font-weight="700" text-anchor="middle">The page</text><text x="795" y="570" class="t-mono" text-anchor="middle">/digest/questions</text><text x="795" y="586" class="t-mono t-muted" text-anchor="middle">the kept ones, by storyline</text><text x="1015" y="548" class="t-hand" font-size="18" font-weight="700" text-anchor="middle">Rating</text><text x="1015" y="570" class="t-mono" text-anchor="middle">4 marks, 1 to 5</text><text x="1015" y="586" class="t-mono t-muted" text-anchor="middle">analysts</text>
+</svg></div>
+</div>
+</body>
+</html>
