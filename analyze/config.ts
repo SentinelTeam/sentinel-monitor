@@ -61,6 +61,11 @@ export const PROMPTS = {
   researchSearcher: 'research-searcher.v1',
   researchAnswer: 'research-answer.v1',
   researchReading: 'research-reading.v1',
+  // Forecasting questions from a weekly storyline (analyze/forecast/questions.ts).
+  forecastDraft: 'forecast-draft.v1',
+  forecastRefine: 'forecast-refine.v1',
+  forecastVerify: 'forecast-verify.v1',
+  forecastBaseline: 'forecast-baseline.v1',
 };
 
 // Desks. Every relevant item is tagged with one or more of these; the daily report has a section per desk.
