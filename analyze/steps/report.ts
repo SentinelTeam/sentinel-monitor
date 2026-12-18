@@ -13,6 +13,7 @@ import { firstLink, firstOutsideLink, HN_PERMALINK_SQL, isOutside, itemLinks, re
 import { callJson } from '../lib/openrouter';
 import { dropLease, takeLease } from '../lib/queue';
 import { overBudget, recordSpend } from '../lib/spend';
+import { fillToMin, orderTop, overBar } from '../lib/top';
 import { ReportContent, type ReportItem } from './report-schema';
 import { findOriginals } from './originals';
 
@@ -264,15 +265,24 @@ export async function reportOnce(
     // Reduce: the top of the report and the order of the sections.
     let summary = '';
     let order = sections.map((s) => s.desk).sort((a, b) => known.get(b)! - known.get(a)!);
-    let top: string[] = sections.flatMap((s) => s.points.slice(0, 1).map((_, n) => pointId(s.desk, n))).slice(0, 3);
-    const validPoint = (id: string) => sections.some((s) => s.points.some((_, n) => pointId(s.desk, n) === id));
+    // The top: every point at the bar or above (PIPELINE.reportTop), the most severe first and then the one with the most items.
+    // The model only orders them and leaves out repeats of one development.
+    const severity = (p: Point) => Math.max(...p.items.map((id) => byId.get(id)!.importance));
+    const scored = sections
+      .flatMap((s) =>
+        s.points.map((p, n) => ({ id: pointId(s.desk, n), severity: severity(p), items: p.items.length })),
+      )
+      .sort((a, b) => b.items - a.items);
+    const candidates = overBar(scored, PIPELINE.reportTop);
+    let top: string[] = candidates.map((c) => c.id);
     try {
       const listing = sections
         .map(
           (s) =>
-            `DESK ${s.desk} (${deskLabel(s.desk)})\n${s.points.map((p, n) => `${pointId(s.desk, n)} · ${p.headline}`).join('\n')}`,
+            `DESK ${s.desk} (${deskLabel(s.desk)})\n${s.points.map((p, n) => `${pointId(s.desk, n)} · [${severity(p)}] ${p.headline}`).join('\n')}`,
         )
-        .join('\n\n');
+        .join('\n\n')
+        .concat(`\n\nTOP CANDIDATES: ${top.join(', ')}`);
       const answer = await callJson({
         model: MODELS.report,
         effort: EFFORT.report,
@@ -285,8 +295,8 @@ export async function reportOnce(
       summary = clip(answer.summary.trim(), 2000);
       const asked = [...new Set(answer.section_order.filter((d) => known.has(d)))];
       order = [...asked, ...order.filter((d) => !asked.includes(d))];
-      const topAsked = [...new Set(answer.top.filter(validPoint))].slice(0, 6);
-      if (topAsked.length) top = topAsked;
+      // Repeats the model left out must not take the top under its minimum: the next most severe points fill it.
+      top = fillToMin(orderTop(answer.top, candidates), candidates, scored, PIPELINE.reportTop.min);
     } catch (e) {
       if (!isAnswerError(e)) throw e;
       log(`summary: unusable answer, report without it (${(e as Error).message})`);

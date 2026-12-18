@@ -300,7 +300,33 @@ describe('report', () => {
     expect(await reportOnce('r1', { now: NOW })).toMatchObject({ status: 'done' });
     const content = ReportContent.parse((await digests())[0]!.content);
     expect(content.summary).toBe('');
-    expect(content.top.length).toBeGreaterThan(0); // the default top is the first point of each desk
+    expect(content.top.length).toBeGreaterThan(0); // the default top is the most severe points
+  });
+
+  it('the top is every point at 9 or more, however many there are, in the order the model gave', async () => {
+    const ids = await ready(9);
+    await sql`UPDATE analyzable_items SET importance = 9 WHERE id = ANY(${ids.slice(0, 7)}::bigint[])`;
+    fake.sectionPoints = (refs) => refs.map((r) => ({ headline: `Point ${r}`, text: 'T', items: [r] })); // one point per item
+    expect(await reportOnce('r1', { now: NOW })).toMatchObject({ status: 'done' });
+    const content = ReportContent.parse((await digests())[0]!.content);
+    const points = new Map(content.sections.flatMap((s) => s.points).map((p) => [p.id, p]));
+    const severity = (id: string) => content.items[points.get(id)!.items[0]!]!.importance;
+    expect(content.top).toHaveLength(7); // more than the 6 of a quiet day: the seven points at 9, and neither of the two at 8
+    expect(content.top.map(severity)).toEqual([9, 9, 9, 9, 9, 9, 9]);
+    const offered = [...points.keys()].filter((id) => severity(id) === 9);
+    expect(content.top).toEqual([...offered].reverse()); // the fake answers in reverse: the model's order is kept
+  });
+
+  it('on a quiet day the top is the 6 most severe points', async () => {
+    const ids = await ready(9);
+    await sql`UPDATE analyzable_items SET importance = 9 WHERE id = ${ids[0]!}`;
+    await sql`UPDATE analyzable_items SET importance = 6 WHERE id = ANY(${ids.slice(6)}::bigint[])`;
+    fake.sectionPoints = (refs) => refs.map((r) => ({ headline: `Point ${r}`, text: 'T', items: [r] }));
+    expect(await reportOnce('r1', { now: NOW })).toMatchObject({ status: 'done' });
+    const content = ReportContent.parse((await digests())[0]!.content);
+    const points = new Map(content.sections.flatMap((s) => s.points).map((p) => [p.id, p]));
+    const severities = content.top.map((id) => content.items[points.get(id)!.items[0]!]!.importance);
+    expect([...severities].sort()).toEqual([8, 8, 8, 8, 8, 9]); // the one at 9, the five at 8, none of the three at 6
   });
 
   it('an unusable answer for a desk falls back to one point per item; the report is still made', async () => {
