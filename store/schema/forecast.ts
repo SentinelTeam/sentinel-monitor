@@ -10,6 +10,7 @@ import {
   jsonb,
   numeric,
   pgTable,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -89,5 +90,32 @@ export const forecastQuestions = pgTable(
       .on(t.deadline)
       .where(sql`${t.kept}`),
     check('forecast_questions_window', sql`${t.deadline} > ${t.windowStart}`),
+  ],
+);
+
+// What a reviewer thinks of a question: one row per question and person, changed when the person rates it again (the question's own
+// row never changes). Each mark is from 1 (poor) to 5 (excellent); one left out is not rated yet. The person is kept by the email the API
+// knows them by: with the login off in development the one person has no row in auth_user.
+export const forecastQuestionRatings = pgTable(
+  'forecast_question_ratings',
+  {
+    questionId: bigint('question_id', { mode: 'number' })
+      .notNull()
+      .references(() => forecastQuestions.id),
+    rater: text('rater').notNull(),
+    interesting: smallint('interesting'), // would an analyst of global risks want to know the answer?
+    original: smallint('original'), // more than the obvious question about its storyline?
+    verifiable: smallint('verifiable'), // on the deadline, could the answer be found in about ten minutes?
+    clear: smallint('clear'), // would two people reading the rule agree on yes or no?
+    notes: text('notes').notNull().default(''),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('forecast_question_ratings_key').on(t.questionId, t.rater),
+    check(
+      'forecast_question_ratings_marks',
+      sql`${t.interesting} BETWEEN 1 AND 5 AND ${t.original} BETWEEN 1 AND 5 AND ${t.verifiable} BETWEEN 1 AND 5 AND ${t.clear} BETWEEN 1 AND 5`,
+    ),
   ],
 );
