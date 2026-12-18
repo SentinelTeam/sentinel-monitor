@@ -133,7 +133,7 @@ function Body({ questions, review, canRate }: { questions: ForecastQuestion[]; r
         return (
           <section key={headline} className="section wk-desk">
             <div className="section-head dg-section-head">
-              <h2 className="section-title">{headline}</h2>
+              <h2 className="section-title q-storyline">{headline}</h2>
               <span className="section-count">{f.plural(kept.length, 'question')}</span>
             </div>
             {kept.map((q) => (
@@ -167,60 +167,70 @@ function whyNot(q: ForecastQuestion): string {
 // A background as it reads: some were stored with the keys of their sources in the text ("[n12, w3]"), which mean nothing to a reader.
 const withoutKeys = (text: string) => text.replace(/\s*\[(?:[ncptxfw]\d+(?:,\s*)?)+\]/g, '');
 
-// One question as a line: the question, its deadline and the rough guess. It opens to the background, the rule and what it rests on.
+// How long a question still has, from today's date (UTC): "in 24 days", "today", "closed".
+function timeLeft(deadline: string, now = new Date()): string {
+  const days = Math.round((Date.parse(deadline) - Date.parse(now.toISOString().slice(0, 10))) / 86_400_000);
+  if (days < 0) return 'closed';
+  return days === 0 ? 'today' : `in ${f.plural(days, 'day')}`;
+}
+
+// One question, open: the question, the rule that settles it, then a line with the time left, the deadline and who settles it. The
+// background, what the check said and what it was written from are behind a click. The check's rough guess of "yes" is in there too,
+// beside its reason, so that nobody reads it as a forecast.
 function Row({ q, review, canRate }: { q: ForecastQuestion; review: boolean; canRate: boolean }) {
   return (
-    <details className="wk-row" id={`q${q.id}`}>
-      <summary>
-        <span className="wk-title">{q.title}</span>
-        <span className="muted wk-days">
-          by {f.dayMonth(q.deadline)}
-          {q.verdict && ` · ~${Math.round(q.verdict.probability)}%`}
-          {canRate && q.myRating && ' · rated'}
+    <article className="q-block" id={`q${q.id}`}>
+      <h3 className="q-title">{q.title}</h3>
+      <p className="q-rule">{q.resolution}</p>
+      <div className="dg-source-line">
+        <span>
+          {timeLeft(q.deadline)} · by {f.dayMonth(q.deadline)}
         </span>
-      </summary>
-      <div className="wk-body">
+        <span>
+          settled by{' '}
+          {q.sources.map((s, i) => (
+            <span key={i}>
+              {i > 0 && '; '}
+              {s.url ? (
+                <a href={s.url} target="_blank" rel="noreferrer" className="accent">
+                  {s.name}
+                </a>
+              ) : (
+                s.name
+              )}
+            </span>
+          ))}
+        </span>
+        {canRate && q.myRating && <span>rated</span>}
+      </div>
+      <details className="wk-rest q-more">
+        <summary>
+          <span className="wk-rest-show">Background</span>
+          <span className="wk-rest-hide">Hide the background</span>
+        </summary>
         {!review && !q.kept && <p className="story-summary muted">Not kept. {whyNot(q)}</p>}
         <p className="story-summary">{withoutKeys(q.background)}</p>
-        <p className="story-summary">
-          <strong>Resolution.</strong> {q.resolution}
+        {q.kept && q.verdict && (
+          <p className="story-summary muted">
+            {q.verdict.reason} The check’s rough guess of “yes”: ~{Math.round(q.verdict.probability)}%.
+          </p>
+        )}
+        <p className="story-summary muted">
+          Counts from {f.dayMonth(q.windowStart)} to {f.dayMonth(q.deadline)}.
         </p>
-        <div className="dg-source-line">
-          <span>
-            {f.dayMonth(q.windowStart)} → {f.dayMonth(q.deadline)}
-          </span>
-          <span>
-            settled by{' '}
-            {q.sources.map((s, i) => (
-              <span key={i}>
-                {i > 0 && '; '}
-                {s.url ? (
-                  <a href={s.url} target="_blank" rel="noreferrer" className="accent">
-                    {s.name}
-                  </a>
-                ) : (
-                  s.name
-                )}
-              </span>
-            ))}
-          </span>
-        </div>
-        {q.kept && q.verdict && <p className="story-summary muted">{q.verdict.reason}</p>}
         {q.used.length > 0 && (
-          <details className="wk-rest">
-            <summary>
-              <span className="wk-rest-show">Written from {f.plural(q.used.length, 'source')}</span>
-              <span className="wk-rest-hide">Hide the sources</span>
-            </summary>
+          <>
+            <p className="story-summary muted">Written from {f.plural(q.used.length, 'source')}:</p>
             <ul className="wk-themes">
               {q.used.map((u) => (
                 <li key={u.key}>{u.what}</li>
               ))}
             </ul>
-          </details>
+          </>
         )}
-        {canRate && <QuestionRating id={q.id} initial={q.myRating} />}
-      </div>
-    </details>
+        {canRate && !review && <QuestionRating id={q.id} initial={q.myRating} />}
+      </details>
+      {canRate && review && <QuestionRating id={q.id} initial={q.myRating} />}
+    </article>
   );
 }
