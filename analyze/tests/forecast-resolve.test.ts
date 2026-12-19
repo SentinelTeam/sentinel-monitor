@@ -91,11 +91,27 @@ describe('resolveQuestion', () => {
     expect(seen[0]).toContain(question.resolution);
   });
 
-  it('counts a reader that gives no usable answer as not agreeing', async () => {
-    const { deps } = setup(['not json', 'not json', 'not json', reading('yes')], reading('yes'), reading('yes'));
+  it('counts a reader that gives no usable answer, after a second try, as not agreeing', async () => {
+    const { deps } = setup([reading('yes'), reading('yes')], 'not json', reading('yes'));
     const out = await resolveQuestion(question, deps);
     expect(out).toMatchObject({ outcome: 'yes', agreed: false });
     expect(out.readings.filter((r) => 'error' in r)).toHaveLength(1);
+  });
+
+  it('runs a reader again, with fresh tools, when its first try breaks', async () => {
+    const { deps, decider } = setup([], reading('yes'));
+    let calls = 0;
+    let toolSets = 0;
+    deps.makeTools = () => (toolSets++, []);
+    deps.reader = async () => {
+      if (++calls === 1) throw new Error('write CONNECT_TIMEOUT');
+      return says(reading('yes'));
+    };
+    const out = await resolveQuestion(question, deps);
+    expect(out).toMatchObject({ outcome: 'yes', agreed: true });
+    expect(calls).toBe(RESOLVE.readers + 1);
+    expect(toolSets).toBe(RESOLVE.readers + 1);
+    expect(decider).toHaveLength(0);
   });
 
   it('says it cannot be told when the readers disagree and the decider fails', async () => {

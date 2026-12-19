@@ -13,6 +13,7 @@ import { type Turn, askJson } from './questions';
 export const RESOLVE = {
   readers: 3, // the last one reads with the second prompt
   turns: 8, // times a reader may ask for tools before it must answer
+  tries: 2, // times a reader, or the decider, is run before it counts as failed
   toolCalls: 14, // tool calls a reader may make in all: more than a question's writer, it has to find and read the source
   pageChars: 12_000, // of a page that open_page returns
   // The model that decides when the readers disagree: stronger than theirs, and from another lab, as in the paper.
@@ -107,16 +108,27 @@ export interface ResolveDeps {
 
 const LIMITS = { turns: RESOLVE.turns, toolCalls: RESOLVE.toolCalls };
 
-async function read(turn: Turn, system: string, user: string, tools: Tool[]): Promise<Reading | { error: string }> {
-  const messages: ChatMessage[] = [
-    { role: 'system', content: system },
-    { role: 'user', content: user },
-  ];
-  try {
-    return await askJson({ turn }, Reading, messages, tools, undefined, LIMITS);
-  } catch (e) {
-    return { error: (e as Error).message };
+// One reader, or the decider. A try that fails (a tool that times out, an answer that is no JSON) is made once more from the start,
+// with fresh tools: one network error must not send a question to the decider, or leave it undecided.
+async function read(
+  turn: Turn,
+  system: string,
+  user: string,
+  makeTools: () => Tool[],
+): Promise<Reading | { error: string }> {
+  let error = '';
+  for (let tries = 1; tries <= RESOLVE.tries; tries++) {
+    const messages: ChatMessage[] = [
+      { role: 'system', content: system },
+      { role: 'user', content: user },
+    ];
+    try {
+      return await askJson({ turn }, Reading, messages, makeTools(), undefined, LIMITS);
+    } catch (e) {
+      error = (e as Error).message;
+    }
   }
+  return { error };
 }
 
 // Settle one question. The readers work at the same time and none sees another's work. A reader that fails counts as not agreeing.
@@ -124,7 +136,7 @@ export async function resolveQuestion(q: ToResolve, deps: ResolveDeps): Promise<
   const asked = `Today is ${deps.today}. The deadline was ${q.deadline}.\n\n${resolveText(q)}`;
   const readings = await Promise.all(
     Array.from({ length: RESOLVE.readers }, (_, i) =>
-      read(deps.reader, i === RESOLVE.readers - 1 ? deps.prompts.second : deps.prompts.reader, asked, deps.makeTools()),
+      read(deps.reader, i === RESOLVE.readers - 1 ? deps.prompts.second : deps.prompts.reader, asked, deps.makeTools),
     ),
   );
   const outcomes = readings.map((r) => ('error' in r ? null : r.outcome));
@@ -136,7 +148,7 @@ export async function resolveQuestion(q: ToResolve, deps: ResolveDeps): Promise<
     deps.decider,
     deps.prompts.decide,
     `${asked}\n\n${readings.map((r, i) => readingText(r, i + 1)).join('\n\n')}`,
-    deps.makeTools(),
+    deps.makeTools,
   );
   deps.log?.(`  decider: ${'error' in decision ? 'failed' : decision.outcome}`);
   // A decider that fails settles nothing: the question cannot be told until a person looks.
