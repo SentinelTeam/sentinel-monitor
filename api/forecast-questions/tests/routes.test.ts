@@ -5,7 +5,7 @@ import { createApp } from '../../app';
 import type { Authenticate } from '../../auth/access';
 import type { Role } from '../../auth/roles';
 import { ForecastQuestionsResponse, type ForecastRating } from '../schemas';
-import type { ForecastQuestionsStore } from '../store';
+import { noForecastQuestions, type ForecastQuestionsStore } from '../store';
 
 const rating: ForecastRating = { interesting: 4, original: 2, verifiable: 5, clear: null, notes: 'ok' };
 
@@ -15,7 +15,12 @@ describe('/forecast-questions', () => {
   let role: Role | null = 'analyst';
   const asked: unknown[] = [];
   const rated: unknown[] = [];
+
   const store: ForecastQuestionsStore = {
+    // Empty forecast performance data for existing tests.
+    scores: noForecastQuestions.scores,
+    models: noForecastQuestions.models,
+
     week: async (weekEnd, opts) => {
       asked.push([weekEnd, opts]);
       return {
@@ -31,14 +36,17 @@ describe('/forecast-questions', () => {
       return id === 7;
     },
   };
+
   const authenticate: Authenticate = async () => (role ? { email: `${role}@x.test`, name: 'N', role } : null);
   const put = (path: string, body: unknown) =>
     fetch(base + path, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+
   beforeAll(async () => {
     server = createApp({ authenticate, forecastQuestions: store }).listen(0, '127.0.0.1');
     await new Promise((resolve) => server.once('listening', resolve));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   });
+
   afterAll(() => new Promise((resolve) => server.close(resolve)));
 
   it('answers in the contract shape, for a week and for the latest, with the ratings of the person asking', async () => {

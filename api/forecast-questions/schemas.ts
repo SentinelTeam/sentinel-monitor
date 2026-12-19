@@ -85,3 +85,60 @@ export type OutcomeReading = z.infer<typeof OutcomeReading>;
 export type QuestionOutcome = z.infer<typeof QuestionOutcome>;
 export type ForecastQuestion = z.infer<typeof ForecastQuestion>;
 export type ForecastQuestionsResponse = z.infer<typeof ForecastQuestionsResponse>;
+
+// Scores for each forecasting version and the combined forecast.
+export const ForecastScoreSummary = z.strictObject({
+  totalQuestions: z.number().int().nonnegative(),
+  brierScore: z.number().min(0).max(1).nullable(),
+  accuracy: z.number().min(0).max(100).nullable(),
+});
+
+export const ForecastScores = z.strictObject({
+  version1: ForecastScoreSummary,
+  version2: ForecastScoreSummary,
+  version3: ForecastScoreSummary,
+  version4: ForecastScoreSummary,
+  combined: ForecastScoreSummary,
+});
+
+// Individual scores displayed on the forecast performance page.
+const Probability = z.number().min(0).max(100);
+
+export const ForecastQuestionDetail = z.strictObject({
+  questionId: z.number().int(),
+  title: z.string(),
+  createdDate: z.string(),
+  outcome: Outcome.nullable(),
+  probabilities: z.tuple([Probability, Probability, Probability, Probability]).nullable(),
+  scores: ForecastScores.nullable(),
+});
+
+// Performance of questions grouped by date.
+export const HistoricalScore = z.strictObject({
+  date: z.string(),
+  scores: ForecastScores,
+});
+
+// All the data needed to render the forecast performance page.
+export const ForecastEvaluationResponse = z.strictObject({
+  model: z.string(),
+  totalQuestions: z.number().int().nonnegative(),
+  evaluated: z.number().int().nonnegative(),
+  unresolved: z.number().int().nonnegative(),
+  cantTell: z.number().int().nonnegative(),
+  incomplete: z.number().int().nonnegative(),
+  scores: ForecastScores,
+  questions: z.array(ForecastQuestionDetail),
+  history: z.array(HistoricalScore),
+});
+
+export type ForecastScoreSummary = z.infer<typeof ForecastScoreSummary>;
+export type ForecastScores = z.infer<typeof ForecastScores>;
+export type ForecastQuestionDetail = z.infer<typeof ForecastQuestionDetail>;
+export type HistoricalScore = z.infer<typeof HistoricalScore>;
+export type ForecastEvaluationResponse = z.infer<typeof ForecastEvaluationResponse>;
+
+// Models available for forecast performance evaluation.
+export const ForecastModelsResponse = z.array(z.string());
+
+export type ForecastModelsResponse = z.infer<typeof ForecastModelsResponse>;
