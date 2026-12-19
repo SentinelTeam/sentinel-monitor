@@ -121,12 +121,13 @@ export async function askJson<T>(
   messages: ChatMessage[],
   tools: Tool[],
   step?: Step,
+  limits: { turns: number; toolCalls: number } = { turns: FORECAST.agentTurns, toolCalls: FORECAST.agentToolCalls },
 ): Promise<T> {
   let toolCalls = 0;
   let bad = 0;
   let told = false;
   for (let turn = 1; ; turn++) {
-    const last = !tools.length || turn > FORECAST.agentTurns || toolCalls >= FORECAST.agentToolCalls;
+    const last = !tools.length || turn > limits.turns || toolCalls >= limits.toolCalls;
     if (last && tools.length && !told) {
       told = true;
       messages.push({ role: 'user', content: 'No more searching. Send your answer now: only the JSON object.' });
@@ -136,8 +137,8 @@ export async function askJson<T>(
     if (t.toolCalls.length && !last) {
       const outputs = await Promise.all(
         t.toolCalls.map(async (c) => {
-          if (++toolCalls > FORECAST.agentToolCalls)
-            return `Error: no more tool calls are allowed (${FORECAST.agentToolCalls} at most). Send your answer now.`;
+          if (++toolCalls > limits.toolCalls)
+            return `Error: no more tool calls are allowed (${limits.toolCalls} at most). Send your answer now.`;
           const tool = tools.find((x) => x.name === c.name);
           const out = tool ? await tool.execute(c.arguments) : `Error: there is no tool named ${c.name}.`;
           step?.calls.push({ name: c.name, arguments: c.arguments, chars: out.length });
