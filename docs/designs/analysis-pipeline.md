@@ -17,7 +17,7 @@ Stages do not hand items to each other: each reads the items in one state from `
 | **Enqueue** | source tables | Adds a row to `analyzable_items` for every item not in it yet. Applies the rules (bot author, deleted, too short, stale, duplicate retweet, unwatched subreddit) and records those items as `skipped` with the reason. News is enqueued only once `text_status` is not `pending` (collect/news_text). | one row per item, state `pending_1` |
 | **Stage 1** | title + the first 600 characters, 25 items per call, a post with its new comments | Cheap model: relevant or not, score 1–10, desks (scopes), a short reason | `pending_2` or `rejected_1` |
 | **Stage 2** | one item with its full text (news: the fetched article) | Stronger model: a 2–3 sentence summary, an importance score 1–10, the desks confirmed | `ready` or `rejected_2` |
-| **Report** | the `ready` items published in the day's window | Groups items about the same development, orders them, writes the report, validates every link | a row in `digests`; the items become `reported` |
+| **Report** | the `ready` items published in the day's window, importance 7 or more and the 6s stage 1 scored high (`PIPELINE.reportPass`) | Groups items about the same development, orders them, writes the report, validates every link | a row in `digests`; the items become `reported` |
 
 ## Item state
 

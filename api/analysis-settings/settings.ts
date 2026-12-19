@@ -148,8 +148,8 @@ export function analysisSettings(spend: Spend = {}, stored: StoredModel[] = []):
         },
         {
           label: 'Items in a report',
-          value: `${PIPELINE.reportMaxItems} at most`,
-          info: 'The most items one daily report is made from. The rest wait for the next report.',
+          value: `importance ${PIPELINE.reportPass.bar}+, or ${PIPELINE.stage2Pass} with stage 1 ${PIPELINE.reportPass.news}+ (news) or ${PIPELINE.reportPass.other}+ (other)`,
+          info: `The items of the day a daily report is made from: those stage 2 rated ${PIPELINE.reportPass.bar} or more, and those it rated ${PIPELINE.stage2Pass} that stage 1 also scored high. So a heavy day has a longer report. At most ${PIPELINE.reportMaxItems}, the most important first. The rest are kept but are in no report.`,
         },
         {
           label: 'Oldest item',
