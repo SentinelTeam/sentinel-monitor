@@ -267,6 +267,13 @@
       "when": 1797622513603,
       "tag": "0037_question_forecasts",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797649002307,
+      "tag": "0038_question_resolutions",
+      "breakpoints": true
     }
   ]
 }

@@ -3,7 +3,13 @@
 // passed, by storyline, and the ones that did not under them, with the reason.
 import Link from 'next/link';
 import { connection } from 'next/server';
-import type { ForecastQuestion, ForecastQuestionsResponse, QuestionForecast } from '../../api/schemas';
+import type {
+  ForecastQuestion,
+  ForecastQuestionsResponse,
+  OutcomeReading,
+  QuestionForecast,
+  QuestionOutcome,
+} from '../../api/schemas';
 import { getForecastQuestions } from '../lib/api';
 import * as f from '../lib/format';
 import { atLeast } from '../lib/roles';
@@ -258,10 +264,85 @@ function Forecasts({ forecasts }: { forecasts: QuestionForecast[] }) {
   );
 }
 
+// How a question turned out, once its deadline has passed and the resolver has run: the outcome on one line, which opens to why. Three
+// readers settle a question on their own; when they do not agree a stronger model decides, and its reading comes first.
+const OUTCOME: Record<QuestionOutcome['outcome'], string> = { yes: 'Yes', no: 'No', cant_tell: 'Can’t tell' };
+// The site of a web address, to show as the link; null when it is not one (a model wrote it), and then it is shown as plain text.
+function site(url: string): string | null {
+  try {
+    const u = new URL(url);
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u.hostname : null;
+  } catch {
+    return null;
+  }
+}
+
+function Reading({ who, r }: { who: string; r: OutcomeReading | null }) {
+  if (!r)
+    return (
+      <p className="story-summary muted">
+        <strong>{who}:</strong> gave no usable answer.
+      </p>
+    );
+  return (
+    <div className="q-reading">
+      <p className="story-summary">
+        <strong>
+          {who}: {OUTCOME[r.outcome]}.
+        </strong>{' '}
+        {r.explanation}
+      </p>
+      {r.evidence.length > 0 && (
+        <ul className="wk-themes q-fc-sources">
+          {r.evidence.map((e, i) => (
+            <li key={i}>
+              “{e.quote}”{' '}
+              {site(e.url) ? (
+                <a href={e.url} target="_blank" rel="noreferrer" className="accent">
+                  {site(e.url)}
+                </a>
+              ) : (
+                e.url
+              )}
+              {e.date && `, ${e.date}`}
+            </li>
+          ))}
+        </ul>
+      )}
+      {r.weaknesses && <p className="story-summary muted">Where it could be wrong: {r.weaknesses}</p>}
+    </div>
+  );
+}
+
+function Outcome({ o }: { o: QuestionOutcome }) {
+  return (
+    <details className="q-fc-version q-outcome">
+      <summary className="q-outcome-row" title="Click for the reasoning">
+        <span className="q-fc-label">Outcome</span>
+        <strong>{OUTCOME[o.outcome]}</strong>
+        <span className="muted">
+          {o.agreed ? 'three readers agree' : 'the readers did not agree, a stronger model decided'} · experimental
+        </span>
+      </summary>
+      <div className="q-fc-why">
+        <p className="story-summary muted">
+          Settled by models on {f.dayMonth(o.createdAt)}, not by a person. How often they are right has not been
+          measured yet.
+        </p>
+        {o.decision && <Reading who="The decision" r={o.decision} />}
+        {o.readings.map((r, i) => (
+          <Reading key={i} who={`Reader ${i + 1}`} r={r} />
+        ))}
+      </div>
+    </details>
+  );
+}
+
 // Every kept question against the four versions, as a table: the view that says whether the monitor's data changes a forecast.
 function Compare({ questions }: { questions: ForecastQuestion[] }) {
   const rows = questions.filter((q) => q.forecasts.length > 0);
   if (!rows.length) return null;
+  const resolved = rows.some((q) => q.outcome);
   const versions = VERSIONS.filter((v) => rows.some((q) => q.forecasts.some((x) => x.version === v)));
   return (
     <section className="q-compare">
@@ -275,6 +356,11 @@ function Compare({ questions }: { questions: ForecastQuestion[] }) {
                 {VERSION_LABEL[v]}
               </th>
             ))}
+            {resolved && (
+              <th scope="col" className="q-num">
+                Outcome
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -291,6 +377,7 @@ function Compare({ questions }: { questions: ForecastQuestion[] }) {
                   </td>
                 );
               })}
+              {resolved && <td className="q-num">{q.outcome ? OUTCOME[q.outcome.outcome] : ''}</td>}
             </tr>
           ))}
         </tbody>
@@ -328,6 +415,7 @@ function Row({ q, review, canRate }: { q: ForecastQuestion; review: boolean; can
         </span>
         {canRate && q.myRating && <span>rated</span>}
       </div>
+      {q.outcome && <Outcome o={q.outcome} />}
       {q.forecasts.length > 0 && <Forecasts forecasts={q.forecasts} />}
       <div className="q-toggles">
         <details className="wk-rest q-more">

@@ -30,6 +30,7 @@ Run by hand, when needed:
 | `pnpm analyze:weekly` | A weekly report now, or for a past week or a topic |
 | `pnpm analyze:forecast` | The forecasting questions of a weekly report |
 | `pnpm analyze:forecast-versions` | Forecasts of the questions written today, in one of four versions |
+| `pnpm analyze:resolve-questions` | Resolves the questions whose deadline has passed (experimental) |
 
 Each command is one small file in [commands/](commands/), named after it: `pnpm analyze:asks` is `commands/asks.ts`. The two exceptions are `pnpm analyze`, which is `commands/pipeline.ts`, and `pnpm analyze:filter-shadow`, which is `commands/comment-filter.ts` because it runs the live filter too. The work itself is in [steps/](steps/), [lib/](lib/) and [research/](research/).
 
@@ -50,6 +51,7 @@ It starts the loops and runs until stopped (`Ctrl-C` or `docker stop`): each loo
 | `ANALYSIS_FORUMS` | `on` queues the comments of the forums (LessWrong, EA Forum), the same way. Read [designs/analysis-forums.md](../docs/designs/analysis-forums.md) first | off |
 | `FORECAST` | `on` writes [forecasting questions](#forecasting-questions) after each general weekly report. Needs `BRAVE_KEY` | off |
 | `FORECASTER_CMD`, `MODEL_FORECAST_RESEARCHER` | how the [forecaster](#forecasts-of-the-questions) is started, and the model that searches the web for it | `docker run` of the image `sentinel-forecaster`, `perplexity/sonar-pro` |
+| `MODEL_RESOLVE_DECIDER` | the model that decides when the readers of a [resolution](#resolving-the-questions) do not agree | `anthropic/claude-opus-5.5` |
 | `ANALYSIS_STAGE1_WORKERS`, `ANALYSIS_STAGE2_WORKERS` | parallel workers per stage; more drain the queue faster and spend faster | 2 and 2 |
 | `MODEL_TRIAGE`, `MODEL_REVIEW`, `MODEL_REPORT` | models for stage 1, stage 2 and the report | see [config.ts](config.ts) |
 | `ANALYSIS_ANSWER_TRIES` | how many times a stage 1 or stage 2 call asks for an answer that is not usable before giving up (the queue then counts an attempt) | 1 |
@@ -207,6 +209,37 @@ pnpm analyze:forecast-versions -- --version 4   # after 2 and 3: it then reads t
 - **A row is never edited.** It holds every run with its reasoning, what was read, the cost and a hash. A question that has a forecast in a version is skipped, so a second run does nothing.
 
 Twelve questions cost about 30 to 45 cents per version, plus about 40 cents for the monitor's reports. The daily budget applies. Nothing runs the versions automatically, and the command starts the forecaster with `docker run` (`FORECASTER_CMD`), so it runs where Docker is at hand and not inside the `analyze` service. The page is `/digest/questions`.
+
+### Resolving the questions
+
+Experimental: nobody has yet measured how often it is right. After a question's deadline, models find out what happened and store the outcome: yes, no or can't tell ([forecast/resolve.ts](forecast/resolve.ts), table `question_resolutions`). The method is the resolver of [Bosse et al. (2026)](https://arxiv.org/abs/2601.22444), section 3.
+
+![After its deadline a kept question is settled by three readers that each work on their own; when all three give the same outcome that is the outcome, and when they do not a stronger model from another lab decides; the outcome is stored with every reading and the page shows it as experimental](../docs/img/forecast-resolutions.png)
+
+| Who | Model | Prompt |
+|---|---|---|
+| Readers 1 and 2 | the research model | [forecast-resolve](prompts/forecast-resolve.v1.md), the paper's, adapted |
+| Reader 3 | the research model | [forecast-resolve-b](prompts/forecast-resolve-b.v1.md), which tries to disprove each answer before accepting it |
+| The decider, only when the readers do not agree | `MODEL_RESOLVE_DECIDER`, a stronger model from another lab | [forecast-resolve-decide](prompts/forecast-resolve-decide.v1.md) |
+
+Prerequisites: `OPENROUTER_API_KEY` and `BRAVE_KEY`.
+
+```
+pnpm analyze:resolve-questions              # at most 10 questions, the oldest deadlines first
+pnpm analyze:resolve-questions -- --max 3   # at most 3
+```
+
+- **Only kept questions whose deadline day is over (UTC)**, and never those of a backfilled run.
+- **What a reader is given:** the title, the window, the resolution rule and the sources the question named. Never the background, and never a forecast.
+- **The tools:** `search_items`, `read_item`, `web_search` and `open_page`, which returns the text of a web page. It cannot read a PDF or a page behind a login; a reader may then rely on a reliable outlet that reports what the source said.
+- **Nothing found is "no"** when the question asks whether an event happened and it is of a kind that would have been widely reported. "Can't tell" is for sources that contradict each other, a rule that is ambiguous about what happened, or a fact that only an unreadable source would carry.
+- **A reader that breaks is run once more.** After two failures it counts as not agreeing.
+- **When the readers do not agree** the decider is shown the three readings, checks their evidence itself and decides. The row is marked as not agreed: those are the ones for a person to check.
+- **A row is never edited**, and a question has one resolution: a second run does nothing. A question whose decider failed is not stored, so the next run tries it again.
+
+A question costs about 15 to 25 cents when the readers agree and about 50 cents when the decider is needed. The daily budget applies, checked before each question; the spend is in `llm_spend` under the stage `resolve`. Nothing runs the command automatically. The page is `/digest/questions`: a resolved question shows its outcome, which opens to each reading.
+
+To try the resolver before any real deadline has passed, [experiments/resolve-questions.ts](experiments/resolve-questions.ts) resolves questions written as of an earlier day and writes a sheet to mark each outcome right or wrong. It stores nothing in the database.
 
 ## Early signals
 

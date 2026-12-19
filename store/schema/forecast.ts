@@ -156,3 +156,32 @@ export const questionForecasts = pgTable(
     ),
   ],
 );
+
+// How a question turned out: one row per question, written after its deadline by the resolver (analyze/forecast/resolve.ts). Three
+// readers settle the question on their own; when they do not all give the same outcome a stronger model decides. Experimental: nobody
+// has yet measured how often the resolver is right. A row is complete when it is inserted and is never edited.
+export const questionResolutions = pgTable(
+  'question_resolutions',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    questionId: bigint('question_id', { mode: 'number' })
+      .notNull()
+      .references(() => forecastQuestions.id),
+    outcome: text('outcome', { enum: ['yes', 'no', 'cant_tell'] }).notNull(),
+    // Every reader gave the same outcome. When false the outcome is the decider's, and a person should check it.
+    agreed: boolean('agreed').notNull(),
+    // One per reader, in order: { outcome, evidence: [{ url, quote, date }], explanation, weaknesses, searches }, or { error } for a
+    // reader that failed.
+    readings: jsonb('readings').notNull(),
+    decision: jsonb('decision'), // the decider's reading, in the same shape; null when the readers agreed
+    readerModel: text('reader_model').notNull(),
+    deciderModel: text('decider_model'), // null when the readers agreed
+    costUsd: numeric('cost_usd', { precision: 10, scale: 6 }).notNull().default('0'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('question_resolutions_question_key').on(t.questionId),
+    check('question_resolutions_outcome', sql`${t.outcome} IN ('yes', 'no', 'cant_tell')`),
+    check('question_resolutions_decision', sql`${t.agreed} = (${t.decision} IS NULL)`),
+  ],
+);

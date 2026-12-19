@@ -1,8 +1,14 @@
 // Forecasting questions: what analyze/forecast/job.ts wrote for a weekly report, and what reviewers think of each question.
 // The page shows only the pipeline's questions; the baseline's are in the table for comparison and appear only in a review.
-// Each question comes with its forecasts (question_forecasts), except in a review.
+// Each question comes with its forecasts (question_forecasts) and, once resolved, its outcome (question_resolutions), except in a review.
 import { client as sql } from '../../store/db';
-import { ForecastQuestion, type ForecastQuestionsResponse, type ForecastRating } from './schemas';
+import {
+  ForecastQuestion,
+  type ForecastQuestionsResponse,
+  type ForecastRating,
+  type OutcomeReading,
+  type QuestionOutcome,
+} from './schemas';
 
 export interface ForecastQuestionsStore {
   /**
@@ -25,6 +31,27 @@ export const noForecastQuestions: ForecastQuestionsStore = {
   }),
   rate: async () => false,
 };
+
+// A resolution as stored, and as shown: a reader that failed is stored as { error } and shown as null; the searches it ran are left out.
+type StoredReading = Partial<OutcomeReading> & { error?: string };
+type StoredOutcome = Omit<QuestionOutcome, 'readings' | 'decision'> & {
+  readings: StoredReading[];
+  decision: StoredReading | null;
+};
+const shownReading = (r: StoredReading | null): OutcomeReading | null =>
+  !r || r.error !== undefined || !r.outcome
+    ? null
+    : {
+        outcome: r.outcome,
+        explanation: r.explanation ?? '',
+        weaknesses: r.weaknesses ?? '',
+        evidence: (r.evidence ?? []).map((e) => ({ url: e.url, quote: e.quote, date: e.date ?? null })),
+      };
+const shownOutcome = (o: StoredOutcome): QuestionOutcome => ({
+  ...o,
+  readings: o.readings.map(shownReading),
+  decision: shownReading(o.decision),
+});
 
 export const dbForecastQuestions: ForecastQuestionsStore = {
   async week(weekEnd, opts = {}) {
@@ -54,6 +81,13 @@ export const dbForecastQuestions: ForecastQuestionsStore = {
                     ORDER BY abs((x->>'probability')::numeric - f.probability) LIMIT 1)) ORDER BY f.version, f.model)
                 FROM question_forecasts f WHERE f.question_id = q.id), '[]'::jsonb)`
         } AS forecasts,
+        ${
+          review
+            ? sql`NULL::jsonb`
+            : sql`(SELECT jsonb_build_object('outcome', x.outcome, 'agreed', x.agreed, 'readings', x.readings, 'decision', x.decision,
+                'createdAt', to_char(x.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+                FROM question_resolutions x WHERE x.question_id = q.id)`
+        } AS outcome,
         CASE WHEN m.question_id IS NULL THEN NULL ELSE jsonb_build_object('interesting', m.interesting, 'original', m.original,
           'verifiable', m.verifiable, 'clear', m.clear, 'notes', m.notes) END AS "myRating",
         r.backfilled
@@ -69,7 +103,9 @@ export const dbForecastQuestions: ForecastQuestionsStore = {
       weeks,
       backfilled: rows.some((r) => r.backfilled),
       review,
-      questions: rows.map(({ backfilled: _, ...q }) => ForecastQuestion.parse(q)),
+      questions: rows.map(({ backfilled: _, outcome, ...q }) =>
+        ForecastQuestion.parse({ ...q, outcome: outcome ? shownOutcome(outcome as StoredOutcome) : null }),
+      ),
     };
   },
 

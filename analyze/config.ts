@@ -67,6 +67,10 @@ export const PROMPTS = {
   forecastVerify: 'forecast-verify.v1',
   forecastBaseline: 'forecast-baseline.v1',
   forecastSame: 'forecast-same.v1', // do two questions ask the same thing (analyze/forecast/job.ts)
+  // Settling a question after its deadline (analyze/forecast/resolve.ts): two readers' prompts, and the one that decides when they disagree.
+  forecastResolve: 'forecast-resolve.v1',
+  forecastResolveB: 'forecast-resolve-b.v1',
+  forecastResolveDecide: 'forecast-resolve-decide.v1',
   forecastMonitorReport: 'forecast-monitor-report.v1', // what the monitor's data says about a question (analyze/forecast/monitor-report.ts)
 };
 
