@@ -2,6 +2,8 @@
 //   pnpm tsx analyze/experiments/forecast-questions.ts            the top 5 storylines of the latest general weekly
 //   pnpm tsx analyze/experiments/forecast-questions.ts --dry      only show the storylines it would use: no model, no money
 //   options: --storylines 3   --week 2026-12-11 (the weekly that ends on that day)
+//            --today 2026-10-16 (write as if it were that day: questions whose deadline has passed by now, to try the resolver on;
+//                                the searches still see what happened since, so they are no good for forecasting)
 //   pnpm tsx analyze/experiments/forecast-questions.ts --reverify <details.json>
 //       verify a run's questions again (after a change to the verifier) and print the old verdict next to the new one;
 //       writes verdicts.json next to the details file
@@ -45,7 +47,7 @@ const spent = { model: 0, tools: 0, calls: 0 };
 const spentLine = () =>
   `spent $${(spent.model + spent.tools).toFixed(3)} (models $${spent.model.toFixed(3)} in ${spent.calls} calls, tools $${spent.tools.toFixed(3)})`;
 const deps: Deps = {
-  today: new Date().toISOString().slice(0, 10),
+  today: arg('today') ?? new Date().toISOString().slice(0, 10),
   log: console.log,
   prompts: {
     draft: loadPrompt(PROMPTS.forecastDraft),
