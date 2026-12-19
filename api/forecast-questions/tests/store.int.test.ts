@@ -67,6 +67,7 @@ describe('dbForecastQuestions', () => {
       duplicateOf: null,
       verdict: { probability: 30 },
       forecasts: [],
+      outcome: null,
       myRating: null,
     });
 
@@ -123,6 +124,34 @@ describe('dbForecastQuestions', () => {
     ]);
     const review = ForecastQuestionsResponse.parse(await dbForecastQuestions.week(undefined, { review: true }));
     expect(review.questions[0]!.forecasts).toEqual([]);
+  });
+
+  it('gives a resolved question its outcome, with each reading and a failed reader as null; none in a review', async () => {
+    const id = await run('2026-12-11');
+    await question(id, 'A kept question?');
+    const [q] = (await dbForecastQuestions.week()).questions;
+    const reading = {
+      outcome: 'no',
+      explanation: 'Nothing was signed.',
+      weaknesses: 'A signing may have gone unreported.',
+      evidence: [{ url: 'https://example.org/a', quote: 'Talks ended without a text.', date: '2027-01-18' }],
+      searches: ['ceasefire signed'],
+    };
+    await sql`
+      INSERT INTO question_resolutions (question_id, outcome, agreed, readings, decision, reader_model, decider_model)
+      VALUES (${q!.id}, 'no', false, ${JSON.stringify([reading, { ...reading, outcome: 'yes' }, { error: 'fetch failed' }])}::jsonb,
+        ${JSON.stringify(reading)}::jsonb, 'm', 'd')`;
+
+    const { searches: _, ...shown } = reading;
+    const r = ForecastQuestionsResponse.parse(await dbForecastQuestions.week());
+    expect(r.questions[0]!.outcome).toMatchObject({
+      outcome: 'no',
+      agreed: false,
+      readings: [shown, { ...shown, outcome: 'yes' }, null],
+      decision: shown,
+    });
+    const review = ForecastQuestionsResponse.parse(await dbForecastQuestions.week(undefined, { review: true }));
+    expect(review.questions[0]!.outcome).toBeNull();
   });
 
   it('keeps one rating per person and question, the last one given, and shows each person their own', async () => {

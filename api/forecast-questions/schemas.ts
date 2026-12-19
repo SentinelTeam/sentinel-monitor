@@ -33,6 +33,22 @@ export const QuestionForecast = z.strictObject({
   sources: z.array(z.strictObject({ key: z.string(), what: z.string() })), // the items of ours the monitor's report cites
   createdAt: z.string(), // ISO
 });
+// How a question turned out, settled after its deadline (analyze/forecast/resolve.ts). Three readers settle it on their own; when they do
+// not all give the same outcome a stronger model decides. Experimental: nobody has yet measured how often it is right.
+const Outcome = z.enum(['yes', 'no', 'cant_tell']);
+export const OutcomeReading = z.strictObject({
+  outcome: Outcome,
+  explanation: z.string(),
+  weaknesses: z.string(), // where the reader itself says it could be wrong
+  evidence: z.array(z.strictObject({ url: z.string(), quote: z.string(), date: z.string().nullable() })),
+});
+export const QuestionOutcome = z.strictObject({
+  outcome: Outcome,
+  agreed: z.boolean(), // every reader gave this outcome; false: the stronger model decided, and a person should check
+  readings: z.array(OutcomeReading.nullable()), // one per reader, in order; null for a reader that gave no usable answer
+  decision: OutcomeReading.nullable(), // the stronger model's reading; null when the readers agreed
+  createdAt: z.string(), // ISO
+});
 export const ForecastQuestion = z.strictObject({
   id: z.number().int(),
   hash: z.string(), // sha256 of the title, the window and the resolution rule, as written
@@ -50,6 +66,7 @@ export const ForecastQuestion = z.strictObject({
   problems: z.array(z.string()),
   verdict: ForecastVerdict.nullable(),
   forecasts: z.array(QuestionForecast), // by version; [] when it has none, and in a review
+  outcome: QuestionOutcome.nullable(), // null while it is not resolved, and in a review
   myRating: ForecastRating.nullable(), // what the person asking thinks of it; null for a stranger, or when they have not rated it
 });
 export const ForecastQuestionsResponse = z.strictObject({
@@ -64,5 +81,7 @@ export const ForecastQuestionsResponse = z.strictObject({
 export type ForecastVerdict = z.infer<typeof ForecastVerdict>;
 export type ForecastRating = z.infer<typeof ForecastRating>;
 export type QuestionForecast = z.infer<typeof QuestionForecast>;
+export type OutcomeReading = z.infer<typeof OutcomeReading>;
+export type QuestionOutcome = z.infer<typeof QuestionOutcome>;
 export type ForecastQuestion = z.infer<typeof ForecastQuestion>;
 export type ForecastQuestionsResponse = z.infer<typeof ForecastQuestionsResponse>;
