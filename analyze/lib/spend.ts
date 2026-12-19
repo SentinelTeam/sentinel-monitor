@@ -18,7 +18,8 @@ export const recordSpend =
       | 'signals'
       | 'research'
       | 'connector'
-      | 'forecast',
+      | 'forecast'
+      | 'resolve',
     model: string,
   ) =>
   async (u: Usage) => {
