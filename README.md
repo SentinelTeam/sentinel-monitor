@@ -167,7 +167,13 @@ Each question is then forecast on the day it is written, four times: by the mode
 
 ![A kept question is forecast in four versions that differ only in what is read first: nothing, the monitor's report, a web report, or both; the same template bot runs five times and the median is the forecast](docs/img/forecast-versions.png)
 
-The questions are not resolved yet, so the versions cannot be scored. How the forecasts are made is in [analyze/README.md](analyze/README.md#forecasts-of-the-questions).
+How the forecasts are made is in [analyze/README.md](analyze/README.md#forecasts-of-the-questions).
+
+After its deadline a question is resolved by models: three readers find out what happened, each on its own, and a stronger model decides when they do not agree. This part is experimental: how often it is right has not been measured, and the versions are not scored against the outcomes yet.
+
+![After its deadline a kept question is settled by three readers that each work on their own; when all three give the same outcome that is the outcome, and when they do not a stronger model from another lab decides; the outcome is stored with every reading and the page shows it as experimental](docs/img/forecast-resolutions.png)
+
+How the resolving runs is in [analyze/README.md](analyze/README.md#resolving-the-questions).
 
 ### Signals
 
