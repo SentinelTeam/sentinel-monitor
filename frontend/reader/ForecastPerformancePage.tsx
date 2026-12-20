@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { connection } from 'next/server';
 import type { ForecastEvaluationResponse } from '../../api/schemas';
 import { getForecastModels, getForecastScores } from '../lib/api';
-import { DigestToggle } from './DigestToggle';
+
 import { Header } from './Header';
 
 interface PerformanceFilters {
@@ -230,12 +230,11 @@ export async function ForecastPerformancePage({ filters = {} }: { filters?: Perf
 
   return (
     <>
-      <Header place={{ section: 'digest' }} />
+      <Header place={{ section: 'forecasting' }} />
 
       <div className="head">
         <div className="head-title">
           <h1>Forecast performance</h1>
-          <DigestToggle current="performance" />
         </div>
       </div>
 
