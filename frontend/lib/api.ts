@@ -23,6 +23,8 @@ import type {
   TwitterList,
   WeeklyDigest,
   WeeklyDigestSummary,
+  ForecastEvaluationResponse,
+  ForecastModelsResponse,
 } from '../../api/schemas';
 
 import { headers } from 'next/headers';
@@ -221,4 +223,34 @@ async function call(path: string): Promise<Response> {
 async function errorOf(res: Response): Promise<string> {
   const body = await res.json().catch(() => null);
   return body?.error ?? res.statusText;
+}
+
+// Models available for the forecast performance page.
+export async function getForecastModels(): Promise<ForecastModelsResponse> {
+  const res = await call('/forecast-questions/models');
+
+  if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
+
+  return res.json();
+}
+
+// Forecast scores for the selected model, dates and questions.
+export async function getForecastScores(
+  model: string,
+  filters: {
+    startDate?: string;
+    endDate?: string;
+  } = {},
+): Promise<ForecastEvaluationResponse> {
+  const params = new URLSearchParams({ model });
+
+  if (filters.startDate) params.set('startDate', filters.startDate);
+
+  if (filters.endDate) params.set('endDate', filters.endDate);
+
+  const res = await call(`/forecast-questions/scores?${params}`);
+
+  if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
+
+  return res.json();
 }

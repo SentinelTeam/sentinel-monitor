@@ -50,6 +50,7 @@ Outside the features:
 | `/digests`                            | [digests/](digests/)                     | Digest               | nobody: open                            | no           |
 | `/weekly-digests`                     | [weekly-digests/](weekly-digests/)       | Digest, weekly       | nobody: open                            | no           |
 | `/forecast-questions`                 | [forecast-questions/](forecast-questions/) | Digest, questions  | nobody to read, analyst to rate         | yes          |
+| `/forecast-questions/scores`, `/forecast-questions/models` | [forecast-questions/](forecast-questions/) | Forecasting, performance | nobody to read | no         |
 | `/map`                                | [map/](map/)                             | Map                  | nobody: open                            | no           |
 | `/possibly-new`                       | [possibly-new/](possibly-new/)           | Signals              | nobody: open                            | no           |
 | `/possibly-new-chan`                  | [possibly-new/](possibly-new/)           | Signals, 4chan       | analyst                                 | no           |

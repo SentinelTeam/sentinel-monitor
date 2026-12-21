@@ -14,7 +14,6 @@ import { getForecastQuestions } from '../lib/api';
 import * as f from '../lib/format';
 import { atLeast } from '../lib/roles';
 import { currentUser } from '../lib/session';
-import { DigestToggle } from './DigestToggle';
 import { Header } from './Header';
 import { QuestionRating } from './QuestionRating';
 import { ruleParts } from './questionRule';
@@ -31,7 +30,7 @@ export async function QuestionsPage({ date, review = false }: { date?: string; r
   const data = await getForecastQuestions(date, review && canRate);
   return (
     <>
-      <Header place={{ section: 'digest' }} />
+      <Header place={{ section: 'forecasting' }} />
       <Head data={data} canRate={canRate} />
       <div className="page">
         <main className="dg-main wk-main">
@@ -67,7 +66,6 @@ function Head({ data, canRate }: { data: ForecastQuestionsResponse; canRate: boo
             week ending {f.dayMonth(data.weekEnd)}
           </Link>
         )}
-        <DigestToggle current="questions" />
         <div className="segmented" role="group" aria-label="Other weeks">
           {older ? <Link href={`${BASE}/${older}`}>← {f.dayMonth(older)}</Link> : <span className="dg-off">←</span>}
           {newer ? <Link href={`${BASE}/${newer}`}>{f.dayMonth(newer)} →</Link> : <span className="dg-off">→</span>}

@@ -13,6 +13,7 @@ export type Place =
   | { section: 'map' }
   | { section: 'signals' }
   | { section: 'research' }
+  | { section: 'forecasting' }
   | { section: 'settings' }
   | null;
 
@@ -55,6 +56,15 @@ export async function Header({
           {canOpen(role, 'research') && (
             <NavGroup label="Research" href="/research" on={place?.section === 'research'} tabs={RESEARCH_TABS} />
           )}
+          <NavGroup
+            label="Forecasting"
+            href="/digest/questions"
+            on={place?.section === 'forecasting'}
+            tabs={[
+              { tab: 'questions', label: 'Questions', href: '/digest/questions' },
+              { tab: 'performance', label: 'Performance', href: '/digest/performance' },
+            ]}
+          />
           <UserMenu me={me} onSettings={place?.section === 'settings'} />
         </nav>
       </div>
@@ -63,8 +73,8 @@ export async function Header({
   );
 }
 
-// A page of the menu that has tabs: the link goes to its first tab, and the tabs are listed under it while the pointer is over it
-// (or the keyboard is in it), so any of them is one click away.
+// A menu group with an optional link to its first tab.
+// Its tabs are listed while the pointer is over it or the keyboard is in it.
 function NavGroup({
   label,
   href,
@@ -72,15 +82,21 @@ function NavGroup({
   tabs,
 }: {
   label: string;
-  href: string;
+  href?: string;
   on: boolean;
   tabs: { tab: string; label: string; href: string }[];
 }) {
   return (
     <div className="nav-group">
-      <Link href={href} className={`nav-item${on ? ' active' : ''}`} aria-current={on ? 'page' : undefined}>
-        {label}
-      </Link>
+      {href ? (
+        <Link href={href} className={`nav-item${on ? ' active' : ''}`} aria-current={on ? 'page' : undefined}>
+          {label}
+        </Link>
+      ) : (
+        <button type="button" className={`nav-item${on ? ' active' : ''}`}>
+          {label}
+        </button>
+      )}
       {tabs.length > 1 && (
         <div className="nav-sub">
           {tabs.map((t) => (
