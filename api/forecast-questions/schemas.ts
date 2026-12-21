@@ -107,7 +107,7 @@ const Probability = z.number().min(0).max(100);
 export const ForecastQuestionDetail = z.strictObject({
   questionId: z.number().int(),
   title: z.string(),
-  createdDate: z.string(),
+  deadline: z.string(),
   outcome: Outcome.nullable(),
   probabilities: z.tuple([Probability, Probability, Probability, Probability]).nullable(),
   scores: ForecastScores.nullable(),

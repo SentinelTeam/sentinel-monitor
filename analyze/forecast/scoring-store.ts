@@ -10,7 +10,7 @@ import { evaluateForecasts, type QuestionPredictions, type ForecastScores } from
 export interface ForecastRow {
   questionId: number;
   title: string;
-  createdDate: string;
+  deadline: string;
   version: number | null;
   probability: number | null;
   outcome: 'yes' | 'no' | 'cant_tell' | null;
@@ -21,7 +21,7 @@ export async function getForecastRows(model: string, filters: ForecastFilters = 
         SELECT
             q.id::int AS "questionId",
             q.title,
-            (q.created_at AT TIME ZONE 'UTC')::date::text AS "createdDate",
+            q.deadline::text AS "deadline",
             f.version::int,
             f.probability::float8,
             x.outcome
@@ -33,12 +33,12 @@ export async function getForecastRows(model: string, filters: ForecastFilters = 
         LEFT JOIN question_resolutions x
             ON x.question_id = q.id
         WHERE q.kept
-            AND NOT r.backfilled
-            ${
-              filters.startDate ? sql`AND (q.created_at AT TIME ZONE 'UTC')::date >= ${filters.startDate}::date` : sql``
-            }
-            ${filters.endDate ? sql`AND (q.created_at AT TIME ZONE 'UTC')::date <= ${filters.endDate}::date` : sql``}
-            ${filters.questionIds !== undefined ? sql`AND q.id = ANY(${filters.questionIds}::bigint[])` : sql``}
+          AND NOT r.backfilled
+          AND q.origin = 'pipeline'
+          AND r.status = 'done'
+            ${filters.startDate ? sql`AND q.deadline >= ${filters.startDate}::date` : sql``}
+            ${filters.endDate ? sql`AND q.deadline <= ${filters.endDate}::date` : sql``}
+
         ORDER BY q.id, f.version
     `;
 }
@@ -46,7 +46,6 @@ export async function getForecastRows(model: string, filters: ForecastFilters = 
 export interface ForecastFilters {
   startDate?: string;
   endDate?: string;
-  questionIds?: number[];
 }
 
 export interface PreparedForecasts {
@@ -144,7 +143,7 @@ export async function getForecastScores(model: string, filters: ForecastFilters 
 export interface ForecastQuestionDetail {
   questionId: number;
   title: string;
-  createdDate: string;
+  deadline: string;
   outcome: 'yes' | 'no' | 'cant_tell' | null;
   probabilities: [number, number, number, number] | null;
   scores: ForecastScores | null;
@@ -168,7 +167,7 @@ export function getQuestionDetails(rows: ForecastRow[], questions: QuestionPredi
     details.set(row.questionId, {
       questionId: row.questionId,
       title: row.title,
-      createdDate: row.createdDate,
+      deadline: row.deadline,
       outcome: row.outcome,
       probabilities: question ? question.probabilities : null,
       scores: question ? evaluateForecasts([question]) : null,
@@ -187,7 +186,7 @@ export function getHistoricalScores(rows: ForecastRow[], questions: QuestionPred
   const grouped = new Map<string, QuestionPredictions[]>();
 
   for (const row of rows) {
-    dates.set(row.questionId, row.createdDate);
+    dates.set(row.questionId, row.deadline);
   }
 
   for (const question of questions) {

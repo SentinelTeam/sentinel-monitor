@@ -98,13 +98,9 @@ describe('accuracy', () => {
     ).toBe(50);
   });
 
-  it('does not count 50 percent predictions as correct', () => {
-    expect(
-      accuracy([
-        { probability: 50, outcome: 1 },
-        { probability: 50, outcome: 0 },
-      ]),
-    ).toBe(0);
+  it('gives half credit to 50 percent predictions regardless of outcome', () => {
+    expect(accuracy([{ probability: 50, outcome: 1 }])).toBe(50);
+    expect(accuracy([{ probability: 50, outcome: 0 }])).toBe(50);
   });
 
   it('rejects an empty array', () => {
@@ -139,7 +135,7 @@ describe('evaluateForecasts', () => {
     expect(result.version2.accuracy).toBe(50);
     expect(result.version3.accuracy).toBe(100);
     expect(result.version4.accuracy).toBe(100);
-    expect(result.combined.accuracy).toBe(50);
+    expect(result.combined.accuracy).toBe(75);
 
     for (const summary of Object.values(result)) {
       expect(summary.totalQuestions).toBe(2);

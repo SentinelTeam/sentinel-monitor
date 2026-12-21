@@ -240,7 +240,6 @@ export async function getForecastScores(
   filters: {
     startDate?: string;
     endDate?: string;
-    questionIds?: number[];
   } = {},
 ): Promise<ForecastEvaluationResponse> {
   const params = new URLSearchParams({ model });
@@ -248,8 +247,6 @@ export async function getForecastScores(
   if (filters.startDate) params.set('startDate', filters.startDate);
 
   if (filters.endDate) params.set('endDate', filters.endDate);
-
-  if (filters.questionIds !== undefined) params.set('questionIds', filters.questionIds.join(','));
 
   const res = await call(`/forecast-questions/scores?${params}`);
 

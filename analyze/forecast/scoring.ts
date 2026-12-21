@@ -50,7 +50,10 @@ export function accuracy(predictions: Prediction[]): number {
   let correct = 0;
 
   for (const prediction of predictions) {
-    if (
+    // Give half credit to forecasts with no directional preference.
+    if (prediction.probability === 50) {
+      correct += 0.5;
+    } else if (
       (prediction.probability > 50 && prediction.outcome === 1) ||
       (prediction.probability < 50 && prediction.outcome === 0)
     ) {

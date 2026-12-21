@@ -18,10 +18,6 @@ const ForecastScoresQuery = z.object({
   model: z.string().trim().min(1),
   startDate: z.iso.date().optional(),
   endDate: z.iso.date().optional(),
-  questionIds: z
-    .string()
-    .regex(/^(?:[1-9]\d*(?:,[1-9]\d*)*)?$/)
-    .optional(),
 });
 
 export function forecastQuestionsController(store: ForecastQuestionsStore) {
@@ -59,19 +55,14 @@ export function forecastQuestionsController(store: ForecastQuestionsStore) {
 
       if (!query.success) return badRequest(res, 'invalid forecast score filters');
 
-      const { model, startDate, endDate, questionIds } = query.data;
+      const { model, startDate, endDate } = query.data;
 
       if (startDate && endDate && startDate > endDate)
         return badRequest(res, 'startDate must be before or equal to endDate');
 
-      const ids = questionIds === undefined ? undefined : questionIds === '' ? [] : questionIds.split(',').map(Number);
-
-      if (ids?.some((id) => !Number.isSafeInteger(id))) return badRequest(res, 'invalid question id');
-
       const result = await store.scores(model, {
         startDate,
         endDate,
-        questionIds: ids,
       });
 
       res.json(ForecastEvaluationResponse.parse(result));

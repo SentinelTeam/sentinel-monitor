@@ -58,6 +58,7 @@ export async function Header({
           )}
           <NavGroup
             label="Forecasting"
+            href="/digest/questions"
             on={place?.section === 'forecasting'}
             tabs={[
               { tab: 'questions', label: 'Questions', href: '/digest/questions' },

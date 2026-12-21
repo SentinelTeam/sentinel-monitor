@@ -10,12 +10,12 @@ function makeRows(
   questionId: number,
   probabilities: number[],
   outcome: ForecastRow['outcome'],
-  createdDate = '2026-12-19',
+  deadline = '2026-12-19',
 ): ForecastRow[] {
   return probabilities.map((probability, index) => ({
     questionId,
     title: `Question ${questionId}`,
-    createdDate,
+    deadline,
     version: index + 1,
     probability,
     outcome,
@@ -74,7 +74,7 @@ describe('prepareForecasts', () => {
       {
         questionId: 1,
         title: 'Question 1',
-        createdDate: '2026-12-19',
+        deadline: '2026-12-19',
         version: null,
         probability: null,
         outcome: 'yes',

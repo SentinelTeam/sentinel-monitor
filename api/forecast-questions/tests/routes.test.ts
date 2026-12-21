@@ -4,7 +4,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../../app';
 import type { Authenticate } from '../../auth/access';
 import type { Role } from '../../auth/roles';
-import { ForecastQuestionsResponse, type ForecastRating } from '../schemas';
+import {
+  ForecastQuestionsResponse,
+  ForecastEvaluationResponse,
+  ForecastModelsResponse,
+  type ForecastRating,
+} from '../schemas';
 import { noForecastQuestions, type ForecastQuestionsStore } from '../store';
 
 const rating: ForecastRating = { interesting: 4, original: 2, verifiable: 5, clear: null, notes: 'ok' };
@@ -15,11 +20,14 @@ describe('/forecast-questions', () => {
   let role: Role | null = 'analyst';
   const asked: unknown[] = [];
   const rated: unknown[] = [];
+  const scored: unknown[] = [];
 
   const store: ForecastQuestionsStore = {
-    // Empty forecast performance data for existing tests.
-    scores: noForecastQuestions.scores,
-    models: noForecastQuestions.models,
+    scores: async (model, filters) => {
+      scored.push([model, filters]);
+      return noForecastQuestions.scores(model, filters);
+    },
+    models: async () => ['model-a', 'model-b'],
 
     week: async (weekEnd, opts) => {
       asked.push([weekEnd, opts]);
@@ -112,5 +120,44 @@ describe('/forecast-questions', () => {
     const res = await fetch(`http://127.0.0.1:${(bare.address() as AddressInfo).port}/forecast-questions`);
     expect(ForecastQuestionsResponse.parse(await res.json()).questions).toEqual([]);
     await new Promise((resolve) => bare.close(resolve));
+  });
+  it('returns the available forecasting models', async () => {
+    role = 'analyst';
+    const res = await fetch(`${base}/forecast-questions/models`);
+
+    expect(res.status).toBe(200);
+    expect(ForecastModelsResponse.parse(await res.json())).toEqual(['model-a', 'model-b']);
+  });
+
+  it('returns forecast scores and passes the date filters to the store', async () => {
+    role = 'analyst';
+    scored.length = 0;
+
+    const res = await fetch(`${base}/forecast-questions/scores?model=model-a&startDate=2026-12-01&endDate=2026-12-19`);
+
+    expect(res.status).toBe(200);
+
+    const result = ForecastEvaluationResponse.parse(await res.json());
+
+    expect(result.totalQuestions).toBe(0);
+    expect(result.questions).toEqual([]);
+    expect(result.history).toEqual([]);
+
+    expect(scored).toEqual([['model-a', { startDate: '2026-12-01', endDate: '2026-12-19' }]]);
+  });
+
+  it('rejects missing or invalid forecast score filters', async () => {
+    role = 'analyst';
+    scored.length = 0;
+
+    const path = `${base}/forecast-questions/scores`;
+
+    expect((await fetch(path)).status).toBe(400);
+    expect((await fetch(`${path}?model=`)).status).toBe(400);
+    expect((await fetch(`${path}?model=model-a&startDate=invalid`)).status).toBe(400);
+    expect((await fetch(`${path}?model=model-a&endDate=invalid`)).status).toBe(400);
+    expect((await fetch(`${path}?model=model-a&startDate=2026-12-19&endDate=2026-12-01`)).status).toBe(400);
+
+    expect(scored).toEqual([]);
   });
 });
