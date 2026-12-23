@@ -25,7 +25,7 @@ export function weeklyDigestsController(store: WeeklyDigestStore) {
         return badRequest(res, `bad date "${date}": use YYYY-MM-DD or latest`);
       const topic = topicOf(req.query.topic);
       if (topic === 'bad') return badRequest(res, `unknown topic "${String(req.query.topic)}"`);
-      const found = await store.get(date, topic);
+      const found = await store.get(date, topic, req.query.clusters === '1');
       if (!found)
         return void res
           .status(404)
