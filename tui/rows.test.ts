@@ -118,6 +118,42 @@ test('the top storylines come first, as on the page, and are the same storyline 
   expect(rows[0]!.keep).toEqual(rows[1]!.keep);
 });
 
+test('under a desk the storylines come block by block, each block in its own colour, and what is in no block follows', () => {
+  const military = weekly.report.sections[0]!;
+  const line = (n: number, severity: number) => ({ ...military.storylines[0]!, id: `military.${n}`, severity });
+  const clustered = {
+    ...weekly,
+    report: {
+      ...weekly.report,
+      // The report's order: the most severe first.
+      sections: [{ ...military, storylines: [1, 2, 3, 4, 5].map((n) => line(n, 10 - n)) }, weekly.report.sections[1]!],
+    },
+    // "military.9" is not in the report, and "military.3" is named twice: both are passed over.
+    clusters: {
+      military: [
+        ['military.4', 'military.2', 'military.9'],
+        ['military.3', 'military.5', 'military.3'],
+      ],
+    },
+  };
+  const rows = weeklyRows(clustered).filter((r) => r.section !== 'Top threats');
+  expect(rows.map((r) => [r.tag, r.cluster])).toEqual([
+    ['military.4', 'military/0'],
+    ['military.2', 'military/0'],
+    ['military.3', 'military/1'],
+    ['military.5', 'military/1'],
+    ['military.1', undefined], // in no block: after the blocks
+    ['country:IRN.1', undefined], // a desk without blocks: as the report has it
+  ]);
+  const colors = rows.map((r) => r.color);
+  expect(colors[0]).toBe(colors[1]);
+  expect(colors[2]).toBe(colors[3]);
+  expect(new Set([colors[0], colors[2], colors[4], colors[5]]).size).toBe(4);
+  // The top block is as the report has it, and its row is still the same storyline as the one under the desk.
+  expect(weeklyRows(clustered)[0]).toMatchObject({ section: 'Top threats', tag: 'military.1' });
+  expect(weeklyRows(clustered)[0]!.id).toBe(rows[4]!.id);
+});
+
 test('what M keeps of a storyline is what the weekly page copies: the id, the threat, and the text with its best sources', () => {
   const [, line, iranLine] = weeklyRows(weekly);
   expect(line!.keep).toMatchObject({

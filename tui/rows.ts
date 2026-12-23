@@ -39,7 +39,8 @@ export interface Row {
   summary: string; // what Save writes under the title
   detail: Line[]; // the page Enter opens, one paragraph per line (wrapped when drawn)
   open?: View; // Enter opens this list instead of the page
-  cluster?: string; // the point an item of Daily supports: C works on the rows of one cluster
+  // The point an item of Daily supports, or the block of similar storylines a storyline of Weekly is in: C works on the rows of one cluster
+  cluster?: string;
   // Which part of its cluster: 'main' for the point's best sources (the ones the daily page shows), 'more' for the rest (the page's
   // "N more sources"). C takes one part at a time, as eye-of-sauron's took a cluster's central items or its outliers.
   part?: 'main' | 'more';
@@ -311,15 +312,38 @@ export const topTitle = (weekly: WeeklyDigest): string => (weekly.report.topic ?
 
 // The top storylines first, as the page shows them, then every desk. A top storyline is listed twice: the two rows are one storyline,
 // with one mark.
+//
+// Under a desk the storylines come in blocks of similar ones (`weekly.clusters`, api/weekly-digests/clusters.ts), as eye-of-sauron's
+// clusters did: one subject after another, each block in its own colour, and C reads a whole block. What is in no block follows, in the
+// report's order (the most severe first), which is also the order of a desk without blocks.
 export function weeklyRows(weekly: WeeklyDigest): Row[] {
   const rows: Row[] = [];
   const top: Row[] = [];
+  let shade = 0; // a block, and what is left of a desk, takes the next colour: two neighbours never share one
   weekly.report.sections.forEach((section, group) => {
-    for (const line of section.storylines) {
-      rows.push(storylineRow(weekly, line, section.label, section.label, colorOf(group)));
+    const byId = new Map(section.storylines.map((l) => [l.id, l] as const));
+    const placed = new Set<string>();
+    (weekly.clusters?.[section.desk] ?? []).forEach((block, n) => {
+      const lines = block.flatMap((id) => {
+        const line = byId.get(id);
+        if (!line || placed.has(id)) return [];
+        placed.add(id);
+        return [line];
+      });
+      if (!lines.length) return;
+      const color = colorOf(shade++);
+      for (const line of lines)
+        rows.push({
+          ...storylineRow(weekly, line, section.label, section.label, color),
+          cluster: `${section.desk}/${n}`,
+        });
+    });
+    const rest = section.storylines.filter((l) => !placed.has(l.id));
+    const color = rest.length ? colorOf(shade++) : '';
+    for (const line of rest) rows.push(storylineRow(weekly, line, section.label, section.label, color));
+    for (const line of section.storylines)
       if (weekly.report.top.includes(line.id))
         top.push(storylineRow(weekly, line, section.label, topTitle(weekly), colorOf(group)));
-    }
   });
   top.sort((a, b) => weekly.report.top.indexOf(a.tag) - weekly.report.top.indexOf(b.tag));
   return [...top, ...rows];

@@ -135,7 +135,8 @@ export async function load(view: View, get: Get, today = new Date().toISOString(
       const topic = view.topic ? `?topic=${encodeURIComponent(view.topic)}` : '';
       const [list, weekly] = await Promise.all([
         get<{ digests: WeeklyDigestSummary[] }>(`/weekly-digests${topic}`),
-        get<WeeklyDigest>(`/weekly-digests/${encodeURIComponent(view.date)}${topic}`),
+        // With the blocks of similar storylines, which the list is ordered by (rows.ts).
+        get<WeeklyDigest>(`/weekly-digests/${encodeURIComponent(view.date)}${topic ? `${topic}&` : '?'}clusters=1`),
       ]);
       const rows = weeklyRows(weekly);
       const { older, newer } = neighbours(

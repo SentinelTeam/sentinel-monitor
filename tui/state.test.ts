@@ -20,7 +20,11 @@ const row = (n: number, more: Partial<Row> = {}): Row => ({
   ...more,
 });
 
-function setup(rows: Row[] = Array.from({ length: 12 }, (_, i) => row(i + 1)), more: Partial<Loaded> = {}) {
+function setup(
+  rows: Row[] = Array.from({ length: 12 }, (_, i) => row(i + 1)),
+  more: Partial<Loaded> = {},
+  stack?: State['stack'], // the screen it starts on: Daily when not given
+) {
   const done: string[] = [];
   const fx: Effects = {
     open: (url) => {
@@ -39,7 +43,7 @@ function setup(rows: Row[] = Array.from({ length: 12 }, (_, i) => row(i + 1)), m
     today: () => '2026-11-25',
     topics: ['ai'],
   };
-  const start = initialState(new Map());
+  const start = { ...initialState(new Map()), ...(stack ? { stack } : {}) };
   const data: Loaded = {
     heading: 'Daily',
     period: { first: '2026-11-24', last: '2026-11-24' },
@@ -211,6 +215,22 @@ test('C marks every item of the point under the cursor, wherever in it the curso
   expect(view().row?.id).toBe('i7'); // the last row: nowhere further
 });
 
+test('on Weekly, C marks the whole block of similar storylines under the cursor and goes to the next block', () => {
+  const blocks = ['military/0', 'military/0', 'military/1', 'military/1', undefined];
+  const { keys, view } = setup(
+    blocks.map((cluster, i) => row(i + 1, cluster ? { cluster } : {})),
+    {},
+    [{ tab: 'weekly', date: 'latest' }],
+  );
+  let state = keys(down, 'c');
+  expect([...state.marks.keys()]).toEqual(['i1', 'i2']);
+  expect(view().row?.id).toBe('i3');
+  expect(state.status).toBe('2 storylines of this block read (C on them again takes that back)');
+  state = keys('c', 'c');
+  expect(state.marks.size).toBe(4); // the row in no block is not marked
+  expect(state.status).toBe('C is for the items of a point (Daily) or a block of similar storylines (Weekly)');
+});
+
 test('with the marked hidden, C leaves the cursor on the next point; where rows are not in points it says so', () => {
   const points = ['a.1', 'a.1', 'a.2', 'b.1'];
   const { keys, view } = setup(points.map((cluster, i) => row(i + 1, { cluster })));
@@ -219,7 +239,7 @@ test('with the marked hidden, C leaves the cursor on the next point; where rows 
   const plain = setup();
   const state = plain.keys('c');
   expect(state.marks.size).toBe(0);
-  expect(state.status).toBe('C is for the items of a point: only on Daily');
+  expect(state.status).toBe('C is for the items of a point (Daily) or a block of similar storylines (Weekly)');
 });
 
 const kept = (n: number, desk = 'Military', id = `day:2026-11-24:p${n}`) => ({

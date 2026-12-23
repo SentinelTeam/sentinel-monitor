@@ -40,6 +40,8 @@ Daily digest 2026-11-24 · 64 items in 3 points · 1 read · 1 marked · Militar
 
 On Daily a point lists its three most important items first, the ones the site shows under it; the rest have a `+` before the point (`+military.2`) and are dimmer, as the site folds them under "N more sources". `c` reads one part at a time, as eye-of-sauron's did with a cluster's central items and its outliers.
 
+On Weekly the storylines of a desk come in blocks of similar ones: one subject after another, each block in its own colour, instead of the whole desk in order of severity with the subjects shuffled. `c` reads a whole block. It is eye-of-sauron's clustering (a vector per text, HDBSCAN, what is left over put with the nearest cluster), done by the API on the vectors already stored for each item (`api/weekly-digests/clusters.ts`). In a block the most severe come first, then the ones that only sit nearest to it, so a storyline that does not really belong is at the end of its block. The few storylines in no block follow the blocks, the most severe first. The top block is as the report has it.
+
 A row is `[x]` when read, `*` when marked for the export, then `group importance title | source | date`. Rows of one group share a colour, as eye-of-sauron's clusters did.
 
 ## Screens
@@ -47,7 +49,7 @@ A row is `[x]` when read, `*` when marked for the export, then `group importance
 | Screen | Rows | Group | Asks the API for |
 |---|---|---|---|
 | 1 Daily | the items of a daily digest, in the report's order | the point an item supports (`military.2`), coloured by desk | `/digests`, `/digests/:date` |
-| 2 Weekly | the top storylines, then every storyline by desk; a storyline's page has its text with numbered source markers and the sources behind it, by daily point | the storyline's id, coloured by desk | `/weekly-digests`, `/weekly-digests/:date` |
+| 2 Weekly | the top storylines, then every storyline by desk, in blocks of similar ones; a storyline's page has its text with numbered source markers and the sources behind it, by daily point | the storyline's id, coloured by block | `/weekly-digests`, `/weekly-digests/:date?clusters=1` |
 | 3 Countries | the countries of the map, the most severe first; Enter lists a country's top items | the level (critical, high, medium, low) | `/map`, `/map/:code` |
 | 4 Possibly new | the kept items nothing earlier resembles, each with its closest earlier item | the kind of item | `/possibly-new` |
 
@@ -96,7 +98,7 @@ Reading:
 | Key | What it does |
 |---|---|
 | `x` | read, or not read; `Shift+X` the whole page as read, and on a page that is all read, not read again |
-| `c` | Daily: the main items of the point the cursor is on as read, or on a `+` row the rest of it, and go on to what follows; pressed on a part that is all read, not read again |
+| `c` | Daily: the main items of the point the cursor is on as read, or on a `+` row the rest of it, and go on to what follows; pressed on a part that is all read, not read again. Weekly: the same for the block of similar storylines the cursor is on |
 | `r` | hide or show what is read; `Ctrl+R` loads the screen again |
 | `f` | filter: read and hide the items whose title matches a regular expression (case ignored; `ANY(x)ANY(y)` for both words in any order) |
 
