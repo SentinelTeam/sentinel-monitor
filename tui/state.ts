@@ -134,6 +134,12 @@ function markedPage(s: State): Line[] {
   ];
 }
 
+// The last row before `at` that is something to read (not a header or an empty line), or -1.
+function itemBefore(list: Row[], at: number): number {
+  for (let i = Math.min(at, list.length) - 1; i >= 0; i--) if (!list[i]!.gap) return i;
+  return -1;
+}
+
 export function derive(s: State, size: Size) {
   const view = s.stack.at(-1)!;
   const loading = s.result.key !== requestKey(s);
@@ -141,10 +147,15 @@ export function derive(s: State, size: Size) {
   const error = loading ? undefined : s.result.error;
   const all = data?.rows ?? [];
   const shown = s.hideRead ? all.filter((r) => !(r.id && s.marks.has(r.id))) : all;
-  // An empty line stays only between two rows: not when what was above it is hidden.
-  const list = shown.filter((r, i) => !r.gap || (i > 0 && i < shown.length - 1));
+  // A header stays only above a row of its group, and an empty line only between two things: not when what they go with is hidden.
+  const headed = shown.filter((r, i) => !r.gap || !r.title || (shown[i + 1] && !shown[i + 1]!.gap));
+  const list = headed.filter((r, i) => !r.gap || r.title || (i > 0 && i < headed.length - 1));
   const pageSize = Math.max(1, size.rows - 4); // the tabs, the heading and the bottom line; one line stays free so the screen never scrolls
-  const at = Math.min(s.selected, Math.max(0, list.length - 1));
+  // The cursor never rests on a header or an empty line: it goes to the row after it, or with none after, the one before.
+  const asked = Math.min(s.selected, Math.max(0, list.length - 1));
+  const after = list.findIndex((r, i) => i >= asked && !r.gap);
+  const at = after >= 0 ? after : Math.max(0, itemBefore(list, list.length));
+  const items = list.filter((r) => !r.gap).length;
   const page = Math.floor(at / pageSize);
   const pages = Math.max(1, Math.ceil(list.length / pageSize));
   const row = list[at];
@@ -166,6 +177,8 @@ export function derive(s: State, size: Size) {
     data,
     error,
     list,
+    items, // the rows that are something to read: not the headers and the empty lines
+    position: list.slice(0, at + 1).filter((r) => !r.gap).length, // of the cursor among them, from 1
     pageSize,
     at,
     page,
@@ -358,7 +371,10 @@ export function press(state: State, input: string, k: Partial<Key>, size: Size, 
       return s;
     }
     if (s.mode !== 'detail') return s;
-    if (k.leftArrow) return { ...s, selected: Math.max(0, d.at - 1), scroll: 0 };
+    if (k.leftArrow) {
+      const before = itemBefore(d.list, d.at);
+      return before >= 0 ? { ...s, selected: before, scroll: 0 } : s;
+    }
     if (k.rightArrow) return { ...s, selected: Math.min(d.list.length - 1, d.at + 1), scroll: 0 };
   } else {
     if (back) {
@@ -369,10 +385,12 @@ export function press(state: State, input: string, k: Partial<Key>, size: Size, 
     if (k.tab) return go(s, [TABS[(tabOf(d.view) + (k.shift ? TABS.length - 1 : 1)) % TABS.length]!.view]);
     const tab = /^[1-9]$/.test(input) ? TABS[Number(input) - 1] : undefined;
     if (tab) return go(s, [tab.view]);
-    // Up and down pass over an empty line.
-    if (k.upArrow || is('k')) return { ...s, selected: Math.max(0, d.at - (d.list[d.at - 1]?.gap ? 2 : 1)) };
-    if (k.downArrow || is('j', 'n', 'N'))
-      return { ...s, selected: Math.max(0, Math.min(d.list.length - 1, d.at + (d.list[d.at + 1]?.gap ? 2 : 1))) };
+    // Up passes over headers and empty lines; going down, the cursor is put after them anyway (derive).
+    if (k.upArrow || is('k')) {
+      const before = itemBefore(d.list, d.at);
+      return before >= 0 ? { ...s, selected: before } : s;
+    }
+    if (k.downArrow || is('j', 'n', 'N')) return { ...s, selected: Math.max(0, Math.min(d.list.length - 1, d.at + 1)) };
     if (k.leftArrow || k.pageUp) return { ...s, selected: Math.max(0, d.page - 1) * d.pageSize };
     if (k.rightArrow || k.pageDown) return d.page + 1 < d.pages ? { ...s, selected: (d.page + 1) * d.pageSize } : s;
     if (k.home) return { ...s, selected: 0 };
@@ -444,21 +462,20 @@ export function press(state: State, input: string, k: Partial<Key>, size: Size, 
       // With the read hidden the next page comes up by itself.
       return !s.hideRead && d.page + 1 < d.pages ? { ...marked, selected: (d.page + 1) * d.pageSize } : marked;
     }
-    if (k.return && d.row?.gap) return s; // an empty line has no page
     if (k.return && d.row?.open) return go(s, [...s.stack, d.row.open]);
     if (k.return) return d.row ? { ...s, mode: 'detail', scroll: 0 } : s;
   }
 
   // On the list and on an item's page alike.
   const row = d.row;
-  if (!row || row.gap) return s; // an empty line: nothing to open, mark or write
+  if (!row || row.gap) return s; // only when the list is nothing but headers
   if (is('o', 'O')) return open(s, fx, row.url ?? row.discussionUrl);
   if (is('d', 'D')) return open(s, fx, row.discussionUrl);
   if (is('x')) {
     const marked = mark(s, fx, [row.id]);
     // On the list the cursor moves on, as in eye-of-sauron; with the read hidden, the next row comes to the cursor by itself.
     return s.mode === 'list' && !s.hideRead && row.id
-      ? { ...marked, selected: Math.min(d.list.length - 1, d.at + (d.list[d.at + 1]?.gap ? 2 : 1)) }
+      ? { ...marked, selected: Math.min(d.list.length - 1, d.at + 1) }
       : marked;
   }
   if (is('m', 'y', 'w')) {

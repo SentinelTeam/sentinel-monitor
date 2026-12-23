@@ -48,7 +48,9 @@ export interface Row {
   // Weekly: where the row is in its desk, for the heading: "block 2 of 27: Yemen, Saudi Arabia (14)", or "in no block (3)". The name is
   // the regions most storylines of the block are about: a hint of what the block is, not a title anybody wrote.
   block?: string;
-  gap?: true; // an empty line between two parts of a list (after the top block of Weekly): nothing to read, mark or open
+  // A line that is not an item: the header of a block of Weekly (its title is the header), or an empty line (no title). Nothing to read,
+  // mark or open: the cursor passes over it.
+  gap?: true;
   // What M keeps for the export, as the reading pages do: a daily point or a weekly storyline, written in both formats when marked
   // (frontend/reader/marked.ts). The items of one point share it.
   keep?: Marked;
@@ -329,12 +331,13 @@ function commonRegions(lines: Storyline[]): string {
     .join(', ');
 }
 
-const gapRow = (section: string): Row => ({
+// A header (with a title) or an empty line (without).
+const gapRow = (section: string, title = '', color = ''): Row => ({
   id: '',
   tag: '',
-  color: '',
+  color,
   score: null,
-  title: '',
+  title,
   source: '',
   date: '',
   url: null,
@@ -345,12 +348,18 @@ const gapRow = (section: string): Row => ({
   gap: true,
 });
 
+const header = (section: string, text: string, color: string): Row => gapRow(section, `── ${text} ──`, color);
+const storylines = (n: number): string => `${n} ${n === 1 ? 'storyline' : 'storylines'}`;
+
 // The top storylines first, as the page shows them, in a colour of their own, then an empty line, then every desk. A top storyline is
 // listed twice: the two rows are one storyline, with one mark.
 //
 // Under a desk the storylines come in blocks of similar ones (`weekly.clusters`, api/weekly-digests/clusters.ts), as eye-of-sauron's
 // clusters did: one subject after another, each block in its own colour, and C reads a whole block. What is in no block follows, in the
 // report's order (the most severe first), which is also the order of a desk without blocks.
+//
+// Every group has a header in its colour: the top block, each block ("Military · block 2 of 27 · Yemen, Saudi Arabia · 14 storylines"),
+// what is left of a desk, and a desk without blocks.
 export function weeklyRows(weekly: WeeklyDigest): Row[] {
   const rows: Row[] = [];
   const top: Row[] = [];
@@ -374,6 +383,15 @@ export function weeklyRows(weekly: WeeklyDigest): Row[] {
       const color = blockColor(shade++);
       const regions = commonRegions(lines);
       const block = `block ${at + 1} of ${blocks.length}${regions ? `: ${regions}` : ''} (${lines.length})`;
+      rows.push(
+        header(
+          section.label,
+          [section.label, `block ${at + 1} of ${blocks.length}`, regions, storylines(lines.length)]
+            .filter(Boolean)
+            .join(' · '),
+          color,
+        ),
+      );
       for (const line of lines)
         rows.push({
           ...storylineRow(weekly, line, section.label, section.label, color),
@@ -383,6 +401,14 @@ export function weeklyRows(weekly: WeeklyDigest): Row[] {
     });
     const rest = section.storylines.filter((l) => !placed.has(l.id));
     const color = rest.length ? blockColor(shade++) : '';
+    if (rest.length)
+      rows.push(
+        header(
+          section.label,
+          [section.label, blocks.length ? 'in no block' : '', storylines(rest.length)].filter(Boolean).join(' · '),
+          color,
+        ),
+      );
     for (const line of rest)
       rows.push({
         ...storylineRow(weekly, line, section.label, section.label, color),
@@ -393,7 +419,9 @@ export function weeklyRows(weekly: WeeklyDigest): Row[] {
         top.push(storylineRow(weekly, line, section.label, topTitle(weekly), TOP_COLOR));
   }
   top.sort((a, b) => weekly.report.top.indexOf(a.tag) - weekly.report.top.indexOf(b.tag));
-  return [...top, ...(top.length ? [gapRow(topTitle(weekly))] : []), ...rows];
+  if (!top.length) return rows;
+  const title = topTitle(weekly);
+  return [header(title, `${title} · ${storylines(top.length)}`, TOP_COLOR), ...top, gapRow(title), ...rows];
 }
 
 // The week in brief, with the key themes and the bottom line of a topic's weekly: the page B opens.

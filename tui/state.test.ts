@@ -233,21 +233,51 @@ test('on Weekly, C marks the whole block of similar storylines under the cursor 
   );
 });
 
-test('an empty line is passed over by up, down and x, opens nothing, and goes when what was above it is hidden', () => {
-  const gap = { ...row(0), id: '', title: '', gap: true as const };
-  const { keys, view } = setup([row(1), row(2), gap, row(3), row(4)]);
-  keys(down, down);
-  expect(view().row?.id).toBe('i3');
+test('the cursor never rests on a header or an empty line: up, down, x, the page keys and C pass over them', () => {
+  const head = (title: string) => ({ ...row(0), id: '', title, gap: true as const });
+  const rows = [
+    head('── Top ──'),
+    row(1),
+    head(''),
+    head('── Block 1 ──'),
+    row(2, { cluster: 'a/0' }),
+    row(3, { cluster: 'a/0' }),
+    head('── Block 2 ──'),
+    row(4, { cluster: 'a/1' }),
+  ];
+  const { keys, view } = setup(rows, {}, [{ tab: 'weekly', date: 'latest' }]);
+  expect(view()).toMatchObject({ row: { id: 'i1' }, items: 4, position: 1 }); // it starts under the first header
+  keys(down);
+  expect(view()).toMatchObject({ row: { id: 'i2' }, position: 2 }); // over the empty line and the header
   keys({ upArrow: true });
-  expect(view().row?.id).toBe('i2');
+  expect(view().row?.id).toBe('i1');
+  keys({ upArrow: true });
+  expect(view().row?.id).toBe('i1'); // nothing above but a header
   keys('x'); // read, and on to the next row
+  expect(view().row?.id).toBe('i2');
+  keys('c'); // the block read, and on to the next block
+  expect(view().row?.id).toBe('i4');
+  keys({ return: true }, { leftArrow: true }); // on an item's page, the item before
   expect(view().row?.id).toBe('i3');
-  // Put on the empty line by a page key, nothing happens there.
-  const onGap = { ...keys({ home: true }), selected: 2 };
-  expect(press(onGap, '', { return: true }, { columns: 80, rows: 24 }, {} as Effects).mode).toBe('list');
-  // With the read hidden and everything above it read, the list starts with a row, not with the empty line.
-  keys({ home: true }, 'x', 'r');
-  expect(view().list.map((r) => r.id)).toEqual(['i3', 'i4']);
+  keys({ escape: true }, { end: true });
+  expect(view().row?.id).toBe('i4');
+});
+
+test('with the read hidden, a header goes with its rows and the empty line with what was above it', () => {
+  const head = (title: string) => ({ ...row(0), id: '', title, gap: true as const });
+  const { keys, view } = setup([
+    head('── Top ──'),
+    row(1),
+    head(''),
+    head('── Block 1 ──'),
+    row(2),
+    head('── Block 2 ──'),
+    row(3),
+  ]);
+  keys('x', 'r'); // the only top row is read, and the read are hidden
+  expect(view().list.map((r) => r.title)).toEqual(['── Block 1 ──', 'Speech 2', '── Block 2 ──', 'Strike 3']);
+  keys('x');
+  expect(view().list.map((r) => r.title)).toEqual(['── Block 2 ──', 'Strike 3']);
 });
 
 test('with the marked hidden, C leaves the cursor on the next point; where rows are not in points it says so', () => {

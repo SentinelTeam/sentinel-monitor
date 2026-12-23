@@ -15,6 +15,9 @@ import {
 
 const text = (lines: { text: string }[]) => lines.map((l) => l.text).join('\n');
 
+// The storylines of the Weekly screen, without the headers and the empty line.
+const weeklyLines = (w: Parameters<typeof weeklyRows>[0]) => weeklyRows(w).filter((r) => !r.gap);
+
 test('the daily digest lists each item once, in the order of the report, under its first point', () => {
   const rows = dailyRows(digest);
   expect(rows.map((r) => [r.id, r.tag])).toEqual([
@@ -41,9 +44,6 @@ test('the brief names the top points', () => {
   expect(text(dailyBrief(digest).lines)).toContain('The day in brief.');
   expect(text(dailyBrief(digest).lines)).toContain('military.1  Strikes reported');
 });
-
-// The storylines of the Weekly screen, without the empty line after the top block.
-const weeklyLines = (w: Parameters<typeof weeklyRows>[0]) => weeklyRows(w).filter((r) => !r.gap);
 
 test('a weekly storyline counts the items behind its points once, lists them by daily point, and opens the most important', () => {
   const line = weeklyLines(weekly)[1];
@@ -112,8 +112,16 @@ test('the filter ignores case, takes ANY(x)ANY(y) for both words in any order, a
 
 test('the top storylines come first, as on the page, and are the same storyline as their row under the desk', () => {
   const all = weeklyRows(weekly);
-  // An empty line closes the top block: it belongs to it, and is nothing to read.
-  expect(all[1]).toMatchObject({ gap: true, id: '', title: '', section: 'Top threats' });
+  // A header opens the top block and an empty line closes it: both belong to it, and are nothing to read.
+  expect(all[0]).toMatchObject({ gap: true, id: '', title: '── Top threats · 1 storyline ──', section: 'Top threats' });
+  expect(all[2]).toMatchObject({ gap: true, id: '', title: '', section: 'Top threats' });
+  // A desk without blocks has a header too.
+  expect(all.filter((r) => r.gap).map((r) => r.title)).toEqual([
+    '── Top threats · 1 storyline ──',
+    '',
+    '── Military · 1 storyline ──',
+    '── Iran · 1 storyline ──',
+  ]);
   const rows = all.filter((r) => !r.gap);
   expect(rows.map((r) => [r.section, r.tag])).toEqual([
     ['Top threats', 'military.1'],
@@ -123,7 +131,12 @@ test('the top storylines come first, as on the page, and are the same storyline 
   expect(rows[0]!.id).toBe(rows[1]!.id);
   expect(rows[0]!.keep).toEqual(rows[1]!.keep);
   expect(rows[0]!.color).not.toBe(rows[1]!.color); // the top block has a colour of its own
-  expect(weeklyRows({ ...weekly, report: { ...weekly.report, top: [] } }).some((r) => r.gap)).toBe(false);
+  // Without a top block there is neither its header nor the empty line.
+  const untopped = weeklyRows({ ...weekly, report: { ...weekly.report, top: [] } });
+  expect(untopped.filter((r) => r.gap).map((r) => r.title)).toEqual([
+    '── Military · 1 storyline ──',
+    '── Iran · 1 storyline ──',
+  ]);
 });
 
 test('under a desk the storylines come block by block, each block in its own colour, and what is in no block follows', () => {
@@ -150,7 +163,23 @@ test('under a desk the storylines come block by block, each block in its own col
       ],
     },
   };
-  const rows = weeklyRows(clustered).filter((r) => r.section !== 'Top threats');
+  const under = weeklyRows(clustered).filter((r) => r.section !== 'Top threats');
+  // Each group opens with its header, in the group's colour.
+  expect(under.map((r) => (r.gap ? r.title : r.tag))).toEqual([
+    '── Military · block 1 of 2 · United States, Iran · 2 storylines ──',
+    'military.4',
+    'military.2',
+    '── Military · block 2 of 2 · Yemen, United States · 2 storylines ──',
+    'military.3',
+    'military.5',
+    '── Military · in no block · 1 storyline ──',
+    'military.1',
+    '── Iran · 1 storyline ──',
+    'country:IRN.1',
+  ]);
+  expect(under[0]!.color).toBe(under[1]!.color);
+  expect(under[3]!.color).toBe(under[4]!.color);
+  const rows = under.filter((r) => !r.gap);
   // What the heading says of the row under the cursor: which block, the regions most of it is about, and how many storylines.
   expect(rows.map((r) => r.block)).toEqual([
     'block 1 of 2: United States, Iran (2)',
@@ -173,9 +202,10 @@ test('under a desk the storylines come block by block, each block in its own col
   expect(colors[2]).toBe(colors[3]);
   expect(new Set([colors[0], colors[2], colors[4], colors[5]]).size).toBe(4);
   // The top block is as the report has it, and its row is still the same storyline as the one under the desk.
-  expect(weeklyRows(clustered)[0]).toMatchObject({ section: 'Top threats', tag: 'military.1' });
-  expect(weeklyRows(clustered)[0]!.id).toBe(rows[4]!.id);
-  expect(colors).not.toContain(weeklyRows(clustered)[0]!.color);
+  const first = weeklyLines(clustered)[0]!;
+  expect(first).toMatchObject({ section: 'Top threats', tag: 'military.1' });
+  expect(first.id).toBe(rows[4]!.id);
+  expect(colors).not.toContain(first.color);
 });
 
 test('what M keeps of a storyline is what the weekly page copies: the id, the threat, and the text with its best sources', () => {

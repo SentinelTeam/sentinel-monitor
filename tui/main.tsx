@@ -126,7 +126,7 @@ function App({ get }: { get: Get }) {
     bottom = 'ESC/Backspace: Back to list | ^/v: Scroll | 1-9: Open a source';
   else if (mode !== 'list') bottom = 'ESC/Backspace: Back to list | ^/v: Scroll';
   else
-    bottom = `^/v: Navigate (${d.list.length ? d.at + 1 : 0}/${d.list.length}) | <>: Page (${d.page + 1}/${d.pages}) | Enter: Details | ${d.row?.section ? '[ ]: Section | ' : ''}, .: ${'days' in d.view ? 'Period' : 'Earlier/later'} | H: Help`;
+    bottom = `^/v: Navigate (${d.position}/${d.items}) | <>: Page (${d.page + 1}/${d.pages}) | Enter: Details | ${d.row?.section ? '[ ]: Section | ' : ''}, .: ${'days' in d.view ? 'Period' : 'Earlier/later'} | H: Help`;
 
   const first = d.page * d.pageSize;
   const pageOfLines = d.lines.slice(d.scroll, d.scroll + d.pageSize).map((line, i) => (
@@ -211,7 +211,7 @@ function ListRow({
         <Text color={row.color} bold={selected} dimColor={row.part === 'more' && !selected}>
           {lead}
         </Text>
-        <Text dimColor={read && !selected}>
+        <Text dimColor={read && !selected} color={row.gap ? row.color : undefined} bold={row.gap}>
           {title}
           {tail ? ` | ${tail}` : ''}
         </Text>
