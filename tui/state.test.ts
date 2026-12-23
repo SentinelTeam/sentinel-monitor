@@ -228,7 +228,26 @@ test('on Weekly, C marks the whole block of similar storylines under the cursor 
   expect(state.status).toBe('2 storylines of this block read (C on them again takes that back)');
   state = keys('c', 'c');
   expect(state.marks.size).toBe(4); // the row in no block is not marked
-  expect(state.status).toBe('C is for the items of a point (Daily) or a block of similar storylines (Weekly)');
+  expect(state.status).toBe(
+    'This row is in no block: C reads a block of similar storylines, under a desk that has them',
+  );
+});
+
+test('an empty line is passed over by up, down and x, opens nothing, and goes when what was above it is hidden', () => {
+  const gap = { ...row(0), id: '', title: '', gap: true as const };
+  const { keys, view } = setup([row(1), row(2), gap, row(3), row(4)]);
+  keys(down, down);
+  expect(view().row?.id).toBe('i3');
+  keys({ upArrow: true });
+  expect(view().row?.id).toBe('i2');
+  keys('x'); // read, and on to the next row
+  expect(view().row?.id).toBe('i3');
+  // Put on the empty line by a page key, nothing happens there.
+  const onGap = { ...keys({ home: true }), selected: 2 };
+  expect(press(onGap, '', { return: true }, { columns: 80, rows: 24 }, {} as Effects).mode).toBe('list');
+  // With the read hidden and everything above it read, the list starts with a row, not with the empty line.
+  keys({ home: true }, 'x', 'r');
+  expect(view().list.map((r) => r.id)).toEqual(['i3', 'i4']);
 });
 
 test('with the marked hidden, C leaves the cursor on the next point; where rows are not in points it says so', () => {

@@ -109,7 +109,7 @@ function App({ get }: { get: Get }) {
     ? 'Loading…'
     : d.error
       ? ''
-      : `${d.data?.heading ?? ''}${d.read ? ` · ${d.read} read${state.hideRead ? ' (hidden)' : ''}` : ''}${state.kept.length ? ` · ${state.kept.length} marked` : ''}${d.row?.section && mode === 'list' ? ` · ${d.row.section}` : ''}`;
+      : `${d.data?.heading ?? ''}${d.read ? ` · ${d.read} read${state.hideRead ? ' (hidden)' : ''}` : ''}${state.kept.length ? ` · ${state.kept.length} marked` : ''}${d.row?.section && mode === 'list' ? ` · ${d.row.section}${d.row.block ? ` · ${d.row.block}` : ''}` : ''}`;
 
   let bottom: string;
   if (prompt) bottom = `Enter filter keyword: ${prompt.text}█`;

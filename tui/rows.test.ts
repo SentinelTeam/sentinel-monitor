@@ -42,8 +42,11 @@ test('the brief names the top points', () => {
   expect(text(dailyBrief(digest).lines)).toContain('military.1  Strikes reported');
 });
 
+// The storylines of the Weekly screen, without the empty line after the top block.
+const weeklyLines = (w: Parameters<typeof weeklyRows>[0]) => weeklyRows(w).filter((r) => !r.gap);
+
 test('a weekly storyline counts the items behind its points once, lists them by daily point, and opens the most important', () => {
-  const line = weeklyRows(weekly)[1];
+  const line = weeklyLines(weekly)[1];
   expect(line).toMatchObject({
     id: 'w2026-11-24//military.1',
     tag: 'military.1',
@@ -108,7 +111,10 @@ test('the filter ignores case, takes ANY(x)ANY(y) for both words in any order, a
 });
 
 test('the top storylines come first, as on the page, and are the same storyline as their row under the desk', () => {
-  const rows = weeklyRows(weekly);
+  const all = weeklyRows(weekly);
+  // An empty line closes the top block: it belongs to it, and is nothing to read.
+  expect(all[1]).toMatchObject({ gap: true, id: '', title: '', section: 'Top threats' });
+  const rows = all.filter((r) => !r.gap);
   expect(rows.map((r) => [r.section, r.tag])).toEqual([
     ['Top threats', 'military.1'],
     ['Military', 'military.1'],
@@ -116,11 +122,19 @@ test('the top storylines come first, as on the page, and are the same storyline 
   ]);
   expect(rows[0]!.id).toBe(rows[1]!.id);
   expect(rows[0]!.keep).toEqual(rows[1]!.keep);
+  expect(rows[0]!.color).not.toBe(rows[1]!.color); // the top block has a colour of its own
+  expect(weeklyRows({ ...weekly, report: { ...weekly.report, top: [] } }).some((r) => r.gap)).toBe(false);
 });
 
 test('under a desk the storylines come block by block, each block in its own colour, and what is in no block follows', () => {
   const military = weekly.report.sections[0]!;
-  const line = (n: number, severity: number) => ({ ...military.storylines[0]!, id: `military.${n}`, severity });
+  const regions = ['Iran', 'Yemen', 'Yemen', 'Iran', 'Yemen'];
+  const line = (n: number, severity: number) => ({
+    ...military.storylines[0]!,
+    id: `military.${n}`,
+    severity,
+    regions: [regions[n - 1]!, 'United States'],
+  });
   const clustered = {
     ...weekly,
     report: {
@@ -137,6 +151,15 @@ test('under a desk the storylines come block by block, each block in its own col
     },
   };
   const rows = weeklyRows(clustered).filter((r) => r.section !== 'Top threats');
+  // What the heading says of the row under the cursor: which block, the regions most of it is about, and how many storylines.
+  expect(rows.map((r) => r.block)).toEqual([
+    'block 1 of 2: United States, Iran (2)',
+    'block 1 of 2: United States, Iran (2)',
+    'block 2 of 2: Yemen, United States (2)',
+    'block 2 of 2: Yemen, United States (2)',
+    'in no block (1)',
+    undefined, // a desk without blocks
+  ]);
   expect(rows.map((r) => [r.tag, r.cluster])).toEqual([
     ['military.4', 'military/0'],
     ['military.2', 'military/0'],
@@ -152,10 +175,11 @@ test('under a desk the storylines come block by block, each block in its own col
   // The top block is as the report has it, and its row is still the same storyline as the one under the desk.
   expect(weeklyRows(clustered)[0]).toMatchObject({ section: 'Top threats', tag: 'military.1' });
   expect(weeklyRows(clustered)[0]!.id).toBe(rows[4]!.id);
+  expect(colors).not.toContain(weeklyRows(clustered)[0]!.color);
 });
 
 test('what M keeps of a storyline is what the weekly page copies: the id, the threat, and the text with its best sources', () => {
-  const [, line, iranLine] = weeklyRows(weekly);
+  const [, line, iranLine] = weeklyLines(weekly);
   expect(line!.keep).toMatchObject({
     id: '/digest/week/2026-11-24:military.1',
     headline: 'A week of strikes',
@@ -190,12 +214,12 @@ test('what M keeps of a daily item is its point, as the daily page names it: the
 });
 
 test('a storyline written sentence by sentence shows a numbered marker per source, and the digits open them', () => {
-  const line = weeklyRows(weekly)[1]!;
+  const line = weeklyLines(weekly)[1]!;
   const page = text(line.detail);
   expect(page).toContain('Strikes went on all week.[1] Cities raised their alert.[2][1]'); // a source cited twice keeps its number
   expect(page).toContain('[1] Item 102 | rss:feed102 | 2026-11-24\n    https://example.org/102');
   expect(line.cites).toEqual(['https://example.org/102', 'https://example.org/103']);
-  expect(weeklyRows(weekly)[2]!.cites).toEqual([]); // no claims: the text as it is
+  expect(weeklyLines(weekly)[2]!.cites).toEqual([]); // no claims: the text as it is
 });
 
 test('the brief of a weekly has its summary with markers, the top block, and for a topic the key themes and the bottom line', () => {

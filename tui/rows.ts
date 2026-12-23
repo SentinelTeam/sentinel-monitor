@@ -45,6 +45,10 @@ export interface Row {
   // "N more sources"). C takes one part at a time, as eye-of-sauron's took a cluster's central items or its outliers.
   part?: 'main' | 'more';
   section?: string; // the desk it is under ("Military"): what [ and ] jump between
+  // Weekly: where the row is in its desk, for the heading: "block 2 of 27: Yemen, Saudi Arabia (14)", or "in no block (3)". The name is
+  // the regions most storylines of the block are about: a hint of what the block is, not a title anybody wrote.
+  block?: string;
+  gap?: true; // an empty line between two parts of a list (after the top block of Weekly): nothing to read, mark or open
   // What M keeps for the export, as the reading pages do: a daily point or a weekly storyline, written in both formats when marked
   // (frontend/reader/marked.ts). The items of one point share it.
   keep?: Marked;
@@ -55,6 +59,10 @@ export interface Row {
 
 const PALETTE = ['yellow', 'redBright', 'cyan', 'green', 'magenta', 'blueBright', '#ff8700', 'white'];
 const colorOf = (group: number): string => PALETTE[group % PALETTE.length]!;
+// Weekly: the top block has a colour of its own, and the blocks under the desks take the others in turn.
+const TOP_COLOR = 'white';
+const BLOCK_COLORS = PALETTE.filter((c) => c !== TOP_COLOR);
+const blockColor = (n: number): string => BLOCK_COLORS[n % BLOCK_COLORS.length]!;
 const LEVEL_COLOR = { critical: 'redBright', high: '#ff8700', medium: 'yellow', low: 'gray' } as const;
 const KIND = {
   news_article: 'news',
@@ -310,8 +318,35 @@ function storylineRow(weekly: WeeklyDigest, line: Storyline, desk: string, secti
 // What the top block is called: the general weekly's are threats, a topic's are developments.
 export const topTitle = (weekly: WeeklyDigest): string => (weekly.report.topic ? 'Top developments' : 'Top threats');
 
-// The top storylines first, as the page shows them, then every desk. A top storyline is listed twice: the two rows are one storyline,
-// with one mark.
+// The regions most of these storylines are about, at most two: what a block is called.
+function commonRegions(lines: Storyline[]): string {
+  const count = new Map<string, number>();
+  for (const line of lines) for (const r of (line.regions ?? []).slice(0, 2)) count.set(r, (count.get(r) ?? 0) + 1);
+  return [...count]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 2)
+    .map(([name]) => name)
+    .join(', ');
+}
+
+const gapRow = (section: string): Row => ({
+  id: '',
+  tag: '',
+  color: '',
+  score: null,
+  title: '',
+  source: '',
+  date: '',
+  url: null,
+  discussionUrl: null,
+  summary: '',
+  detail: [],
+  section,
+  gap: true,
+});
+
+// The top storylines first, as the page shows them, in a colour of their own, then an empty line, then every desk. A top storyline is
+// listed twice: the two rows are one storyline, with one mark.
 //
 // Under a desk the storylines come in blocks of similar ones (`weekly.clusters`, api/weekly-digests/clusters.ts), as eye-of-sauron's
 // clusters did: one subject after another, each block in its own colour, and C reads a whole block. What is in no block follows, in the
@@ -320,33 +355,45 @@ export function weeklyRows(weekly: WeeklyDigest): Row[] {
   const rows: Row[] = [];
   const top: Row[] = [];
   let shade = 0; // a block, and what is left of a desk, takes the next colour: two neighbours never share one
-  weekly.report.sections.forEach((section, group) => {
+  for (const section of weekly.report.sections) {
     const byId = new Map(section.storylines.map((l) => [l.id, l] as const));
     const placed = new Set<string>();
-    (weekly.clusters?.[section.desk] ?? []).forEach((block, n) => {
-      const lines = block.flatMap((id) => {
-        const line = byId.get(id);
-        if (!line || placed.has(id)) return [];
-        placed.add(id);
-        return [line];
-      });
-      if (!lines.length) return;
-      const color = colorOf(shade++);
+    // The blocks as they will be shown: without the ids the report does not have, and without a storyline named twice.
+    const blocks = (weekly.clusters?.[section.desk] ?? [])
+      .map((block, n) => ({
+        n,
+        lines: block.flatMap((id) => {
+          const line = byId.get(id);
+          if (!line || placed.has(id)) return [];
+          placed.add(id);
+          return [line];
+        }),
+      }))
+      .filter((b) => b.lines.length > 0);
+    blocks.forEach(({ n, lines }, at) => {
+      const color = blockColor(shade++);
+      const regions = commonRegions(lines);
+      const block = `block ${at + 1} of ${blocks.length}${regions ? `: ${regions}` : ''} (${lines.length})`;
       for (const line of lines)
         rows.push({
           ...storylineRow(weekly, line, section.label, section.label, color),
           cluster: `${section.desk}/${n}`,
+          block,
         });
     });
     const rest = section.storylines.filter((l) => !placed.has(l.id));
-    const color = rest.length ? colorOf(shade++) : '';
-    for (const line of rest) rows.push(storylineRow(weekly, line, section.label, section.label, color));
+    const color = rest.length ? blockColor(shade++) : '';
+    for (const line of rest)
+      rows.push({
+        ...storylineRow(weekly, line, section.label, section.label, color),
+        ...(blocks.length ? { block: `in no block (${rest.length})` } : {}),
+      });
     for (const line of section.storylines)
       if (weekly.report.top.includes(line.id))
-        top.push(storylineRow(weekly, line, section.label, topTitle(weekly), colorOf(group)));
-  });
+        top.push(storylineRow(weekly, line, section.label, topTitle(weekly), TOP_COLOR));
+  }
   top.sort((a, b) => weekly.report.top.indexOf(a.tag) - weekly.report.top.indexOf(b.tag));
-  return [...top, ...rows];
+  return [...top, ...(top.length ? [gapRow(topTitle(weekly))] : []), ...rows];
 }
 
 // The week in brief, with the key themes and the bottom line of a topic's weekly: the page B opens.

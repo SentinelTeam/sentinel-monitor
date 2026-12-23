@@ -140,7 +140,9 @@ export function derive(s: State, size: Size) {
   const data = loading ? undefined : s.result.data;
   const error = loading ? undefined : s.result.error;
   const all = data?.rows ?? [];
-  const list = s.hideRead ? all.filter((r) => !(r.id && s.marks.has(r.id))) : all;
+  const shown = s.hideRead ? all.filter((r) => !(r.id && s.marks.has(r.id))) : all;
+  // An empty line stays only between two rows: not when what was above it is hidden.
+  const list = shown.filter((r, i) => !r.gap || (i > 0 && i < shown.length - 1));
   const pageSize = Math.max(1, size.rows - 4); // the tabs, the heading and the bottom line; one line stays free so the screen never scrolls
   const at = Math.min(s.selected, Math.max(0, list.length - 1));
   const page = Math.floor(at / pageSize);
@@ -367,8 +369,10 @@ export function press(state: State, input: string, k: Partial<Key>, size: Size, 
     if (k.tab) return go(s, [TABS[(tabOf(d.view) + (k.shift ? TABS.length - 1 : 1)) % TABS.length]!.view]);
     const tab = /^[1-9]$/.test(input) ? TABS[Number(input) - 1] : undefined;
     if (tab) return go(s, [tab.view]);
-    if (k.upArrow || is('k')) return { ...s, selected: Math.max(0, d.at - 1) };
-    if (k.downArrow || is('j', 'n', 'N')) return { ...s, selected: Math.max(0, Math.min(d.list.length - 1, d.at + 1)) };
+    // Up and down pass over an empty line.
+    if (k.upArrow || is('k')) return { ...s, selected: Math.max(0, d.at - (d.list[d.at - 1]?.gap ? 2 : 1)) };
+    if (k.downArrow || is('j', 'n', 'N'))
+      return { ...s, selected: Math.max(0, Math.min(d.list.length - 1, d.at + (d.list[d.at + 1]?.gap ? 2 : 1))) };
     if (k.leftArrow || k.pageUp) return { ...s, selected: Math.max(0, d.page - 1) * d.pageSize };
     if (k.rightArrow || k.pageDown) return d.page + 1 < d.pages ? { ...s, selected: (d.page + 1) * d.pageSize } : s;
     if (k.home) return { ...s, selected: 0 };
@@ -404,7 +408,13 @@ export function press(state: State, input: string, k: Partial<Key>, size: Size, 
       // As eye-of-sauron's C: the whole cluster is read, and the cursor goes to the first row after it.
       const cluster = d.row?.cluster;
       if (!cluster)
-        return { ...s, status: 'C is for the items of a point (Daily) or a block of similar storylines (Weekly)' };
+        return {
+          ...s,
+          status:
+            d.view.tab === 'weekly'
+              ? 'This row is in no block: C reads a block of similar storylines, under a desk that has them'
+              : 'C is for the items of a point (Daily) or a block of similar storylines (Weekly)',
+        };
       // One part at a time: the main sources of the point, or the rest, whichever the cursor is on.
       const part = d.row?.part;
       const what =
@@ -434,20 +444,21 @@ export function press(state: State, input: string, k: Partial<Key>, size: Size, 
       // With the read hidden the next page comes up by itself.
       return !s.hideRead && d.page + 1 < d.pages ? { ...marked, selected: (d.page + 1) * d.pageSize } : marked;
     }
+    if (k.return && d.row?.gap) return s; // an empty line has no page
     if (k.return && d.row?.open) return go(s, [...s.stack, d.row.open]);
     if (k.return) return d.row ? { ...s, mode: 'detail', scroll: 0 } : s;
   }
 
   // On the list and on an item's page alike.
   const row = d.row;
-  if (!row) return s;
+  if (!row || row.gap) return s; // an empty line: nothing to open, mark or write
   if (is('o', 'O')) return open(s, fx, row.url ?? row.discussionUrl);
   if (is('d', 'D')) return open(s, fx, row.discussionUrl);
   if (is('x')) {
     const marked = mark(s, fx, [row.id]);
     // On the list the cursor moves on, as in eye-of-sauron; with the read hidden, the next row comes to the cursor by itself.
     return s.mode === 'list' && !s.hideRead && row.id
-      ? { ...marked, selected: Math.min(d.list.length - 1, d.at + 1) }
+      ? { ...marked, selected: Math.min(d.list.length - 1, d.at + (d.list[d.at + 1]?.gap ? 2 : 1)) }
       : marked;
   }
   if (is('m', 'y', 'w')) {
