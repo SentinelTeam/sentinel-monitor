@@ -60,8 +60,10 @@ const aiWeek = { ...weekly(3, '2026-10-09'), report: { ...weekly(3, '2026-10-09'
 const pick = (topic?: string) => (topic === 'ai' ? [aiWeek] : stored);
 const store: WeeklyDigestStore = {
   list: async (topic) => pick(topic).map(toWeeklySummary),
-  get: async (date, topic) =>
-    (date === 'latest' ? pick(topic)[0]! : pick(topic).find((d) => d.weekEnd === date)) ?? null,
+  get: async (date, topic, clusters) => {
+    const w = date === 'latest' ? pick(topic)[0]! : pick(topic).find((d) => d.weekEnd === date);
+    return w ? (clusters ? { ...w, clusters: { military: [['military.1']] } } : w) : null;
+  },
   items: async (date, source, topic) => {
     const w = date === 'latest' ? pick(topic)[0]! : pick(topic).find((d) => d.weekEnd === date);
     if (!w) return null;
@@ -103,6 +105,11 @@ describe('weekly digest routes', () => {
   });
   it('404s a week with no report and 400s a bad date', async () => {
     expect((await get('/weekly-digests/2026-01-01')).status).toBe(404);
+    // The blocks of similar storylines come only when asked for.
+    expect(WeeklyDigest.parse((await get('/weekly-digests/latest')).body).clusters).toBeUndefined();
+    expect(WeeklyDigest.parse((await get('/weekly-digests/latest?clusters=1')).body).clusters).toEqual({
+      military: [['military.1']],
+    });
     expect((await get('/weekly-digests/yesterday')).status).toBe(400);
   });
   it('returns a topic weekly only when its topic is asked for, and rejects an unknown topic', async () => {

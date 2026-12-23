@@ -47,6 +47,10 @@ export const WeeklyDigest = z.strictObject({
       ),
     }),
   ),
+  // Only with ?clusters=1. Blocks of similar storylines within a desk, by the desk's key (clusters.ts): each block is a list of storyline ids, in the order
+  // to read them, and blocks about related things are next to each other. A way to order a desk; the report's own order is in
+  // `report`. A desk that is small or has nothing alike is left out, and so is a storyline none of whose items has a vector.
+  clusters: z.record(z.string(), z.array(z.array(z.string()))).optional(),
 });
 
 // The items of one source in a weekly (GET /weekly-digests/:date/items?source=), most important first: what the weekly says of each

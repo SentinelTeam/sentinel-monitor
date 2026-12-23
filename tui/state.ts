@@ -56,7 +56,7 @@ export const HELP: Line[] = [
   { text: 'Reading', tone: 'label' },
   { text: 'x: Read / not read ([x])        Shift+X: The whole page; again takes it back' },
   {
-    text: 'C: Daily: the main items of the point as read (or, on a + row, the rest of it), and go on; again takes it back',
+    text: 'C: Daily: the main items of the point as read (or, on a + row, the rest of it), and go on; again takes it back. Weekly: the block of similar storylines (the rows of one colour)',
   },
   { text: '   A point lists its 3 most important items first; the rest have a + before the point' },
   { text: 'R: Hide / show what is read        Ctrl+R: Load again' },
@@ -403,10 +403,14 @@ export function press(state: State, input: string, k: Partial<Key>, size: Size, 
     if (is('c', 'C')) {
       // As eye-of-sauron's C: the whole cluster is read, and the cursor goes to the first row after it.
       const cluster = d.row?.cluster;
-      if (!cluster) return { ...s, status: 'C is for the items of a point: only on Daily' };
+      if (!cluster)
+        return { ...s, status: 'C is for the items of a point (Daily) or a block of similar storylines (Weekly)' };
       // One part at a time: the main sources of the point, or the rest, whichever the cursor is on.
       const part = d.row?.part;
-      const what = `${part === 'main' ? 'main ' : part === 'more' ? 'more ' : ''}items of ${cluster}`;
+      const what =
+        d.view.tab === 'weekly'
+          ? 'storylines of this block'
+          : `${part === 'main' ? 'main ' : part === 'more' ? 'more ' : ''}items of ${cluster}`;
       const members = d.list.flatMap((r, i) => (r.cluster === cluster && r.part === part ? [i] : []));
       const ids = members.map((i) => d.list[i]!.id);
       // On a point that is all read, C takes the marks away again, and the cursor stays to see it.
