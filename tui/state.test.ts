@@ -603,3 +603,21 @@ test('a filter is reported once, as the expression typed and the items it took; 
   keys('f', ...'(', { return: true });
   expect(recorded).toEqual([]);
 });
+
+test('opening a source and opening an item’s page are reported; a row with no link, and a source of the brief, are not', () => {
+  const { keys, recorded } = setup([row(1), row(2, { url: null })]);
+  keys('o', { return: true }); // the source, then the item's page
+  expect(recorded).toEqual(['open i1 [1]', 'view i1 [1]']);
+  recorded.length = 0;
+  keys({ escape: true }, down, 'o'); // nothing to open
+  expect(recorded).toEqual([]);
+  const cited = setup([row(1, { cites: ['https://example.org/a'] })], {
+    brief: { lines: [], cites: ['https://example.org/b'] },
+  });
+  cited.keys({ return: true }, '1'); // a numbered source on the item's page
+  expect(cited.recorded).toEqual(['view i1 [1]', 'open i1 [1]']);
+  cited.recorded.length = 0;
+  cited.keys({ escape: true }, 'b', '1'); // a numbered source of the brief: opened, and of no one item
+  expect(cited.done.at(-1)).toBe('open https://example.org/b');
+  expect(cited.recorded).toEqual([]);
+});

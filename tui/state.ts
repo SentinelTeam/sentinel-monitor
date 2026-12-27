@@ -314,9 +314,14 @@ function report(fx: Effects, action: ReaderAction['action'], list: Marked[]): vo
   if (fx.person && list.length > 0) fx.record(list.map((m) => actionOf(action, m)));
 }
 
-function open(s: State, fx: Effects, url: string | null | undefined): State {
+// `row`: what the link belongs to, to report that a source of it was opened; left out on the brief, which is of no one point.
+function open(s: State, fx: Effects, url: string | null | undefined, row?: Row): State {
   if (!url) return { ...s, status: 'Nothing to open: it has no link' };
-  return attempt(s, () => (fx.open(url), `Opened ${url}`));
+  return attempt(s, () => {
+    fx.open(url);
+    if (row?.id) report(fx, 'open', [subject(row)]);
+    return `Opened ${url}`;
+  });
 }
 
 const NOTHING_MARKED = 'Nothing is marked: M marks a point (Daily) or a storyline (Weekly)';
@@ -432,7 +437,9 @@ export function press(state: State, input: string, k: Partial<Key>, size: Size, 
     if (/^[1-9]$/.test(input) && !k.ctrl && !k.meta && s.mode !== 'marked') {
       if (d.cites.length === 0) return s;
       const url = d.cites[Number(input) - 1];
-      return url === undefined ? { ...s, status: `There is no source ${input} on this page` } : open(s, fx, url);
+      return url === undefined
+        ? { ...s, status: `There is no source ${input} on this page` }
+        : open(s, fx, url, s.mode === 'detail' ? d.row : undefined);
     }
     if (s.mode === 'marked') {
       if (is('a', 'W')) return writeMarked(s, fx);
@@ -537,14 +544,17 @@ export function press(state: State, input: string, k: Partial<Key>, size: Size, 
       return !s.hideRead && d.page + 1 < d.pages ? { ...marked, selected: (d.page + 1) * d.pageSize } : marked;
     }
     if (k.return && d.row?.open) return go(s, [...s.stack, d.row.open]);
-    if (k.return) return d.row ? { ...s, mode: 'detail', scroll: 0 } : s;
+    if (k.return) {
+      if (d.row?.id) report(fx, 'view', [subject(d.row)]);
+      return d.row ? { ...s, mode: 'detail', scroll: 0 } : s;
+    }
   }
 
   // On the list and on an item's page alike.
   const row = d.row;
   if (!row || row.gap) return s; // only when the list is nothing but headers
-  if (is('o', 'O')) return open(s, fx, row.url ?? row.discussionUrl);
-  if (is('d', 'D')) return open(s, fx, row.discussionUrl);
+  if (is('o', 'O')) return open(s, fx, row.url ?? row.discussionUrl, row);
+  if (is('d', 'D')) return open(s, fx, row.discussionUrl, row);
   if (is('x')) {
     const marked = mark(s, fx, [row.id], undefined, [row]);
     // On the list the cursor moves on, as in eye-of-sauron; with the read hidden, the next row comes to the cursor by itself.
