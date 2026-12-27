@@ -56,6 +56,7 @@ export const PROMPTS = {
   lookup: 'lookup.v2',
   places: 'places.v1',
   original: 'original.v1',
+  betterSource: 'better-source.v1',
   earlySignals: 'early-signals.v1',
   researchOrchestrator: 'research-orchestrator.v2',
   researchSearcher: 'research-searcher.v1',
@@ -332,6 +333,17 @@ export const ORIGINALS = {
   queryChars: 200, // the query is the first sentence of the item's summary, cut here
   snippetChars: 200, // what the model sees of a result's description
   kinds: ['tweet', 'reddit_comment', 'reddit_post'] as string[], // 4chan posts almost never cite an article
+};
+
+// A better source for the points of a report that list no good outlet (analyze/steps/better-sources.ts; the outlets: analyze/lib/outlets.ts).
+export const BETTER_SOURCES = {
+  minImportance: 7, // only points rated this or more are searched; a point is rated as the best of the sources it lists
+  maxPerReport: 150, // points searched in one report (a search costs about $0.005; the model is called only when a good outlet is among the results)
+  results: 10, // web results asked for; only the ones from good outlets reach the model
+  freshness: 'pw' as const, // the search takes pages of the past week only, so an older event of the same kind is not found
+  concurrency: 4,
+  snippetChars: 200, // what the model sees of a result's description
+  textChars: 600, // what the model sees of the point's text
 };
 
 // Shadow mode of the filter in front of stage 1 (docs/designs/comment-prefilter.md, analyze/steps/filter-shadow.ts): scores the Reddit comments that

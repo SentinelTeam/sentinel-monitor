@@ -14,6 +14,7 @@ export const fake = {
   score: 8, // stage 1
   importance: 8, // stage 2
   originalChoice: 1, // original_pick: the number of the search result it picks (0: none)
+  betterSourceChoice: 1, // better_source_pick: the same, for the better source of a point
   oldNews: false, // stage 2: whether the model calls every item old
   cost: 0.001, // reported to onUsage for each call
   // One entry per call, in order: an error to throw (a scripted provider outage or bad answer), or null to answer normally.
@@ -119,6 +120,7 @@ export async function callJson(opts: CallOptions<never>): Promise<unknown> {
     };
   }
   if (opts.schemaName === 'original_pick') return { choice: fake.originalChoice, reason: 'test' };
+  if (opts.schemaName === 'better_source_pick') return { choice: fake.betterSourceChoice, reason: 'test' };
   if (opts.schemaName === 'report_summary') {
     const desks = [...opts.user.matchAll(/^DESK (\S+)/gm)].map((m) => m[1]!);
     const points = [...opts.user.matchAll(/^(\S+\.\d+) · /gm)].map((m) => m[1]!);

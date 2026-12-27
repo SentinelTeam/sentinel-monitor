@@ -4,8 +4,10 @@ import { ORIGINALS } from '../config';
 
 export type WebResult = { title: string; url: string; description: string };
 
-// What a search returns, replaceable so tests need no network.
-export type Search = (query: string, count?: number) => Promise<WebResult[]>;
+// What a search returns, replaceable so tests need no network. `freshness` keeps only the pages of the past day (pd), week (pw) or
+// month (pm), by the date Brave has for each.
+export type Freshness = 'pd' | 'pw' | 'pm';
+export type Search = (query: string, count?: number, opts?: { freshness?: Freshness }) => Promise<WebResult[]>;
 
 const plain = (s: string | undefined) =>
   (s ?? '')
@@ -16,11 +18,11 @@ const plain = (s: string | undefined) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-export const braveSearch: Search = async (query, count = ORIGINALS.results) => {
+export const braveSearch: Search = async (query, count = ORIGINALS.results, opts = {}) => {
   const key = process.env.BRAVE_KEY;
   if (!key) throw new Error('BRAVE_KEY is not set');
   const res = await fetch(
-    `https://api.search.brave.com/res/v1/web/search?${new URLSearchParams({ q: query, count: String(count), result_filter: 'web' })}`,
+    `https://api.search.brave.com/res/v1/web/search?${new URLSearchParams({ q: query, count: String(count), result_filter: 'web', ...(opts.freshness && { freshness: opts.freshness }) })}`,
     { headers: { accept: 'application/json', 'x-subscription-token': key }, signal: AbortSignal.timeout(15_000) },
   );
   if (!res.ok) throw new Error(`Brave ${res.status}: ${(await res.text()).slice(0, 150)}`);
