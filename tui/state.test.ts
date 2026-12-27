@@ -558,3 +558,14 @@ test('with nobody signed in, nothing can be marked, copied, written or drawn, an
   expect(recorded).toEqual([]);
   expect([...keys('x').marks.keys()]).toEqual(['i1']); // reading needs nobody
 });
+
+test('s is reported as the point it wrote to the minutes, or as the item on its own; signed out it still writes, and reports nothing', () => {
+  const { keys, done, recorded, fx } = setup([row(1, { keep: { ...kept(1), items: [1, 2] } }), row(5)]);
+  keys('s', down, 's');
+  expect(recorded).toEqual(['minutes day:2026-11-24:p1 [1,2]', 'minutes i5 [5]']);
+  recorded.length = 0;
+  fx.person = null;
+  expect(keys('s').status).toBe('Saved to /minutes/2026-48/own.md');
+  expect(done).toHaveLength(3);
+  expect(recorded).toEqual([]);
+});

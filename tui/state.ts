@@ -288,6 +288,25 @@ function attemptAndRecord(
   }
 }
 
+// What a row is, for a report: an item on its own by its id ("i123"), as the read marks name it; a weekly storyline by the id the
+// pages give it.
+function subject(row: Row): Marked {
+  const item = /^i(\d+)$/.exec(row.id);
+  if (!item && row.keep) return row.keep;
+  return {
+    id: row.id,
+    headline: row.title,
+    desk: row.section ?? '',
+    texts: { plain: '', markdown: '' },
+    items: item ? itemIds([item[1]!]) : [],
+  };
+}
+
+// Reports something that needs no sign-in (reading, opening, the minutes): with nobody signed in it is simply not reported.
+function report(fx: Effects, action: ReaderAction['action'], list: Marked[]): void {
+  if (fx.person && list.length > 0) fx.record(list.map((m) => actionOf(action, m)));
+}
+
 function open(s: State, fx: Effects, url: string | null | undefined): State {
   if (!url) return { ...s, status: 'Nothing to open: it has no link' };
   return attempt(s, () => (fx.open(url), `Opened ${url}`));
@@ -559,14 +578,7 @@ export function press(state: State, input: string, k: Partial<Key>, size: Size, 
     if (s.drawing) return { ...s, status: 'Still drawing the last image…' };
     if (!fx.person) return { ...s, status: SIGN_IN };
     // The image is of the point or storyline; of an item on its own (Countries, Possibly new), of that item.
-    const of: Marked = row.keep ?? {
-      id: row.id,
-      headline: row.title,
-      desk: row.section ?? '',
-      texts: { plain: '', markdown: '' },
-      items: itemIds([row.id.replace(/^i/, '')]),
-    };
-    fx.record([actionOf('card', of)]);
+    fx.record([actionOf('card', row.keep ?? subject(row))]);
     const name = `${(row.fileName ?? markdownFileName(row.title)).replace(/\.md$/, '')}.png`;
     if (is('I')) {
       fx.edit(name, cardOf(row));
@@ -578,7 +590,11 @@ export function press(state: State, input: string, k: Partial<Key>, size: Size, 
   if (is('s', 'S') && row.id) {
     // What the notes file takes: the point or storyline as plain text with its sources; for an item on its own, its title, summary and link.
     const entry = row.keep?.texts.plain ?? `${row.title}\n${row.summary}\n${row.url ?? row.discussionUrl ?? ''}`;
-    return attempt(s, () => `Saved to ${fx.save(entry)}`);
+    return attempt(s, () => {
+      const status = `Saved to ${fx.save(entry)}`;
+      report(fx, 'minutes', [row.keep ?? subject(row)]);
+      return status;
+    });
   }
   return s;
 }
