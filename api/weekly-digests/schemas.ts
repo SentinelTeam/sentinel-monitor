@@ -1,5 +1,6 @@
 // The shapes of the Weekly's responses: GET /weekly-digests and GET /weekly-digests/:date.
 import { z } from 'zod';
+import { BetterSource } from '../../analyze/steps/report-schema';
 import { WeeklyContent } from '../../analyze/steps/weekly-schema';
 import { Count, Day, Time } from '../lib/schemas';
 
@@ -31,6 +32,7 @@ export const WeeklyDigest = z.strictObject({
     z.strictObject({
       date: Day,
       headline: z.string(),
+      betterSource: BetterSource.optional(), // the article from a good outlet the daily report found for the point by a web search: its main source
       sources: z.strictObject({ news: Count, tweets: Count, reddit: Count, chan: Count, forums: Count.optional() }),
       items: z.array(
         z.strictObject({

@@ -8,7 +8,7 @@ import * as f from '../lib/format';
 import { fileInBoth, type Shown } from './alsoFiled';
 import { itemsOfSource, leftOut, leftOutOfSource, reportItems, sourceGroups } from './bySource';
 import { byPlace, NICHE, nicheFamilies } from './niche';
-import { Info, SourceView, type SourceItem } from './SourceView';
+import { BetterSourceView, Info, SourceView, type SourceItem } from './SourceView';
 import { SourceSwitch } from './SourceSwitch';
 import { DeskIndex, deskId } from './DeskIndex';
 import { DigestToggle } from './DigestToggle';
@@ -334,6 +334,7 @@ function PointView({
         fileName={markdownFileName(point.headline)}
       />
       <div className="dg-sources">
+        {point.betterSource && <BetterSourceView source={point.betterSource} />}
         {shown.map((x) => (
           <SourceView key={x.id} item={x.item} />
         ))}

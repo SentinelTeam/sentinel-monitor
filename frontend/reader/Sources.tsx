@@ -6,6 +6,7 @@ import { useState } from 'react';
 import type { WeeklyDigest } from '../../api/schemas';
 import * as f from '../lib/format';
 import { KIND_CLASS } from './kinds';
+import { BetterSourceView } from './SourceView';
 
 type Point = WeeklyDigest['points'][string];
 
@@ -22,6 +23,7 @@ export function Sources({ points }: { points: Point[] }) {
               {p.headline} <span className="muted">· {f.dayMonth(p.date)}</span>
               <SourceTags sources={p.sources} />
             </div>
+            {p.betterSource && <BetterSourceView source={p.betterSource} />}
             {p.items.map((it, j) => (
               <SourceLine key={j} item={it} />
             ))}
