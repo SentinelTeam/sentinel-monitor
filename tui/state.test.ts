@@ -594,3 +594,12 @@ test('with nobody signed in, reading works and is not reported', () => {
   expect(keys('x', 'X').marks.size).toBe(5);
   expect(recorded).toEqual([]);
 });
+
+test('a filter is reported once, as the expression typed and the items it took; one that is not an expression is not', () => {
+  const { keys, recorded } = setup();
+  keys('f', ...'strike', { return: true });
+  expect(recorded).toEqual(['filter strike [1,3,5,7,9,11]']);
+  recorded.length = 0;
+  keys('f', ...'(', { return: true });
+  expect(recorded).toEqual([]);
+});

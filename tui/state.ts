@@ -367,9 +367,18 @@ function submit(s: State, asked: Prompt, size: Size, fx: Effects): State {
   if (!text) return s;
   const regex = filterRegex(text);
   if (!regex) return { ...s, status: `"${text}" is not a regular expression` };
-  const matched = derive(s, size)
-    .list.filter((r) => r.id && regex.test(r.title))
-    .map((r) => r.id);
+  const rows = derive(s, size).list.filter((r) => r.id && regex.test(r.title));
+  const matched = rows.map((r) => r.id);
+  // One action for the filter, not a read for each item: its target is the expression, its items the ones it took.
+  report(fx, 'filter', [
+    {
+      id: text,
+      headline: '',
+      desk: '',
+      texts: { plain: '', markdown: '' },
+      items: [...new Set(rows.flatMap((r) => subject(r).items ?? []))],
+    },
+  ]);
   return {
     ...mark(s, fx, matched, true),
     hideRead: true,
