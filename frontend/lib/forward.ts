@@ -10,6 +10,7 @@
 //   /api/models       → the API's /models (the model list of Settings → Analysis: administrators only)
 //   /api/analysis-settings → the API's /analysis-settings (changing a model there: administrators only)
 //   /api/forecast-questions → the API's /forecast-questions (rating a question: analysts and above, the API says so)
+//   /api/reader-actions → the API's /reader-actions (what a signed-in person marks, copies and so on: the pages and the terminal reader report it)
 //   /api/digests, /api/weekly-digests, /api/map, /api/possibly-new, /api/me → the same of the API: what the terminal reader reads (tui/).
 //       The pages do not use these (their server asks the API itself); a terminal that has signed in does (see below).
 // Anything else is a 404. The answer comes back as it came, including every Set-Cookie and a redirect (the Google callback ends in one):
@@ -41,6 +42,7 @@ export function upstream(apiUrl: string, path: string[], search: string): string
     first === 'digests' ||
     first === 'weekly-digests' ||
     first === 'forecast-questions' ||
+    first === 'reader-actions' ||
     first === 'map' ||
     first === 'possibly-new' ||
     first === 'me'

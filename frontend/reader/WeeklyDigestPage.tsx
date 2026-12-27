@@ -12,6 +12,9 @@ import { Header } from './Header';
 import { KeysInfo } from './KeysInfo';
 import { markdownFileName, storylineMarkdown } from './markdown';
 import { MarkdownActions } from './MarkdownActions';
+import { itemIds } from './marked';
+import { SignedIn } from './SignedIn';
+import { SignInToExport } from './SignInToExport';
 import { Shortcuts } from './Shortcuts';
 import { Sources } from './Sources';
 import { storylineItems } from '../../api/weekly-digests/by-source';
@@ -429,16 +432,19 @@ function StorylineBody({
         {mix && <span title={src!.names.map(f.sourceName).join(', ')}>{mix}</span>}
       </div>
       <Sources points={behind} />
-      <MarkdownActions
-        id={`${scope}:${l.id}`}
-        headline={l.headline}
-        desk={desk}
-        texts={{
-          plain: storylineMarkdown(l, points, 'plain'),
-          markdown: storylineMarkdown(l, points, 'markdown'),
-        }}
-        fileName={markdownFileName(l.headline)}
-      />
+      <SignedIn otherwise={<SignInToExport />}>
+        <MarkdownActions
+          id={`${scope}:${l.id}`}
+          headline={l.headline}
+          desk={desk}
+          texts={{
+            plain: storylineMarkdown(l, points, 'plain'),
+            markdown: storylineMarkdown(l, points, 'markdown'),
+          }}
+          items={itemIds(behind.flatMap((p) => p.items.map((i) => i.key)))}
+          fileName={markdownFileName(l.headline)}
+        />
+      </SignedIn>
     </>
   );
 }

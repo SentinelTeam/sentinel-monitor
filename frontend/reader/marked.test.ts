@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  actionOf,
+  itemIds,
   joinMarked,
   markedFileName,
   markedSplit,
@@ -122,5 +124,27 @@ describe('onlyKind', () => {
     const list = [day('d1'), week('w1'), day('d2')];
     expect(onlyKind(list, 'weekly').map((x) => x.id)).toEqual(['/digest/week/2026-10-09:w1']);
     expect(onlyKind(list, 'daily').map((x) => x.id)).toEqual(['day:2026-10-12:d1', 'day:2026-10-12:d2']);
+  });
+});
+
+describe('the record of what a reader did', () => {
+  it('takes the ids of the items out of their keys, each once: a daily key is the id, a weekly key has the daily report before it', () => {
+    expect(itemIds(['12', '15'])).toEqual([12, 15]);
+    expect(itemIds(['45/12', '46/12', '46/9'])).toEqual([12, 9]);
+    expect(itemIds(['', 'x', '0', '4/', '3.5'])).toEqual([]);
+  });
+  it('says which point, as it read, and the items behind it', () => {
+    expect(actionOf('mark', { ...m('day:2026-10-12:a', 'Military', 'Clashes'), items: [12, 15] })).toEqual({
+      action: 'mark',
+      target: 'day:2026-10-12:a',
+      headline: 'Clashes',
+      desk: 'Military',
+      items: [12, 15],
+    });
+    expect(actionOf('download', m('a')).items).toEqual([]); // a mark made before the items were kept
+  });
+  it('keeps the items of a stored mark, and drops them when they are not ids', () => {
+    expect(parseMarked(JSON.stringify([{ ...m('a'), items: [3, 4] }]))).toEqual([{ ...m('a'), items: [3, 4] }]);
+    expect(parseMarked(JSON.stringify([{ ...m('a'), items: ['3', -1] }]))).toEqual([m('a')]);
   });
 });
