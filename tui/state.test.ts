@@ -26,6 +26,7 @@ function setup(
   stack?: State['stack'], // the screen it starts on: Daily when not given
 ) {
   const done: string[] = [];
+  const recorded: string[] = []; // what was reported to the API: "mark day:2026-11-24:p1 [1,2]"
   const fx: Effects = {
     open: (url) => {
       if (!url.startsWith('http')) throw new Error('not a web link');
@@ -39,6 +40,8 @@ function setup(
     storeMarks: (marks) => void done.push(`marks ${[...marks.keys()].join(',')}`),
     storeKept: (kept) => void done.push(`kept ${kept.map((m) => m.id).join(',')}`),
     storeFormat: (format) => void done.push(`format ${format}`),
+    person: 'ana@x.test',
+    record: (actions) => void recorded.push(...actions.map((a) => `${a.action} ${a.target} [${a.items.join(',')}]`)),
     quit: () => void done.push('quit'),
     today: () => '2026-11-25',
     topics: ['ai'],
@@ -64,7 +67,7 @@ function setup(
   const answer = (rows: Row[]) => (state = { ...state, result: { key: requestKey(state), data: { ...data, rows } } });
   // The image asked for with I is done, as main.tsx tells the state.
   const finish = (status: string) => (state = drawn(state, status));
-  return { keys, answer, done, finish, view: () => derive(state, size) };
+  return { keys, answer, done, recorded, finish, fx, view: () => derive(state, size) };
 }
 
 const down = { downArrow: true };
@@ -506,4 +509,52 @@ test('Shift+I hands the card to the editor first, and holds I until the drawing 
   expect(done).toEqual(['edit point-1.png: Point 1', 'edit strike-5.png: Strike 5']);
   const country = setup([row(1, { id: '', open: { tab: 'country', code: 'FR', days: 7 } })]);
   expect(country.keys('I').status).toBe('A country has no image: Enter opens its items');
+});
+
+test('marking, copying, writing and drawing are each reported, with the items behind the point; taking a mark away is too', () => {
+  const rows = [row(1, { keep: { ...kept(1), items: [1, 2] }, card: card(1), fileName: 'point-1.md' }), row(5)];
+  const { keys, recorded } = setup(rows);
+  keys('m', { upArrow: true }, 'y', 'w', 'i');
+  expect(recorded).toEqual([
+    'mark day:2026-11-24:p1 [1,2]',
+    'copy day:2026-11-24:p1 [1,2]',
+    'download day:2026-11-24:p1 [1,2]',
+    'card day:2026-11-24:p1 [1,2]',
+  ]);
+  recorded.length = 0;
+  keys('W', 'Y', 'm'); // all the marked as one file, the marked of the day copied, and the mark taken away
+  expect(recorded).toEqual([
+    'download day:2026-11-24:p1 [1,2]',
+    'copy day:2026-11-24:p1 [1,2]',
+    'unmark day:2026-11-24:p1 [1,2]',
+  ]);
+});
+
+test('an image of an item on its own is reported as that item', () => {
+  const { keys, recorded } = setup([row(5)]);
+  keys('i');
+  expect(recorded).toEqual(['card i5 [5]']);
+});
+
+test('a copy or a file that could not be made is not reported', () => {
+  const { keys, recorded, fx } = setup(pointRows());
+  fx.copy = () => {
+    throw new Error('no clipboard');
+  };
+  expect(keys('y').status).toBe('no clipboard');
+  expect(recorded).toEqual([]);
+});
+
+test('with nobody signed in, nothing can be marked, copied, written or drawn, and nothing is reported', () => {
+  const { keys, done, recorded, fx } = setup(pointRows());
+  fx.person = null;
+  for (const key of ['m', 'y', 'w', 'i', 'I', 'W', 'Y']) {
+    const state = keys(key);
+    expect(state.status).toMatch(/^Sign in first \(pnpm tui login <site>\)/);
+    expect(state.kept).toEqual([]);
+    expect(state.drawing).toBe(false);
+  }
+  expect(done).toEqual([]);
+  expect(recorded).toEqual([]);
+  expect([...keys('x').marks.keys()]).toEqual(['i1']); // reading needs nobody
 });

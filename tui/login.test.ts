@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { signIn, signOut, siteOf, type Io } from './login';
-import { apiGet, whereFrom } from './views';
+import { apiGet, apiRecord, whereFrom, whoAmI } from './views';
 
 // A fake site: answers by path, in turn, and remembers what it was asked.
 function fakeSite(answers: Record<string, { status: number; body: unknown }[]>) {
@@ -155,4 +155,40 @@ test('a request carries the session of the terminal, and a 401 says how to sign 
   await expect(get('/digests')).rejects.toThrow(
     '401: sign in first (the sign-in has run out or was ended: pnpm tui login https://m.example.org)',
   );
+});
+
+test('the terminal asks who it is signed in as, and takes a refusal or no answer as nobody', async () => {
+  const site = fakeSite({
+    '/api/me': [
+      { status: 200, body: { email: 'ana@x.test', name: 'Ana', role: 'analyst', admin: false } },
+      { status: 401, body: { error: 'sign in first' } },
+    ],
+  });
+  const get = apiGet(whereFrom({}, { site: 'https://m.example.org', token: 'the-token' }), site.io.fetch);
+  expect(await whoAmI(get)).toBe('ana@x.test');
+  expect(await whoAmI(get)).toBeNull();
+  expect(await whoAmI(get)).toBeNull(); // the site does not answer
+});
+
+test('what the person did is reported with the session of the terminal, and a report that fails says nothing', async () => {
+  const site = fakeSite({ '/api/reader-actions': [{ status: 200, body: null }] });
+  const record = apiRecord(whereFrom({}, { site: 'https://m.example.org', token: 'the-token' }), site.io.fetch);
+  const mark = {
+    action: 'mark' as const,
+    target: 'day:2026-11-24:p1',
+    headline: 'Point 1',
+    desk: 'Military',
+    items: [1],
+  };
+  record([mark]);
+  record([]); // nothing to report: no request
+  record([mark]); // the site does not answer: dropped
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(site.seen).toHaveLength(2);
+  expect(site.seen[0]).toMatchObject({
+    url: 'https://m.example.org/api/reader-actions',
+    method: 'POST',
+    headers: { authorization: 'Bearer the-token', 'content-type': 'application/json' },
+    body: { client: 'tui', actions: [mark] },
+  });
 });

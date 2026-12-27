@@ -1,8 +1,11 @@
 // What the TUI is showing, and what each key does to it. No terminal and no network here: main.tsx draws `derive(state)` and hands every key
 // to `press`, which returns the next state. Keys can arrive several at once (a held arrow, a paste), so `press` reads only the state it is given.
 import type { Key } from 'ink';
+import type { ReaderAction } from '../api/schemas';
 import {
+  actionOf,
   inPeriod,
+  itemIds,
   joinMarked,
   markedFileName,
   markedSplit,
@@ -65,7 +68,11 @@ export const HELP: Line[] = [
   },
   { text: 'Q: Quit' },
   { text: '' },
-  { text: 'What is read and what is marked are kept on this machine, not in the database.', tone: 'dim' },
+  { text: 'What is read and what is marked are kept on this machine.', tone: 'dim' },
+  {
+    text: 'Marking, copying, writing and images need a sign-in (pnpm tui login <site>): each is kept with your name.',
+    tone: 'dim',
+  },
 ];
 
 // list: the rows. detail, brief, help, marked: a page of lines. quit, clear: a question on the bottom line, over the list or the marked ones.
@@ -209,6 +216,12 @@ export interface Effects {
   storeMarks(marks: ReadMarks): void;
   storeKept(kept: Marked[]): void;
   storeFormat(format: ExportFormat): void;
+  // Who is signed in, as the API says (GET /me); null when nobody is, or while it is not known yet. Marking, copying, writing and
+  // drawing need a person: each is reported with their name.
+  person: string | null;
+  // Reports what the person just did with a point or a storyline (POST /reader-actions). It returns at once and never fails here:
+  // a report that cannot be sent is dropped.
+  record(actions: ReaderAction[]): void;
   quit(): void;
   today(): string; // YYYY-MM-DD
   topics: string[]; // the topics that have a weekly of their own
@@ -256,6 +269,25 @@ function keep(s: State, fx: Effects, kept: Marked[], status: string): State {
   }
 }
 
+const SIGN_IN = 'Sign in first (pnpm tui login <site>): marking, copying, writing and images are kept with your name';
+
+// Does something outside the screen (attempt) and, when it worked, reports it.
+function attemptAndRecord(
+  s: State,
+  fx: Effects,
+  action: ReaderAction['action'],
+  list: Marked[],
+  work: () => string,
+): State {
+  try {
+    const status = work();
+    fx.record(list.map((m) => actionOf(action, m)));
+    return { ...s, status };
+  } catch (err) {
+    return { ...s, status: said(err) };
+  }
+}
+
 function open(s: State, fx: Effects, url: string | null | undefined): State {
   if (!url) return { ...s, status: 'Nothing to open: it has no link' };
   return attempt(s, () => (fx.open(url), `Opened ${url}`));
@@ -264,9 +296,10 @@ function open(s: State, fx: Effects, url: string | null | undefined): State {
 const NOTHING_MARKED = 'Nothing is marked: M marks a point (Daily) or a storyline (Weekly)';
 
 function writeMarked(s: State, fx: Effects, only?: 'weekly' | 'daily'): State {
+  if (!fx.person) return { ...s, status: SIGN_IN };
   const list = only ? onlyKind(s.kept, only) : s.kept;
   if (list.length === 0) return { ...s, status: only ? `No ${only} one is marked` : NOTHING_MARKED };
-  return attempt(s, () => {
+  return attemptAndRecord(s, fx, 'download', list, () => {
     const file = fx.write(markedFileName(fx.today(), only), joinMarked(list, fx.today(), s.format));
     return `${list.length} marked written to ${file}`;
   });
@@ -277,6 +310,7 @@ const periodName = (p: Period): string => (p.first === p.last ? p.first : `${p.f
 // Shift+Y copies the marked ones of the period on screen (the day of Daily, the week of Weekly), not what is left marked from before.
 // While the screen is still loading there is no period, and all the marked are copied.
 function copyMarked(s: State, period: Period | undefined, fx: Effects): State {
+  if (!fx.person) return { ...s, status: SIGN_IN };
   if (s.kept.length === 0) return { ...s, status: NOTHING_MARKED };
   const list = period ? inPeriod(s.kept, period) : s.kept;
   if (list.length === 0)
@@ -285,8 +319,11 @@ function copyMarked(s: State, period: Period | undefined, fx: Effects): State {
       status: `None of the ${s.kept.length} marked is from ${periodName(period!)}; Shift+W writes them all`,
     };
   const left = s.kept.length - list.length;
-  return attempt(
+  return attemptAndRecord(
     s,
+    fx,
+    'copy',
+    list,
     () =>
       `${list.length} marked copied as ${formatName(s.format)} (by ${fx.copy(joinMarked(list, fx.today(), s.format))})${
         left > 0 ? `; ${left} from other days left out` : ''
@@ -481,9 +518,11 @@ export function press(state: State, input: string, k: Partial<Key>, size: Size, 
   if (is('m', 'y', 'w')) {
     const item = row.keep;
     if (!item) return { ...s, status: 'Only a point (Daily) or a storyline (Weekly) can be marked, copied or written' };
+    if (!fx.person) return { ...s, status: SIGN_IN };
     if (is('m')) {
       const kept = toggleMarked(s.kept, item);
       const on = kept.length > s.kept.length;
+      fx.record([actionOf(on ? 'mark' : 'unmark', item)]);
       const marked = keep(
         s,
         fx,
@@ -499,12 +538,35 @@ export function press(state: State, input: string, k: Partial<Key>, size: Size, 
         : read;
     }
     const text = item.texts[s.format];
-    if (is('y')) return attempt(s, () => `Copied as ${formatName(s.format)} (by ${fx.copy(text)}): ${item.headline}`);
-    return attempt(s, () => `Written to ${fx.write(row.fileName ?? 'digest.md', text)}`);
+    if (is('y'))
+      return attemptAndRecord(
+        s,
+        fx,
+        'copy',
+        [item],
+        () => `Copied as ${formatName(s.format)} (by ${fx.copy(text)}): ${item.headline}`,
+      );
+    return attemptAndRecord(
+      s,
+      fx,
+      'download',
+      [item],
+      () => `Written to ${fx.write(row.fileName ?? 'digest.md', text)}`,
+    );
   }
   if (is('i', 'I')) {
     if (row.open) return { ...s, status: 'A country has no image: Enter opens its items' };
     if (s.drawing) return { ...s, status: 'Still drawing the last image…' };
+    if (!fx.person) return { ...s, status: SIGN_IN };
+    // The image is of the point or storyline; of an item on its own (Countries, Possibly new), of that item.
+    const of: Marked = row.keep ?? {
+      id: row.id,
+      headline: row.title,
+      desk: row.section ?? '',
+      texts: { plain: '', markdown: '' },
+      items: itemIds([row.id.replace(/^i/, '')]),
+    };
+    fx.record([actionOf('card', of)]);
     const name = `${(row.fileName ?? markdownFileName(row.title)).replace(/\.md$/, '')}.png`;
     if (is('I')) {
       fx.edit(name, cardOf(row));

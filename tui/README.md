@@ -60,6 +60,8 @@ A row is `[x]` when read, `*` when marked for the export, then `group importance
 - **Read** (`[x]`, key `x`) is eye-of-sauron's "processed": it says an item has been looked at, and `r` hides those.
 - **Marked** (`*`, key `m`) is the reading pages' "mark": it keeps a point (Daily) or a storyline (Weekly) for the export. The items of one point share the mark. Marking also reads the item under the cursor and, on the list, moves on to the next; taking the mark away leaves it read.
 
+Marking, copying, writing and drawing an image need a sign-in (`pnpm tui login`), as on the site: each one is reported to the API and kept with your name (the table `reader_actions`), as a record of what readers found worth exporting. With nobody signed in those keys say so and do nothing. Reading needs nobody. On a developer's machine with the login off, everyone is signed in as the developer.
+
 ## Keys
 
 Moving:
@@ -106,7 +108,7 @@ Reading:
 
 ## What it keeps, and where
 
-The API stores nothing about a person, so all of this is files on this machine, in `~/.local/state/sentinel-monitor/` (or under `XDG_STATE_HOME`):
+The API keeps none of this for a person (only the record of what was marked and exported, above), so all of it is files on this machine, in `~/.local/state/sentinel-monitor/` (or under `XDG_STATE_HOME`):
 
 | File | What |
 |---|---|

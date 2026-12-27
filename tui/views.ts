@@ -9,7 +9,9 @@ import type {
   DigestSummary,
   MapCountryResponse,
   MapResponse,
+  MeResponse,
   PossiblyNewResponse,
+  ReaderAction,
   WeeklyDigest,
   WeeklyDigestSummary,
 } from '../api/schemas';
@@ -74,6 +76,34 @@ export function apiGet(where: Where, doFetch: typeof fetch = fetch): Get {
       throw new Error(`${res.status}: ${typeof said === 'string' ? said : res.statusText}${hint}`);
     }
     return body as T;
+  };
+}
+
+// Who the API takes the terminal for (GET /me): the email, or null when nobody is signed in or the API cannot be reached.
+export async function whoAmI(get: Get): Promise<string | null> {
+  try {
+    return (await get<MeResponse>('/me')).email || null;
+  } catch {
+    return null;
+  }
+}
+
+// Reports what the person did with a point or a storyline (POST /reader-actions), as the pages do. Nothing waits for it and nothing is
+// said when it fails: the mark, the copy or the file is already made.
+export function apiRecord(where: Where, doFetch: typeof fetch = fetch): (actions: ReaderAction[]) => void {
+  const { base, cookie, token } = where;
+  return (actions) => {
+    if (actions.length === 0) return;
+    void doFetch(`${base}/reader-actions`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...(cookie && { cookie }),
+        ...(token && { authorization: `Bearer ${token}` }),
+      },
+      body: JSON.stringify({ client: 'tui', actions }),
+      signal: AbortSignal.timeout(60_000),
+    }).catch(() => {});
   };
 }
 
