@@ -2,11 +2,19 @@
 // Daily, Weekly and AI pages but not across devices. Each mark keeps the item's text as it was when marked, so "download all"
 // works on any page, not only the one the item came from.
 // This file is plain functions; the storage and the React hook are in markedStore.ts.
+import type { ReaderAction } from '../../api/schemas';
 import type { ExportFormat } from './markdown';
 
 // `texts` has the item written in each format, so "download all" follows the format chosen in Settings → Export at the time of the
-// download, not at the time of the mark. `desk` is the threat it was filed under, as the page names it ("Military").
-export type Marked = { id: string; headline: string; desk: string; texts: Record<ExportFormat, string> };
+// download, not at the time of the mark. `desk` is the threat it was filed under, as the page names it ("Military"). `items` are the
+// items behind it (analyzable_items.id), for the record of what readers do (actionOf); a mark made before that record has none.
+export type Marked = {
+  id: string;
+  headline: string;
+  desk: string;
+  texts: Record<ExportFormat, string>;
+  items?: number[];
+};
 
 const isText = (v: unknown): v is string => typeof v === 'string';
 
@@ -24,13 +32,44 @@ export function parseMarked(raw: string | null): Marked[] {
   return data.flatMap((m): Marked[] => {
     if (!m || !isText(m.id) || !isText(m.headline)) return [];
     const desk = isText(m.desk) ? m.desk : '';
+    const items = Array.isArray(m.items) && m.items.every(isItemId) ? { items: m.items as number[] } : {};
     if (m.texts && isText(m.texts.plain) && isText(m.texts.markdown))
-      return [{ id: m.id, headline: m.headline, desk, texts: { plain: m.texts.plain, markdown: m.texts.markdown } }];
+      return [
+        { id: m.id, headline: m.headline, desk, texts: { plain: m.texts.plain, markdown: m.texts.markdown }, ...items },
+      ];
     if (isText(m.markdown))
       return [{ id: m.id, headline: m.headline, desk, texts: { plain: m.markdown, markdown: m.markdown } }];
     return [];
   });
 }
+
+const isItemId = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
+
+// The ids of the items behind a point or a storyline, out of their keys: a daily report's key is the id ("123"), a weekly's has the
+// daily report before it ("45/123"). Each once; a key of another shape is left out.
+export const itemIds = (keys: string[]): number[] => [
+  ...new Set(keys.map((k) => Number(k.slice(k.lastIndexOf('/') + 1))).filter(isItemId)),
+];
+
+// What is reported when a person marks, copies, downloads or draws a point or storyline (POST /reader-actions): which one, as it read,
+// and the items behind it.
+export const actionOf = (action: ReaderAction['action'], m: Marked): ReaderAction => ({
+  action,
+  target: m.id.slice(0, 200),
+  headline: m.headline.slice(0, 500),
+  desk: m.desk.slice(0, 100),
+  items: (m.items ?? []).slice(0, 2000),
+});
+
+// What a point or storyline is, as the pages write it in `data-report` on its element: what ReportReading reports when a source of it
+// is opened or it is unfolded.
+export const reportOf = (id: string, headline: string, desk: string, items: number[]): string =>
+  JSON.stringify({
+    target: id.slice(0, 200),
+    headline: headline.slice(0, 500),
+    desk: desk.slice(0, 100),
+    items: items.slice(0, 2000),
+  });
 
 // Marking an item that is already marked unmarks it. New marks go last, so the file follows the order they were marked in.
 export function toggleMarked(list: Marked[], item: Marked): Marked[] {

@@ -38,7 +38,7 @@ export const EFFORT: Record<keyof typeof MODELS, Effort> = {
 export const PROMPTS = {
   triageChan: 'triage-chan.v1',
   reviewChan: 'review-chan.v1',
-  triage: 'triage.v1',
+  triage: 'triage.v2',
   review: 'review.v2',
   reportSection: 'report-section.v1',
   reportSummary: 'report-summary.v2',
@@ -243,7 +243,9 @@ export const PIPELINE = {
   // stage 1 scores run higher). The report grows on a heavy day and shrinks on a quiet one. Before, it took the 600 most important items
   // of the day, so it had exactly 600 on most days (21 of 28, Nov 20–Dec 17) and its length said nothing about the day (#10). Over the
   // report windows of Nov 20–Dec 18 this rule takes 566 a day on average (340–840), about what the 600 cost.
-  reportPass: { bar: 7, news: 7, other: 8 },
+  // An item with no desk at all (the report's "Other" section) is in at `noDesk`: stage 1 lets few of them through, so the section is small
+  // and a 6 there (the UN left without a secretary-general, in the week measured) would otherwise be dropped (#13).
+  reportPass: { bar: 7, news: 7, other: 8, noDesk: 6 },
   reportMaxItems: 1000, // a safety cap on one report (a backlog, a flood of near-duplicates): the most important first. Never reached in that month
   // The top of the daily report: every point whose severity (the highest importance among its items) is at the bar or above, so a heavy
   // day has a longer top. Never fewer than 6, the size the top had before it could vary: the 6 most severe when fewer reach the bar.

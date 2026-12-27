@@ -40,7 +40,8 @@ import {
   type State,
 } from './state';
 import { signIn, signOut } from './login';
-import { apiGet, load, whereFrom, type Get } from './views';
+import type { ReaderAction } from '../api/schemas';
+import { apiGet, apiRecord, load, whereFrom, whoAmI, type Get } from './views';
 
 const TONE: Record<Tone, { color?: string; bold?: boolean }> = {
   title: { bold: true },
@@ -49,7 +50,7 @@ const TONE: Record<Tone, { color?: string; bold?: boolean }> = {
   warm: { color: '#ffaf5f' },
 };
 
-function App({ get }: { get: Get }) {
+function App({ get, record }: { get: Get; record: (actions: ReaderAction[]) => void }) {
   const { exit, suspendTerminal } = useApp();
   const size = useWindowSize();
   // Several keys can arrive before a redraw (a held arrow, a paste), and each must see what the one before did: the handlers read and
@@ -60,6 +61,10 @@ function App({ get }: { get: Get }) {
     live.current = next;
     setState(next);
   };
+
+  // Who is signed in: asked once. Until the answer comes, and when nobody is, the keys that need a person say so.
+  const [person, setPerson] = useState<string | null>(null);
+  useEffect(() => void whoAmI(get).then(setPerson), [get]);
 
   const effects: Effects = {
     open: openInBrowser,
@@ -94,6 +99,8 @@ function App({ get }: { get: Get }) {
     storeMarks: saveMarks,
     storeKept: saveKept,
     storeFormat: saveFormat,
+    person,
+    record,
     quit: exit,
     today: () => new Date().toISOString().slice(0, 10),
     topics: Object.keys(WEEKLY_TOPICS),
@@ -306,4 +313,5 @@ if (!process.stdin.isTTY || !process.stdout.isTTY) {
   console.error('The TUI needs a terminal: run `pnpm tui` in one.');
   process.exit(1);
 }
-await render(<App get={apiGet(whereFrom(process.env, loadLogin()))} />, { alternateScreen: true }).waitUntilExit();
+const where = whereFrom(process.env, loadLogin());
+await render(<App get={apiGet(where)} record={apiRecord(where)} />, { alternateScreen: true }).waitUntilExit();

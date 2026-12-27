@@ -9,7 +9,9 @@ import type {
   DigestSummary,
   MapCountryResponse,
   MapResponse,
+  MeResponse,
   PossiblyNewResponse,
+  ReaderAction,
   WeeklyDigest,
   WeeklyDigestSummary,
 } from '../api/schemas';
@@ -76,6 +78,37 @@ export function apiGet(where: Where, doFetch: typeof fetch = fetch): Get {
     return body as T;
   };
 }
+
+// Who the API takes the terminal for (GET /me): the email, or null when nobody is signed in or the API cannot be reached.
+export async function whoAmI(get: Get): Promise<string | null> {
+  try {
+    return (await get<MeResponse>('/me')).email || null;
+  } catch {
+    return null;
+  }
+}
+
+// Reports what the person did with a point or a storyline (POST /reader-actions), as the pages do. Nothing waits for it and nothing is
+// said when it fails: the mark, the copy or the file is already made.
+export function apiRecord(where: Where, doFetch: typeof fetch = fetch): (actions: ReaderAction[]) => void {
+  const { base, cookie, token } = where;
+  const send = (actions: ReaderAction[]) =>
+    void doFetch(`${base}/reader-actions`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...(cookie && { cookie }),
+        ...(token && { authorization: `Bearer ${token}` }),
+      },
+      body: JSON.stringify({ client: 'tui', actions }),
+      signal: AbortSignal.timeout(60_000),
+    }).catch(() => {});
+  // The API takes at most AT_ONCE actions in a request: a long page read with Shift+X goes in several.
+  return (actions) => {
+    for (let i = 0; i < actions.length; i += AT_ONCE) send(actions.slice(i, i + AT_ONCE));
+  };
+}
+const AT_ONCE = 200; // ReaderActionsBody, api/reader-actions/schemas.ts
 
 export interface Loaded {
   heading: string;

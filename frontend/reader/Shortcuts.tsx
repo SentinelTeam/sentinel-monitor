@@ -4,6 +4,7 @@
 // keeps one of them as the current one and presses the buttons that are already there. This renders nothing but the help panel.
 import { useEffect, useState } from 'react';
 import { Navigator, type Page } from './navigation';
+import { OPENED } from './ReportReading';
 import { HELP } from './shortcuts';
 
 // The real browser: the items that have a box (a storyline hidden under "Show all" has none), the screen, the new tab.
@@ -16,7 +17,10 @@ const browser: Page = {
     ),
   tops: (list) => list.map((el) => el.getBoundingClientRect().top),
   scrollTo: (el) => el.scrollIntoView({ block: 'start' }), // each item has a scroll-margin-top, so its title is not under the edge
-  openTab: (url) => void window.open(url, '_blank', 'noopener,noreferrer'),
+  openTab: (url, item) => {
+    window.open(url, '_blank', 'noopener,noreferrer');
+    item.dispatchEvent(new CustomEvent(OPENED, { bubbles: true })); // ReportReading reports it, when it is on the page
+  },
   markedDownload: () => document.querySelector<HTMLElement>('[data-action="download-marked"]'),
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 };

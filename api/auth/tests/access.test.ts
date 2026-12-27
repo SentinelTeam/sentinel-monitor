@@ -32,6 +32,7 @@ const TABLE: [string, string, Role][] = [
   ['GET', '/research/3', 'analyst'],
   ['POST', '/research', 'analyst'],
   ['PUT', '/forecast-questions/7/rating', 'analyst'],
+  ['POST', '/reader-actions', 'reader'],
   ['DELETE', '/research/3', 'analyst'],
   ['GET', '/twitter/lists', 'analyst'],
   ['GET', '/twitter/accounts', 'admin'],

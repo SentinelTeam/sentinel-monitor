@@ -26,6 +26,7 @@ function setup(
   stack?: State['stack'], // the screen it starts on: Daily when not given
 ) {
   const done: string[] = [];
+  const recorded: string[] = []; // what was reported to the API: "mark day:2026-11-24:p1 [1,2]"
   const fx: Effects = {
     open: (url) => {
       if (!url.startsWith('http')) throw new Error('not a web link');
@@ -40,6 +41,8 @@ function setup(
     storeMarks: (marks) => void done.push(`marks ${[...marks.keys()].join(',')}`),
     storeKept: (kept) => void done.push(`kept ${kept.map((m) => m.id).join(',')}`),
     storeFormat: (format) => void done.push(`format ${format}`),
+    person: 'ana@x.test',
+    record: (actions) => void recorded.push(...actions.map((a) => `${a.action} ${a.target} [${a.items.join(',')}]`)),
     quit: () => void done.push('quit'),
     today: () => '2026-11-25',
     topics: ['ai'],
@@ -67,7 +70,7 @@ function setup(
   const finish = (status: string) => (state = drawn(state, status));
   // The web search asked for with / answers, as main.tsx tells the state.
   const results = (query: string, got: Parameters<typeof found>[2]) => (state = found(state, query, got));
-  return { keys, answer, done, finish, results, state: () => state, view: () => derive(state, size) };
+  return { keys, answer, done, recorded, finish, results, fx, state: () => state, view: () => derive(state, size) };
 }
 
 const down = { downArrow: true };
@@ -568,4 +571,115 @@ test('a search that fails says why, and a country has nothing to search for', ()
   const c = setup([row(1, { id: '', open: { tab: 'country', code: 'IRN', days: 7 } })]);
   expect(c.keys('/').status).toContain('nothing to search for');
   expect(c.done).toEqual([]);
+});
+
+test('marking, copying, writing and drawing are each reported, with the items behind the point; taking a mark away is too', () => {
+  const rows = [row(1, { keep: { ...kept(1), items: [1, 2] }, card: card(1), fileName: 'point-1.md' }), row(5)];
+  const { keys, recorded } = setup(rows);
+  keys('m', { upArrow: true }, 'y', 'w', 'i');
+  expect(recorded).toEqual([
+    'mark day:2026-11-24:p1 [1,2]',
+    'copy day:2026-11-24:p1 [1,2]',
+    'download day:2026-11-24:p1 [1,2]',
+    'card day:2026-11-24:p1 [1,2]',
+  ]);
+  recorded.length = 0;
+  keys('W', 'Y', 'm'); // all the marked as one file, the marked of the day copied, and the mark taken away
+  expect(recorded).toEqual([
+    'download day:2026-11-24:p1 [1,2]',
+    'copy day:2026-11-24:p1 [1,2]',
+    'unmark day:2026-11-24:p1 [1,2]',
+  ]);
+});
+
+test('an image of an item on its own is reported as that item', () => {
+  const { keys, recorded } = setup([row(5)]);
+  keys('i');
+  expect(recorded).toEqual(['card i5 [5]']);
+});
+
+test('a copy or a file that could not be made is not reported', () => {
+  const { keys, recorded, fx } = setup(pointRows());
+  fx.copy = () => {
+    throw new Error('no clipboard');
+  };
+  expect(keys('y').status).toBe('no clipboard');
+  expect(recorded).toEqual([]);
+});
+
+test('with nobody signed in, nothing can be marked, copied, written or drawn, and nothing is reported', () => {
+  const { keys, done, recorded, fx } = setup(pointRows());
+  fx.person = null;
+  for (const key of ['m', 'y', 'w', 'i', 'I', 'W', 'Y']) {
+    const state = keys(key);
+    expect(state.status).toMatch(/^Sign in first \(pnpm tui login <site>\)/);
+    expect(state.kept).toEqual([]);
+    expect(state.drawing).toBe(false);
+  }
+  expect(done).toEqual([]);
+  expect(recorded).toEqual([]);
+  expect([...keys('x').marks.keys()]).toEqual(['i1']); // reading needs nobody
+});
+
+test('s is reported as the point it wrote to the minutes, or as the item on its own; signed out it still writes, and reports nothing', () => {
+  const { keys, done, recorded, fx } = setup([row(1, { keep: { ...kept(1), items: [1, 2] } }), row(5)]);
+  keys('s', down, 's');
+  expect(recorded).toEqual(['minutes day:2026-11-24:p1 [1,2]', 'minutes i5 [5]']);
+  recorded.length = 0;
+  fx.person = null;
+  expect(keys('s').status).toBe('Saved to /minutes/2026-48/own.md');
+  expect(done).toHaveLength(3);
+  expect(recorded).toEqual([]);
+});
+
+test('x, C and Shift+X report what became read and what stopped being read, each item once; m reports the mark only', () => {
+  const { keys, recorded } = setup(pointRows().map((r) => ({ ...r, cluster: r.keep!.id })));
+  keys('x'); // the first item
+  expect(recorded).toEqual(['read i1 [1]']);
+  recorded.length = 0;
+  keys({ upArrow: true }, 'c'); // its point: the first is read already, so only the second is new
+  expect(recorded).toEqual(['read i2 [2]']);
+  recorded.length = 0;
+  keys('X'); // the page: the two that were left
+  expect(recorded).toEqual(['read i3 [3]', 'read i4 [4]']);
+  recorded.length = 0;
+  keys('X'); // all read: taken back
+  expect(recorded).toEqual(['unread i1 [1]', 'unread i2 [2]', 'unread i3 [3]', 'unread i4 [4]']);
+  recorded.length = 0;
+  keys('m'); // marks the point for the export, and reads the item: only the mark is reported
+  expect(recorded).toEqual(['mark day:2026-11-24:p2 []']); // the cursor was left on the third row by C
+});
+
+test('with nobody signed in, reading works and is not reported', () => {
+  const { keys, recorded, fx } = setup();
+  fx.person = null;
+  expect(keys('x', 'X').marks.size).toBe(5);
+  expect(recorded).toEqual([]);
+});
+
+test('a filter is reported once, as the expression typed and the items it took; one that is not an expression is not', () => {
+  const { keys, recorded } = setup();
+  keys('f', ...'strike', { return: true });
+  expect(recorded).toEqual(['filter strike [1,3,5,7,9,11]']);
+  recorded.length = 0;
+  keys('f', ...'(', { return: true });
+  expect(recorded).toEqual([]);
+});
+
+test('opening a source and opening an item’s page are reported; a row with no link, and a source of the brief, are not', () => {
+  const { keys, recorded } = setup([row(1), row(2, { url: null })]);
+  keys('o', { return: true }); // the source, then the item's page
+  expect(recorded).toEqual(['open i1 [1]', 'view i1 [1]']);
+  recorded.length = 0;
+  keys({ escape: true }, down, 'o'); // nothing to open
+  expect(recorded).toEqual([]);
+  const cited = setup([row(1, { cites: ['https://example.org/a'] })], {
+    brief: { lines: [], cites: ['https://example.org/b'] },
+  });
+  cited.keys({ return: true }, '1'); // a numbered source on the item's page
+  expect(cited.recorded).toEqual(['view i1 [1]', 'open i1 [1]']);
+  cited.recorded.length = 0;
+  cited.keys({ escape: true }, 'b', '1'); // a numbered source of the brief: opened, and of no one item
+  expect(cited.done.at(-1)).toBe('open https://example.org/b');
+  expect(cited.recorded).toEqual([]);
 });

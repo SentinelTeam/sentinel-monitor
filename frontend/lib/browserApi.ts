@@ -4,6 +4,7 @@ import type {
   ApiUser,
   ModelHosts,
   ModelOption,
+  ReaderAction,
   BrowseItem,
   ForecastRating,
   TwitterAddResult,
@@ -53,6 +54,11 @@ export const getWeeklySourceItems = (weekEnd: string, source: string, topic?: st
 // What the person thinks of a forecasting question (analysts and above): four marks from 1 to 5, or null, and notes.
 export const rateForecastQuestion = (id: number, rating: ForecastRating) =>
   call<ForecastRating>('PUT', `forecast-questions/${id}/rating`, rating);
+
+// Says what the person just did with a point or a storyline (marked it, copied it, downloaded it), so that it is kept with their name.
+// These need a person: with nobody signed in the call sends the browser to the login, and it throws.
+export const recordActions = (actions: ReaderAction[]) =>
+  call<null>('POST', 'reader-actions', { client: 'web', actions });
 
 const who = (username: string) => `twitter/accounts/${encodeURIComponent(username)}`;
 

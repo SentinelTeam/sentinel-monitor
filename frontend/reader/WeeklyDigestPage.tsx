@@ -12,6 +12,10 @@ import { Header } from './Header';
 import { KeysInfo } from './KeysInfo';
 import { markdownFileName, storylineBetterSource, storylineMarkdown } from './markdown';
 import { MarkdownActions } from './MarkdownActions';
+import { itemIds, reportOf } from './marked';
+import { ReportReading } from './ReportReading';
+import { SignedIn } from './SignedIn';
+import { SignInToExport } from './SignInToExport';
 import { Shortcuts } from './Shortcuts';
 import { Sources } from './Sources';
 import { storylineItems } from '../../api/weekly-digests/by-source';
@@ -176,6 +180,9 @@ function Body({ weekly, list, kind }: { weekly: WeeklyDigest; list: WeeklyDigest
 
       <div className="page">
         <Shortcuts />
+        <SignedIn>
+          <ReportReading />
+        </SignedIn>
         <main className="dg-main wk-main">
           <SourceSwitch
             groups={sources}
@@ -220,7 +227,13 @@ function Body({ weekly, list, kind }: { weekly: WeeklyDigest; list: WeeklyDigest
                     const hit = storylines.get(id);
                     return (
                       hit && (
-                        <article key={id} className="wk-card" data-nav id={`top-${id}`}>
+                        <article
+                          key={id}
+                          className="wk-card"
+                          data-nav
+                          id={`top-${id}`}
+                          data-report={reportOfStoryline(hit.storyline, weekly.points, hit.desk, scope)}
+                        >
                           <h3 className="story-title">
                             <Severity value={hit.storyline.severity} /> {hit.storyline.headline}
                           </h3>
@@ -337,6 +350,14 @@ function Body({ weekly, list, kind }: { weekly: WeeklyDigest; list: WeeklyDigest
   );
 }
 
+// The items behind a storyline: those of the daily points it was built from.
+const itemsBehind = (l: Storyline, points: WeeklyDigest['points']): number[] =>
+  itemIds(l.points.flatMap((p) => (points[`${p.digestId}/${p.pointId}`]?.items ?? []).map((i) => i.key)));
+
+// What a storyline is, for the reports of what a reader does with it (the same id MarkdownActions gives it).
+const reportOfStoryline = (l: Storyline, points: WeeklyDigest['points'], desk: string, scope: string): string =>
+  reportOf(`${scope}:${l.id}`, l.headline, desk, itemsBehind(l, points));
+
 // One storyline as a line: severity, headline, days. It opens to its text and the sources behind it.
 function Row({
   storyline: l,
@@ -358,7 +379,12 @@ function Row({
   lead?: SourceItem[]; // there: their items, shown first when the line is opened, before the storyline's text and all its sources
 }) {
   return (
-    <details className="wk-row" data-nav id={copyIn ? `${l.id}-in-${copyIn}` : l.id}>
+    <details
+      className="wk-row"
+      data-nav
+      id={copyIn ? `${l.id}-in-${copyIn}` : l.id}
+      data-report={reportOfStoryline(l, points, desk, scope)}
+    >
       <summary>
         <Severity value={l.severity} />
         <span className="wk-title">{l.headline}</span>
@@ -431,16 +457,19 @@ function StorylineBody({
       </div>
       {better && <BetterSourceView source={better} />}
       <Sources points={behind} />
-      <MarkdownActions
-        id={`${scope}:${l.id}`}
-        headline={l.headline}
-        desk={desk}
-        texts={{
-          plain: storylineMarkdown(l, points, 'plain'),
-          markdown: storylineMarkdown(l, points, 'markdown'),
-        }}
-        fileName={markdownFileName(l.headline)}
-      />
+      <SignedIn otherwise={<SignInToExport />}>
+        <MarkdownActions
+          id={`${scope}:${l.id}`}
+          headline={l.headline}
+          desk={desk}
+          texts={{
+            plain: storylineMarkdown(l, points, 'plain'),
+            markdown: storylineMarkdown(l, points, 'markdown'),
+          }}
+          items={itemsBehind(l, points)}
+          fileName={markdownFileName(l.headline)}
+        />
+      </SignedIn>
     </>
   );
 }
