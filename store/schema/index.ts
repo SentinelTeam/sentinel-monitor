@@ -15,6 +15,7 @@ export * from './digests';
 export * from './analysis';
 export * from './novelty';
 export * from './forecast';
+export * from './reader-actions';
 export * from './asks';
 export * from './auth';
 export * from './views';
