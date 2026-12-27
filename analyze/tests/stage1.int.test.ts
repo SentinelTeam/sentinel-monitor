@@ -152,7 +152,7 @@ describe('stage 1, 4chan posts', () => {
     expect(await chanStates()).toEqual([[true, 'pending_2']]);
     expect((await sql`SELECT kind, prompt_1 FROM analyzable_items`)[0]).toMatchObject({
       kind: 'chan_post',
-      prompt_1: 'triage.v1+triage-chan.v1',
+      prompt_1: 'triage.v2+triage-chan.v1',
     });
   });
 

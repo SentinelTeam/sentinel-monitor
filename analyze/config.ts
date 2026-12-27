@@ -38,7 +38,7 @@ export const EFFORT: Record<keyof typeof MODELS, Effort> = {
 export const PROMPTS = {
   triageChan: 'triage-chan.v1',
   reviewChan: 'review-chan.v1',
-  triage: 'triage.v1',
+  triage: 'triage.v2',
   review: 'review.v2',
   reportSection: 'report-section.v1',
   reportSummary: 'report-summary.v2',
