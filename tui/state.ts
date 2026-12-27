@@ -244,7 +244,9 @@ function go(s: State, stack: View[]): State {
   return { ...s, stack, selected: 0, scroll: 0, mode: 'list' };
 }
 
-function mark(s: State, fx: Effects, ids: string[], to?: boolean): State {
+// `rows`: the rows the person said were read, or not read any more, to report (x, C, Shift+X): each one that changed, once. Left
+// out when the read mark comes with something else that is reported by itself (a mark for the export, a filter).
+function mark(s: State, fx: Effects, ids: string[], to?: boolean, rows: Row[] = []): State {
   const wanted = ids.filter(Boolean);
   if (wanted.length === 0) return s;
   const marks = new Map(s.marks);
@@ -252,6 +254,11 @@ function mark(s: State, fx: Effects, ids: string[], to?: boolean): State {
     if (to ?? !marks.has(id)) marks.set(id, fx.today());
     else marks.delete(id);
   }
+  const changed = (r: Row, i: number) =>
+    !!r.id && s.marks.has(r.id) !== marks.has(r.id) && rows.findIndex((o) => o.id === r.id) === i;
+  const now = rows.filter(changed);
+  report(fx, 'read', now.filter((r) => marks.has(r.id)).map(subject));
+  report(fx, 'unread', now.filter((r) => !marks.has(r.id)).map(subject));
   try {
     fx.storeMarks(marks);
     return { ...s, marks };
@@ -496,13 +503,14 @@ export function press(state: State, input: string, k: Partial<Key>, size: Size, 
           ? 'storylines of this block'
           : `${part === 'main' ? 'main ' : part === 'more' ? 'more ' : ''}items of ${cluster}`;
       const members = d.list.flatMap((r, i) => (r.cluster === cluster && r.part === part ? [i] : []));
-      const ids = members.map((i) => d.list[i]!.id);
+      const rows = members.map((i) => d.list[i]!);
+      const ids = rows.map((r) => r.id);
       // On a point that is all read, C takes the marks away again, and the cursor stays to see it.
       if (allRead(s, ids)) {
-        const unmarked = mark(s, fx, ids, false);
+        const unmarked = mark(s, fx, ids, false, rows);
         return { ...unmarked, status: unmarked.status || `${members.length} ${what} not read any more` };
       }
-      const marked = mark(s, fx, ids, true);
+      const marked = mark(s, fx, ids, true, rows);
       const after = Math.min(d.list.length - 1, members.at(-1)! + 1);
       return {
         ...marked,
@@ -511,10 +519,11 @@ export function press(state: State, input: string, k: Partial<Key>, size: Size, 
       };
     }
     if (is('X', 'p')) {
-      const ids = d.list.slice(d.page * d.pageSize, (d.page + 1) * d.pageSize).map((r) => r.id);
+      const rows = d.list.slice(d.page * d.pageSize, (d.page + 1) * d.pageSize);
+      const ids = rows.map((r) => r.id);
       // On a page that is all read, X takes the marks away again.
-      if (allRead(s, ids)) return { ...mark(s, fx, ids, false), status: 'This page is not read any more' };
-      const marked = mark(s, fx, ids, true);
+      if (allRead(s, ids)) return { ...mark(s, fx, ids, false, rows), status: 'This page is not read any more' };
+      const marked = mark(s, fx, ids, true, rows);
       // With the read hidden the next page comes up by itself.
       return !s.hideRead && d.page + 1 < d.pages ? { ...marked, selected: (d.page + 1) * d.pageSize } : marked;
     }
@@ -528,7 +537,7 @@ export function press(state: State, input: string, k: Partial<Key>, size: Size, 
   if (is('o', 'O')) return open(s, fx, row.url ?? row.discussionUrl);
   if (is('d', 'D')) return open(s, fx, row.discussionUrl);
   if (is('x')) {
-    const marked = mark(s, fx, [row.id]);
+    const marked = mark(s, fx, [row.id], undefined, [row]);
     // On the list the cursor moves on, as in eye-of-sauron; with the read hidden, the next row comes to the cursor by itself.
     return s.mode === 'list' && !s.hideRead && row.id
       ? { ...marked, selected: Math.min(d.list.length - 1, d.at + 1) }

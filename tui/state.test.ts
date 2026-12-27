@@ -569,3 +569,28 @@ test('s is reported as the point it wrote to the minutes, or as the item on its 
   expect(done).toHaveLength(3);
   expect(recorded).toEqual([]);
 });
+
+test('x, C and Shift+X report what became read and what stopped being read, each item once; m reports the mark only', () => {
+  const { keys, recorded } = setup(pointRows().map((r) => ({ ...r, cluster: r.keep!.id })));
+  keys('x'); // the first item
+  expect(recorded).toEqual(['read i1 [1]']);
+  recorded.length = 0;
+  keys({ upArrow: true }, 'c'); // its point: the first is read already, so only the second is new
+  expect(recorded).toEqual(['read i2 [2]']);
+  recorded.length = 0;
+  keys('X'); // the page: the two that were left
+  expect(recorded).toEqual(['read i3 [3]', 'read i4 [4]']);
+  recorded.length = 0;
+  keys('X'); // all read: taken back
+  expect(recorded).toEqual(['unread i1 [1]', 'unread i2 [2]', 'unread i3 [3]', 'unread i4 [4]']);
+  recorded.length = 0;
+  keys('m'); // marks the point for the export, and reads the item: only the mark is reported
+  expect(recorded).toEqual(['mark day:2026-11-24:p2 []']); // the cursor was left on the third row by C
+});
+
+test('with nobody signed in, reading works and is not reported', () => {
+  const { keys, recorded, fx } = setup();
+  fx.person = null;
+  expect(keys('x', 'X').marks.size).toBe(5);
+  expect(recorded).toEqual([]);
+});

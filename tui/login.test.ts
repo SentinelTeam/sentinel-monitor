@@ -192,3 +192,20 @@ test('what the person did is reported with the session of the terminal, and a re
     body: { client: 'tui', actions: [mark] },
   });
 });
+
+test('a long list of actions is reported in requests of 200', async () => {
+  const ok = { status: 200, body: null };
+  const site = fakeSite({ '/api/reader-actions': [ok, ok, ok] });
+  const record = apiRecord(whereFrom({}, { site: 'https://m.example.org', token: 'the-token' }), site.io.fetch);
+  record(
+    Array.from({ length: 450 }, (_, i) => ({
+      action: 'read' as const,
+      target: `i${i + 1}`,
+      headline: '',
+      desk: '',
+      items: [i + 1],
+    })),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(site.seen.map((r) => (r.body as { actions: unknown[] }).actions.length)).toEqual([200, 200, 50]);
+});

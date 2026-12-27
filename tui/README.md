@@ -62,7 +62,7 @@ A row is `[x]` when read, `*` when marked for the export, then `group importance
 
 Marking, copying, writing and drawing an image need a sign-in (`pnpm tui login`), as on the site: each one is reported to the API and kept with your name (the table `reader_actions`), as a record of what readers found worth exporting. With nobody signed in those keys say so and do nothing. Reading needs nobody.
 
-Other keys are reported too when you are signed in, and work the same when you are not: `s` (the minutes). On a developer's machine with the login off, everyone is signed in as the developer.
+Other keys are reported too when you are signed in, and work the same when you are not: `s` (the minutes), and `x`, `c` and `Shift+X` (each item or storyline that becomes read, or stops being read). On a developer's machine with the login off, everyone is signed in as the developer.
 
 ## Keys
 

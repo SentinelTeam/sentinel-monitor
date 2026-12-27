@@ -92,8 +92,7 @@ export async function whoAmI(get: Get): Promise<string | null> {
 // said when it fails: the mark, the copy or the file is already made.
 export function apiRecord(where: Where, doFetch: typeof fetch = fetch): (actions: ReaderAction[]) => void {
   const { base, cookie, token } = where;
-  return (actions) => {
-    if (actions.length === 0) return;
+  const send = (actions: ReaderAction[]) =>
     void doFetch(`${base}/reader-actions`, {
       method: 'POST',
       headers: {
@@ -104,8 +103,12 @@ export function apiRecord(where: Where, doFetch: typeof fetch = fetch): (actions
       body: JSON.stringify({ client: 'tui', actions }),
       signal: AbortSignal.timeout(60_000),
     }).catch(() => {});
+  // The API takes at most AT_ONCE actions in a request: a long page read with Shift+X goes in several.
+  return (actions) => {
+    for (let i = 0; i < actions.length; i += AT_ONCE) send(actions.slice(i, i + AT_ONCE));
   };
 }
+const AT_ONCE = 200; // ReaderActionsBody, api/reader-actions/schemas.ts
 
 export interface Loaded {
   heading: string;
