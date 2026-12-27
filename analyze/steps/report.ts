@@ -91,7 +91,8 @@ async function readReady(limit: number, window?: { start: Date; end: Date }): Pr
       LEFT JOIN forum_comments fc ON fc.id = q.forum_comment_id LEFT JOIN news_articles fp ON fp.id = fc.post_id
       WHERE ${window ? sql`q.state IN ('ready', 'reported') AND ${published} >= ${window.start.toISOString()}::timestamptz AND ${published} < ${window.end.toISOString()}::timestamptz` : sql`q.state = 'ready'`}
         AND (q.importance >= ${pass.bar}
-             OR (q.importance >= ${PIPELINE.stage2Pass} AND q.score_1 >= CASE q.kind WHEN 'news_article' THEN ${pass.news}::int ELSE ${pass.other}::int END))) ready
+             OR (q.importance >= ${PIPELINE.stage2Pass} AND q.score_1 >= CASE q.kind WHEN 'news_article' THEN ${pass.news}::int ELSE ${pass.other}::int END)
+             OR (q.importance >= ${pass.noDesk} AND cardinality(q.scopes) = 0))) ready
     ORDER BY importance DESC, published_at DESC
     LIMIT ${limit}`;
   // An item with no link outside Reddit and Twitter of its own links to where a link in its text leads: a tweet's, or the text of a Reddit

@@ -426,12 +426,16 @@ describe('report', () => {
     const sixNewsLow = await rate(6, 6); // out
     const sixTweet = await tweet('1', 8); // a tweet needs 8 at stage 1: in
     const sixTweetLow = await tweet('2', 7); // out
+    const sixNoDesk = await rate(6, 5); // an item with no desk at all (the Other section) is in at 6
+    await sql`UPDATE analyzable_items SET scopes = '{}' WHERE id = ${sixNoDesk}`;
+    const sixCountry = await rate(6, 5); // one with only a country has a desk: out
+    await sql`UPDATE analyzable_items SET scopes = ${['country:IND']}::text[] WHERE id = ${sixCountry}`;
 
-    expect(await reportOnce('r1', { now: NOW })).toMatchObject({ status: 'done', items: 3 });
+    expect(await reportOnce('r1', { now: NOW })).toMatchObject({ status: 'done', items: 4 });
     const rows = await sql`SELECT id::int, state FROM analyzable_items`;
     const state = new Map(rows.map((r) => [r.id as number, r.state as string]));
-    expect([seven, sixNews, sixTweet].map((id) => state.get(id))).toEqual(['reported', 'reported', 'reported']);
-    expect([sixNewsLow, sixTweetLow].map((id) => state.get(id))).toEqual(['ready', 'ready']);
+    expect([seven, sixNews, sixTweet, sixNoDesk].map((id) => state.get(id))).toEqual(['reported', 'reported', 'reported', 'reported']);
+    expect([sixNewsLow, sixTweetLow, sixCountry].map((id) => state.get(id))).toEqual(['ready', 'ready', 'ready']);
   });
 
   it('items that are not ready are left alone', async () => {
