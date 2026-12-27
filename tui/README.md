@@ -77,6 +77,7 @@ Moving:
 | `t` | Weekly: the general report, or a topic's |
 | `o` | open the source in the browser (for a storyline, its most important one); `d` opens the discussion (a Reddit post's own page) |
 | `1`–`9` on a page | open the source a numbered marker `[n]` stands for |
+| `/` | search the web for the title of the item, to find a better source for it (see below) |
 | `h` | the keys |
 | `q` | quit (asks first) |
 
@@ -103,6 +104,26 @@ Reading:
 | `c` | Daily: the main items of the point the cursor is on as read, or on a `+` row the rest of it, and go on to what follows; pressed on a part that is all read, not read again. Weekly: the same for the block of similar storylines the cursor is on |
 | `r` | hide or show what is read; `Ctrl+R` loads the screen again |
 | `f` | filter: read and hide the items whose title matches a regular expression (case ignored; `ANY(x)ANY(y)` for both words in any order) |
+
+## Searching for a better source
+
+`/` on an item, in the list or on its page, searches the web for its title and lists the results as `[site] title`. It is eye-of-sauron's `W`.
+
+```
+Search results for: Strikes on the capital
+  [reuters.com] Strikes hit the capital overnight, officials say
+  [apnews.com] What is known about the strikes on the capital
+^/v: Navigate | Enter/O: Open in Browser | S: Save to Minutes | ESC: Back
+```
+
+| Key | What it does |
+|---|---|
+| `↑` `↓` | move |
+| `Enter`, `o` | open the result in the browser |
+| `s` | append it to the minutes file: the title of the result, the summary of the item, the address of the result. Then back |
+| `Esc`, `Backspace` | back to where `/` was pressed |
+
+The search is made by the API (`GET /web-search`, `api/web-search/`) with the server's `BRAVE_KEY`, so it needs the analyst role and no key on this machine. Each search costs about half a cent.
 
 ## What it keeps, and where
 

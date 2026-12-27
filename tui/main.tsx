@@ -5,6 +5,7 @@ import 'dotenv/config';
 import { Box, render, Text, useApp, useInput, useWindowSize } from 'ink';
 import { useEffect, useRef, useState } from 'react';
 import { WEEKLY_TOPICS } from '../analyze/config';
+import type { WebSearchResponse } from '../api/schemas';
 import { cardHtml } from './card';
 import {
   copyToClipboard,
@@ -28,6 +29,7 @@ import {
   derive,
   drawn,
   formatName,
+  found,
   initialState,
   press,
   requestKey,
@@ -83,6 +85,12 @@ function App({ get }: { get: Get }) {
           (err: unknown) => set(drawn(live.current, said(err))),
         );
     },
+    // The search runs beside the screen, as the drawing does: its results, or why there are none, land on the search's own screen.
+    search: (query) =>
+      void get<WebSearchResponse>(`/web-search?q=${encodeURIComponent(query)}`).then(
+        (answer) => set(found(live.current, query, answer.results)),
+        (err: unknown) => set(found(live.current, query, said(err))),
+      ),
     storeMarks: saveMarks,
     storeKept: saveKept,
     storeFormat: saveFormat,
@@ -104,18 +112,21 @@ function App({ get }: { get: Get }) {
   }, [key, get]);
 
   const d = derive(state, size);
-  const { mode, prompt } = state;
-  const heading = d.loading
-    ? 'Loading…'
-    : d.error
-      ? ''
-      : `${d.data?.heading ?? ''}${d.read ? ` · ${d.read} read${state.hideRead ? ' (hidden)' : ''}` : ''}${state.kept.length ? ` · ${state.kept.length} marked` : ''}${d.row?.section && mode === 'list' ? ` · ${d.row.section}${d.row.block ? ` · ${d.row.block}` : ''}` : ''}`;
+  const { mode, prompt, search } = state;
+  const heading = search
+    ? `Search results for: ${search.query}`
+    : d.loading
+      ? 'Loading…'
+      : d.error
+        ? ''
+        : `${d.data?.heading ?? ''}${d.read ? ` · ${d.read} read${state.hideRead ? ' (hidden)' : ''}` : ''}${state.kept.length ? ` · ${state.kept.length} marked` : ''}${d.row?.section && mode === 'list' ? ` · ${d.row.section}${d.row.block ? ` · ${d.row.block}` : ''}` : ''}`;
 
   let bottom: string;
   if (prompt) bottom = `Enter filter keyword: ${prompt.text}█`;
   else if (mode === 'quit') bottom = 'Quit? (y/n)';
   else if (mode === 'clear') bottom = `Clear the ${state.kept.length} marked? (y/n)`;
   else if (state.status) bottom = state.status;
+  else if (mode === 'search') bottom = '^/v: Navigate | Enter/O: Open in Browser | S: Save to Minutes | ESC: Back';
   else if (mode === 'detail')
     bottom = d.row?.keep
       ? 'ESC: Back | O: Open | M: Mark | Y: Copy | W: Write .md | I: Image (Shift+I: edit first) | S: Minutes | x: Read | <>: Previous/next | ^/v: Scroll'
@@ -153,6 +164,29 @@ function App({ get }: { get: Get }) {
       <Box flexDirection="column" height={d.pageSize} flexShrink={0} overflow="hidden">
         {mode === 'help' ? (
           pageOfLines
+        ) : search ? (
+          search.error ? (
+            <Text color="redBright">{search.error}</Text>
+          ) : !search.results ? (
+            <Text dimColor>Searching…</Text>
+          ) : search.results.length === 0 ? (
+            <Text dimColor>No results.</Text>
+          ) : (
+            // The window follows the cursor when the results are more than the screen holds.
+            search.results
+              .map((r, i) => (
+                <Box key={i} height={1} flexShrink={0}>
+                  <Text
+                    wrap="truncate-end"
+                    backgroundColor={i === search.at ? 'blue' : undefined}
+                    bold={i === search.at}
+                  >
+                    {`  [${r.host}] ${r.title}`}
+                  </Text>
+                </Box>
+              ))
+              .slice(Math.max(0, search.at - d.pageSize + 1), Math.max(0, search.at - d.pageSize + 1) + d.pageSize)
+          )
         ) : d.loading ? null : d.error ? (
           <Text color="redBright">{d.error}</Text>
         ) : mode === 'list' || mode === 'quit' ? (

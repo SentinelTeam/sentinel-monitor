@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Row } from './rows';
-import { derive, drawn, initialState, press, requestKey, type Effects, type State } from './state';
+import { derive, drawn, found, initialState, press, requestKey, type Effects, type State } from './state';
 import type { Loaded } from './views';
 
 const size = { columns: 100, rows: 9 }; // five rows to a page
@@ -36,6 +36,7 @@ function setup(
     write: (name, text) => (done.push(`write ${name}: ${text.split('\n')[0]}`), `/downloads/${name}`),
     image: (name, html) => void done.push(`image ${name}: ${/<h1[^>]*>(.*?)<\/h1>/.exec(html)?.[1]}`),
     edit: (name, card) => void done.push(`edit ${name}: ${card.headline}`),
+    search: (query) => void done.push(`search ${query}`),
     storeMarks: (marks) => void done.push(`marks ${[...marks.keys()].join(',')}`),
     storeKept: (kept) => void done.push(`kept ${kept.map((m) => m.id).join(',')}`),
     storeFormat: (format) => void done.push(`format ${format}`),
@@ -64,7 +65,9 @@ function setup(
   const answer = (rows: Row[]) => (state = { ...state, result: { key: requestKey(state), data: { ...data, rows } } });
   // The image asked for with I is done, as main.tsx tells the state.
   const finish = (status: string) => (state = drawn(state, status));
-  return { keys, answer, done, finish, view: () => derive(state, size) };
+  // The web search asked for with / answers, as main.tsx tells the state.
+  const results = (query: string, got: Parameters<typeof found>[2]) => (state = found(state, query, got));
+  return { keys, answer, done, finish, results, state: () => state, view: () => derive(state, size) };
 }
 
 const down = { downArrow: true };
@@ -506,4 +509,63 @@ test('Shift+I hands the card to the editor first, and holds I until the drawing 
   expect(done).toEqual(['edit point-1.png: Point 1', 'edit strike-5.png: Strike 5']);
   const country = setup([row(1, { id: '', open: { tab: 'country', code: 'FR', days: 7 } })]);
   expect(country.keys('I').status).toBe('A country has no image: Enter opens its items');
+});
+
+const hits = [
+  { title: 'Reuters on the strike', url: 'https://www.reuters.com/a', host: 'reuters.com', description: '' },
+  { title: 'AP on the strike', url: 'https://apnews.com/b', host: 'apnews.com', description: '' },
+];
+
+test('/ searches the web for the title of the row, and the results are a list to move in and open', () => {
+  const t = setup();
+  t.keys('/');
+  expect(t.done).toEqual(['search Strike 1']);
+  expect(t.state()).toMatchObject({ mode: 'search', search: { query: 'Strike 1', from: 'list', at: 0 } });
+  t.keys(down, 'o'); // nothing to move in or open while it searches
+  expect(t.done).toEqual(['search Strike 1']);
+  t.results('Another search', hits); // an answer to a search that is not this one
+  expect(t.state().search?.results).toBeUndefined();
+  t.results('Strike 1', hits);
+  t.keys(down, down, { return: true });
+  expect(t.state().search?.at).toBe(1);
+  t.keys({ upArrow: true }, 'o');
+  expect(t.done).toEqual(['search Strike 1', 'open https://apnews.com/b', 'open https://www.reuters.com/a']);
+  expect(t.keys({ escape: true })).toMatchObject({ mode: 'list', search: null });
+  expect(t.view().at).toBe(0); // the cursor of the list did not move
+});
+
+test('S on a result saves its title and link with the summary of the item, and goes back to where / was pressed', () => {
+  const t = setup();
+  const saved: string[] = [];
+  t.keys(down, { return: true }, '/');
+  expect(t.state()).toMatchObject({ mode: 'search', search: { query: 'Speech 2', from: 'detail' } });
+  t.results('Speech 2', hits);
+  const before = t.state();
+  const after = press(before, 's', {}, size, {
+    ...({} as Effects),
+    save: (text) => (saved.push(text), '/minutes/2026-48/own.md'),
+  });
+  expect(saved).toEqual(['Reuters on the strike\nSummary 2\nhttps://www.reuters.com/a']);
+  expect(after).toMatchObject({ mode: 'detail', search: null, status: 'Saved to /minutes/2026-48/own.md' });
+  // A save that fails says why, and the results stay on screen.
+  const failed = press(before, 's', {}, size, {
+    ...({} as Effects),
+    save: () => {
+      throw new Error('MINUTES_FOLDER is not set');
+    },
+  });
+  expect(failed).toMatchObject({ mode: 'search', status: 'MINUTES_FOLDER is not set' });
+  expect(failed.search?.results).toHaveLength(2);
+});
+
+test('a search that fails says why, and a country has nothing to search for', () => {
+  const t = setup();
+  t.keys('/');
+  t.results('Strike 1', '403: this needs the analyst role');
+  expect(t.state().search?.error).toBe('403: this needs the analyst role');
+  expect(t.keys('s', { return: true })).toMatchObject({ mode: 'search' });
+  expect(t.keys({ backspace: true })).toMatchObject({ mode: 'list', search: null });
+  const c = setup([row(1, { id: '', open: { tab: 'country', code: 'IRN', days: 7 } })]);
+  expect(c.keys('/').status).toContain('nothing to search for');
+  expect(c.done).toEqual([]);
 });
