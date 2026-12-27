@@ -61,6 +61,16 @@ export const actionOf = (action: ReaderAction['action'], m: Marked): ReaderActio
   items: (m.items ?? []).slice(0, 2000),
 });
 
+// What a point or storyline is, as the pages write it in `data-report` on its element: what ReportReading reports when a source of it
+// is opened or it is unfolded.
+export const reportOf = (id: string, headline: string, desk: string, items: number[]): string =>
+  JSON.stringify({
+    target: id.slice(0, 200),
+    headline: headline.slice(0, 500),
+    desk: desk.slice(0, 100),
+    items: items.slice(0, 2000),
+  });
+
 // Marking an item that is already marked unmarks it. New marks go last, so the file follows the order they were marked in.
 export function toggleMarked(list: Marked[], item: Marked): Marked[] {
   return list.some((m) => m.id === item.id) ? list.filter((m) => m.id !== item.id) : [...list, item];

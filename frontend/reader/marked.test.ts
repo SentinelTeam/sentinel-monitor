@@ -7,6 +7,7 @@ import {
   markedSplit,
   onlyKind,
   parseMarked,
+  reportOf,
   threatGroups,
   toggleMarked,
   type Marked,
@@ -146,5 +147,14 @@ describe('the record of what a reader did', () => {
   it('keeps the items of a stored mark, and drops them when they are not ids', () => {
     expect(parseMarked(JSON.stringify([{ ...m('a'), items: [3, 4] }]))).toEqual([{ ...m('a'), items: [3, 4] }]);
     expect(parseMarked(JSON.stringify([{ ...m('a'), items: ['3', -1] }]))).toEqual([m('a')]);
+  });
+  it('writes what a point is for its element on the page, cut to what the API takes', () => {
+    expect(JSON.parse(reportOf('day:2026-10-12:a', 'Clashes', 'Military', [12, 15]))).toEqual({
+      target: 'day:2026-10-12:a',
+      headline: 'Clashes',
+      desk: 'Military',
+      items: [12, 15],
+    });
+    expect(JSON.parse(reportOf('a', 'x'.repeat(600), 'Military', [])).headline).toHaveLength(500);
   });
 });

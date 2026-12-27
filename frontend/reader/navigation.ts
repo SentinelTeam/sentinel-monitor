@@ -17,7 +17,7 @@ export interface Page {
   sections(): HTMLElement[]; // the sections that can be jumped to and are shown, in page order (they hold items)
   tops(items: HTMLElement[]): number[]; // the distance of each one from the top edge of the screen
   scrollTo(item: HTMLElement): void;
-  openTab(url: string): void;
+  openTab(url: string, item: HTMLElement): void; // `item`: the one whose source it is
   markedDownload(): HTMLElement | null; // the "download all (.md)" button of the marked bar, present while something is marked
   sleep(ms: number): Promise<void>;
 }
@@ -56,7 +56,7 @@ export class Navigator {
         url = firstSourceUrl(item);
       }
     }
-    if (url) this.page.openTab(url);
+    if (url) this.page.openTab(url, item);
   }
 
   // Returns once the key's work is done (opening a source may wait for the page to build its list).

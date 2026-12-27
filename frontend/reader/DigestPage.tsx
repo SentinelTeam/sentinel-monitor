@@ -16,7 +16,8 @@ import { Header } from './Header';
 import { KeysInfo } from './KeysInfo';
 import { markdownFileName, pointMarkdown } from './markdown';
 import { MarkdownActions } from './MarkdownActions';
-import { itemIds } from './marked';
+import { itemIds, reportOf } from './marked';
+import { ReportReading } from './ReportReading';
 import { SignedIn } from './SignedIn';
 import { SignInToExport } from './SignInToExport';
 import { Shortcuts } from './Shortcuts';
@@ -164,6 +165,9 @@ function Body({
 
       <div className="page">
         <Shortcuts />
+        <SignedIn>
+          <ReportReading />
+        </SignedIn>
         <main className="dg-main wk-main">
           <SourceSwitch
             groups={groups}
@@ -304,7 +308,12 @@ function PointView({
   const shown = sources.slice(0, cut);
   const more = sources.slice(cut);
   return (
-    <article className="dg-point" data-nav id={home ? `${point.id}-in-${deskId(desk)}` : point.id}>
+    <article
+      className="dg-point"
+      data-nav
+      id={home ? `${point.id}-in-${deskId(desk)}` : point.id}
+      data-report={reportOf(`day:${date}:${point.id}`, point.headline, home ?? desk, itemIds(point.items))}
+    >
       <h3 className="story-title">
         {point.headline}
         {home && (
