@@ -1,8 +1,11 @@
 // What the TUI is showing, and what each key does to it. No terminal and no network here: main.tsx draws `derive(state)` and hands every key
 // to `press`, which returns the next state. Keys can arrive several at once (a held arrow, a paste), so `press` reads only the state it is given.
 import type { Key } from 'ink';
+import type { ReaderAction } from '../api/schemas';
 import {
+  actionOf,
   inPeriod,
+  itemIds,
   joinMarked,
   markedFileName,
   markedSplit,
@@ -65,7 +68,11 @@ export const HELP: Line[] = [
   },
   { text: 'Q: Quit' },
   { text: '' },
-  { text: 'What is read and what is marked are kept on this machine, not in the database.', tone: 'dim' },
+  { text: 'What is read and what is marked are kept on this machine.', tone: 'dim' },
+  {
+    text: 'Marking, copying, writing and images need a sign-in (pnpm tui login <site>): each is kept with your name.',
+    tone: 'dim',
+  },
 ];
 
 // list: the rows. detail, brief, help, marked: a page of lines. quit, clear: a question on the bottom line, over the list or the marked ones.
@@ -209,6 +216,12 @@ export interface Effects {
   storeMarks(marks: ReadMarks): void;
   storeKept(kept: Marked[]): void;
   storeFormat(format: ExportFormat): void;
+  // Who is signed in, as the API says (GET /me); null when nobody is, or while it is not known yet. Marking, copying, writing and
+  // drawing need a person: each is reported with their name.
+  person: string | null;
+  // Reports what the person just did with a point or a storyline (POST /reader-actions). It returns at once and never fails here:
+  // a report that cannot be sent is dropped.
+  record(actions: ReaderAction[]): void;
   quit(): void;
   today(): string; // YYYY-MM-DD
   topics: string[]; // the topics that have a weekly of their own
@@ -231,7 +244,9 @@ function go(s: State, stack: View[]): State {
   return { ...s, stack, selected: 0, scroll: 0, mode: 'list' };
 }
 
-function mark(s: State, fx: Effects, ids: string[], to?: boolean): State {
+// `rows`: the rows the person said were read, or not read any more, to report (x, C, Shift+X): each one that changed, once. Left
+// out when the read mark comes with something else that is reported by itself (a mark for the export, a filter).
+function mark(s: State, fx: Effects, ids: string[], to?: boolean, rows: Row[] = []): State {
   const wanted = ids.filter(Boolean);
   if (wanted.length === 0) return s;
   const marks = new Map(s.marks);
@@ -239,6 +254,11 @@ function mark(s: State, fx: Effects, ids: string[], to?: boolean): State {
     if (to ?? !marks.has(id)) marks.set(id, fx.today());
     else marks.delete(id);
   }
+  const changed = (r: Row, i: number) =>
+    !!r.id && s.marks.has(r.id) !== marks.has(r.id) && rows.findIndex((o) => o.id === r.id) === i;
+  const now = rows.filter(changed);
+  report(fx, 'read', now.filter((r) => marks.has(r.id)).map(subject));
+  report(fx, 'unread', now.filter((r) => !marks.has(r.id)).map(subject));
   try {
     fx.storeMarks(marks);
     return { ...s, marks };
@@ -256,17 +276,61 @@ function keep(s: State, fx: Effects, kept: Marked[], status: string): State {
   }
 }
 
-function open(s: State, fx: Effects, url: string | null | undefined): State {
+const SIGN_IN = 'Sign in first (pnpm tui login <site>): marking, copying, writing and images are kept with your name';
+
+// Does something outside the screen (attempt) and, when it worked, reports it.
+function attemptAndRecord(
+  s: State,
+  fx: Effects,
+  action: ReaderAction['action'],
+  list: Marked[],
+  work: () => string,
+): State {
+  try {
+    const status = work();
+    fx.record(list.map((m) => actionOf(action, m)));
+    return { ...s, status };
+  } catch (err) {
+    return { ...s, status: said(err) };
+  }
+}
+
+// What a row is, for a report: an item on its own by its id ("i123"), as the read marks name it; a weekly storyline by the id the
+// pages give it.
+function subject(row: Row): Marked {
+  const item = /^i(\d+)$/.exec(row.id);
+  if (!item && row.keep) return row.keep;
+  return {
+    id: row.id,
+    headline: row.title,
+    desk: row.section ?? '',
+    texts: { plain: '', markdown: '' },
+    items: item ? itemIds([item[1]!]) : [],
+  };
+}
+
+// Reports something that needs no sign-in (reading, opening, the minutes): with nobody signed in it is simply not reported.
+function report(fx: Effects, action: ReaderAction['action'], list: Marked[]): void {
+  if (fx.person && list.length > 0) fx.record(list.map((m) => actionOf(action, m)));
+}
+
+// `row`: what the link belongs to, to report that a source of it was opened; left out on the brief, which is of no one point.
+function open(s: State, fx: Effects, url: string | null | undefined, row?: Row): State {
   if (!url) return { ...s, status: 'Nothing to open: it has no link' };
-  return attempt(s, () => (fx.open(url), `Opened ${url}`));
+  return attempt(s, () => {
+    fx.open(url);
+    if (row?.id) report(fx, 'open', [subject(row)]);
+    return `Opened ${url}`;
+  });
 }
 
 const NOTHING_MARKED = 'Nothing is marked: M marks a point (Daily) or a storyline (Weekly)';
 
 function writeMarked(s: State, fx: Effects, only?: 'weekly' | 'daily'): State {
+  if (!fx.person) return { ...s, status: SIGN_IN };
   const list = only ? onlyKind(s.kept, only) : s.kept;
   if (list.length === 0) return { ...s, status: only ? `No ${only} one is marked` : NOTHING_MARKED };
-  return attempt(s, () => {
+  return attemptAndRecord(s, fx, 'download', list, () => {
     const file = fx.write(markedFileName(fx.today(), only), joinMarked(list, fx.today(), s.format));
     return `${list.length} marked written to ${file}`;
   });
@@ -277,6 +341,7 @@ const periodName = (p: Period): string => (p.first === p.last ? p.first : `${p.f
 // Shift+Y copies the marked ones of the period on screen (the day of Daily, the week of Weekly), not what is left marked from before.
 // While the screen is still loading there is no period, and all the marked are copied.
 function copyMarked(s: State, period: Period | undefined, fx: Effects): State {
+  if (!fx.person) return { ...s, status: SIGN_IN };
   if (s.kept.length === 0) return { ...s, status: NOTHING_MARKED };
   const list = period ? inPeriod(s.kept, period) : s.kept;
   if (list.length === 0)
@@ -285,8 +350,11 @@ function copyMarked(s: State, period: Period | undefined, fx: Effects): State {
       status: `None of the ${s.kept.length} marked is from ${periodName(period!)}; Shift+W writes them all`,
     };
   const left = s.kept.length - list.length;
-  return attempt(
+  return attemptAndRecord(
     s,
+    fx,
+    'copy',
+    list,
     () =>
       `${list.length} marked copied as ${formatName(s.format)} (by ${fx.copy(joinMarked(list, fx.today(), s.format))})${
         left > 0 ? `; ${left} from other days left out` : ''
@@ -304,9 +372,18 @@ function submit(s: State, asked: Prompt, size: Size, fx: Effects): State {
   if (!text) return s;
   const regex = filterRegex(text);
   if (!regex) return { ...s, status: `"${text}" is not a regular expression` };
-  const matched = derive(s, size)
-    .list.filter((r) => r.id && regex.test(r.title))
-    .map((r) => r.id);
+  const rows = derive(s, size).list.filter((r) => r.id && regex.test(r.title));
+  const matched = rows.map((r) => r.id);
+  // One action for the filter, not a read for each item: its target is the expression, its items the ones it took.
+  report(fx, 'filter', [
+    {
+      id: text,
+      headline: '',
+      desk: '',
+      texts: { plain: '', markdown: '' },
+      items: [...new Set(rows.flatMap((r) => subject(r).items ?? []))],
+    },
+  ]);
   return {
     ...mark(s, fx, matched, true),
     hideRead: true,
@@ -360,7 +437,9 @@ export function press(state: State, input: string, k: Partial<Key>, size: Size, 
     if (/^[1-9]$/.test(input) && !k.ctrl && !k.meta && s.mode !== 'marked') {
       if (d.cites.length === 0) return s;
       const url = d.cites[Number(input) - 1];
-      return url === undefined ? { ...s, status: `There is no source ${input} on this page` } : open(s, fx, url);
+      return url === undefined
+        ? { ...s, status: `There is no source ${input} on this page` }
+        : open(s, fx, url, s.mode === 'detail' ? d.row : undefined);
     }
     if (s.mode === 'marked') {
       if (is('a', 'W')) return writeMarked(s, fx);
@@ -440,13 +519,14 @@ export function press(state: State, input: string, k: Partial<Key>, size: Size, 
           ? 'storylines of this block'
           : `${part === 'main' ? 'main ' : part === 'more' ? 'more ' : ''}items of ${cluster}`;
       const members = d.list.flatMap((r, i) => (r.cluster === cluster && r.part === part ? [i] : []));
-      const ids = members.map((i) => d.list[i]!.id);
+      const rows = members.map((i) => d.list[i]!);
+      const ids = rows.map((r) => r.id);
       // On a point that is all read, C takes the marks away again, and the cursor stays to see it.
       if (allRead(s, ids)) {
-        const unmarked = mark(s, fx, ids, false);
+        const unmarked = mark(s, fx, ids, false, rows);
         return { ...unmarked, status: unmarked.status || `${members.length} ${what} not read any more` };
       }
-      const marked = mark(s, fx, ids, true);
+      const marked = mark(s, fx, ids, true, rows);
       const after = Math.min(d.list.length - 1, members.at(-1)! + 1);
       return {
         ...marked,
@@ -455,24 +535,28 @@ export function press(state: State, input: string, k: Partial<Key>, size: Size, 
       };
     }
     if (is('X', 'p')) {
-      const ids = d.list.slice(d.page * d.pageSize, (d.page + 1) * d.pageSize).map((r) => r.id);
+      const rows = d.list.slice(d.page * d.pageSize, (d.page + 1) * d.pageSize);
+      const ids = rows.map((r) => r.id);
       // On a page that is all read, X takes the marks away again.
-      if (allRead(s, ids)) return { ...mark(s, fx, ids, false), status: 'This page is not read any more' };
-      const marked = mark(s, fx, ids, true);
+      if (allRead(s, ids)) return { ...mark(s, fx, ids, false, rows), status: 'This page is not read any more' };
+      const marked = mark(s, fx, ids, true, rows);
       // With the read hidden the next page comes up by itself.
       return !s.hideRead && d.page + 1 < d.pages ? { ...marked, selected: (d.page + 1) * d.pageSize } : marked;
     }
     if (k.return && d.row?.open) return go(s, [...s.stack, d.row.open]);
-    if (k.return) return d.row ? { ...s, mode: 'detail', scroll: 0 } : s;
+    if (k.return) {
+      if (d.row?.id) report(fx, 'view', [subject(d.row)]);
+      return d.row ? { ...s, mode: 'detail', scroll: 0 } : s;
+    }
   }
 
   // On the list and on an item's page alike.
   const row = d.row;
   if (!row || row.gap) return s; // only when the list is nothing but headers
-  if (is('o', 'O')) return open(s, fx, row.url ?? row.discussionUrl);
-  if (is('d', 'D')) return open(s, fx, row.discussionUrl);
+  if (is('o', 'O')) return open(s, fx, row.url ?? row.discussionUrl, row);
+  if (is('d', 'D')) return open(s, fx, row.discussionUrl, row);
   if (is('x')) {
-    const marked = mark(s, fx, [row.id]);
+    const marked = mark(s, fx, [row.id], undefined, [row]);
     // On the list the cursor moves on, as in eye-of-sauron; with the read hidden, the next row comes to the cursor by itself.
     return s.mode === 'list' && !s.hideRead && row.id
       ? { ...marked, selected: Math.min(d.list.length - 1, d.at + 1) }
@@ -481,9 +565,11 @@ export function press(state: State, input: string, k: Partial<Key>, size: Size, 
   if (is('m', 'y', 'w')) {
     const item = row.keep;
     if (!item) return { ...s, status: 'Only a point (Daily) or a storyline (Weekly) can be marked, copied or written' };
+    if (!fx.person) return { ...s, status: SIGN_IN };
     if (is('m')) {
       const kept = toggleMarked(s.kept, item);
       const on = kept.length > s.kept.length;
+      fx.record([actionOf(on ? 'mark' : 'unmark', item)]);
       const marked = keep(
         s,
         fx,
@@ -499,12 +585,28 @@ export function press(state: State, input: string, k: Partial<Key>, size: Size, 
         : read;
     }
     const text = item.texts[s.format];
-    if (is('y')) return attempt(s, () => `Copied as ${formatName(s.format)} (by ${fx.copy(text)}): ${item.headline}`);
-    return attempt(s, () => `Written to ${fx.write(row.fileName ?? 'digest.md', text)}`);
+    if (is('y'))
+      return attemptAndRecord(
+        s,
+        fx,
+        'copy',
+        [item],
+        () => `Copied as ${formatName(s.format)} (by ${fx.copy(text)}): ${item.headline}`,
+      );
+    return attemptAndRecord(
+      s,
+      fx,
+      'download',
+      [item],
+      () => `Written to ${fx.write(row.fileName ?? 'digest.md', text)}`,
+    );
   }
   if (is('i', 'I')) {
     if (row.open) return { ...s, status: 'A country has no image: Enter opens its items' };
     if (s.drawing) return { ...s, status: 'Still drawing the last image…' };
+    if (!fx.person) return { ...s, status: SIGN_IN };
+    // The image is of the point or storyline; of an item on its own (Countries, Possibly new), of that item.
+    fx.record([actionOf('card', row.keep ?? subject(row))]);
     const name = `${(row.fileName ?? markdownFileName(row.title)).replace(/\.md$/, '')}.png`;
     if (is('I')) {
       fx.edit(name, cardOf(row));
@@ -516,7 +618,11 @@ export function press(state: State, input: string, k: Partial<Key>, size: Size, 
   if (is('s', 'S') && row.id) {
     // What the notes file takes: the point or storyline as plain text with its sources; for an item on its own, its title, summary and link.
     const entry = row.keep?.texts.plain ?? `${row.title}\n${row.summary}\n${row.url ?? row.discussionUrl ?? ''}`;
-    return attempt(s, () => `Saved to ${fx.save(entry)}`);
+    return attempt(s, () => {
+      const status = `Saved to ${fx.save(entry)}`;
+      report(fx, 'minutes', [row.keep ?? subject(row)]);
+      return status;
+    });
   }
   return s;
 }

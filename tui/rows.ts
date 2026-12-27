@@ -8,7 +8,7 @@ import type {
   PossiblyNewResponse,
   WeeklyDigest,
 } from '../api/schemas';
-import type { Marked } from '../frontend/reader/marked';
+import { itemIds, type Marked } from '../frontend/reader/marked';
 import { markdownFileName, pointMarkdown, storylineMarkdown, topSources } from '../frontend/reader/markdown';
 import { cardSource, type Card } from './card';
 
@@ -114,6 +114,7 @@ export function dailyRows(digest: Digest): Row[] {
           plain: pointMarkdown(point, digest.report.items, 'plain'),
           markdown: pointMarkdown(point, digest.report.items, 'markdown'),
         },
+        items: itemIds(point.items),
       };
       // As the daily page lists a point's sources: the most important first, the first few shown and the rest folded.
       const sources = point.items
@@ -271,6 +272,7 @@ function storylineRow(weekly: WeeklyDigest, line: Storyline, desk: string, secti
         plain: storylineMarkdown(line, weekly.points, 'plain'),
         markdown: storylineMarkdown(line, weekly.points, 'markdown'),
       },
+      items: itemIds(items.map((i) => i.key)),
     },
     card: {
       headline: line.headline,

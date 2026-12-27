@@ -31,6 +31,8 @@ import { modelsRouter } from './models/routes';
 import { openRouterModels, type ModelStore } from './models/store';
 import { chanNewRouter, possiblyNewRouter } from './possibly-new/routes';
 import { noNovelty, type NoveltyStore } from './possibly-new/store';
+import { readerActionsRouter } from './reader-actions/routes';
+import { noReaderActions, type ReaderActionsStore } from './reader-actions/store';
 import { researchRouter } from './research/routes';
 import { noResearch, type ResearchStore } from './research/store';
 import { noTwitter, type TwitterStore } from './twitter/accounts-store';
@@ -63,6 +65,7 @@ export interface AppOptions {
   novelty?: NoveltyStore; // possibly new: the kept items that nothing earlier resembles
   countryLeads?: CountryLeadsStore; // countries: what people in a country talk about that the report does not have yet
   forecastQuestions?: ForecastQuestionsStore; // forecasting questions written from the weekly report's top storylines
+  readerActions?: ReaderActionsStore; // what the readers marked, copied, downloaded or drew: only written
   usage?: UsageStore; // what each kind of item costs and yields, on Settings → Analysis
   settings?: SettingsStore; // the models chosen on Settings → Analysis
   hosts?: HostStore; // the hosts of a model, for its pin
@@ -122,6 +125,7 @@ export function createApp(options: AppOptions) {
   app.use('/possibly-new-chan', chanNewRouter(options.novelty ?? noNovelty));
   app.use('/country-leads', countryLeadsRouter(options.countryLeads ?? noCountryLeads));
   app.use('/forecast-questions', forecastQuestionsRouter(options.forecastQuestions ?? noForecastQuestions));
+  app.use('/reader-actions', readerActionsRouter(options.readerActions ?? noReaderActions));
   app.use('/items', itemsRouter(options.items ?? noItems));
   app.use('/twitter', twitterRouter(options.twitter ?? noTwitter, options.asks ?? noAsks));
   app.use('/lookups', lookupsRouter(options.lookups ?? noLookups));

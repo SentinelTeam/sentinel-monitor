@@ -9,6 +9,7 @@ export * from './map/schemas';
 export * from './possibly-new/schemas';
 export * from './country-leads/schemas';
 export * from './forecast-questions/schemas';
+export * from './reader-actions/schemas';
 export * from './twitter/schemas';
 export * from './lookups/schemas';
 export * from './research/schemas';

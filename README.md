@@ -92,7 +92,7 @@ Both reports can be read by source. A row at the top lists every source behind t
 
 <img src="docs/img/digest-sources.png" alt="The row of sources at the top of a report, each with its number of items" width="830">
 
-There are also plenty of keyboard shortcuts to make your life easier: move between points and sections, open a source, mark points, and copy or download them as Markdown. Press `?` on the page for the list.
+There are also plenty of keyboard shortcuts to make your life easier: move between points and sections, open a source, mark points, and copy or download them as Markdown (these three once signed in: each use is recorded; otherwise the page offers "sign in to export"). Press `?` on the page for the list.
 
 <img src="docs/img/digest-shortcuts.png" alt="The list of keyboard shortcuts" width="340">
 

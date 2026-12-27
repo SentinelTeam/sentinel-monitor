@@ -16,6 +16,10 @@ import { Header } from './Header';
 import { KeysInfo } from './KeysInfo';
 import { markdownFileName, pointMarkdown } from './markdown';
 import { MarkdownActions } from './MarkdownActions';
+import { itemIds, reportOf } from './marked';
+import { ReportReading } from './ReportReading';
+import { SignedIn } from './SignedIn';
+import { SignInToExport } from './SignInToExport';
 import { Shortcuts } from './Shortcuts';
 
 type Report = Digest['report'];
@@ -161,6 +165,9 @@ function Body({
 
       <div className="page">
         <Shortcuts />
+        <SignedIn>
+          <ReportReading />
+        </SignedIn>
         <main className="dg-main wk-main">
           <SourceSwitch
             groups={groups}
@@ -301,7 +308,12 @@ function PointView({
   const shown = sources.slice(0, cut);
   const more = sources.slice(cut);
   return (
-    <article className="dg-point" data-nav id={home ? `${point.id}-in-${deskId(desk)}` : point.id}>
+    <article
+      className="dg-point"
+      data-nav
+      id={home ? `${point.id}-in-${deskId(desk)}` : point.id}
+      data-report={reportOf(`day:${date}:${point.id}`, point.headline, home ?? desk, itemIds(point.items))}
+    >
       <h3 className="story-title">
         {point.headline}
         {home && (
@@ -323,16 +335,19 @@ function PointView({
         ))}
       </h3>
       <p className="story-summary">{point.text}</p>
-      <MarkdownActions
-        id={`day:${date}:${point.id}`}
-        headline={point.headline}
-        desk={home ?? desk}
-        texts={{
-          plain: pointMarkdown(point, items, 'plain'),
-          markdown: pointMarkdown(point, items, 'markdown'),
-        }}
-        fileName={markdownFileName(point.headline)}
-      />
+      <SignedIn otherwise={<SignInToExport />}>
+        <MarkdownActions
+          id={`day:${date}:${point.id}`}
+          headline={point.headline}
+          desk={home ?? desk}
+          texts={{
+            plain: pointMarkdown(point, items, 'plain'),
+            markdown: pointMarkdown(point, items, 'markdown'),
+          }}
+          items={itemIds(point.items)}
+          fileName={markdownFileName(point.headline)}
+        />
+      </SignedIn>
       <div className="dg-sources">
         {shown.map((x) => (
           <SourceView key={x.id} item={x.item} />
