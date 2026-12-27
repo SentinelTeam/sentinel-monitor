@@ -299,3 +299,45 @@ test('a point lists its three most important items first as its main ones, and t
     ['Item 5', 2, 'more'],
   ]);
 });
+
+test('the better source of a point is its first row, its card’s first source, and what O opens on a storyline', () => {
+  const better = { title: 'Reuters  on the strikes', url: 'https://www.reuters.com/a', site: 'reuters.com' };
+  const report = digest.report;
+  const withBetter = {
+    ...digest,
+    report: {
+      ...report,
+      sections: report.sections.map((s) => ({
+        ...s,
+        points: s.points.map((p) => (p.id === 'military.1' ? { ...p, betterSource: better } : p)),
+      })),
+    },
+  };
+  const rows = dailyRows(withBetter);
+  expect(rows.map((r) => r.id)).toEqual(['b2026-11-24/military.1', 'i101', 'i102', 'i103', 'i104']);
+  expect(rows[0]).toMatchObject({
+    tag: 'military.1',
+    cluster: 'military.1',
+    part: 'main',
+    score: null,
+    title: 'Reuters on the strikes',
+    source: 'reuters.com (found by search)',
+    url: 'https://www.reuters.com/a',
+    summary: 'Several outlets report strikes.',
+  });
+  expect(rows[0]!.keep).toBe(rows[1]!.keep); // marked, copied and written with its point
+  expect(rows[0]!.keep!.texts.plain).toContain('https://www.reuters.com/a (found by search, check it)');
+  expect(rows[0]!.card!.sources[0]).toEqual({
+    label: 'reuters.com · found by search',
+    url: 'https://www.reuters.com/a',
+  });
+  expect(rows[0]!.detail.map((l) => l.text).join('\n')).toContain('Found by a web search');
+
+  const [key, info] = Object.entries(weekly.points)[0]!;
+  const lines = weeklyLines({ ...weekly, points: { ...weekly.points, [key]: { ...info, betterSource: better } } });
+  const [, pointId] = key.split('/');
+  const line = lines.find((r) => r.detail.some((l) => l.text.includes('Main source')));
+  expect(pointId).toBeTruthy();
+  expect(line).toMatchObject({ url: 'https://www.reuters.com/a', discussionUrl: null });
+  expect(line!.card!.sources[0]!.url).toBe('https://www.reuters.com/a');
+});

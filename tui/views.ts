@@ -123,7 +123,7 @@ export async function load(view: View, get: Get, today = new Date().toISOString(
         digest.date,
       );
       return {
-        heading: `Daily digest ${digest.date} · ${rows.length} items in ${digest.report.counts.points} points`,
+        heading: `Daily digest ${digest.date} · ${rows.filter((r) => r.id.startsWith('i')).length} items in ${digest.report.counts.points} points`,
         period: { first: digest.date, last: digest.date },
         rows,
         brief: dailyBrief(digest),
