@@ -18,6 +18,7 @@ export const recordSpend =
       | 'signals'
       | 'research'
       | 'connector'
+      | 'web-search'
       | 'forecast'
       | 'resolve',
     model: string,

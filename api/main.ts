@@ -22,6 +22,7 @@ import { dbAsks } from './twitter/asks-store';
 import { dbLookups } from './lookups/store';
 import { dbResearch } from './research/store';
 import { dbUsers } from './users/store';
+import { braveWebSearch } from './web-search/store';
 import { dbWeeklyDigests } from './weekly-digests/store';
 
 const port = Number(process.env.API_PORT ?? 3006);
@@ -53,6 +54,7 @@ const server = createApp({
   spend: dbSpend,
   usage: dbUsage,
   settings: dbSettings,
+  webSearch: braveWebSearch,
   users: dbUsers(),
 }).listen(port, host, () => {
   console.log(`reading API on http://${host}:${port}`);

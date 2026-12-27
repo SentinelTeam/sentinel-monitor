@@ -38,6 +38,8 @@ import { noAsks, type AskStore } from './twitter/asks-store';
 import { twitterRouter } from './twitter/routes';
 import { usersRouter } from './users/routes';
 import { noUsers, type UserStore } from './users/store';
+import { webSearchRouter } from './web-search/routes';
+import { noWebSearch, type WebSearchStore } from './web-search/store';
 import { weeklyDigestsRouter } from './weekly-digests/routes';
 import { noWeeklyDigests, type WeeklyDigestStore } from './weekly-digests/store';
 
@@ -68,6 +70,7 @@ export interface AppOptions {
   hosts?: HostStore; // the hosts of a model, for its pin
   models?: ModelStore; // the models a setting could use, on Settings → Analysis
   spend?: SpendStore; // the cost of each stage, on Settings → Analysis
+  webSearch?: WebSearchStore; // the web search an analyst makes by hand, for a better source (api/web-search/)
   users?: UserStore; // the Users screen: who has which role (administrators only)
 }
 
@@ -126,6 +129,7 @@ export function createApp(options: AppOptions) {
   app.use('/twitter', twitterRouter(options.twitter ?? noTwitter, options.asks ?? noAsks));
   app.use('/lookups', lookupsRouter(options.lookups ?? noLookups));
   app.use('/research', researchRouter(options.research ?? noResearch));
+  app.use('/web-search', webSearchRouter(options.webSearch ?? noWebSearch));
   app.use('/users', usersRouter(options.users ?? noUsers));
   app.use('/models', modelsRouter(models, hostsOf));
   app.use(

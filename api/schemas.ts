@@ -11,6 +11,7 @@ export * from './country-leads/schemas';
 export * from './forecast-questions/schemas';
 export * from './twitter/schemas';
 export * from './lookups/schemas';
+export * from './web-search/schemas';
 export * from './research/schemas';
 export * from './auth/schemas';
 export * from './users/schemas';
