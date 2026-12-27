@@ -15,6 +15,7 @@ import { dropLease, takeLease } from '../lib/queue';
 import { overBudget, recordSpend } from '../lib/spend';
 import { fillToMin, orderTop, overBar } from '../lib/top';
 import { ReportContent, type ReportItem } from './report-schema';
+import { findBetterSources } from './better-sources';
 import { findOriginals } from './originals';
 
 const LEASE_NAME = 'report';
@@ -354,6 +355,21 @@ export async function reportOnce(
       }
     } catch (e) {
       log(`originals: skipped (${(e as Error).message})`);
+    }
+
+    // The points that list no good outlet get a better source searched for, when Brave is set up. Never a reason for the report to fail.
+    try {
+      if (!(await overBudget(opts.dailyCapUsd))) {
+        const b = await findBetterSources(content, { log });
+        content = b.content;
+        cost += b.costUsd;
+        if (b.searched > 0)
+          log(
+            `better sources: ${b.searched} points searched, ${b.judged} had a good outlet among the results, ${b.found} now have a better source`,
+          );
+      }
+    } catch (e) {
+      log(`better sources: skipped (${(e as Error).message})`);
     }
 
     // One transaction: the run, the report, the items.

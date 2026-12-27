@@ -2,6 +2,7 @@
 // to `press`, which returns the next state. Keys can arrive several at once (a held arrow, a paste), so `press` reads only the state it is given.
 import type { Key } from 'ink';
 import type { ReaderAction } from '../api/schemas';
+import type { WebSearchResult } from '../api/schemas';
 import {
   actionOf,
   inPeriod,
@@ -43,6 +44,7 @@ export const HELP: Line[] = [
   { text: 'B: The report in brief (Daily, Weekly)        T: Weekly: the general report, or a topic’s' },
   { text: 'O: Open the source in the browser        D: Open the discussion (a Reddit post’s own page)' },
   { text: '1-9 on a page: Open the source a numbered marker [n] stands for' },
+  { text: '/: Search the web for the title, to find a better source: Enter opens a result, S saves it to the minutes' },
   { text: '' },
   { text: 'Reviewing a report (Daily: a point; Weekly: a storyline)', tone: 'label' },
   { text: 'M: Mark it, to export it later with the other marked ones (* in the list)' },
@@ -75,11 +77,22 @@ export const HELP: Line[] = [
   },
 ];
 
-// list: the rows. detail, brief, help, marked: a page of lines. quit, clear: a question on the bottom line, over the list or the marked ones.
-export type Mode = 'list' | 'detail' | 'brief' | 'help' | 'marked' | 'quit' | 'clear';
+// list: the rows. detail, brief, help, marked: a page of lines. search: the results of a web search, a list of its own. quit, clear: a
+// question on the bottom line, over the list or the marked ones.
+export type Mode = 'list' | 'detail' | 'brief' | 'help' | 'marked' | 'search' | 'quit' | 'clear';
 export interface Prompt {
   kind: 'filter';
   text: string;
+}
+
+// A web search for a better source of an item (/), as eye-of-sauron's W: the title is searched, and the results are a list to open or save.
+export interface WebSearch {
+  query: string;
+  summary: string; // of the item searched for: what S saves under the title of the result
+  from: 'list' | 'detail'; // where Esc goes back to
+  results?: WebSearchResult[]; // not there yet: still searching
+  error?: string;
+  at: number; // the result under the cursor
 }
 
 export interface State {
@@ -96,6 +109,7 @@ export interface State {
   hideRead: boolean;
   status: string; // one message on the bottom line, until the next key
   drawing: boolean; // an image is being drawn (I, Shift+I): the effect says when it is done (drawn)
+  search: WebSearch | null; // the web search on screen (mode 'search')
 }
 
 export const initialState = (marks: ReadMarks, kept: Marked[] = [], format: ExportFormat = 'plain'): State => ({
@@ -112,6 +126,7 @@ export const initialState = (marks: ReadMarks, kept: Marked[] = [], format: Expo
   hideRead: false,
   status: '',
   drawing: false,
+  search: null,
 });
 
 export const requestKey = (s: State): string => `${JSON.stringify(s.stack.at(-1))}#${s.reloads}`;
@@ -213,6 +228,8 @@ export interface Effects {
   // Opens the card's text in the editor, and draws what is saved when it is quit (Shift+I). As `image`, what to say comes through
   // `drawn`; the screen is the editor's meanwhile.
   edit(name: string, card: Card): void;
+  // Starts a web search (the API's /web-search). It returns at once; the answer comes later, through `found`.
+  search(query: string): void;
   storeMarks(marks: ReadMarks): void;
   storeKept(kept: Marked[]): void;
   storeFormat(format: ExportFormat): void;
@@ -227,10 +244,17 @@ export interface Effects {
   topics: string[]; // the topics that have a weekly of their own
 }
 
+const SEARCH_CHARS = 400; // the longest query /web-search takes (api/web-search/controller.ts)
+
 export const said = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
 // The image asked for with I is done, or could not be drawn: the bottom line says so, and I is free again.
 export const drawn = (s: State, status: string): State => ({ ...s, drawing: false, status });
+// The web search asked for with / has answered, or failed. An answer to a search that is no longer the one on screen is dropped.
+export const found = (s: State, query: string, answer: WebSearchResult[] | string): State =>
+  !s.search || s.search.query !== query || s.search.results || s.search.error
+    ? s
+    : { ...s, search: { ...s.search, ...(typeof answer === 'string' ? { error: answer } : { results: answer }) } };
 // Does something outside the screen and says so on the bottom line, or says why it could not.
 function attempt(s: State, work: () => string): State {
   try {
@@ -425,6 +449,25 @@ export function press(state: State, input: string, k: Partial<Key>, size: Size, 
   const d = derive(s, size);
   const back = k.escape || k.backspace || k.delete;
 
+  if (s.mode === 'search' && s.search) {
+    // The results of a web search, with eye-of-sauron's keys: move, open one, or save it to the minutes in place of the item's own link.
+    const search = s.search;
+    const leave: State = { ...s, mode: search.from, search: null };
+    if (back || is('q', 'Q')) return leave;
+    const results = search.results ?? [];
+    if (k.upArrow || is('k')) return { ...s, search: { ...search, at: Math.max(0, search.at - 1) } };
+    if (k.downArrow || is('j'))
+      return { ...s, search: { ...search, at: Math.max(0, Math.min(results.length - 1, search.at + 1)) } };
+    const result = results[search.at];
+    if (!result) return s;
+    if (k.return || is('o', 'O')) return open(s, fx, result.url);
+    // As eye-of-sauron: the title and the link of the result, with the summary of the item it was searched for.
+    if (is('s', 'S')) {
+      const saved = attempt(leave, () => `Saved to ${fx.save(`${result.title}\n${search.summary}\n${result.url}`)}`);
+      return saved.status.startsWith('Saved to ') ? saved : { ...s, status: saved.status };
+    }
+    return s;
+  }
   if (s.mode !== 'list') {
     // A page of lines: an item's details, the brief, the help, the marked ones.
     const fits = d.lines.length <= d.pageSize;
@@ -614,6 +657,17 @@ export function press(state: State, input: string, k: Partial<Key>, size: Size, 
     }
     fx.image(name, cardHtml(cardOf(row)));
     return { ...s, drawing: true, status: `Drawing ${name}… (a few seconds)` };
+  }
+  if (is('/')) {
+    if (row.open) return { ...s, status: 'A country has nothing to search for: Enter opens its items' };
+    const query = row.title.replace(/\s+/g, ' ').trim().slice(0, SEARCH_CHARS);
+    if (!query) return { ...s, status: 'Nothing to search for: it has no title' };
+    fx.search(query);
+    return {
+      ...s,
+      mode: 'search',
+      search: { query, summary: row.summary, from: s.mode === 'detail' ? 'detail' : 'list', at: 0 },
+    };
   }
   if (is('s', 'S') && row.id) {
     // What the notes file takes: the point or storyline as plain text with its sources; for an item on its own, its title, summary and link.

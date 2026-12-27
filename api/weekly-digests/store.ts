@@ -136,6 +136,7 @@ async function readDailies(
         points[key] = {
           date: row.date,
           headline: p.headline,
+          ...(p.betterSource && { betterSource: p.betterSource }),
           sources: pointSources(behind),
           items: links.sort((a, b) => b.importance - a.importance),
         };

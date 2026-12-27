@@ -43,6 +43,20 @@ export function topSources<T extends { importance: number; publishedAt: string; 
     .slice(0, n);
 }
 
+// The article from a good outlet that the daily report found for a point by a web search (analyze/steps/better-sources.ts): the main
+// source of the point, listed before its own.
+export type BetterSource = NonNullable<Point['betterSource']>;
+
+// The main source of a storyline: the better source of the newest of its daily points that has one.
+export function storylineBetterSource(l: Storyline, points: WeeklyDigest['points']): BetterSource | undefined {
+  return l.points
+    .flatMap((p) => {
+      const info = points[`${p.digestId}/${p.pointId}`];
+      return info?.betterSource ? [{ date: info.date, better: info.betterSource }] : [];
+    })
+    .sort((a, b) => b.date.localeCompare(a.date))[0]?.better;
+}
+
 // A web search and a model found the address, so it may be wrong; the line is for the person editing the copy to check and delete.
 const FOUND_BY_SEARCH = 'found by search, check it';
 
@@ -67,6 +81,10 @@ function plainSource(it: Source): string {
   ].join(' ');
 }
 
+const markdownBetter = (b: BetterSource): string =>
+  `- [${oneLine(b.title)}](${b.url}) (${b.site}) · ${FOUND_BY_SEARCH}`;
+const plainBetter = (b: BetterSource): string => `- ${oneLine(b.title)} (${b.site}) ${b.url} (${FOUND_BY_SEARCH})`;
+
 // The text as a quote, every line of it.
 const quoted = (text: string): string =>
   text
@@ -74,11 +92,23 @@ const quoted = (text: string): string =>
     .map((line) => (line ? `> ${line}` : '>'))
     .join('\n');
 
-// The headline, a blank line, the text as a quote, then after a blank line "Sources:" and a list of them, one per line.
-function write(format: ExportFormat, headline: string, text: string, sources: Source[]): string {
+// The headline, a blank line, the text as a quote, then after a blank line "Sources:" and a list of them, one per line: the better
+// source first when there is one, then the best of its own, SOURCES_COPIED in all.
+function write(format: ExportFormat, headline: string, text: string, own: Source[], better?: BetterSource): string {
   const lines = [format === 'markdown' ? `### ${headline}` : headline, '', quoted(text)];
-  if (sources.length > 0)
-    lines.push('', 'Sources:', ...sources.map(format === 'markdown' ? markdownSource : plainSource));
+  const sources = better
+    ? topSources(
+        own.filter((it) => it.url !== better.url),
+        SOURCES_COPIED - 1,
+      )
+    : topSources(own);
+  if (better || sources.length > 0)
+    lines.push(
+      '',
+      'Sources:',
+      ...(better ? [format === 'markdown' ? markdownBetter(better) : plainBetter(better)] : []),
+      ...sources.map(format === 'markdown' ? markdownSource : plainSource),
+    );
   return lines.join('\n') + '\n';
 }
 
@@ -87,7 +117,7 @@ export function pointMarkdown(point: Point, items: Report['items'], format: Expo
     .map((id) => items[id])
     .filter((it) => it !== undefined)
     .map((it) => ({ ...it, title: it.title || it.summary.slice(0, 100) }));
-  return write(format, point.headline, point.text, topSources(sources));
+  return write(format, point.headline, point.text, sources, point.betterSource);
 }
 
 // A weekly storyline: its best sources come from all the daily points behind it, not a few for each day.
@@ -98,7 +128,7 @@ export function storylineMarkdown(
 ): string {
   const byKey = new Map<string, Source>();
   for (const p of l.points) for (const it of points[`${p.digestId}/${p.pointId}`]?.items ?? []) byKey.set(it.key, it);
-  return write(format, l.headline, l.text, topSources([...byKey.values()]));
+  return write(format, l.headline, l.text, [...byKey.values()], storylineBetterSource(l, points));
 }
 
 // A file name from a headline: "Iran's talks stall, again" → "irans-talks-stall-again.md".

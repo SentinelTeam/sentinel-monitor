@@ -86,3 +86,26 @@ export function Info({ children }: { children: React.ReactNode }) {
     </span>
   );
 }
+
+// The main source of a point: the article from a good outlet that the daily report found by a web search. Shown before the point's own
+// sources, with where it comes from said, because nothing collected it and no stage judged it.
+export function BetterSourceView({ source }: { source: { title: string; url: string; site: string } }) {
+  return (
+    <div className="dg-source kind-news">
+      <div className="dg-source-line">
+        <span className="src">{source.site}</span>
+        <span
+          className="muted"
+          title="Not one of the collected sources: a web search found it and a model picked it. Check it."
+        >
+          found by search
+        </span>
+      </div>
+      <div className="dg-source-title">
+        <a href={source.url} target="_blank" rel="noopener noreferrer">
+          {source.title} <span className="dg-arrow">↗</span>
+        </a>
+      </div>
+    </div>
+  );
+}

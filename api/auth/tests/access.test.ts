@@ -23,6 +23,7 @@ const TABLE: [string, string, Role][] = [
   ['GET', '/twitter/asks/14', 'analyst'],
   ['POST', '/twitter/asks', 'analyst'],
   ['DELETE', '/twitter/asks/14', 'analyst'],
+  ['GET', '/web-search', 'analyst'],
   ['GET', '/lookups', 'analyst'],
   ['GET', '/lookups/3', 'analyst'],
   ['POST', '/lookups', 'analyst'],

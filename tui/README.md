@@ -40,6 +40,8 @@ Daily digest 2026-11-24 · 64 items in 3 points · 1 read · 1 marked · Militar
 
 On Daily a point lists its three most important items first, the ones the site shows under it; the rest have a `+` before the point (`+military.2`) and are dimmer, as the site folds them under "N more sources". `c` reads one part at a time, as eye-of-sauron's did with a cluster's central items and its outliers.
 
+When the daily report found a better source for a point (an article from a good outlet, by a web search: `analyze/steps/better-sources.ts`), it is the first row of the point, with no importance and `(found by search)` after its site. It is the first source of the copy and of the image, and on Weekly it is what `o` opens for a storyline.
+
 On Weekly the storylines of a desk come in blocks of similar ones: one subject after another, each block in its own colour, instead of the whole desk in order of severity with the subjects shuffled. `c` reads a whole block. It is eye-of-sauron's clustering (a vector per text, HDBSCAN, what is left over put with the nearest cluster), done by the API on the vectors already stored for each item (`api/weekly-digests/clusters.ts`). In a block the most severe come first, then the ones that only sit nearest to it, so a storyline that does not really belong is at the end of its block. The few storylines in no block follow the blocks, the most severe first. The top block is as the report has it, in white, with an empty line after it.
 
 Every group opens with a header in its colour, as `── Military · block 2 of 27 · Yemen, Saudi Arabia · 14 storylines ──`: the top block, each block, what is left of a desk (`in no block`), and a desk without blocks. The name of a block is the regions most of its storylines are about, so it is a hint and not a title; in a desk about one country the blocks have the same name. The cursor passes over the headers, and the heading at the top of the screen says the same of the row it is on. A desk that is small or has nothing alike has no blocks, and `c` says so.
@@ -81,6 +83,7 @@ Moving:
 | `t` | Weekly: the general report, or a topic's |
 | `o` | open the source in the browser (for a storyline, its most important one); `d` opens the discussion (a Reddit post's own page) |
 | `1`–`9` on a page | open the source a numbered marker `[n]` stands for |
+| `/` | search the web for the title of the item, to find a better source for it (see below) |
 | `h` | the keys |
 | `q` | quit (asks first) |
 
@@ -107,6 +110,26 @@ Reading:
 | `c` | Daily: the main items of the point the cursor is on as read, or on a `+` row the rest of it, and go on to what follows; pressed on a part that is all read, not read again. Weekly: the same for the block of similar storylines the cursor is on |
 | `r` | hide or show what is read; `Ctrl+R` loads the screen again |
 | `f` | filter: read and hide the items whose title matches a regular expression (case ignored; `ANY(x)ANY(y)` for both words in any order) |
+
+## Searching for a better source
+
+`/` on an item, in the list or on its page, searches the web for its title and lists the results as `[site] title`. It is eye-of-sauron's `W`.
+
+```
+Search results for: Strikes on the capital
+  [reuters.com] Strikes hit the capital overnight, officials say
+  [apnews.com] What is known about the strikes on the capital
+^/v: Navigate | Enter/O: Open in Browser | S: Save to Minutes | ESC: Back
+```
+
+| Key | What it does |
+|---|---|
+| `↑` `↓` | move |
+| `Enter`, `o` | open the result in the browser |
+| `s` | append it to the minutes file: the title of the result, the summary of the item, the address of the result. Then back |
+| `Esc`, `Backspace` | back to where `/` was pressed |
+
+The search is made by the API (`GET /web-search`, `api/web-search/`) with the server's `BRAVE_KEY`, so it needs the analyst role and no key on this machine. Each search costs about half a cent.
 
 ## What it keeps, and where
 

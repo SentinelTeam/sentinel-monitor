@@ -9,8 +9,16 @@ import type {
   WeeklyDigest,
 } from '../api/schemas';
 import { itemIds, type Marked } from '../frontend/reader/marked';
-import { markdownFileName, pointMarkdown, storylineMarkdown, topSources } from '../frontend/reader/markdown';
-import { cardSource, type Card } from './card';
+import {
+  markdownFileName,
+  pointMarkdown,
+  SOURCES_COPIED,
+  storylineBetterSource,
+  storylineMarkdown,
+  topSources,
+  type BetterSource,
+} from '../frontend/reader/markdown';
+import { cardSource, type Card, type CardSource } from './card';
 
 // A screen and what it is asked with. `date` is YYYY-MM-DD or "latest".
 export type View =
@@ -97,6 +105,23 @@ function links(url: string | null, discussionUrl: string | null): Line[] {
   return lines;
 }
 
+// The better source of a point or storyline (the article from a good outlet the daily report found by a web search), as the first
+// source of its card, with the best of its own after it: SOURCES_COPIED in all, as the copy has them.
+const FOUND = 'found by search';
+function cardSources<T extends Parameters<typeof cardSource>[0] & { importance: number; publishedAt: string }>(
+  own: T[],
+  better: BetterSource | undefined,
+): CardSource[] {
+  if (!better) return topSources(own).map(cardSource);
+  return [
+    { label: `${better.site} · ${FOUND}`, url: better.url },
+    ...topSources(
+      own.filter((it) => it.url !== better.url),
+      SOURCES_COPIED - 1,
+    ).map(cardSource),
+  ];
+}
+
 const MAIN_SOURCES = 3; // the sources the daily page shows under a point before "N more sources" (SOURCES_SHOWN in frontend/reader/DigestPage.tsx)
 
 // ── the daily digest: its items, in the report's order, each tagged with the point it supports ──
@@ -123,8 +148,41 @@ export function dailyRows(digest: Digest): Row[] {
       const card: Card = {
         headline: point.headline,
         text: point.text,
-        sources: topSources(sources.map((key) => digest.report.items[key]!)).map(cardSource),
+        sources: cardSources(
+          sources.map((key) => digest.report.items[key]!),
+          point.betterSource,
+        ),
       };
+      // The better source of the point is its first row: the main source, before the point's own. It is not an item: no importance,
+      // no summary of its own (S saves the text of the point under its title).
+      const better = point.betterSource;
+      if (better)
+        rows.push({
+          id: `b${digest.date}/${point.id}`,
+          tag: point.id,
+          cluster: point.id,
+          part: 'main',
+          section: section.label,
+          keep,
+          card,
+          fileName: markdownFileName(point.headline),
+          color: colorOf(group),
+          score: null,
+          title: oneLine(better.title),
+          source: `${better.site} (${FOUND})`,
+          date: '',
+          url: better.url,
+          discussionUrl: null,
+          summary: oneLine(point.text),
+          detail: [
+            { text: oneLine(better.title), tone: 'title' },
+            { text: `Source: ${better.site} | Found by a web search and picked by a model, not collected: check it` },
+            blank,
+            { text: `Point ${point.id} (${section.label}): ${point.headline}`, tone: 'label' },
+            { text: point.text },
+            ...links(better.url, null),
+          ],
+        });
       for (const [n, key] of sources.entries()) {
         const item = digest.report.items[key];
         if (!item || seen.has(key)) continue; // an item behind two points is listed under the first
@@ -247,6 +305,7 @@ function storylineRow(weekly: WeeklyDigest, line: Storyline, desk: string, secti
   const byKey = new Map(points.flatMap((p) => p.items).map((i) => [i.key, i] as const));
   const items = [...byKey.values()].sort((a, b) => b.importance - a.importance);
   const best = items.find((i) => i.url) ?? items[0];
+  const better = storylineBetterSource(line, weekly.points); // the main source, when the daily reports found one
   const first = line.dates[0]!;
   const last = line.dates.at(-1)!;
   const counts = line.sources;
@@ -260,8 +319,8 @@ function storylineRow(weekly: WeeklyDigest, line: Storyline, desk: string, secti
     title: oneLine(line.headline),
     source: (line.regions ?? []).slice(0, 2).join(', '),
     date: last,
-    url: best?.url ?? null,
-    discussionUrl: best?.discussionUrl ?? null,
+    url: better?.url ?? best?.url ?? null,
+    discussionUrl: better ? null : (best?.discussionUrl ?? null),
     summary: oneLine(line.text),
     section,
     keep: {
@@ -277,7 +336,7 @@ function storylineRow(weekly: WeeklyDigest, line: Storyline, desk: string, secti
     card: {
       headline: line.headline,
       text: line.text,
-      sources: topSources(items).map(cardSource),
+      sources: cardSources(items, better),
     },
     fileName: markdownFileName(line.headline),
     cites: citeLinks(cited),
@@ -304,9 +363,29 @@ function storylineRow(weekly: WeeklyDigest, line: Storyline, desk: string, secti
       { text, tone: 'dim' },
       ...citedLines(cited),
       blank,
-      { text: `Sources (${items.length}), by daily point; O opens the most important:`, tone: 'label' },
+      ...(better
+        ? [
+            { text: `Main source (${FOUND}: check it); O opens it:`, tone: 'label' as const },
+            { text: `  ${head(better.title, 200)} | ${better.site}`, tone: 'warm' as const },
+            { text: `     ${better.url}` },
+            blank,
+          ]
+        : []),
+      {
+        text: `Sources (${items.length}), by daily point${better ? '' : '; O opens the most important'}:`,
+        tone: 'label',
+      },
       ...points.flatMap((p) => [
         { text: `${p.date}  ${oneLine(p.headline)}`, tone: 'label' as const },
+        ...(p.betterSource
+          ? [
+              {
+                text: `  +  ${head(p.betterSource.title, 200)} | ${p.betterSource.site} | ${FOUND}`,
+                tone: 'warm' as const,
+              },
+              { text: `     ${p.betterSource.url}` },
+            ]
+          : []),
         ...p.items.flatMap((i) => [
           {
             text: `  ${i.importance}  ${head(i.title, 200)} | ${i.source} | ${day(i.publishedAt)}`,

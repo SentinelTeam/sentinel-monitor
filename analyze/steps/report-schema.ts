@@ -17,11 +17,20 @@ export const ReportItem = z.strictObject({
   scopes: z.array(z.string()),
 });
 
+// A news article from a good outlet (analyze/lib/outlets.ts) that reports the event of a point, found by a web search and picked by a
+// model (analyze/steps/better-sources.ts). Not an item: nothing collected it, and no stage judged it. To be shown as the point's main source.
+export const BetterSource = z.strictObject({
+  title: z.string(),
+  url: z.string(),
+  site: z.string(), // the outlet's site, without www.: "reuters.com"
+});
+
 export const ReportPoint = z.strictObject({
   id: z.string(), // "<desk>.<n>", e.g. "military.2"
   headline: z.string(),
   text: z.string(),
   items: z.array(ItemId).min(1), // keys of `items`
+  betterSource: BetterSource.optional(), // only on a point that listed no good outlet and for which the search found one
 });
 
 export const ReportSection = z.strictObject({
@@ -57,3 +66,4 @@ export const ReportContent = z
 
 export type ReportContent = z.infer<typeof ReportContent>;
 export type ReportItem = z.infer<typeof ReportItem>;
+export type BetterSource = z.infer<typeof BetterSource>;

@@ -33,10 +33,12 @@ describe('braveSearch', () => {
       { title: 'Missiles hit Aden & port', url: 'https://www.reuters.com/a', description: "It's news" },
       { title: 'Second', url: 'https://b.test/x', description: '' },
     ]);
-    expect(seen).toHaveLength(1);
     expect(seen[0]!.key).toBe('test-key');
     expect(new URL(seen[0]!.url).searchParams.get('q')).toBe('missiles hit Aden');
     expect(new URL(seen[0]!.url).searchParams.get('count')).toBe('5');
+    expect(new URL(seen[0]!.url).searchParams.has('freshness')).toBe(false);
+    await braveSearch('missiles hit Aden', 5, { freshness: 'pw' });
+    expect(new URL(seen[1]!.url).searchParams.get('freshness')).toBe('pw');
   });
 
   it('gives no results for an answer with none, and throws on an error or a missing key', async () => {

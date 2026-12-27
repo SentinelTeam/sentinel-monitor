@@ -10,7 +10,7 @@ import { DigestToggle } from './DigestToggle';
 import { Claims, type SourceItem } from './Claims';
 import { Header } from './Header';
 import { KeysInfo } from './KeysInfo';
-import { markdownFileName, storylineMarkdown } from './markdown';
+import { markdownFileName, storylineBetterSource, storylineMarkdown } from './markdown';
 import { MarkdownActions } from './MarkdownActions';
 import { itemIds, reportOf } from './marked';
 import { ReportReading } from './ReportReading';
@@ -21,7 +21,7 @@ import { Sources } from './Sources';
 import { storylineItems } from '../../api/weekly-digests/by-source';
 import { weeklySources } from './bySource';
 import { byPlace, NICHE, nicheFamilies } from './niche';
-import { SourceView } from './SourceView';
+import { BetterSourceView, SourceView } from './SourceView';
 import { SourceSwitch } from './SourceSwitch';
 
 const ROWS_SHOWN = 15; // storylines of a desk listed before "Show all" (they come highest severity first)
@@ -435,6 +435,7 @@ function StorylineBody({
     const info = points[`${p.digestId}/${p.pointId}`];
     return info ? [info] : [];
   });
+  const better = storylineBetterSource(l, points);
   const mix =
     src &&
     [
@@ -454,6 +455,7 @@ function StorylineBody({
         {l.regions && l.regions.length > 0 && <span>{l.regions.join(', ')}</span>}
         {mix && <span title={src!.names.map(f.sourceName).join(', ')}>{mix}</span>}
       </div>
+      {better && <BetterSourceView source={better} />}
       <Sources points={behind} />
       <SignedIn otherwise={<SignInToExport />}>
         <MarkdownActions

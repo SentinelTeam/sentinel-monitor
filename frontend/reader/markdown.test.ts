@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Digest, WeeklyDigest } from '../../api/schemas';
-import { markdownFileName, pointMarkdown, storylineMarkdown, topSources } from './markdown';
+import { markdownFileName, pointMarkdown, storylineBetterSource, storylineMarkdown, topSources } from './markdown';
 
 type Report = Digest['report'];
 type Point = Report['sections'][number]['points'][number];
@@ -231,5 +231,54 @@ describe('markdownFileName', () => {
     expect(markdownFileName("Iran's talks stall, again!")).toBe('irans-talks-stall-again.md');
     expect(markdownFileName('x'.repeat(100) + ' end')).toBe(`${'x'.repeat(60)}.md`);
     expect(markdownFileName('???')).toBe('digest.md');
+  });
+});
+
+describe('the better source of a point', () => {
+  const better = { title: 'Reuters  on it', url: 'https://www.reuters.com/a', site: 'reuters.com' };
+  const items: Report['items'] = {
+    a: item({ importance: 9, title: 'Nine', url: 'https://a.example/9' }),
+    b: item({ importance: 8, title: 'Eight', url: 'https://a.example/8' }),
+    c: item({ importance: 7, title: 'Seven', url: 'https://a.example/7' }),
+  };
+  const withBetter = { ...point, betterSource: better } as Point;
+
+  it('is the first source of the copy, said to be found by search, and the list stays three long', () => {
+    expect(pointMarkdown(withBetter, items, 'plain').split('\n').slice(4)).toEqual([
+      'Sources:',
+      '- Reuters on it (reuters.com) https://www.reuters.com/a (found by search, check it)',
+      '- Nine (bbc, news, 7 Oct 01:05 UTC) https://a.example/9',
+      '- Eight (bbc, news, 7 Oct 01:05 UTC) https://a.example/8',
+      '',
+    ]);
+    expect(pointMarkdown(withBetter, items, 'markdown').split('\n')[5]).toBe(
+      '- [Reuters on it](https://www.reuters.com/a) (reuters.com) · found by search, check it',
+    );
+  });
+
+  it('is not listed a second time when one of the point’s own sources has the same address', () => {
+    const same = { ...items, a: item({ importance: 9, title: 'Nine', url: better.url }) };
+    const lines = pointMarkdown(withBetter, same, 'plain').split('\n');
+    expect(lines.filter((l) => l.includes(better.url))).toHaveLength(1);
+    expect(lines.at(-2)).toContain('Seven');
+  });
+
+  it('of a storyline is that of its newest daily point that has one, and leads its copy', () => {
+    const older = { title: 'Older', url: 'https://apnews.com/o', site: 'apnews.com' };
+    const points = {
+      '1/p1': { date: '2026-10-06', headline: 'One', betterSource: older, items: [] },
+      '1/p2': { date: '2026-10-08', headline: 'Two', betterSource: better, items: [] },
+      '1/p3': { date: '2026-10-09', headline: 'Three', items: [] },
+    } as unknown as WeeklyDigest['points'];
+    const line = {
+      id: 'l1',
+      headline: 'A storyline',
+      text: 'What happened.',
+      dates: ['2026-10-06'],
+      points: ['p1', 'p2', 'p3', 'gone'].map((pointId) => ({ digestId: 1, pointId })),
+    } as unknown as Parameters<typeof storylineMarkdown>[0];
+    expect(storylineBetterSource(line, points)).toEqual(better);
+    expect(storylineMarkdown(line, points, 'plain').split('\n')[5]).toContain('https://www.reuters.com/a');
+    expect(storylineBetterSource({ ...line, points: [{ digestId: 1, pointId: 'p3' }] }, points)).toBeUndefined();
   });
 });

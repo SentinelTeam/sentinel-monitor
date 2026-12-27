@@ -59,6 +59,7 @@ Outside the features:
 | `/items`                              | [items/](items/)                         | Research, Browse     | analyst                                 | no           |
 | `/lookups`                            | [lookups/](lookups/)                     | Research             | analyst                                 | yes          |
 | `/research`                           | [research/](research/)                   | Research             | analyst                                 | yes          |
+| `/web-search`                         | [web-search/](web-search/)               | the terminal reader  | analyst                                 | no           |
 | `/twitter/asks`                       | [twitter/](twitter/)                     | Research             | analyst                                 | yes          |
 | `/twitter/lists`, `/twitter/accounts` | [twitter/](twitter/)                     | Settings             | analyst to read lists, admin otherwise  | yes          |
 | `/models`                             | [models/](models/)                       | Settings, Analysis   | admin                                   | no           |
