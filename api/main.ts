@@ -17,6 +17,7 @@ import { dbReaderActions } from './reader-actions/store';
 import { dbDigests } from './digests/store';
 import { dbItems } from './items/store';
 import { dbMap } from './map/store';
+import { dbTrends } from './trends/store';
 import { dbNovelty } from './possibly-new/store';
 import { dbTwitter } from './twitter/accounts-store';
 import { dbAsks } from './twitter/asks-store';
@@ -49,6 +50,7 @@ const server = createApp({
   research: dbResearch,
   items: dbItems,
   map: dbMap,
+  trends: dbTrends,
   novelty: dbNovelty,
   countryLeads: dbCountryLeads,
   forecastQuestions: dbForecastQuestions,

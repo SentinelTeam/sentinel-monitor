@@ -6,6 +6,7 @@ export * from './digests/schemas';
 export * from './weekly-digests/schemas';
 export * from './items/schemas';
 export * from './map/schemas';
+export * from './trends/schemas';
 export * from './possibly-new/schemas';
 export * from './country-leads/schemas';
 export * from './forecast-questions/schemas';

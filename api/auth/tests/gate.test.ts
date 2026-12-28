@@ -65,13 +65,18 @@ describe('what needs a person', () => {
     },
   );
 
-  it.each(['/digests', '/digests/latest', '/weekly-digests', '/forecast-questions', '/map', '/possibly-new'])(
-    'GET %s: a stranger reads it, as a reader does',
-    async (path) => {
-      expect((await call(base, 'GET', path)).status).not.toBe(401);
-      expect((await call(base, 'GET', path)).status).not.toBe(403);
-    },
-  );
+  it.each([
+    '/digests',
+    '/digests/latest',
+    '/weekly-digests',
+    '/forecast-questions',
+    '/map',
+    '/trends',
+    '/possibly-new',
+  ])('GET %s: a stranger reads it, as a reader does', async (path) => {
+    expect((await call(base, 'GET', path)).status).not.toBe(401);
+    expect((await call(base, 'GET', path)).status).not.toBe(403);
+  });
 
   it('lets in a person who is signed in, and says who they are at /me', async () => {
     expect(MeResponse.parse((await call(base, 'GET', '/me', { 'x-test-user': 'reader' })).body)).toEqual({

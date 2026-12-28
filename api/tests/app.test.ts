@@ -8,6 +8,7 @@ import { BrowseItemList } from '../items/schemas';
 import { ChanNewResponse, PossiblyNewResponse } from '../possibly-new/schemas';
 import { DigestList } from '../digests/schemas';
 import { MapResponse } from '../map/schemas';
+import { TrendsResponse } from '../trends/schemas';
 import { WeeklyDigestList } from '../weekly-digests/schemas';
 
 let server: ReturnType<ReturnType<typeof createApp>['listen']>;
@@ -34,6 +35,7 @@ describe('the app with no store', () => {
     ['/digests', DigestList],
     ['/weekly-digests', WeeklyDigestList],
     ['/map', MapResponse],
+    ['/trends', TrendsResponse],
     ['/items', BrowseItemList],
     ['/possibly-new', PossiblyNewResponse],
     ['/possibly-new-chan', ChanNewResponse],
@@ -52,6 +54,7 @@ describe('the app with no store', () => {
     expect((await get('/digests/yesterday')).status).toBe(400);
     expect((await get('/map/iran')).status).toBe(400);
     expect((await get('/map?days=0')).status).toBe(400);
+    expect((await get('/trends?weeks=0')).status).toBe(400);
   });
 });
 

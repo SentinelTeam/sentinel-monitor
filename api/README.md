@@ -53,6 +53,7 @@ Outside the features:
 | `/forecast-questions/scores`, `/forecast-questions/models` | [forecast-questions/](forecast-questions/) | Forecasting, performance | nobody to read | no         |
 | `/reader-actions`                     | [reader-actions/](reader-actions/)       | Digest, weekly; the terminal reader | reader to write, nothing to read | yes          |
 | `/map`                                | [map/](map/)                             | Map                  | nobody: open                            | no           |
+| `/trends`                             | [trends/](trends/)                       | Trends               | nobody: open                            | no           |
 | `/possibly-new`                       | [possibly-new/](possibly-new/)           | Signals              | nobody: open                            | no           |
 | `/possibly-new-chan`                  | [possibly-new/](possibly-new/)           | Signals, 4chan       | analyst                                 | no           |
 | `/country-leads`                      | [country-leads/](country-leads/)         | Signals, Countries   | analyst                                 | no           |

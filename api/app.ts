@@ -38,6 +38,8 @@ import { noResearch, type ResearchStore } from './research/store';
 import { noTwitter, type TwitterStore } from './twitter/accounts-store';
 import { noAsks, type AskStore } from './twitter/asks-store';
 import { twitterRouter } from './twitter/routes';
+import { trendsRouter } from './trends/routes';
+import { noTrends, type TrendsStore } from './trends/store';
 import { usersRouter } from './users/routes';
 import { noUsers, type UserStore } from './users/store';
 import { webSearchRouter } from './web-search/routes';
@@ -64,6 +66,7 @@ export interface AppOptions {
   research?: ResearchStore; // Research's runs (api/research/)
   items?: ItemStore;
   map?: MapStore; // the map: countries over the last days
+  trends?: TrendsStore; // the trends: kept items per topic, week by week
   novelty?: NoveltyStore; // possibly new: the kept items that nothing earlier resembles
   countryLeads?: CountryLeadsStore; // countries: what people in a country talk about that the report does not have yet
   forecastQuestions?: ForecastQuestionsStore; // forecasting questions written from the weekly report's top storylines
@@ -124,6 +127,7 @@ export function createApp(options: AppOptions) {
   app.use('/digests', digestsRouter(options.digests ?? noDigests));
   app.use('/weekly-digests', weeklyDigestsRouter(options.weekly ?? noWeeklyDigests));
   app.use('/map', mapRouter(options.map ?? noMap));
+  app.use('/trends', trendsRouter(options.trends ?? noTrends));
   app.use('/possibly-new', possiblyNewRouter(options.novelty ?? noNovelty));
   app.use('/possibly-new-chan', chanNewRouter(options.novelty ?? noNovelty));
   app.use('/country-leads', countryLeadsRouter(options.countryLeads ?? noCountryLeads));

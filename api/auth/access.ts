@@ -37,12 +37,12 @@ export function requiredRole(method: string, path: string): Role | null {
   if (area === 'research') return 'analyst'; // Research's runs: read, start, cancel (a run costs cents; the daily cap and the limit of runs at once bound it)
   if (!read) return null;
   if (area === 'items' || area === 'possibly-new-chan' || area === 'country-leads') return 'analyst';
-  return 'reader'; // /me, the digests, the map, possibly new; and whatever does not exist, which will answer 404
+  return 'reader'; // /me, the digests, the map, the trends, possibly new; and whatever does not exist, which will answer 404
 }
 
-// What a person who is not signed in may read: what a reader reads (the Digest, the Weekly, the Map and Possibly new), listed by name so that /me and a page that
+// What a person who is not signed in may read: what a reader reads (the Digest, the Weekly, the Map, the Trends and Possibly new), listed by name so that /me and a page that
 // does not exist still answer 401, as they say nothing about the site to a stranger.
-const OPEN_AREAS = ['digests', 'weekly-digests', 'forecast-questions', 'map', 'possibly-new'];
+const OPEN_AREAS = ['digests', 'weekly-digests', 'forecast-questions', 'map', 'trends', 'possibly-new'];
 export function openToAnyone(method: string, path: string): boolean {
   const [area] = path.split('/').filter(Boolean);
   return (method === 'GET' || method === 'HEAD') && area !== undefined && OPEN_AREAS.includes(area);

@@ -15,6 +15,7 @@ const TABLE: [string, string, Role][] = [
   ['GET', '/forecast-questions', 'reader'],
   ['GET', '/map', 'reader'],
   ['GET', '/map/IRN', 'reader'],
+  ['GET', '/trends', 'reader'],
   ['GET', '/items', 'analyst'],
   ['GET', '/possibly-new', 'reader'],
   ['GET', '/country-leads', 'analyst'],
