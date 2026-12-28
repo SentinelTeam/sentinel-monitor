@@ -14,12 +14,12 @@ describe('roles', () => {
     expect(atLeast('analyst', 'analyst')).toBe(true);
   });
 
-  it('canOpen: a reader the Digest, the Map and Signals, an analyst also Research, an admin also Settings', () => {
+  it('canOpen: a reader the Digest, the Map, the Trends and Signals, an analyst also Research, an admin also Settings', () => {
     const open = (role: (typeof ROLES)[number]) =>
       (Object.keys(SECTION_NEEDS) as Section[]).filter((s) => canOpen(role, s));
-    expect(open('reader')).toEqual(['digest', 'map', 'signals']);
-    expect(open('analyst')).toEqual(['digest', 'map', 'signals', 'research']);
-    expect(open('admin')).toEqual(['digest', 'map', 'signals', 'research', 'settings']);
+    expect(open('reader')).toEqual(['digest', 'map', 'trends', 'signals']);
+    expect(open('analyst')).toEqual(['digest', 'map', 'trends', 'signals', 'research']);
+    expect(open('admin')).toEqual(['digest', 'map', 'trends', 'signals', 'research', 'settings']);
   });
 });
 
@@ -28,6 +28,7 @@ describe('agrees with the API about each page', () => {
   const READS: Record<Section, string> = {
     digest: '/digests',
     map: '/map',
+    trends: '/trends',
     signals: '/possibly-new',
     research: '/research',
     settings: '/twitter/accounts',

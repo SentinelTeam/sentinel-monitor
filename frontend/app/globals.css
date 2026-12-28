@@ -589,6 +589,36 @@ a.st-side-item { color: var(--ink2); }
 a.st-side-item:hover { color: var(--accent); }
 @media (max-width: 760px) { .us-grid { grid-template-columns: 1fr auto; } }
 
+/* ── trends ───────────────────────────────────────────────── */
+
+/* One small bar chart per topic, in a grid that goes from three columns to one as the window narrows. One hue: last week dark, the weeks
+   before pale; the numbers above each chart and the hover text carry the values. */
+.tr-lede { margin: 10px 0 0; max-width: 720px; font: 16px/1.5 var(--serif); color: var(--ink2); }
+.tr-lede strong { color: var(--ink); font-weight: 600; }
+.tr-controls { display: flex; flex-wrap: wrap; gap: 10px 32px; margin-top: 18px; }
+.tr-control { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; }
+.tr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; padding: 22px var(--gutter) 0; }
+.tr-card { padding: 16px 18px 12px; border: 1px solid var(--rule); border-radius: 4px; background: #fff; min-width: 0; }
+.tr-card h2 { margin: 0; font: 600 14px var(--sans); }
+.tr-last { margin: 6px 0 0; font-size: 13px; }
+.tr-last strong { font: 500 32px/1 var(--serif); margin-right: 6px; }
+.tr-change { margin: 6px 0 0; font-size: 13px; color: var(--ink2); }
+.tr-change b { font: 500 13px var(--mono); color: var(--ink); }
+.tr-chart { display: block; width: 100%; height: auto; margin-top: 12px; }
+.tr-bar { fill: color-mix(in oklch, var(--accent) 38%, #fff); }
+.tr-bar.last { fill: var(--accent); }
+.tr-bar:hover { fill: var(--ink); }
+.tr-top { stroke: var(--rule); stroke-dasharray: 2 3; }
+.tr-base { stroke: var(--ink3); }
+.tr-axis { font: 10px var(--mono); fill: var(--ink3); }
+.tr-legend { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 16px 0 0; padding: 0 var(--gutter); font-size: 13px; }
+.tr-key { display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 2px; vertical-align: -1px; background: color-mix(in oklch, var(--accent) 38%, #fff); }
+.tr-key.last { background: var(--accent); }
+.tr-note { max-width: 720px; margin: 28px var(--gutter) 0; padding-top: 18px; border-top: 1px solid var(--rule); }
+.tr-note h2 { margin: 0; font: 600 14px var(--sans); }
+.tr-note p { margin: 8px 0 0; font-size: 14px; line-height: 1.55; color: var(--ink2); }
+.tr-empty { padding: 24px var(--gutter); }
+
 /* ── map ──────────────────────────────────────────────────── */
 
 /* The map is the page: it fills what is left under the header and the controls, and the list floats over its right side (a <details>, so it

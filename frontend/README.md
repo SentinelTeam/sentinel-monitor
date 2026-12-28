@@ -27,6 +27,7 @@ flowchart LR
 | Digest   | weekly         | `/digest/week`, `/digest/ai/week`       | [reader/](reader/)             | nobody: open |
 | Digest   | questions      | `/digest/questions`                     | [reader/](reader/)             | nobody: open |
 | Map      |                | `/map`                                  | [map/](map/)                   | nobody: open |
+| Trends   |                | `/trends`                               | [trends/](trends/)             | nobody: open |
 | Signals  | Possibly new   | `/possibly-new`                         | [possibly-new/](possibly-new/) | nobody: open |
 | Signals  | 4chan, unrated | `/possibly-new/chan`                    | [possibly-new/](possibly-new/) | analyst      |
 | Signals  | Countries      | `/countries`                            | [countries/](countries/)       | analyst      |

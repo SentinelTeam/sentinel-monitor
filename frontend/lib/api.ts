@@ -11,6 +11,7 @@ import type {
   ForecastQuestionsResponse,
   MapCountryResponse,
   MapResponse,
+  TrendsResponse,
   ChanNewResponse,
   PossiblyNewResponse,
   TwitterAccount,
@@ -138,6 +139,13 @@ export async function getMap(days: number): Promise<MapResponse> {
 
 export async function getMapCountry(code: string, days: number, place?: string | null): Promise<MapCountryResponse> {
   const res = await call(`/map/${code}?days=${days}${place ? `&place=${encodeURIComponent(place)}` : ''}`);
+  if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
+  return res.json();
+}
+
+// The trends: the kept items of each topic, week by week, for the last weeks that are over. Open to anyone, like the Digest.
+export async function getTrends(): Promise<TrendsResponse> {
+  const res = await call('/trends');
   if (!res.ok) throw new Error(`reading API: ${res.status} ${await errorOf(res)}`);
   return res.json();
 }

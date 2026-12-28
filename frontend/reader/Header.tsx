@@ -11,6 +11,7 @@ import { signalsTabs } from '../signals/SignalsTabs';
 export type Place =
   | { section: 'digest' }
   | { section: 'map' }
+  | { section: 'trends' }
   | { section: 'signals' }
   | { section: 'research' }
   | { section: 'forecasting' }
@@ -49,6 +50,13 @@ export async function Header({
             aria-current={place?.section === 'map' ? 'page' : undefined}
           >
             Map
+          </Link>
+          <Link
+            href="/trends"
+            className={`nav-item${place?.section === 'trends' ? ' active' : ''}`}
+            aria-current={place?.section === 'trends' ? 'page' : undefined}
+          >
+            Trends
           </Link>
           {canOpen(role, 'signals') && (
             <NavGroup label="Signals" href="/possibly-new" on={place?.section === 'signals'} tabs={signalsTabs(role)} />
