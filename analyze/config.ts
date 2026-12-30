@@ -409,6 +409,7 @@ export const RESEARCH = {
   itemBodyChars: 6_000, // what read_item shows of an item's own text (a fetched news page can be much longer); about 1,500 tokens
   answerContextChars: 24_000, // what an answer to a question about a run may read of the report and the sources (about 6,000 tokens); the cited sources come first
   answerMaxQuestions: 20, // questions one run may be asked
+  draftMaxChars: 20_000, // the longest document a person may paste or keep as their draft (about 5,000 tokens; the main model reads it again after each edit)
   answerMaxTokens: 1_200, // the longest answer
   sourceListChars: 5_000, // the most the list of what each key in the findings is (analyze/research/sources.ts) takes of the main model's context, per message
   webResults: 6, // web results one web_search call returns

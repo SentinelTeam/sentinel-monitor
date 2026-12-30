@@ -12,6 +12,7 @@ import { citeNumbers, citeParts, isLookupLive, lookupBlocks } from './lookup';
 import { Found } from './LookupDetail';
 import { ReportEditor } from './ReportEditor';
 import { ReportExport } from './ReportExport';
+import { DraftEditor } from './DraftEditor';
 import { ResearchWorkspace, isLens, type Lens } from './ResearchWorkspace';
 import { SessionWaiting, type Seed } from './SessionWaiting';
 import {
@@ -38,7 +39,7 @@ export function ResearchDetail({ initial, title }: { initial: Research; title: R
   const [explain, setExplain] = useState(initial.status === 'waiting'); // the "what is what" panel
   // The workspace (the views on the left, the conversation on the right) or the classic page; the view is in the address (?view=flow) so it can be sent.
   const [classic, setClassic] = useState(false);
-  const [view, setView] = useState<Lens>('report');
+  const [view, setView] = useState<Lens>('report'); // the document: the draft while the research goes on, the report when it is finished
   const [seed, setSeed] = useState<Seed | null>(null);
   const [editing, setEditing] = useState(false); // a person is editing the finished report
   useEffect(() => {
@@ -272,6 +273,13 @@ export function ResearchDetail({ initial, title }: { initial: Research; title: R
       )
     ) : report ? (
       reportText
+    ) : run.session && (waiting || live) ? (
+      <DraftEditor
+        run={run}
+        soFar={interim ? interim.text.replace(/^\s*#+\s*Answer so far\s*\n/i, '').trim() : null}
+        changes={changes}
+        onChange={setRun}
+      />
     ) : (
       none(live ? 'The report is written when the run finishes.' : 'There is no report.')
     ),

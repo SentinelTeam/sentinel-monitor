@@ -105,6 +105,54 @@ const input = { question: 'What happened with METR?', days: 7, capUsd: 0.25 };
 const delegate = (q: string) => ({ name: 'delegate', arguments: { sub_question: q, why: 'a reason for this search' } });
 const searchCall = (q: string) => ({ name: 'search_items', arguments: { query: q } });
 
+describe("the analyst's document", () => {
+  const doc = 'METR changed its tasks in March. Nobody noticed.';
+  const texts = (messages: ChatMessage[]) => messages.map((m) => String((m as { content?: unknown }).content ?? ''));
+
+  it('gives the main model the document once, as untrusted text to build the report on, and remembers which version', async () => {
+    const saved: SessionState[] = [];
+    const s = setup({
+      orchestrator: [
+        { content: 'Plan.', calls: [delegate('Did METR change its tasks in March?')] },
+        { content: '## Answer\nNothing is established.' },
+      ],
+      searcher: [{ content: 'Nothing found.' }],
+    });
+    s.deps.save = (state) => void saved.push(state);
+    await runResearch({ ...input, draft: { id: 7, text: doc } }, s.deps);
+    const first = texts(s.seen.find((x) => x.role === 'orchestrator')!.messages);
+    expect(first[2]).toContain("THE ANALYST'S DOCUMENT:\n" + doc);
+    expect(first[2]).toContain('works on a document of their own');
+    expect(first[2]).toContain('not a source');
+    expect(saved.at(-1)!.draftTold).toBe(7);
+    // The same version again is not repeated; an edit is given as an edit.
+    const again = setup({ orchestrator: [{ content: '## Answer\nNothing.' }] });
+    await runResearch(
+      { ...input, draft: { id: 7, text: doc }, resume: { state: saved.at(-1)!, choices: null } },
+      again.deps,
+    );
+    expect(texts(again.seen[0]!.messages).filter((t) => t.includes("THE ANALYST'S DOCUMENT:"))).toHaveLength(1);
+    const edited = setup({ orchestrator: [{ content: '## Answer\nNothing.' }] });
+    await runResearch(
+      { ...input, draft: { id: 9, text: 'METR changed its tasks.' }, resume: { state: saved.at(-1)!, choices: null } },
+      edited.deps,
+    );
+    const last = texts(edited.seen[0]!.messages).filter((t) => t.includes("THE ANALYST'S DOCUMENT:"));
+    expect(last).toHaveLength(2);
+    expect(last[1]).toContain('The analyst edited their document');
+    expect(last[1]).toContain('METR changed its tasks.');
+  });
+
+  it('an empty document is no document', async () => {
+    const s = setup({
+      orchestrator: [{ content: 'Plan.', calls: [delegate('What happened with METR?')] }, { content: '## Answer\nX.' }],
+      searcher: [{ content: 'Nothing.' }],
+    });
+    await runResearch({ ...input, draft: { id: 1, text: '  ' } }, s.deps);
+    expect(texts(s.seen[0]!.messages).some((t) => t.includes("THE ANALYST'S DOCUMENT"))).toBe(false);
+  });
+});
+
 describe('runResearch', () => {
   it('plans, delegates two searches that run at once, and writes a report whose citations were checked', async () => {
     const s = setup({

@@ -127,7 +127,7 @@ export function ResearchWorkspace({ run, changes, onChange, view, onView, onSeed
               className={view === l.id ? 'on' : undefined}
               onClick={() => onView(l.id)}
             >
-              {l.label}
+              {l.id === 'report' && !run.report && session ? 'Draft' : l.label}
               {l.id === 'evidence' && evidenceCount !== null && ` · ${evidenceCount}`}
               {l.id === 'leads' && waiting && ` · ${open.length}`}
             </button>
@@ -607,14 +607,19 @@ function Message({
         {m.running && ' · working…'}
       </p>
       {m.plan && <p className="muted st-msg-plan">{m.plan}</p>}
-      {m.summary && (
-        <p>
-          {m.summary}{' '}
-          <button type="button" className="link" onClick={() => onView('report')}>
-            {run.report ? 'Open the report' : 'Open the report so far'}
-          </button>
-        </p>
-      )}
+      {/* The agent's working draft after the round. It is read on the left while the person has no draft of their own; once they have one, the left shows
+          theirs, so the agent's is read here in full. */}
+      {m.text &&
+        (session && session.draft === null && !run.report ? (
+          <p>
+            {firstParagraph(m.text) ?? plainText(m.text).slice(0, 400)}{' '}
+            <button type="button" className="link" onClick={() => onView('report')}>
+              Open the draft
+            </button>
+          </p>
+        ) : (
+          <AnswerText text={m.text} run={run} />
+        ))}
       {m.notes.map((n) => (
         <p key={n} className="muted st-hint">
           {n}

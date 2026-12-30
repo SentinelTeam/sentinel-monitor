@@ -56,7 +56,12 @@ const item = {
 };
 const store: ResearchStore = {
   ...noResearch,
-  create: async (q, days, mode, by) => (calls.push(['create', q, days, mode, by.email]), full ? null : { id: 4 }),
+  create: async (q, days, mode, by, document) => (
+    calls.push(
+      document === undefined ? ['create', q, days, mode, by.email] : ['create', q, days, mode, by.email, document],
+    ),
+    full ? null : { id: 4 }
+  ),
   star: async (id, by, key, starred) => (calls.push(['star', id, by.email, key, starred]), starResult),
   addItems: async (id, by, refs) => (calls.push(['addItems', id, by.email, refs]), attachResult),
   addLeadItems: async (id, by, lead, refs) => (calls.push(['addLeadItems', id, by.email, lead, refs]), attachResult),

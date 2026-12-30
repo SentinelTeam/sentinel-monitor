@@ -40,7 +40,14 @@ export type ReportResult =
 
 export interface ResearchStore {
   // null: too many runs are queued or working (RESEARCH.maxActive); each one costs money.
-  create(question: string, days: number, mode: 'auto' | 'supervised', by: Asker): Promise<{ id: number } | null>;
+  // `document`: the person's own text to start from, kept as the run's first `draft` command.
+  create(
+    question: string,
+    days: number,
+    mode: 'auto' | 'supervised',
+    by: Asker,
+    document?: string,
+  ): Promise<{ id: number } | null>;
   list(limit: number): Promise<ResearchSummary[]>;
   get(id: number, by: Asker): Promise<Research | null>;
   // 'finished' = it was already done, failed or cancelled.
@@ -184,10 +191,12 @@ function toSession(row: Row, commands: CommandRow[], by: Asker, checks: Research
     leads,
     starred: state?.starred ?? [],
     choices,
+    draft: latestDraft(commands)?.text ?? null,
+    // A draft's text is not sent with each of its versions (the page reads the run every few seconds): only how long it was.
     commands: commands.map((c) => ({
       id: c.id,
       kind: c.kind,
-      args: c.args,
+      args: c.kind === 'draft' ? { chars: typeof c.args.text === 'string' ? c.args.text.length : 0 } : c.args,
       actor: c.actor,
       createdAt: c.createdAt,
       appliedAt: c.appliedAt,
@@ -254,13 +263,19 @@ async function saveIfUnchanged(id: number, old: SessionState, next: SessionState
 }
 
 export const dbResearch: ResearchStore = {
-  async create(question, days, mode, by) {
-    // One statement, so two requests at once cannot both slip under the limit.
+  async create(question, days, mode, by, document) {
+    // One statement, so two requests at once cannot both slip under the limit, and the document is there before a worker can take the run.
     const [row] = await sql<{ id: number }[]>`
-      INSERT INTO research_runs (question, days, mode, created_by, created_by_name)
-      SELECT ${question}, ${days}, ${mode}, ${by.email}, ${by.name}
-      WHERE (SELECT count(*) FROM research_runs WHERE status IN ('queued', 'working')) < ${RESEARCH.maxActive}
-      RETURNING id::int`;
+      WITH made AS (
+        INSERT INTO research_runs (question, days, mode, created_by, created_by_name)
+        SELECT ${question}, ${days}, ${mode}, ${by.email}, ${by.name}
+        WHERE (SELECT count(*) FROM research_runs WHERE status IN ('queued', 'working')) < ${RESEARCH.maxActive}
+        RETURNING id),
+      doc AS (
+        INSERT INTO research_commands (run_id, kind, args, actor)
+        SELECT id, 'draft', ${JSON.stringify({ text: document ?? '' })}::jsonb, ${by.email} FROM made WHERE ${!!document}
+        RETURNING 1)
+      SELECT id::int FROM made`;
     return row ?? null;
   },
   async list(limit) {
@@ -416,16 +431,18 @@ export const dbResearch: ResearchStore = {
     const args =
       body.kind === 'lead_choice'
         ? { lead: body.lead, choice: body.choice }
-        : body.kind === 'continue' && body.reply && row.round === 0
-          ? { reply: body.reply } // a reply is to the reading of the question, which is shown only before the first round
-          : {};
+        : body.kind === 'draft'
+          ? { text: body.text }
+          : body.kind === 'continue' && body.reply && row.round === 0
+            ? { reply: body.reply } // a reply is to the reading of the question, which is shown only before the first round
+            : {};
     // Only while it is still waiting: the worker may have taken it between the read and this insert.
     const [made] = await sql<{ id: number }[]>`
       INSERT INTO research_commands (run_id, kind, args, actor)
       SELECT ${id}, ${body.kind}, ${JSON.stringify(args)}::jsonb, ${by.email}
       WHERE EXISTS (SELECT 1 FROM research_runs WHERE id = ${id} AND status = 'waiting')
       RETURNING id::int`;
-    if (made && body.kind !== 'lead_choice')
+    if (made && body.kind !== 'lead_choice' && body.kind !== 'draft')
       await sql`UPDATE research_checks SET decision = 'discard' WHERE run_id = ${id} AND decision IS NULL`; // starting the round leaves them behind
     return made ? 'ok' : 'not_waiting';
   },

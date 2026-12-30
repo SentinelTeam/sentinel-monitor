@@ -30,6 +30,7 @@ const Body = z.strictObject({
   mode: ResearchMode.default('auto'),
   question: z.string().trim().min(RESEARCH.minChars).max(RESEARCH.maxChars),
   days: z.number().int().min(1).max(RESEARCH.maxDays).default(RESEARCH.defaultDays),
+  document: z.string().trim().max(RESEARCH.draftMaxChars).optional(), // the person's own text to start from
 });
 
 // The person asking. The login can be off in development: then the one person is whoever the API says (api/auth/mode.ts), never nobody.
@@ -186,7 +187,13 @@ export function researchController(store: ResearchStore) {
     create: async (req: Request, res: Response) => {
       const body = Body.safeParse(req.body);
       if (!body.success) return bad(res, z.prettifyError(body.error));
-      const made = await store.create(body.data.question, body.data.days, body.data.mode, asker(res));
+      const made = await store.create(
+        body.data.question,
+        body.data.days,
+        body.data.mode,
+        asker(res),
+        body.data.document || undefined,
+      );
       if (!made)
         return void res
           .status(429)

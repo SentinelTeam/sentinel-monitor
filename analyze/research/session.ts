@@ -10,7 +10,7 @@ export const RUN_COMMANDS = ['continue', 'write_report'] as const; // the two th
 
 export interface CommandRow {
   id: number;
-  kind: string; // lead_choice | continue | write_report
+  kind: string; // lead_choice | continue | write_report | draft
   args: Record<string, unknown>;
   actor: string;
   createdAt: string;
@@ -27,6 +27,14 @@ export function currentChoices(commands: CommandRow[]): Map<string, LeadChoice> 
     if (typeof lead === 'string' && LEAD_CHOICES.includes(choice as LeadChoice)) out.set(lead, choice as LeadChoice);
   }
   return out;
+}
+
+// The analyst's document as it stands: the newest `draft` command (the one made with the run holds what they pasted; each save of the draft is a new
+// one, nothing is deleted). Null when there is none, or when they emptied it.
+export function latestDraft(commands: CommandRow[]): { id: number; text: string } | null {
+  const last = [...commands].sort((a, b) => b.id - a.id).find((c) => c.kind === 'draft');
+  const text = last && typeof last.args.text === 'string' ? last.args.text.trim() : '';
+  return last && text ? { id: last.id, text } : null;
 }
 
 // The leads still to decide: those the last round raised. The ones of earlier rounds were decided before it started.

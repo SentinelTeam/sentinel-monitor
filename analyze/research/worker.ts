@@ -10,7 +10,7 @@ import { callTools } from '../lib/openrouter';
 import { overBudget, recordSpend } from '../lib/spend';
 import { type AnswerDeps, type AnswerInput, answerQuestion } from './answer';
 import { type LoopDeps, type SessionState, type TraceEvent, runResearch } from './loop';
-import { type CommandRow, toChoices } from './session';
+import { type CommandRow, latestDraft, toChoices } from './session';
 import { researchTools } from './tools';
 
 interface Run {
@@ -200,6 +200,7 @@ async function work(run: Run, owner: string, overrides: Overrides): Promise<void
         days: run.days,
         capUsd,
         mode: run.mode,
+        draft: latestDraft(commands),
         ...(state ? { resume: { state, choices } } : {}),
       },
       deps,

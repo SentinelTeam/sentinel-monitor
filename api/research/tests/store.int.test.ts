@@ -237,6 +237,38 @@ describe('a person edits a finished report', () => {
   });
 });
 
+describe("the person's document", () => {
+  it('a run made with a document keeps it as its draft, and a save while it waits replaces it; the run does not send every version', async () => {
+    const { id } = (await dbResearch.create(
+      'Is this text about METR right?',
+      7,
+      'supervised',
+      ana,
+      'METR changed its tasks.',
+    ))!;
+    expect(await sql`SELECT kind, args->>'text' AS text FROM research_commands WHERE run_id = ${id}`).toMatchObject([
+      { kind: 'draft', text: 'METR changed its tasks.' },
+    ]);
+    expect((await dbResearch.get(id, ana))!.session!.draft).toBe('METR changed its tasks.');
+    // only a session that waits takes a new draft
+    expect(await dbResearch.command(id, ana, { kind: 'draft', text: 'Edited.' })).toBe('not_waiting');
+    const waiting = await waitingSession();
+    expect((await dbResearch.get(waiting, ana))!.session!.draft).toBeNull();
+    expect(await dbResearch.command(waiting, ana, { kind: 'draft', text: 'My own text.' })).toBe('ok');
+    expect(await dbResearch.command(waiting, bob, { kind: 'draft', text: 'Not mine.' })).toBe('forbidden');
+    const session = (await dbResearch.get(waiting, ana))!.session!;
+    expect(session.draft).toBe('My own text.');
+    expect(session.commands.filter((c) => c.kind === 'draft').map((c) => c.args)).toEqual([{ chars: 12 }]);
+    expect(await dbResearch.command(waiting, ana, { kind: 'draft', text: '' })).toBe('ok'); // emptied: no draft any more
+    expect((await dbResearch.get(waiting, ana))!.session!.draft).toBeNull();
+  });
+
+  it('a run made without a document has no draft command', async () => {
+    const { id } = (await dbResearch.create('What is known about METR?', 7, 'supervised', ana))!;
+    expect((await sql`SELECT 1 FROM research_commands WHERE run_id = ${id}`).length).toBe(0);
+  });
+});
+
 describe('questions asked about a run', () => {
   it('queues a question on a finished run, reads it back with the run, and takes one at a time', async () => {
     const id = await finishedRun();

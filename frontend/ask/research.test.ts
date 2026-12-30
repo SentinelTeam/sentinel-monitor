@@ -240,6 +240,7 @@ const lead = (id: string, round: number, suggestion: 'follow' | 'skip', keys: st
   why: '',
 });
 const session = (over: Partial<ResearchSession> = {}): ResearchSession => ({
+  draft: null,
   checks: [],
   starred: [],
   maxRounds: 5,
@@ -470,7 +471,7 @@ describe('the conversation of a run', () => {
     });
   });
 
-  it('starts with the question, then a message per round with its plan, searches and the summary without source marks', () => {
+  it('starts with the question, then a message per round with its plan, searches and the whole report so far', () => {
     const t = threadOf(run({}));
     expect(t[0]).toEqual({ kind: 'question', text: 'What happened?' });
     expect(t[1]).toMatchObject({
@@ -480,7 +481,7 @@ describe('the conversation of a run', () => {
       plan: 'I will check the timeline and the attribution.',
       searches: 1,
       calls: 1,
-      summary: 'About 700 sites were hit.',
+      text: 'About **700 sites** were hit [n26410941].\n\nSecond paragraph.', // the heading is taken off, the rest is whole
     });
   });
 

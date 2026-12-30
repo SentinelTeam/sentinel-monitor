@@ -82,8 +82,9 @@ export interface NewAsk {
 
 export const researchApi = {
   run: (id: number) => call<Research>('GET', `research/${id}`),
-  start: (question: string, days: number, mode: 'auto' | 'supervised' = 'auto') =>
-    call<{ id: number }>('POST', 'research', { question, days, mode }),
+  // `document`: the person's own text to start from (optional).
+  start: (question: string, days: number, mode: 'auto' | 'supervised' = 'auto', document?: string) =>
+    call<{ id: number }>('POST', 'research', { question, days, mode, ...(document ? { document } : {}) }),
   cancel: (id: number) => call<unknown>('DELETE', `research/${id}`),
   // A person's edit of a finished report (the citations are checked again; the answer says what was taken out), and the model's text put back.
   editReport: (id: number, text: string) => call<ResearchReportSaved>('PUT', `research/${id}/report`, { text }),

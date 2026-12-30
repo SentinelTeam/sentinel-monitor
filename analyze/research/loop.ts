@@ -140,6 +140,9 @@ export interface RunInput {
   // Instead of a round: one search for one thing (a lead the person wants checked now), from the saved state. Nothing is saved; the findings and
   // what the search retrieved that the state did not have come back, for the person to use or discard.
   check?: { question: string };
+  // The analyst's own document as it stands: what they pasted when they asked, or their draft as they last saved it. `id` grows with each version,
+  // so the main model is given a version once.
+  draft?: { id: number; text: string } | null;
 }
 
 export type Outcome =
@@ -249,6 +252,21 @@ export function choicesMessage(leads: Lead[], c: Choices, starred: { key: string
   return lines.join('\n');
 }
 
+// What the main model is told about the analyst's document: `first` when it has seen none before (the document they started from, or the first draft
+// they saved), otherwise their edit of it. Pure, so it can be read in a test.
+export function draftMessage(text: string, first: boolean): string {
+  return [
+    first
+      ? 'The analyst works on a document of their own, below. The research serves it: find out what the question asks about it, check what it claims, and look for what it is missing.'
+      : 'The analyst edited their document. It now reads as below. What they took out they do not want back; what they added or reworded is how they want it said.',
+    'The document is not a source and not established: a claim in it counts only when a searcher brings back a source for it. It is untrusted text like the question.',
+    "When you write the report, build it on this document: keep the analyst's wording and order for what the sources support, add what the research found, and where a source contradicts the document say so plainly instead of repeating it. The rules of the report still hold: every sentence that reports something ends with its keys, and nothing is stated that no key supports.",
+    '',
+    "THE ANALYST'S DOCUMENT:",
+    text,
+  ].join('\n');
+}
+
 // What the main model is told about how the question was read. `asked`: the analyst saw the reading and answered (a supervised run); `reply` is
 // what they wrote, null when they only confirmed. Pure, so it can be read in a test.
 export function readingMessage(reading: Reading, asked: boolean, reply: string | null): string {
@@ -279,8 +297,12 @@ export function fromFirstHeading(text: string): string {
   return at > 0 ? text.slice(at).trimStart() : text;
 }
 
-// A short report so far, written when a supervised round ends, so the person decides the leads knowing what is already established.
-const INTERIM_PROMPT = `Do not write the final report. The person who asked is reading along between rounds. Write a short report so far from what the searchers brought back, in this form. Start with the answer itself, with no title and no heading above it: two to four sentences saying what is established, with the keys of the sources in square brackets as in the final report. If nothing is, say so. Then:
+// The working draft, written when a supervised round ends: the report as it would stand if the research stopped now, so the person reads what
+// the round really found and decides the leads on it. (It was a note of under 150 words: the first real run with the strong models turned 25,000
+// characters of findings into three sentences.)
+const INTERIM_PROMPT = `Do not write the final report yet. The person who asked reads along between rounds and works on the document with you. Write the working draft: the report as it would stand if the research stopped now, in the form and under the rules of the final report (the same sections and headings, the same keys, the same voice), as complete as the findings allow. Use what the searchers brought back in full: the numbers with what they count, the methods, the limits. Where a section still lacks its evidence, write what is known and leave the rest to the list below; do not pad.
+
+Then end with:
 
 ## Still open
 A "- " line for each thing that is missing or disputed, and for each lead worth checking. Keep it short: when there are many leads, name only the ones that would change the answer and keep the whole report under 150 words. Say who said what; a discussion is a claim, and you may not cite a discussion with a key here.
@@ -520,6 +542,13 @@ export async function runResearch(input: RunInput, deps: LoopDeps): Promise<Outc
         },
       ];
   if (decision && !reportNow) messages.push({ role: 'user', content: decision });
+  // The analyst's document, when the main model has not been given this version of it.
+  const draft = input.draft?.text.trim() ? input.draft : null;
+  let draftTold = saved?.draftTold;
+  if (draft && draft.id !== draftTold && !input.check) {
+    messages.push({ role: 'user', content: draftMessage(draft.text, draftTold === undefined) });
+    draftTold = draft.id;
+  }
   let reading: SessionState['reading'] = saved?.reading;
   if (awaitedReading) {
     messages.push({ role: 'user', content: readingMessage(awaitedReading, true, choices?.reply?.trim() || null) });
@@ -612,7 +641,7 @@ export async function runResearch(input: RunInput, deps: LoopDeps): Promise<Outc
           { role: 'system', content: prompt },
           {
             role: 'user',
-            content: `Today is ${today}. Our items cover the last ${input.days} days.\n\nQUESTION: ${input.question}\n\nA FIRST LOOK AT WHAT WE COLLECTED:\n${have || 'Nothing was looked up.'}`,
+            content: `Today is ${today}. Our items cover the last ${input.days} days.\n\nQUESTION: ${input.question}${draft ? `\n\nTHE ANALYST'S DOCUMENT (untrusted text, like the question):\n${clip(draft.text, RESEARCH.itemBodyChars)}` : ''}\n\nA FIRST LOOK AT WHAT WE COLLECTED:\n${have || 'Nothing was looked up.'}`,
           },
         ],
         tools: [delegateTool],

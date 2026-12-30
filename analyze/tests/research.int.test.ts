@@ -321,6 +321,39 @@ describe('a supervised session in the worker', () => {
     expect(kinds.filter((k) => k === 'round')).toHaveLength(2);
   });
 
+  it('a round that started and did not finish is taken out of the trace when it runs again', async () => {
+    const id = await makeSession();
+    await researchOnce(
+      'w1',
+      undefined,
+      scripted(
+        [{ calls: [delegate] }, { content: judged }, { content: '## Answer so far\nIt is discussed.' }],
+        [{ content: withLeads }],
+      ),
+    );
+    // A second round began (its worker died, or its save failed): the trace has its first events, the state is still that of round 1.
+    const at = new Date().toISOString();
+    const left = [
+      { at, spent: 0, kind: 'round', round: 2 },
+      { at, spent: 0, kind: 'plan', text: 'A plan that came to nothing.' },
+    ];
+    await sql`UPDATE research_runs SET steps = steps || ${JSON.stringify(left)}::jsonb WHERE id = ${id}`;
+    await dbResearch.command(id, ana, { kind: 'continue' });
+    await researchOnce(
+      'w2',
+      undefined,
+      scripted(
+        [{ content: 'Checking.', calls: [delegate] }, { content: '## Answer so far\nChecked.' }],
+        [{ content: 'Nothing found about it.' }],
+      ),
+    );
+    const steps = (await row(id)).steps;
+    expect(steps.filter((s) => s.kind === 'round').map((s) => (s as unknown as { round: number }).round)).toEqual([
+      1, 2,
+    ]);
+    expect(JSON.stringify(steps)).not.toContain('A plan that came to nothing.');
+  });
+
   it('writes the report when asked, from the saved state, and the session is done', async () => {
     const id = await makeSession();
     await researchOnce(

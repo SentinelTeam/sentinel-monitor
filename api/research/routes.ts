@@ -1,8 +1,8 @@
 // Research runs: an analyst asks a question that needs several searches and gets a sourced report (analyze/research/ does the work).
-//   POST   /research        { question, days?, mode? }   queue a run (it has no money limit: only the rounds and the searches per round); the research worker takes it within seconds
+//   POST   /research        { question, days?, mode?, document? }   queue a run (`document`: the person's own text to start from) (it has no money limit: only the rounds and the searches per round); the research worker takes it within seconds
 //   GET    /research        the runs made, newest first
 //   GET    /research/:id    one run: its status and trace (growing while it works), and the report when done
-//   POST   /research/:id/commands  a person steering a supervised session: { kind: 'lead_choice', lead, choice } | { kind: 'continue', reply? } | { kind: 'write_report' }
+//   POST   /research/:id/commands  a person steering a supervised session: { kind: 'lead_choice', lead, choice } | { kind: 'continue', reply? } | { kind: 'write_report' } | { kind: 'draft', text }
 //   POST   /research/:id/leads     a person adding a lead by hand: { text, matters?, howToCheck? }
 //   POST   /research/:id/stars     star or unstar a source of the evidence: { key, starred }
 //   POST   /research/:id/items     bring results of the latest search by hand into the evidence: { refs }
@@ -23,7 +23,7 @@ import { researchController } from './controller';
 export function researchRouter(store: ResearchStore): Router {
   const c = researchController(store);
   const router = Router();
-  router.use(express.json({ limit: '64kb' })); // a report is up to about 6 KB; an edit may add to it
+  router.use(express.json({ limit: '128kb' })); // a report is up to about 6 KB; a pasted document up to RESEARCH.draftMaxChars characters
   router.get('/', c.list);
   router.get('/:id', c.get);
   router.post('/:id/commands', c.command);
@@ -43,7 +43,7 @@ export function researchRouter(store: ResearchStore): Router {
   // A body that is not JSON: say so, instead of the default HTML page.
   router.use(((err, _req, res, next) => {
     if (err && typeof err === 'object' && 'type' in err && String(err.type).startsWith('entity.'))
-      return bad(res, 'the body must be JSON, up to 64 KB');
+      return bad(res, 'the body must be JSON, up to 128 KB');
     next(err);
   }) as express.ErrorRequestHandler);
   return router;

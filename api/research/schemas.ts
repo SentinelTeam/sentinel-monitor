@@ -219,6 +219,7 @@ export const ResearchSession = z.strictObject({
   waitingSince: Time.nullable(),
   closesAt: Time.nullable(), // when a session nobody touches is closed and its report written
   mayAct: z.boolean(), // the person reading may steer it: who asked, or an administrator
+  draft: z.string().nullable(), // the person's own document as it stands: what they pasted when they asked, or their draft as last saved; null: none
 });
 
 // A question a person asked about a run, and the answer from what the run holds (analyze/research/answer.ts); no new search.
@@ -253,6 +254,8 @@ export const ResearchCommandBody = z.discriminatedUnion('kind', [
   // `reply`: what the person writes back about how the question was read, with the `continue` that starts the first round.
   z.strictObject({ kind: z.literal('continue'), reply: z.string().trim().max(1_000).optional() }),
   z.strictObject({ kind: z.literal('write_report') }),
+  // The person's own document as they last saved it (empty: they have none any more). The main agent reads it before the next round and builds the report on it.
+  z.strictObject({ kind: z.literal('draft'), text: z.string().trim().max(RESEARCH.draftMaxChars) }),
 ]);
 // The text of a finished report as a person edited it. Its citations are checked again (analyze/research/cite.ts: recheckReport).
 export const ResearchReportBody = z.strictObject({ text: z.string().trim().min(20).max(20_000) });

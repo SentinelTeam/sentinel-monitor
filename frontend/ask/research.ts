@@ -350,12 +350,12 @@ export type ThreadMessage =
       plan: string | null; // what the main model said it would find out
       searches: number;
       calls: number; // tool calls of the searches
-      summary: string | null; // the report so far after this round, first paragraph, without the source marks
+      text: string | null; // the report so far after this round, whole, with its source marks (it is short: the model is asked for under 150 words)
       leads: ResearchLead[]; // what the agents could not check (not the ones the person added)
       notes: string[];
     }
   | { kind: 'lead'; lead: ResearchLead } // a lead the person added: they said it
-  | { kind: 'report'; text: string } // the final report is written
+  | { kind: 'report'; text: string } // the final report is written: its first paragraph (the report is read in the Report view)
   | { kind: 'sent'; check: ResearchCheck } // an agent the person sent to find something out (a check with a question and no lead)
   | { kind: 'qa'; question: ResearchQuestion }; // a question the person asked about the run, and its answer when there is one
 
@@ -387,8 +387,8 @@ export function firstParagraph(text: string): string | null {
 export const isReadingWait = (run: Research): boolean =>
   run.status === 'waiting' && run.round === 0 && run.steps.some((s) => s.kind === 'reading');
 
-// The run as a conversation: the question, then per round what the agent set out to do, what it found and what it could not check, with the
-// leads the person added after it, and at the end the report.
+// The run as a conversation: the question, then per round what the agent set out to do, what it found (the report so far) and what it could not
+// check, with the leads the person added after it, and at the end that the report is written (it is read on the left, where the draft was).
 export function threadOf(run: Research): ThreadMessage[] {
   const out: ThreadMessage[] = [{ kind: 'question', text: run.question }];
   const reading = run.steps.find((s) => s.kind === 'reading');
@@ -409,7 +409,8 @@ export function threadOf(run: Research): ThreadMessage[] {
   const working = run.status === 'queued' || run.status === 'working';
   for (const [i, r] of rounds.entries()) {
     const interim = run.steps.find((s) => s.kind === 'interim' && s.round === r.round);
-    const summary = interim && interim.kind === 'interim' ? firstParagraph(interim.text) : null;
+    const soFar =
+      interim && interim.kind === 'interim' ? interim.text.replace(/^\s*#+\s*Answer so far\s*\n/i, '').trim() : '';
     const leads = (run.session?.leads ?? []).filter((l) => l.round === r.round && !l.manual);
     out.push({
       kind: 'round',
@@ -418,7 +419,7 @@ export function threadOf(run: Research): ThreadMessage[] {
       plan: r.plans[0] ? clipText(plainText(r.plans[0]), 320) : null,
       searches: r.searches.length,
       calls: r.searches.reduce((n, s) => n + s.tools.length, 0),
-      summary: summary ? clipText(summary, 420) : null,
+      text: soFar || null,
       leads,
       notes: r.notes,
     });

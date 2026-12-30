@@ -28,7 +28,7 @@ export function ResearchNew({ runs }: { runs: ResearchSummary[] }) {
   const [tab, setTab] = useState<Tab>('past');
   const [question, setQuestion] = useState('');
   const [days, setDays] = useState(7);
-  const [steer, setSteer] = useState<'auto' | 'supervised'>('supervised');
+  const [document, setDocument] = useState<string | null>(null); // the person's own text to start from; null: the box is closed
   const [asked, setAsked] = useState<string | null>(null); // the question being sent: shown as said, while the run is made
   useEffect(() => {
     try {
@@ -55,7 +55,8 @@ export function ResearchNew({ runs }: { runs: ResearchSummary[] }) {
     const q = question.trim();
     if (q.length < 10 || asked) return;
     setAsked(q);
-    const made = await changes.run(() => researchApi.start(q, days, steer));
+    // Every research is steered: the agent stops after each round and waits.
+    const made = await changes.run(() => researchApi.start(q, days, 'supervised', document?.trim() || undefined));
     if (!made) return setAsked(null); // the notice says why; what was written stays in the box
     router.push(`/research/${made.id}`);
   }
@@ -142,7 +143,8 @@ export function ResearchNew({ runs }: { runs: ResearchSummary[] }) {
               <p className="muted st-hint">
                 Say it in a sentence or two, with the names, places and period that matter. I plan a few searches, look
                 through the items we kept, the web and what people wrote, and write a short report where every claim
-                names its source. It takes a few minutes. If you choose to steer, I wait for you after each round.
+                names its source. After each round I stop and wait for you: you edit the draft and say what to look into
+                next. You can also start from a document of your own.
               </p>
               {!asked && (
                 <div className="st-msg-chips">
@@ -181,6 +183,23 @@ export function ResearchNew({ runs }: { runs: ResearchSummary[] }) {
                 if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) void ask();
               }}
             />
+            {document !== null && (
+              <>
+                <label htmlFor="rn-document" className="muted st-hint">
+                  Your document. It becomes the draft: the agent checks it, looks for what it is missing, and builds the
+                  report on it.
+                </label>
+                <textarea
+                  id="rn-document"
+                  rows={8}
+                  value={document}
+                  disabled={!!asked}
+                  maxLength={20000}
+                  placeholder="Paste your text here"
+                  onChange={(e) => setDocument(e.target.value)}
+                />
+              </>
+            )}
             <div className="st-ws-buttons">
               <select
                 value={days}
@@ -194,15 +213,14 @@ export function ResearchNew({ runs }: { runs: ResearchSummary[] }) {
                   </option>
                 ))}
               </select>
-              <select
-                value={steer}
+              <button
+                type="button"
+                className="link"
                 disabled={!!asked}
-                onChange={(e) => setSteer(e.target.value as 'auto' | 'supervised')}
-                aria-label="Who steers"
+                onClick={() => setDocument(document === null ? '' : null)}
               >
-                <option value="supervised">I steer: it waits for me</option>
-                <option value="auto">The agent works alone</option>
-              </select>
+                {document === null ? 'Start from a document' : 'Remove the document'}
+              </button>
               <span className="st-ws-spacer" />
               <button
                 type="button"
@@ -230,10 +248,10 @@ function HowItWorks() {
           Your question, then for each round what the agent set out to do, what it found and what it could not check.
           You can tell it what to look into next.
         </dd>
-        <dt>Report so far</dt>
+        <dt>Draft</dt>
         <dd>
-          A short answer from what the agents have found up to now. It is not the final report, and it changes each
-          round.
+          The document of the research. It starts as your own text, if you pasted one, or as what the agents have
+          established so far. You edit it between rounds; the agent reads your draft and builds the report on it.
         </dd>
         <dt>Leads</dt>
         <dd>
