@@ -16,7 +16,14 @@ import {
 import type { Me } from '../auth/access';
 import { recheckReport } from '../../analyze/research/cite';
 import { canStartRound, type Lead, parseLeads, type SessionState } from '../../analyze/research/loop';
-import { attach, type CommandRow, currentChoices, openLeads } from '../../analyze/research/session';
+import {
+  attach,
+  type CommandRow,
+  currentChoices,
+  latestDraft,
+  openLeads,
+  useAnswer,
+} from '../../analyze/research/session';
 import { findItems } from '../../analyze/lib/find-items';
 import { searchTalk } from '../../analyze/lib/find-talk';
 
@@ -46,6 +53,9 @@ export interface ResearchStore {
   restoreReport(id: number, by: Asker): Promise<ReportResult>;
   // A question about the run, answered by the worker from what the run holds. Only the one who asked the run, or an administrator, may ask.
   askQuestion(id: number, by: Asker, question: string): Promise<AskResult>;
+  // Give an answered question to the main agent of a session that waits: the next round, or the report, takes the answer into account. Once per question
+  // ('ok' again after that). 'no_question': the run has no such question; 'not_ready': it has no answer; 'busy': the session changed at the same moment.
+  useAnswer(id: number, by: Asker, questionId: number): Promise<CommandResult | 'no_question' | 'not_ready' | 'busy'>;
   // Add a lead by hand to the round the session is at; it is followed unless the person drops it. 'busy': another lead was added at the same moment.
   addLead(id: number, by: Asker, lead: ResearchLeadBody): Promise<CommandResult | 'busy'>;
   // A search by hand over our items or the discussions; the results are kept as the latest, so that they can be brought into the evidence.
@@ -202,8 +212,8 @@ async function saveReport(id: number, old: unknown, next: unknown): Promise<bool
   return done.length > 0;
 }
 
-// The questions asked about a run, oldest first.
-async function questionsOf(runId: number): Promise<ResearchQuestion[]> {
+// The questions asked about a run, oldest first. `used`: the ones whose answers were given to the main agent (the session's state keeps their ids).
+async function questionsOf(runId: number, used: number[] = []): Promise<ResearchQuestion[]> {
   const rows = await sql<
     {
       id: number;
@@ -231,6 +241,7 @@ async function questionsOf(runId: number): Promise<ResearchQuestion[]> {
     askedBy: r.created_by_name ?? r.created_by,
     createdAt: new Date(r.created_at).toISOString(),
     answeredAt: r.answered_at ? new Date(r.answered_at).toISOString() : null,
+    used: used.includes(r.id),
   }));
 }
 
@@ -318,7 +329,7 @@ export const dbResearch: ResearchStore = {
       report: row.report ?? null,
       session: toSession(row, commands, by, checks),
       mayEdit: mayAct(row, by),
-      questions: await questionsOf(id),
+      questions: await questionsOf(id, row.state?.usedAnswers),
     };
   },
   async editReport(id, by, text) {
@@ -368,6 +379,18 @@ export const dbResearch: ResearchStore = {
     if (made) return { questionId: made.id };
     const [n] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM research_questions WHERE run_id = ${id}`;
     return n!.n >= RESEARCH.answerMaxQuestions ? 'too_many' : 'busy';
+  },
+  async useAnswer(id, by, questionId) {
+    const [row] = await sql<Row[]>`SELECT ${COLUMNS}, state, created_by FROM research_runs WHERE id = ${id}`;
+    if (!row) return 'unknown';
+    if (!mayAct(row, by)) return 'forbidden';
+    const [q] = await sql<{ question: string; status: string; answer: string | null }[]>`
+      SELECT question, status, answer FROM research_questions WHERE id = ${questionId} AND run_id = ${id}`;
+    if (!q) return 'no_question';
+    if (row.state?.usedAnswers?.includes(questionId)) return 'ok'; // given already: nothing more to do
+    if (row.mode !== 'supervised' || row.status !== 'waiting' || !row.state) return 'not_waiting';
+    if (q.status !== 'done' || !q.answer) return 'not_ready';
+    return saveIfUnchanged(id, row.state, useAnswer(row.state, questionId, q.question, q.answer));
   },
   async cancel(id) {
     const done = await sql`
@@ -604,6 +627,7 @@ export const noResearch: ResearchStore = {
   editReport: async () => 'unknown',
   restoreReport: async () => 'unknown',
   askQuestion: async () => 'unknown',
+  useAnswer: async () => 'unknown',
   addLead: async () => 'unknown',
   addLeadItems: async () => 'unknown',
   addItems: async () => 'unknown',

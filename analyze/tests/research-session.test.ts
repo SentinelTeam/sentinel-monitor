@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Talk } from '../lib/find-talk';
 import type { Found } from '../lib/lookup';
 import type { Lead, SessionState } from '../research/loop';
-import { attach, toChoices, type CommandRow } from '../research/session';
+import { attach, latestDraft, toChoices, useAnswer, type CommandRow } from '../research/session';
 
 const item = (n: number): Found => ({
   key: `n${n}`,
@@ -41,6 +41,40 @@ const state = (over: Partial<SessionState> = {}): SessionState => ({
   leads: [lead],
   found: { items: [item(1), item(2)], talk: [post(7), post(8)] },
   ...over,
+});
+
+describe('latestDraft', () => {
+  const draft = (id: number, text: unknown): CommandRow => ({
+    id,
+    kind: 'draft',
+    args: { text },
+    actor: 'ana@example.org',
+    createdAt: '2026-12-30T10:00:00.000Z',
+    appliedAt: null,
+    error: null,
+  });
+
+  it('is the newest draft command, applied or not; none, or an emptied one, is no draft', () => {
+    expect(latestDraft([])).toBeNull();
+    expect(latestDraft([draft(5, 'second'), draft(2, 'first')])).toEqual({ id: 5, text: 'second' });
+    expect(latestDraft([draft(2, 'first'), draft(5, '  ')])).toBeNull();
+    expect(latestDraft([draft(2, 7)])).toBeNull();
+  });
+});
+
+describe('useAnswer', () => {
+  it('tells the main model the question and its answer, once', () => {
+    const before = state();
+    const next = useAnswer(before, 3, 'Which claim has one source?', 'The eval claim [n1].');
+    expect(next.usedAnswers).toEqual([3]);
+    expect(next.messages).toHaveLength(before.messages.length + 1);
+    const told = next.messages.at(-1) as { role: string; content: string };
+    expect(told.role).toBe('user');
+    expect(told.content).toContain('THEIR QUESTION: Which claim has one source?');
+    expect(told.content).toContain('The eval claim [n1].');
+    expect(told.content).toContain('The answer is not a source');
+    expect(useAnswer(next, 3, 'Which claim has one source?', 'The eval claim [n1].')).toBe(next); // given before: nothing changes
+  });
 });
 
 describe('attach', () => {

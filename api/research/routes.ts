@@ -12,6 +12,7 @@
 //   PUT    /research/:id/report         a person's edit of a finished report: { text }; the citations are checked again; the model's text is kept
 //   POST   /research/:id/report/restore put the model's text back
 //   POST   /research/:id/questions  a question about the run, answered from what it holds (no new search): { question }; the worker answers it
+//   POST   /research/:id/questions/:question/use  give that answer to the main agent of a session that waits: the next round, or the report, takes it into account
 //   DELETE /research/:id    cancel it (the worker stops at its next step; what was spent stays spent)
 // Who may do this is decided before a request gets here (api/auth/access.ts): analysts and administrators.
 import express, { Router } from 'express';
@@ -37,6 +38,7 @@ export function researchRouter(store: ResearchStore): Router {
   router.put('/:id/report', c.editReport);
   router.post('/:id/report/restore', c.restoreReport);
   router.post('/:id/questions', c.askQuestion);
+  router.post('/:id/questions/:question/use', c.useAnswer);
   router.delete('/:id', c.cancel);
   // A body that is not JSON: say so, instead of the default HTML page.
   router.use(((err, _req, res, next) => {

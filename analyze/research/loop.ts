@@ -60,6 +60,9 @@ export interface SessionState {
   starTold?: string[]; // the starred keys the main model has been told about
   // How the question was read before the first search, shown to the analyst. `told`: the main model has been given it (with the analyst's reply).
   reading?: Reading & { told?: boolean };
+  // The questions about the run (research_questions.id) whose answers the analyst gave to the main model: each is given once.
+  usedAnswers?: number[];
+  draftTold?: number; // the version of the analyst's document the main model was last given (RunInput.draft.id)
 }
 
 // How the main model reads the question, written before anything is searched, and what it would ask the analyst first (often nothing).
@@ -233,7 +236,8 @@ export function choicesMessage(leads: Lead[], c: Choices, starred: { key: string
   if (drop.length)
     lines.push(
       '',
-      'They DROPPED these. Do not follow them and do not raise them again:',
+      // "Dropped" also means out of the report: the first real run dropped a lead about another event and the report still wrote about it.
+      'They DROPPED these: they are outside what the analyst wants answered. Do not follow them and do not raise them again. Leave them out of the report too: do not mention them in any section ("What is not known" and "What to watch" included), and do not report what was found only about them:',
       ...drop.map((l) => `- ${show(l)}`),
     );
   if (starred.length)
@@ -540,6 +544,8 @@ export async function runResearch(input: RunInput, deps: LoopDeps): Promise<Outc
         starred,
         starTold: starred,
         ...(reading ? { reading } : {}),
+        ...(saved?.usedAnswers?.length ? { usedAnswers: saved.usedAnswers } : {}),
+        ...(draftTold !== undefined ? { draftTold } : {}),
       } satisfies SessionState),
     ) as SessionState;
 
@@ -659,7 +665,7 @@ export async function runResearch(input: RunInput, deps: LoopDeps): Promise<Outc
           await emit({ kind: 'budget', message: 'writing the report now: the analyst asked for it' });
           messages.push({
             role: 'user',
-            content: `${decision}\n\nThe analyst asks for the report now. Write the final report from the findings you have. A lead that was not followed goes under "What is not known" only if it would change the answer, with why it would matter.`,
+            content: `${decision}\n\nThe analyst asks for the report now. Write the final report from the findings you have. A lead that was not followed goes under "What is not known" only if it would change the answer, with why it would matter. A lead the analyst dropped, now or in an earlier round, is not one of those: it stays out of the report.`,
           });
         } else {
           partial = true;

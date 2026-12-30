@@ -227,6 +227,19 @@ export function researchController(store: ResearchStore) {
       if (r === 'busy') return void res.status(409).json({ error: 'the last question has not been answered yet' });
       res.status(201).json(ResearchQuestionAsked.parse({ id, questionId: r.questionId }));
     },
+    useAnswer: async (req: Request<{ id: string; question: string }>, res: Response) => {
+      const id = Number(req.params.id);
+      const questionId = Number(req.params.question);
+      if (!Number.isSafeInteger(id) || id <= 0 || !Number.isSafeInteger(questionId) || questionId <= 0)
+        return bad(res, 'bad id');
+      const r = await store.useAnswer(id, asker(res), questionId);
+      if (r === 'no_question')
+        return void res.status(404).json({ error: `research run ${id} has no question ${questionId}` });
+      if (r === 'not_ready') return void res.status(409).json({ error: 'that question has no answer to use' });
+      if (r === 'busy')
+        return void res.status(409).json({ error: 'the session changed at the same moment: try again' });
+      answer(res, id, r);
+    },
     cancel: async (req: Request<{ id: string }>, res: Response) => {
       const id = Number(req.params.id);
       if (!Number.isSafeInteger(id) || id <= 0) return bad(res, `bad research id "${req.params.id}"`);

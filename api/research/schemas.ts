@@ -233,6 +233,7 @@ export const ResearchQuestion = z.strictObject({
   askedBy: z.string().nullable(),
   createdAt: Time,
   answeredAt: Time.nullable(),
+  used: z.boolean(), // the person gave this answer to the main agent: the next round, or the report, takes it into account
 });
 export const ResearchQuestionBody = z.strictObject({ question: z.string().trim().min(5).max(500) });
 export const ResearchQuestionAsked = z.strictObject({ id: z.number().int(), questionId: z.number().int() });

@@ -92,6 +92,7 @@ export function ResearchWorkspace({ run, changes, onChange, view, onView, onSeed
   }
   const decide = (id: number, decision: 'use' | 'discard', as?: 'agent' | 'leads' | 'both') =>
     act(() => researchApi.decide(run.id, id, decision, as));
+  const useAnswer = (question: number) => act(() => researchApi.useAnswer(run.id, question));
   // A question about what the run holds: answered by the worker in a few seconds, without a new search.
   const asking = (run.questions ?? []).some((q) => q.status === 'queued' || q.status === 'working');
   async function ask() {
@@ -183,6 +184,7 @@ export function ResearchWorkspace({ run, changes, onChange, view, onView, onSeed
               onChoose={choose}
               onCheck={check}
               onDecide={decide}
+              onUseAnswer={useAnswer}
               onFind={(lead) => {
                 onSeed({ text: lead.text.slice(0, 300), n: Date.now() });
                 onView('search');
@@ -381,6 +383,7 @@ function Message({
   onChoose,
   onCheck,
   onDecide,
+  onUseAnswer,
   onFind,
 }: {
   m: ThreadMessage;
@@ -391,6 +394,7 @@ function Message({
   onChoose: (lead: string, choice: LeadChoice) => void;
   onCheck: (lead: string) => void;
   onDecide: (check: number, decision: 'use' | 'discard', as?: 'agent' | 'leads' | 'both') => void;
+  onUseAnswer: (question: number) => void;
   onFind: (lead: ResearchLead) => void;
 }) {
   const session = run.session;
@@ -552,6 +556,24 @@ function Message({
                 </p>
               )}
               <p className="muted st-hint">Answered from what this run found: nothing was searched again.</p>
+              {q.used ? (
+                <p className="muted st-hint">✓ Given to the main agent: it takes this answer into account.</p>
+              ) : (
+                run.status === 'waiting' &&
+                !!session?.mayAct && (
+                  <div className="st-msg-chips">
+                    <button
+                      type="button"
+                      className="st-chip"
+                      disabled={busy}
+                      title="The main agent reads this question and its answer before the next round, or before it writes the report"
+                      onClick={() => onUseAnswer(q.id)}
+                    >
+                      Use in the next round
+                    </button>
+                  </div>
+                )
+              )}
             </>
           ) : q.status === 'failed' ? (
             <p className="muted">I could not answer that: {q.error ?? 'something went wrong'}. You can ask again.</p>

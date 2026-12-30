@@ -278,6 +278,35 @@ describe('questions asked about a run', () => {
     expect(await dbResearch.askQuestion(id, ana, 'One more than allowed?')).toBe('too_many');
   });
 
+  it('an answer is given to the main agent of a session that waits, once, and the run says which were', async () => {
+    const id = await waitingSession();
+    expect(await dbResearch.askQuestion(id, ana, 'Where does lead one come from?')).toEqual({ questionId: 1 });
+    expect(await dbResearch.useAnswer(id, ana, 1)).toBe('not_ready'); // no answer yet
+    await sql`UPDATE research_questions SET status = 'done', answer = 'From a comment.' WHERE id = 1`;
+    expect(await dbResearch.useAnswer(id, bob, 1)).toBe('forbidden');
+    expect(await dbResearch.useAnswer(id, ana, 2)).toBe('no_question');
+    expect(await dbResearch.useAnswer(99, ana, 1)).toBe('unknown');
+    const [before] = await sql<
+      { n: number }[]
+    >`SELECT jsonb_array_length(state->'messages')::int AS n FROM research_runs WHERE id = ${id}`;
+    expect(await dbResearch.useAnswer(id, ana, 1)).toBe('ok');
+    expect(await dbResearch.useAnswer(id, ana, 1)).toBe('ok'); // a second time changes nothing
+    const [after] = await sql<{ n: number; last: string }[]>`
+      SELECT jsonb_array_length(state->'messages')::int AS n, state->'messages'->-1->>'content' AS last FROM research_runs WHERE id = ${id}`;
+    expect(after!.n).toBe(before!.n + 1);
+    expect(after!.last).toContain('THEIR QUESTION: Where does lead one come from?');
+    expect(after!.last).toContain('From a comment.');
+    expect((await dbResearch.get(id, ana))!.questions).toMatchObject([{ id: 1, used: true }]);
+  });
+
+  it('an answer of a finished run cannot be given: there is no next round', async () => {
+    const id = await finishedRun();
+    await dbResearch.askQuestion(id, ana, 'Which claims have only one source?');
+    await sql`UPDATE research_questions SET status = 'done', answer = 'None.' WHERE id = 1`;
+    expect(await dbResearch.useAnswer(id, ana, 1)).toBe('not_waiting');
+    expect((await dbResearch.get(id, ana))!.questions).toMatchObject([{ id: 1, used: false }]);
+  });
+
   it('the questions go with the run (deleting the run deletes them)', async () => {
     const id = await finishedRun();
     await dbResearch.askQuestion(id, ana, 'Will this be deleted with the run?');

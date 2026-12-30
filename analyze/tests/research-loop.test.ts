@@ -591,6 +591,7 @@ describe('leads', () => {
     expect(text).toContain('you had suggested skipping them, so skip them:\n- L2: Funders');
     expect(text).toContain('DROPPED these');
     expect(text).toContain('- L4: A rumour');
+    expect(text).toContain('Leave them out of the report too'); // dropped is also out of the report, not only out of the searches
     expect(text.split('\n\n')[1]).not.toContain('L2'); // L2 is not in the followed list
   });
 
@@ -778,10 +779,14 @@ describe('a supervised run', () => {
       ],
       searcher: [{ content: 'Our items say nothing about it. Not found: the claim.' }],
     });
-    const out2 = await runResearch({ ...input, mode: 'supervised', resume: { state: out.state, choices } }, s2.deps);
+    const out2 = await runResearch(
+      { ...input, mode: 'supervised', resume: { state: { ...out.state, usedAnswers: [3] }, choices } },
+      s2.deps,
+    );
     expect(out2.status).toBe('waiting');
     if (out2.status !== 'waiting') return;
     expect(out2.state).toMatchObject({ round: 2, delegations: 2 });
+    expect(out2.state.usedAnswers).toEqual([3]); // which answers the main model was given is kept from round to round
     // the evidence and the leads of round 1 are still there
     expect(out2.state.leads.map((l) => l.id)).toEqual(['L1', 'L2']);
     const told = s2.seen.find((x) => x.role === 'orchestrator')!.messages.at(-1) as { role: string; content: string };
@@ -815,6 +820,7 @@ describe('a supervised run', () => {
     const turn = s2.seen.find((x) => x.role === 'orchestrator')!;
     expect(turn.toolChoice).toBe('none');
     expect((turn.messages.at(-1) as { content: string }).content).toContain('The analyst asks for the report now');
+    expect((turn.messages.at(-1) as { content: string }).content).toContain('A lead the analyst dropped');
     expect(s2.events.some((e) => e.kind === 'budget' && /analyst asked/.test(e.message))).toBe(true);
   });
 

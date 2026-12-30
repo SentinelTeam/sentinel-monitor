@@ -22,6 +22,7 @@ let attachResult: Awaited<ReturnType<ResearchStore['addLeadItems']>> = 'ok';
 let searchResult: Awaited<ReturnType<ResearchStore['search']>> = { days: 7, items: [], talk: [] };
 let addLeadResult: Awaited<ReturnType<ResearchStore['addLead']>> = 'ok';
 let askResult: Awaited<ReturnType<ResearchStore['askQuestion']>> = { questionId: 9 };
+let useAnswerResult: Awaited<ReturnType<ResearchStore['useAnswer']>> = 'ok';
 let checkResult: Awaited<ReturnType<ResearchStore['check']>> = 'ok';
 let decideResult: Awaited<ReturnType<ResearchStore['decide']>> = 'ok';
 let reportResult: Awaited<ReturnType<ResearchStore['editReport']>> = { removed: 0, misplaced: 0 };
@@ -69,6 +70,7 @@ const store: ResearchStore = {
     decideResult
   ),
   askQuestion: async (id, by, question) => (calls.push(['askQuestion', id, by.email, question]), askResult),
+  useAnswer: async (id, by, questionId) => (calls.push(['useAnswer', id, by.email, questionId]), useAnswerResult),
   command: async (id, by, body) => (calls.push(['command', id, by.email, by.admin, body]), commandResult),
   list: async () => [summary],
   get: async (id) =>
@@ -496,6 +498,59 @@ describe('research questions about a run', () => {
       askResult = r;
       expect((await send('POST', '/research/4/questions', { question })).status).toBe(status);
     }
+  });
+});
+
+describe('a document to start from, and the draft', () => {
+  it('passes the document on with the question; one that is too long is refused', async () => {
+    const question = 'Is this text about METR right?';
+    const r = await send('POST', '/research', {
+      question,
+      mode: 'supervised',
+      document: '  METR changed its tasks.  ',
+    });
+    expect(r.status).toBe(201);
+    expect(calls).toEqual([['create', question, 7, 'supervised', 'analyst@example.org', 'METR changed its tasks.']]);
+    expect((await send('POST', '/research', { question, document: 'x'.repeat(20_001) })).status).toBe(400);
+  });
+
+  it('takes a saved draft as a command', async () => {
+    expect((await send('POST', '/research/4/commands', { kind: 'draft', text: 'My own text.' })).status).toBe(201);
+    expect((await send('POST', '/research/4/commands', { kind: 'draft' })).status).toBe(400);
+    expect(calls.at(-1)).toMatchObject([
+      'command',
+      4,
+      'analyst@example.org',
+      false,
+      { kind: 'draft', text: 'My own text.' },
+    ]);
+  });
+});
+
+describe('giving an answer to the main agent', () => {
+  it('passes the question’s id on with who asked, and turns what the store says into a status', async () => {
+    useAnswerResult = 'ok';
+    expect((await send('POST', '/research/4/questions/9/use', {})).status).toBe(201);
+    expect(calls).toEqual([['useAnswer', 4, 'analyst@example.org', 9]]);
+    const answers: [Awaited<ReturnType<ResearchStore['useAnswer']>>, number][] = [
+      ['unknown', 404],
+      ['no_question', 404],
+      ['forbidden', 403],
+      ['not_waiting', 409],
+      ['not_ready', 409],
+      ['busy', 409],
+    ];
+    for (const [r, status] of answers) {
+      useAnswerResult = r;
+      expect((await send('POST', '/research/4/questions/9/use', {})).status).toBe(status);
+    }
+    useAnswerResult = 'ok';
+  });
+
+  it('refuses a bad id and a reader without asking the store', async () => {
+    expect((await send('POST', '/research/4/questions/abc/use', {})).status).toBe(400);
+    expect((await send('POST', '/research/4/questions/9/use', {}, 'reader')).status).toBe(403);
+    expect(calls).toEqual([]);
   });
 });
 

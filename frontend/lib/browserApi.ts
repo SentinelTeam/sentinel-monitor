@@ -91,6 +91,8 @@ export const researchApi = {
   // A question about the run, answered by the worker from what the run holds (no new search); the answer arrives in the run's `questions`.
   ask: (id: number, question: string) =>
     call<{ id: number; questionId: number }>('POST', `research/${id}/questions`, { question }),
+  // Give an answer to the main agent of a session that waits: the next round, or the report, takes it into account.
+  useAnswer: (id: number, question: number) => call<unknown>('POST', `research/${id}/questions/${question}/use`),
   // A person steering a supervised session (api/research/routes.ts): change a lead's choice, start the next round, or write the report now.
   command: (id: number, body: ResearchCommandBody) => call<unknown>('POST', `research/${id}/commands`, body),
   // A lead the person adds by hand (what to look into, why it matters, how to check it).
