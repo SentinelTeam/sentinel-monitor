@@ -1,5 +1,6 @@
 // The shapes of /research: a run, its trace, its report, and what a person sends to steer it.
 import { z } from 'zod';
+import { RESEARCH } from '../../analyze/config';
 import { Time } from '../lib/schemas';
 import { LookupItem } from '../lookups/schemas';
 

@@ -128,11 +128,60 @@ describe('search_items', () => {
   });
 });
 
+describe('read_page', () => {
+  const text = 'A'.repeat(RESEARCH.pageChars) + ' the second part of the paper';
+  const reader = () => vi.fn(async (url: string) => ({ url, title: 'A paper', text, kind: 'PDF' as const }));
+
+  it('reads a web result by its key, keeps the key, and reads on in a long page without fetching it again', async () => {
+    const readPage = reader();
+    const evidence = newEvidence();
+    evidence.web.set('w1', { key: 'w1', title: 'Page 1', url: 'https://web.example/1', description: 'About 1' });
+    const tools = researchTools({ evidence, days: 7, onUsage: () => undefined, readPage });
+    const tool = tools.find((t) => t.name === 'read_page')!;
+    const first = await tool.execute('{"page":"w1"}');
+    expect(readPage).toHaveBeenCalledWith('https://web.example/1');
+    expect(first.startsWith('[w1] PDF · web.example · A paper')).toBe(true);
+    expect(first).toContain(`characters 0 to ${RESEARCH.pageChars} of ${text.length}`);
+    expect(first).toContain(`"from": ${RESEARCH.pageChars}`);
+    const rest = await tool.execute(`{"page":"w1","from":${RESEARCH.pageChars}}`);
+    expect(rest).toContain('the second part of the paper');
+    expect(rest).toContain('(the end)');
+    expect(readPage).toHaveBeenCalledTimes(1);
+    expect(evidence.web.size).toBe(1);
+  });
+
+  it('reads an address nobody searched for and gives it the next key, so it can be cited', async () => {
+    const evidence = newEvidence();
+    const tools = researchTools({ evidence, days: 7, onUsage: () => undefined, readPage: reader() });
+    const out = await tools
+      .find((t) => t.name === 'read_page')!
+      .execute('{"page":"https://agency.example/report.pdf"}');
+    expect(out.startsWith('[w1] PDF')).toBe(true);
+    expect(evidence.web.get('w1')).toMatchObject({ url: 'https://agency.example/report.pdf', title: 'A paper' });
+  });
+
+  it('a page that cannot be read, an unknown key and a bad address are told to the model, not thrown', async () => {
+    const evidence = newEvidence();
+    const readPage = vi.fn(async () => {
+      throw new Error('the site answered HTTP 403');
+    });
+    const tool = researchTools({ evidence, days: 7, onUsage: () => undefined, readPage }).find(
+      (t) => t.name === 'read_page',
+    )!;
+    expect(await tool.execute('{"page":"https://blocked.example/x"}')).toMatch(
+      /^Error: the page could not be read \(the site answered HTTP 403\)/,
+    );
+    expect(await tool.execute('{"page":"w9"}')).toMatch(/^Error: there is no web result \[w9\]/);
+    expect(await tool.execute('{"page":"ftp://x.example/file"}')).toMatch(/^Error: give the key/);
+    expect(evidence.web.size).toBe(0);
+  });
+});
+
 describe('web_search', () => {
   it('shows each result under a key w1, w2, ... and remembers it; the same page found again keeps its key', async () => {
     const { evidence, web, tool } = setup();
     const first = await tool('web_search').execute('{"query":"metr"}');
-    expect(web).toHaveBeenCalledWith('metr', 6);
+    expect(web).toHaveBeenCalledWith('metr', RESEARCH.webResults);
     expect(first).toContain('[w1] Page 1\nADDRESS: https://web.example/1\nDESCRIPTION: About 1');
     await tool('web_search').execute('{"query":"metr again"}'); // returns the same two pages
     expect([...evidence.web.keys()]).toEqual(['w1', 'w2']);

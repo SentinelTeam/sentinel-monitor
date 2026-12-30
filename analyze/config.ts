@@ -16,10 +16,11 @@ export const MODELS = {
   original: process.env.MODEL_ORIGINAL ?? 'deepseek/deepseek-v4-flash',
   // Early signals (docs/designs/early-signals.md): reads a day's sample of a country's comments and writes leads, so judgement: the stage 2 model.
   signals: process.env.MODEL_SIGNALS ?? 'openai/gpt-6-sol',
-  // Deep research (docs/designs/deep-research.md): the main model plans and writes the report (judgement); a searcher calls the tools and
-  // writes short findings, so the cheap model. The cheap one must support tool calls on the hosts pinned in analyze/lib/routing.ts.
+  // Deep research (docs/designs/deep-research.md): the main model plans and writes the report (judgement); a searcher calls the tools, reads
+  // pages and papers and writes findings. Both use the strong model for now: quality first, cost is tuned later (the searcher ran on
+  // deepseek/deepseek-v4-flash before). A searcher's model must support tool calls on the hosts pinned in analyze/lib/routing.ts.
   research: process.env.MODEL_RESEARCH ?? 'openai/gpt-6-sol',
-  researchSearch: process.env.MODEL_RESEARCH_SEARCH ?? 'deepseek/deepseek-v4-flash',
+  researchSearch: process.env.MODEL_RESEARCH_SEARCH ?? 'openai/gpt-6-sol',
 };
 
 export const EFFORT: Record<keyof typeof MODELS, Effort> = {
@@ -31,7 +32,7 @@ export const EFFORT: Record<keyof typeof MODELS, Effort> = {
   places: 'low',
   original: 'low',
   signals: 'medium',
-  research: 'low',
+  research: 'low', // the forecast jobs' readers (analyze/forecast/) use this one; a research run uses RESEARCH.effort
   researchSearch: 'low',
 };
 
@@ -58,8 +59,8 @@ export const PROMPTS = {
   original: 'original.v1',
   betterSource: 'better-source.v1',
   earlySignals: 'early-signals.v1',
-  researchOrchestrator: 'research-orchestrator.v2',
-  researchSearcher: 'research-searcher.v1',
+  researchOrchestrator: 'research-orchestrator.v3',
+  researchSearcher: 'research-searcher.v2',
   researchAnswer: 'research-answer.v1',
   researchReading: 'research-reading.v1',
   // Forecasting questions from a weekly storyline (analyze/forecast/questions.ts).
@@ -396,6 +397,8 @@ export const SIGNALS = {
 
 // Deep research (docs/designs/deep-research.md): a question answered by several searches of the kept items and the web.
 export const RESEARCH = {
+  // How hard each model of a research run thinks: quality first, cost is tuned later (both were 'low').
+  effort: { orchestrator: 'high', searcher: 'medium' } as { orchestrator: Effort; searcher: Effort },
   defaultDays: 7,
   maxDays: 30,
   minChars: 10, // a question shorter than this says too little
@@ -412,7 +415,8 @@ export const RESEARCH = {
   draftMaxChars: 20_000, // the longest document a person may paste or keep as their draft (about 5,000 tokens; the main model reads it again after each edit)
   answerMaxTokens: 1_200, // the longest answer
   sourceListChars: 5_000, // the most the list of what each key in the findings is (analyze/research/sources.ts) takes of the main model's context, per message
-  webResults: 6, // web results one web_search call returns
+  webResults: 10, // web results one web_search call returns
+  pageChars: 15_000, // what one read_page call shows of a page or a PDF (about 4,000 tokens); a longer one is read on with `from`
   snippetChars: 300, // what the model reads of a web result's description
   queryMaxChars: 300, // the longest search query a tool accepts
   readingChars: 700, // the longest reading of the question shown before the first search
@@ -426,11 +430,11 @@ export const RESEARCH = {
   threadChars: 300, // what the model reads of each comment or reply
   webSearchUsd: WEB_SEARCH_USD, // counted against the run's cap
   // The loop's limits. A run stops searching when its spend reaches cap minus a reserve for writing the report, so a run normally ends under its cap.
-  maxRounds: 5, // times the main model is asked (the last one writes the report); one more than before, so a lead found in a discussion can be followed
-  maxDelegates: 5, // searches the main model may start in one turn
-  parallel: 3, // searches that run at the same time
-  searcherTurns: 4, // times a searcher may ask for tools before it must write its findings
-  searcherToolCalls: 5, // tool calls a searcher may make in all: a web search costs $0.005, and the first real run saw one searcher make 8
+  maxRounds: 8, // (5 before the limits were opened up) times the main model is asked (the last one writes the report); one more than before, so a lead found in a discussion can be followed
+  maxDelegates: 8, // searches the main model may start in one turn
+  parallel: 4, // searches that run at the same time
+  searcherTurns: 12, // times a searcher may ask for tools before it must write its findings
+  searcherToolCalls: 25, // tool calls a searcher may make in all, searches and pages read (a web search costs $0.005; reading a page is free). It was 5: opened up so a searcher can follow a subject to its original sources
   sessionIdleDays: 7, // a supervised session that waits this long is closed: the report is written from what it has
   reserveShare: 0.25, // the share of the cap kept for the report
   minReserveUsd: 0.02,

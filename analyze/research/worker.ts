@@ -63,7 +63,7 @@ export const realTurn: LoopDeps['turn'] = (role, o) =>
   callTools({
     ...o,
     model: role === 'orchestrator' ? MODELS.research : MODELS.researchSearch,
-    effort: role === 'orchestrator' ? EFFORT.research : EFFORT.researchSearch,
+    effort: RESEARCH.effort[role],
     answerTries: 2,
   });
 
@@ -157,6 +157,19 @@ async function work(run: Run, owner: string, overrides: Overrides): Promise<void
     return;
   }
   if (!state) await sql`UPDATE research_runs SET steps = '[]'::jsonb WHERE id = ${run.id} AND status = 'working'`;
+  else {
+    // The trace may hold a round that started after this state was saved and did not finish (its worker died, or its save failed): that round runs
+    // again now, so its first attempt is taken out of the trace, or the page would show the round twice.
+    await sql`
+      UPDATE research_runs r SET steps = COALESCE(
+        (SELECT jsonb_agg(e.step ORDER BY e.n) FROM jsonb_array_elements(r.steps) WITH ORDINALITY AS e(step, n)
+         WHERE e.n < (SELECT min(x.n) FROM jsonb_array_elements(r.steps) WITH ORDINALITY AS x(step, n)
+                      WHERE x.step->>'kind' = 'round' AND (x.step->>'round')::int > ${state.round})),
+        '[]'::jsonb)
+      WHERE r.id = ${run.id} AND r.status = 'working'
+        AND EXISTS (SELECT 1 FROM jsonb_array_elements(r.steps) AS x(step)
+                    WHERE x.step->>'kind' = 'round' AND (x.step->>'round')::int > ${state.round})`;
+  }
   const lastCommand = Math.max(0, ...commands.map((c) => c.id));
 
   let spent = 0; // this attempt's cost, exactly as the ledger has it
@@ -364,7 +377,7 @@ const realAnswerTurn =
     (
       await callTools({
         model: MODELS.research,
-        effort: EFFORT.research,
+        effort: EFFORT.research, // low: the answer has RESEARCH.answerMaxTokens in all, and the thinking of a high effort would come out of them
         messages,
         tools: [],
         toolChoice: 'none',

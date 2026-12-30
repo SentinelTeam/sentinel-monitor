@@ -393,54 +393,57 @@ describe('runResearch', () => {
   });
 
   it('more delegations in one turn than allowed: the extra ones are not started', async () => {
-    const many = Array.from({ length: 7 }, (_, i) => delegate(`Question number ${i + 1} to look into`));
+    const max = RESEARCH.maxDelegates;
+    const many = Array.from({ length: max + 2 }, (_, i) => delegate(`Question number ${i + 1} to look into`));
     const s = setup({
       orchestrator: [{ calls: many }, { content: 'Report.' }],
-      searcher: Array.from({ length: 5 }, () => ({ content: 'findings' })),
+      searcher: Array.from({ length: max }, () => ({ content: 'findings' })),
     });
-    const out = await runResearch(input, s.deps);
+    const out = await runResearch({ ...input, capUsd: null }, s.deps);
     expect(out.status).toBe('done');
-    expect(s.events.filter((e) => e.kind === 'delegate')).toHaveLength(5);
+    expect(s.events.filter((e) => e.kind === 'delegate')).toHaveLength(max);
     const told = s.seen
       .at(-1)!
       .messages.filter((m) => m.role === 'tool')
       .map((m) => (m as { content: string }).content);
-    expect(told.slice(5).every((t) => t.includes('at most 5 delegations'))).toBe(true);
+    expect(told.slice(max)).toHaveLength(2);
+    expect(told.slice(max).every((t) => t.includes(`at most ${max} delegations`))).toBe(true);
   });
 
   it('a searcher that keeps asking for tools is cut after its turn limit and made to write its findings', async () => {
     const s = setup({
       orchestrator: [{ calls: [delegate('Something to look up')] }, { content: 'Report.' }],
       searcher: [
-        { calls: [searchCall('one thing')] },
-        { calls: [searchCall('two thing')] },
-        { calls: [searchCall('three thing')] },
-        { calls: [searchCall('four thing')] },
+        ...Array.from({ length: RESEARCH.searcherTurns }, (_, i) => ({ calls: [searchCall(`thing number ${i + 1}`)] })),
         { content: 'What I found.' },
       ],
     });
-    await runResearch(input, s.deps);
+    await runResearch({ ...input, capUsd: null }, s.deps);
     const turns = s.seen.filter((x) => x.role === 'searcher');
-    expect(turns).toHaveLength(5);
-    expect(turns.slice(0, 4).every((t) => t.toolChoice === 'auto')).toBe(true);
-    expect(turns[4]!.toolChoice).toBe('none');
+    expect(turns).toHaveLength(RESEARCH.searcherTurns + 1);
+    expect(turns.slice(0, RESEARCH.searcherTurns).every((t) => t.toolChoice === 'auto')).toBe(true);
+    expect(turns.at(-1)!.toolChoice).toBe('none');
   });
 
   it('a searcher has a limit of tool calls in all, not only of turns: the calls over it are answered with an error, then it must write', async () => {
-    const three = [searchCall('one thing'), searchCall('two thing'), searchCall('three thing')];
+    // Two turns that together ask for one call more than the limit.
+    const calls = (n: number, from: number) =>
+      Array.from({ length: n }, (_, i) => searchCall(`thing number ${from + i}`));
+    const half = Math.ceil((RESEARCH.searcherToolCalls + 1) / 2);
+    const asked = half * 2;
     const s = setup({
       orchestrator: [{ calls: [delegate('Something to look up')] }, { content: 'Report.' }],
-      searcher: [{ calls: three }, { calls: three }, { content: 'What I found.' }],
+      searcher: [{ calls: calls(half, 1) }, { calls: calls(half, half + 1) }, { content: 'What I found.' }],
     });
-    await runResearch(input, s.deps);
-    expect(s.events.filter((e) => e.kind === 'tool')).toHaveLength(RESEARCH.searcherToolCalls); // the limit ran; the rest of the 6 asked for were refused
+    await runResearch({ ...input, capUsd: null }, s.deps);
+    expect(s.events.filter((e) => e.kind === 'tool')).toHaveLength(RESEARCH.searcherToolCalls); // the limit ran; the rest of those asked for were refused
     const turns = s.seen.filter((x) => x.role === 'searcher');
     expect(turns).toHaveLength(3);
     expect(turns[2]!.toolChoice).toBe('none'); // at the limit the next turn is the findings
     const refused = turns[2]!.messages.filter(
       (m) => m.role === 'tool' && (m as { content: string }).content.startsWith('Error: no more tool calls'),
     );
-    expect(refused).toHaveLength(6 - RESEARCH.searcherToolCalls);
+    expect(refused).toHaveLength(asked - RESEARCH.searcherToolCalls);
   });
 
   it('the main model is given the round limit: the last turn cannot ask for tools', async () => {

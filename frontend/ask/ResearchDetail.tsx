@@ -256,22 +256,7 @@ export function ResearchDetail({ initial, title }: { initial: Research; title: R
   const waitingSession = waiting && run.session ? run.session : null;
   const none = (text: string) => <p className="muted st-hint">{text}</p>;
   const lenses: Record<Lens, ReactNode> = {
-    report: waitingSession ? (
-      interim ? (
-        <>
-          <h3 className="st-sub">Report so far · after round {interim.round}</h3>
-          <Answer
-            bare
-            text={interim.text.replace(/^\s*#+\s*Answer so far\s*\n/i, '')}
-            items={waitingSession.evidence.items}
-            web={waitingSession.evidence.web}
-            talk={waitingSession.evidence.talk}
-          />
-        </>
-      ) : (
-        none('The first round has not finished.')
-      )
-    ) : report ? (
+    report: report ? (
       reportText
     ) : run.session && (waiting || live) ? (
       <DraftEditor
@@ -531,7 +516,7 @@ function Trace({ steps, open }: { steps: ResearchStep[]; open: boolean }) {
         {rounds.map((r, ri) => {
           const prev = rounds[ri - 1];
           return (
-            <div key={r.round} className="st-g-round">
+            <div key={`${r.round}-${ri}`} className="st-g-round">
               {prev && prev.searches.length > 0 && (
                 <>
                   <Fan n={prev.searches.length} up />

@@ -13,6 +13,7 @@ import { usePanes } from './panes';
 import type { Seed } from './SessionWaiting';
 import {
   choiceOf,
+  firstParagraph,
   foundText,
   isReadingWait,
   leadOutcome,

@@ -305,7 +305,7 @@ const INTERIM_PROMPT = `Do not write the final report yet. The person who asked 
 Then end with:
 
 ## Still open
-A "- " line for each thing that is missing or disputed, and for each lead worth checking. Keep it short: when there are many leads, name only the ones that would change the answer and keep the whole report under 150 words. Say who said what; a discussion is a claim, and you may not cite a discussion with a key here.
+A "- " line for each thing that is missing or disputed and would change the report, and for each lead worth checking: at most six lines. Say who said what; a discussion is a claim, and you may not cite a discussion with a key here.
 
 Use only keys the searchers returned. Do not call a tool.`;
 
@@ -400,9 +400,11 @@ export async function runResearch(input: RunInput, deps: LoopDeps): Promise<Outc
     const took = Date.now() - started;
     let query = call.arguments.slice(0, 200);
     try {
-      const a = JSON.parse(call.arguments) as { query?: unknown; key?: unknown };
+      const a = JSON.parse(call.arguments) as { query?: unknown; key?: unknown; page?: unknown };
       if (typeof a.query === 'string') query = a.query;
-      else if (typeof a.key === 'string') query = `[${a.key}]`; // read_thread and read_item name what they open
+      else if (typeof a.key === 'string')
+        query = `[${a.key}]`; // read_thread and read_item name what they open
+      else if (typeof a.page === 'string') query = /^w\d+$/.test(a.page) ? `[${a.page}]` : a.page.slice(0, 200); // read_page: a key or an address
     } catch {
       // the arguments were not JSON; the trace shows them as written
     }
@@ -460,7 +462,9 @@ export async function runResearch(input: RunInput, deps: LoopDeps): Promise<Outc
       'Hand one sub-question to a searcher, which searches our collected items and the web and reports what it found, with the keys to cite. ' +
       'Make the sub-question specific and able to stand alone: the searcher knows nothing but what you write here. ' +
       'Say in `why` what you do not know yet and why this search would settle it; the analyst reads it next to the search.',
-    parameters: z.object({ sub_question: z.string().min(5).max(500), why: z.string().min(10).max(400) }),
+    // Long enough for a sub-question that names its sources and what to bring back: the first real run with the strong models wrote longer ones than
+    // the 500 characters allowed then, and three of its four searches were refused without a word in the trace.
+    parameters: z.object({ sub_question: z.string().min(5).max(3_000), why: z.string().min(10).max(1_500) }),
     example:
       '{"sub_question":"Which outlets reported the METR result, and what numbers did they give?","why":"The question rests on one report; I need to know who else confirmed it and whether the numbers agree."}',
     async run({ sub_question, why }) {
@@ -738,7 +742,14 @@ export async function runResearch(input: RunInput, deps: LoopDeps): Promise<Outc
         if (i >= RESEARCH.maxDelegates)
           return `Error: at most ${RESEARCH.maxDelegates} delegations in one turn; this one was not started. Ask again next turn if still needed.`;
         if (c.name !== 'delegate') return `Error: there is no tool called ${c.name}. The only tool is delegate.`;
-        return delegateTool.execute(c.arguments);
+        const out = await delegateTool.execute(c.arguments);
+        // A request the tool refused (bad arguments) started no search: the analyst should see that, not only the model.
+        if (out.startsWith('Error: bad arguments') || out.startsWith('Error: the arguments'))
+          await emit({
+            kind: 'budget',
+            message: `a search was not started: the main model's request for it was not usable (${clip(out, 160)})`,
+          });
+        return out;
       });
       calls.forEach((c, i) => messages.push({ role: 'tool', tool_call_id: c.id, content: outputs[i]! }));
       // What each key the findings name is (kind, source, date, title), for the keys it has not been told about: the next turn may be the report.
