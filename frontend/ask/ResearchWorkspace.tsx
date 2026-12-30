@@ -84,7 +84,7 @@ export function ResearchWorkspace({ run, changes, onChange, view, onView, onSeed
     act(() => researchApi.command(run.id, { kind: 'lead_choice', lead, choice }));
   // A check holds its findings until the person uses or discards them: that is done in the leads.
   const check = async (lead: string) => {
-    if (await act(() => researchApi.check(run.id, lead))) onView('leads');
+    if (await act(() => researchApi.check(run.id, lead))) onView('report'); // what it finds arrives in the draft as a proposed block
   };
   // An agent sent to find something out, in the person's words: one searcher, the same as "Check now", whose findings wait for the person to decide.
   const undecidedCheck = !!session?.checks.some((c) => c.decision === null && c.status !== 'failed');
@@ -113,19 +113,23 @@ export function ResearchWorkspace({ run, changes, onChange, view, onView, onSeed
     ? session.evidence.items.length + session.evidence.web.length + session.evidence.talk.length
     : null;
 
+  // While a session has no report the leads are at the end of the draft (DraftEditor), so they have no tab of their own.
+  const tabs = LENSES.filter((l) => l.id !== 'leads' || !session || !!run.report);
+  const shown: Lens = tabs.some((l) => l.id === view) ? view : 'report';
+
   return (
     <div {...panes.rootProps}>
       <div className="st-ws-lens">
         <div className="st-ws-seg" role="tablist" aria-label="Views of this run">
-          {LENSES.map((l) => (
+          {tabs.map((l) => (
             <button
               key={l.id}
               type="button"
               role="tab"
               id={`ws-tab-${l.id}`}
-              aria-selected={view === l.id}
+              aria-selected={shown === l.id}
               aria-controls={`ws-panel-${l.id}`}
-              className={view === l.id ? 'on' : undefined}
+              className={shown === l.id ? 'on' : undefined}
               onClick={() => onView(l.id)}
             >
               {l.id === 'report' && !run.report && session ? 'Draft' : l.label}
@@ -152,7 +156,7 @@ export function ResearchWorkspace({ run, changes, onChange, view, onView, onSeed
             id={`ws-panel-${l.id}`}
             aria-labelledby={`ws-tab-${l.id}`}
             className="st-ws-panel"
-            hidden={view !== l.id}
+            hidden={shown !== l.id}
           >
             {lenses[l.id]}
           </div>

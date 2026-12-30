@@ -1135,3 +1135,45 @@ details.st-nextbox > :nth-child(2) { margin-top: 10px; }
     padding: 10px 6px;
   }
 }
+/* The draft of a research as a document (ask/DraftEditor.tsx): a page of text with source chips, proposed blocks, and the open leads at its end. */
+.st-doc { position: relative; }
+.st-doc-page { margin: 10px 0; border: 1px solid var(--rule); border-radius: 6px; background: #fff; }
+.st-doc-text { padding: 22px 28px 26px; min-height: 280px; max-width: 86ch; font-size: 15px; line-height: 1.6; outline: none; overflow-wrap: anywhere; }
+.st-doc-text > :first-child { margin-top: 0; }
+.st-doc-text p { margin: 0 0 10px; text-wrap: pretty; }
+.st-doc-text h1 { margin: 22px 0 8px; font: 600 21px var(--sans); }
+.st-doc-text h2 { margin: 22px 0 6px; font: 600 17px var(--sans); }
+.st-doc-text h3 { margin: 16px 0 4px; font: 600 15px var(--sans); }
+.st-doc-text ul { margin: 0 0 10px; padding-left: 22px; }
+.st-doc-text li p { margin: 0 0 2px; }
+.st-chip { display: inline-block; padding: 0 5px; margin: 0 1px; border: 1px solid color-mix(in oklch, var(--accent) 35%, var(--rule)); border-radius: 9px; background: color-mix(in oklch, var(--accent) 7%, #fff); color: var(--accent); font: 11px/16px var(--mono); vertical-align: 1px; cursor: pointer; user-select: none; }
+.st-chip.talk { border-color: color-mix(in oklch, var(--warn) 40%, var(--rule)); background: color-mix(in oklch, var(--warn) 8%, #fff); color: var(--warn); }
+.st-chip.unknown { border-style: dashed; border-color: var(--ink3); background: none; color: var(--ink3); text-decoration: line-through; }
+.st-chip.ProseMirror-selectednode { outline: 2px solid var(--accent); }
+.st-prop { margin: 12px 0; padding: 10px 14px; border: 1px dashed color-mix(in oklch, var(--accent) 50%, var(--rule)); border-left: 3px solid var(--accent); border-radius: 4px; background: color-mix(in oklch, var(--accent) 4%, #fff); font-size: 14px; }
+.st-prop-head { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
+.st-prop-tag { padding: 1px 6px; border-radius: 3px; background: var(--accent); color: #fff; font: 600 10px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; }
+.st-prop-body { max-height: 300px; overflow: auto; }
+.st-prop-buttons { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 8px 0 0; font-size: 12px; }
+.st-doc-menu { position: absolute; z-index: 5; display: flex; border: 1px solid var(--ink); border-radius: 4px; background: var(--ink); overflow: hidden; }
+.st-doc-menu button { padding: 5px 10px; border: 0; background: none; color: var(--bg); font-size: 13px; cursor: pointer; }
+.st-doc-menu button + button { border-left: 1px solid var(--ink2); }
+.st-doc-menu button:hover { background: var(--ink2); }
+.st-doc-list { position: fixed; z-index: 20; margin: 0; padding: 4px; width: 420px; max-width: 90vw; list-style: none; border: 1px solid var(--rule); border-radius: 4px; background: #fff; box-shadow: 0 6px 20px rgb(0 0 0 / 0.12); }
+.st-doc-list button { display: flex; gap: 8px; align-items: baseline; width: 100%; padding: 5px 6px; border: 0; border-radius: 3px; background: none; font-size: 13px; text-align: left; cursor: pointer; }
+.st-doc-list button.on, .st-doc-list button:hover { background: var(--rule2); }
+.st-doc-list-text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.st-doc-card { position: absolute; z-index: 6; width: 380px; max-width: 100%; padding: 10px 14px 12px; border: 1px solid var(--rule); border-radius: 4px; background: #fff; box-shadow: 0 6px 20px rgb(0 0 0 / 0.12); font-size: 13px; }
+.st-doc-card p { margin: 0 0 6px; }
+.st-doc-card-close { float: right; font-size: 12px; }
+.st-doc-card-title { font-weight: 600; }
+.st-doc-card-body { overflow-wrap: anywhere; }
+.st-doc-working { margin: 8px 0; font-size: 13px; }
+.st-doc-leads { margin: 18px 0 10px; padding-top: 4px; border-top: 1px solid var(--rule); }
+.st-doc-lead { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--rule2); font-size: 14px; }
+.st-doc-lead p { margin: 0; text-wrap: pretty; }
+.st-doc-lead.dropped > div { opacity: 0.5; text-decoration: line-through; }
+.st-doc-choice { display: flex; flex: none; border: 1px solid var(--rule); border-radius: 3px; overflow: hidden; }
+.st-doc-choice button { padding: 4px 10px; border: 0; background: #fff; color: var(--ink2); font-size: 13px; cursor: pointer; }
+.st-doc-choice button[aria-pressed='true'] { background: var(--ink); color: var(--bg); }
+.st-doc-save { display: flex; gap: 12px; align-items: center; margin: 12px 0 0; font-size: 13px; }
